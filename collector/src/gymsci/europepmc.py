@@ -2,6 +2,7 @@
 
 import html
 import re
+import time
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -11,6 +12,7 @@ from gymsci.classify import classify_categories, classify_design
 from gymsci.models import Study
 
 BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest"
+NCBI_EFETCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 
 _TRAINING = (
     '(TITLE_ABS:"resistance training" OR TITLE_ABS:"strength training" OR '
@@ -135,12 +137,10 @@ def parse_result(raw: dict) -> Study | None:
 _BLOCKS = {"sec", "title", "p", "td", "th", "tr", "list-item", "caption", "label"}
 
 
-def fetch_fulltext(session, pmcid: str, max_chars: int = 60000) -> str | None:
-    """Texto del cuerpo del artículo, sin referencias; None si no está disponible."""
+def _body_text(content: bytes, max_chars: int) -> str | None:
     try:
-        response = http.request(session, "GET", f"{BASE}/{pmcid}/fullTextXML")
-        body = ET.fromstring(response.content).find(".//body")
-    except (http.HttpError, ET.ParseError):
+        body = ET.fromstring(content).find(".//body")
+    except ET.ParseError:
         return None
     if body is None:
         return None
@@ -150,3 +150,25 @@ def fetch_fulltext(session, pmcid: str, max_chars: int = 60000) -> str | None:
             element.tail = " " + (element.tail or "")
     text = " ".join("".join(body.itertext()).split())
     return text[:max_chars] or None
+
+
+def fetch_fulltext(session, pmcid: str, max_chars: int = 60000, *,
+                   sleep=time.sleep) -> str | None:
+    """Texto del cuerpo del artículo, sin referencias; None si no está disponible.
+
+    Prueba Europe PMC y, si falla, el mismo XML en NCBI (PubMed Central).
+    """
+    sources = (
+        (f"{BASE}/{pmcid}/fullTextXML", None, 0),
+        (NCBI_EFETCH, {"db": "pmc", "id": pmcid.removeprefix("PMC")}, 1),
+    )
+    for url, params, retries in sources:
+        try:
+            response = http.request(session, "GET", url, params=params, retries=retries,
+                                    sleep=sleep)
+        except http.HttpError:
+            continue
+        text = _body_text(response.content, max_chars)
+        if text:
+            return text
+    return None

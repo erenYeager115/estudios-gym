@@ -130,6 +130,23 @@ def test_fulltext_unavailable_returns_none(response):
     assert fetch_fulltext(FakeSession([response]), "PMC1") is None
 
 
+def test_fulltext_falls_back_to_ncbi_when_europepmc_fails():
+    xml = (FIXTURES / "epmc_fulltext.xml").read_text(encoding="utf-8")
+    fake = FakeSession([FakeResponse(500), FakeResponse(text=f"<pmc-articleset>{xml.split('?>', 1)[1]}</pmc-articleset>")])
+    sleeps = []
+    assert "trained for eight weeks" in fetch_fulltext(fake, "PMC123", sleep=sleeps.append)
+    assert fake.calls == 2 and sleeps == []
+    method, url, kwargs = fake.requests[1]
+    assert url == "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
+    assert kwargs["params"] == {"db": "pmc", "id": "123"}
+
+
+def test_fulltext_gives_up_when_both_sources_fail():
+    fake = FakeSession([FakeResponse(500)])
+    assert fetch_fulltext(fake, "PMC123", sleep=lambda s: None) is None
+    assert fake.calls == 3  # Europe PMC una vez; NCBI con un reintento
+
+
 def test_request_retries_429_then_succeeds():
     fake = FakeSession([FakeResponse(429, headers={"Retry-After": "7"}), FakeResponse(200)])
     sleeps = []
