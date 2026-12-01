@@ -61,6 +61,11 @@ def test_citation_alone_makes_a_candidate():
     assert ids(compute_similar([a, b]), "a") == ["b"]
 
 
+def test_terms_shared_by_the_whole_corpus_still_count():
+    studies = [study("a", HAM, ["isquiotibiales"]), study("b", HAM, ["isquiotibiales"])]
+    assert dict(compute_similar(studies)["a"])["b"] == pytest.approx(0.8)
+
+
 def test_empty_corpus_and_empty_text():
     assert compute_similar([]) == {}
     assert compute_similar([study("a", "", ["pecho"]), study("b", "", ["pecho"])]) == {}

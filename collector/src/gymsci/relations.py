@@ -46,7 +46,9 @@ def _vectors(studies: list[Study]) -> tuple[dict, dict]:
     total = len(studies)
     vectors = {}
     for study_id, count in counts.items():
-        weights = {t: n * math.log((1 + total) / (1 + frequency[t])) for t, n in count.items()}
+        # El "+ 1" evita que un término presente en todo el catálogo pese cero.
+        weights = {t: n * (math.log((1 + total) / (1 + frequency[t])) + 1)
+                   for t, n in count.items()}
         norm = math.sqrt(sum(w * w for w in weights.values()))
         vectors[study_id] = {t: w / norm for t, w in weights.items() if w} if norm else {}
     return vectors, frequency
