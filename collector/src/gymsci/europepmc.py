@@ -72,8 +72,9 @@ _TAG = re.compile(r"</?[a-zA-Z][^<>]*>")
 
 
 def _clean(text: str) -> str:
-    text = _TAG.sub(" ", _INLINE_TAG.sub("", text or ""))
-    return " ".join(html.unescape(text).split())
+    # Primero las entidades: algunas etiquetas llegan escapadas (&lt;i&gt;).
+    text = _TAG.sub(" ", _INLINE_TAG.sub("", html.unescape(text or "")))
+    return " ".join(text.split())
 
 
 def _items(raw: dict, outer: str, inner: str) -> list:

@@ -22,8 +22,11 @@ _DISEASE = _rx(
     r"pulmonary disease, chronic obstructive", r"diabet(?:es|ic)", r"osteoarthritis", r"arthritis",
     r"sarcopenia", r"sarcopenic", r"rehabilitation", r"injury", r"injuries", r"surgery", r"surgical",
     r"disease", r"diseases", r"dialysis", r"fibromyalgia", r"parkinson(?:'s)?", r"alzheimer(?:'s)?",
-    r"multiple sclerosis", r"pacientes",
+    r"multiple sclerosis", r"pacientes", r"prediabet\w*", r"dystrophy", r"spinal muscular atrophy",
+    r"h(?:a)?emophilia",
 )
+# Demasiado amplias para MeSH, que las usa también como tema en personas sanas.
+_DISEASE_TITLE_ONLY = _rx(r"syndromes?", r"disorders?")
 
 
 def exclusion_reason(study: Study) -> str | None:
@@ -39,6 +42,7 @@ def exclusion_reason(study: Study) -> str | None:
         return "animal"
     if (mesh & _MINOR_MESH and not mesh & _ADULT_MESH) or _MINORS_TITLE.search(study.title):
         return "menores"
-    if _DISEASE.search(study.title) or any(_DISEASE.search(m) for m in study.mesh):
+    if (_DISEASE.search(study.title) or _DISEASE_TITLE_ONLY.search(study.title)
+            or any(_DISEASE.search(m) for m in study.mesh)):
         return "enfermedad"
     return None

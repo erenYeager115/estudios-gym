@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -20,6 +21,10 @@ log = logging.getLogger("gymsci")
 FIRST_YEAR = 2015
 _SUMMARIES_PER_COMPARISON = 4
 _MAX_FAILURE_STREAK = 5
+# Desde el inicio de la ejecución; el paso del flujo se corta a los 150 minutos
+# y hay que dejar margen para publicar.
+_AI_TIME_LIMIT = 100 * 60
+_MIN_RECORDS_TO_JUDGE = 10
 
 
 @dataclass
@@ -37,12 +42,27 @@ def _warn(report: RunReport, message: str) -> None:
     log.warning(message)
 
 
-def _ingest_query(store: Store, session, query: str, report: RunReport) -> None:
+def _ingest_query(store: Store, session, query: str, report: RunReport) -> int:
+    """Guarda los resultados válidos y devuelve cuántos registros llegaron."""
+    received = broken = 0
     for raw in europepmc.search(session, query):
-        study = europepmc.parse_result(raw)
-        if study is None or exclusion_reason(study):
+        received += 1
+        try:
+            study = europepmc.parse_result(raw)
+            excluded = study is not None and exclusion_reason(study)
+        except Exception as error:  # un registro raro no debe parar la recopilación
+            broken += 1
+            log.warning("registro ilegible %s: %s",
+                        raw.get("id") if isinstance(raw, dict) else None, type(error).__name__)
+            continue
+        if study is None or excluded:
             continue
         report.new += store.upsert_found(study)
+    if broken:
+        if broken == received and received >= _MIN_RECORDS_TO_JUDGE:
+            raise HttpError(None, "ningún registro de Europe PMC se puede leer")
+        _warn(report, f"{broken} registros ilegibles omitidos")
+    return received
 
 
 def _ingest(store: Store, session, today: date, report: RunReport) -> None:
@@ -50,16 +70,22 @@ def _ingest(store: Store, session, today: date, report: RunReport) -> None:
     for year in range(today.year, FIRST_YEAR - 1, -1):
         if year in done:
             continue
-        for query in europepmc.backfill_queries(year, today):
-            _ingest_query(store, session, query, report)
+        received = sum(_ingest_query(store, session, query, report)
+                       for query in europepmc.backfill_queries(year, today))
+        if not received:  # nunca es una respuesta real: se reintenta otro día
+            _warn(report, f"la carga inicial de {year} no devolvió resultados; se reintentará")
+            continue
         done.add(year)
         store.set_meta("backfill_years", json.dumps(sorted(done)))
         log.info("carga inicial de %s terminada (%s estudios nuevos)", year, report.new)
 
     last = store.get_meta("last_ingest")
     since = date.fromisoformat(last) - timedelta(days=7) if last else today - timedelta(days=30)
-    for query in europepmc.daily_queries(since, today):
-        _ingest_query(store, session, query, report)
+    received = sum(_ingest_query(store, session, query, report)
+                   for query in europepmc.daily_queries(since, today))
+    if not received:
+        # Hay cientos al mes: cero significa que la búsqueda ha dejado de funcionar.
+        raise HttpError(None, "la búsqueda diaria no devolvió ningún resultado")
     store.set_meta("last_ingest", today.isoformat())
 
 
@@ -81,7 +107,8 @@ def _enrich(store: Store, session, key: str, now: datetime, report: RunReport) -
             return
 
 
-def _ai(store: Store, session, gemini, now: datetime, report: RunReport) -> None:
+def _ai(store: Store, session, gemini, now: datetime, report: RunReport,
+        out_of_time) -> None:
     studies = store.studies()
     by_id = {s.id: s for s in studies}
     similar = compute_similar(studies)
@@ -97,6 +124,9 @@ def _ai(store: Store, session, gemini, now: datetime, report: RunReport) -> None
 
     try:
         while True:
+            if out_of_time():
+                log.info("fin de la fase de IA: tiempo agotado")
+                break
             pairs = []
             if since_comparison >= _SUMMARIES_PER_COMPARISON or position >= len(queue):
                 since_comparison = 0
@@ -145,15 +175,16 @@ def _ai(store: Store, session, gemini, now: datetime, report: RunReport) -> None
 
 
 def run(store: Store, session, out_dir: Path, now: datetime, openalex_key: str | None,
-        gemini) -> RunReport:
+        gemini, *, clock=time.monotonic) -> RunReport:
     report = RunReport()
+    deadline = clock() + _AI_TIME_LIMIT
     _ingest(store, session, now.date(), report)
     if openalex_key:
         _enrich(store, session, openalex_key, now, report)
     else:
         _warn(report, "sin clave de OpenAlex: no se revisan citas ni retractaciones")
     if gemini:
-        _ai(store, session, gemini, now, report)
+        _ai(store, session, gemini, now, report, lambda: clock() >= deadline)
     else:
         _warn(report, "sin clave de Gemini: no se generan resúmenes")
     studies = store.studies()

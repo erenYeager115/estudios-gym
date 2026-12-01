@@ -25,7 +25,9 @@ def raw(n, **overrides):
 class FakeApi:
     """Europe PMC devuelve `records` en la consulta de entrenamiento de 2025."""
 
-    def __init__(self, records, fail_year=None, openalex=None):
+    def __init__(self, records, fail_year=None, openalex=None, empty_years=(), empty_daily=False):
+        self.empty_years = empty_years
+        self.empty_daily = empty_daily
         self.records = records
         self.fail_year = fail_year
         self.openalex = openalex or FakeResponse(payload={"results": []})
@@ -40,7 +42,13 @@ class FakeApi:
             return FakeResponse(400)
         wanted = ("FIRST_PDATE:[2025-01-01" in query and "FIRST_IDATE" not in query
                   and "creatine" not in query)
-        results = self.records if wanted else []
+        if wanted:
+            results = self.records
+        elif any(f"[{y}" in query for y in self.empty_years) or (
+                self.empty_daily and "FIRST_IDATE" in query):
+            results = []
+        else:  # resultado real pero ajeno, que el filtro descarta
+            results = [raw(999, title="Strength training in mice")]
         return FakeResponse(payload={"hitCount": len(results), "resultList": {"result": results}})
 
 
@@ -128,6 +136,50 @@ def test_search_failure_raises_and_writes_nothing(store, tmp_path):
         run(store, FakeApi([raw(1)], fail_year=2026), tmp_path)
     assert not (tmp_path / "site").exists()
     assert store.get_meta("last_ingest") is None
+
+
+def test_year_without_results_is_not_marked_done(store, tmp_path):
+    report = run(store, FakeApi([raw(1)], empty_years=(2018,)), tmp_path)
+    assert 2018 not in json.loads(store.get_meta("backfill_years"))
+    assert any("2018" in w for w in report.warnings)
+    api = FakeApi([raw(1)])
+    run(store, api, tmp_path)
+    assert {q.split("FIRST_PDATE:[")[1][:4] for q in api.queries if "FIRST_IDATE" not in q} == {"2018"}
+
+
+def test_empty_daily_search_fails_the_run(store, tmp_path):
+    with pytest.raises(HttpError):
+        run(store, FakeApi([raw(1)], empty_daily=True), tmp_path)
+    assert not (tmp_path / "site").exists() and store.get_meta("last_ingest") is None
+
+
+@pytest.mark.parametrize("broken", [
+    {"citedByCount": "muchas"}, {"meshHeadingList": {"meshHeading": ["texto"]}},
+    {"pubTypeList": {"pubType": [None]}}])
+def test_one_malformed_record_is_skipped(store, tmp_path, broken):
+    report = run(store, FakeApi([raw(1, **broken), raw(2)]), tmp_path)
+    assert report.new == 1 and any("ilegibles" in w for w in report.warnings)
+
+
+def test_all_records_malformed_fails_the_run(store, tmp_path):
+    api = FakeApi([raw(n, citedByCount="muchas") for n in range(1, 13)])
+    with pytest.raises(HttpError):
+        run(store, api, tmp_path)
+
+
+def test_ai_stops_when_time_budget_is_spent_and_publishes(store, tmp_path):
+    clock = [0.0]
+
+    class SlowGemini(FakeGemini):
+        def generate_json(self, prompt, schema):
+            clock[0] += 40 * 60
+            return super().generate_json(prompt, schema)
+
+    gemini = SlowGemini()
+    report = pipeline.run(store, FakeApi([raw(n) for n in range(1, 10)]), tmp_path / "site", NOW,
+                          "K", gemini, clock=lambda: clock[0])
+    # Presupuesto de 100 minutos: caben llamadas que empiezan en 0, 40 y 80.
+    assert gemini.calls == 3 and report.summarized == 3 and report.version == 1
 
 
 def test_openalex_failure_still_publishes(store, tmp_path):

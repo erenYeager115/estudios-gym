@@ -3,7 +3,9 @@
 import gzip
 import os
 import shutil
+import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -57,6 +59,7 @@ def env(tmp_path):
     values.update(
         PATH=f"{bin_dir}{os.pathsep}{values['PATH']}", GITHUB_REPOSITORY="u/r",
         FAKE_LOG=(tmp_path / "gh.log").as_posix(), FAKE_FILE=asset.as_posix(),
+        PYTHON=Path(sys.executable).as_posix(),
         FAKE_ASSETS="state-20261130T040000Z.db.gz state-20261201T040000Z.db.gz", FAKE_MODE="ok")
     return values, work, tmp_path / "gh.log"
 
@@ -66,6 +69,13 @@ def run(env, command, mode="ok", **extra):
     return subprocess.run([BASH, SCRIPT.as_posix(), command], cwd=work,
                           env={**values, "FAKE_MODE": mode, **extra},
                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+
+
+def make_state(env):
+    db = sqlite3.connect(env[1] / "state.db")
+    db.execute("CREATE TABLE studies (id TEXT)")
+    db.commit()
+    db.close()
 
 
 def log(env):
@@ -98,14 +108,14 @@ def test_restore_corrupt_file_exits_nonzero(env, tmp_path):
 
 
 def test_save_creates_release_the_first_time(env):
-    (env[1] / "state.db").write_bytes(b"nuevo")
+    make_state(env)
     result = run(env, "save", "none")
     assert result.returncode == 0, result.stderr
     assert any(line.startswith("release create state state-") for line in log(env))
 
 
 def test_save_adds_a_new_file_and_keeps_three(env):
-    (env[1] / "state.db").write_bytes(b"nuevo")
+    make_state(env)
     old = " ".join(f"state-202611{d}T040000Z.db.gz" for d in (27, 28, 29, 30))
     assert run(env, "save", FAKE_ASSETS=old).returncode == 0
     calls = log(env)
@@ -117,15 +127,22 @@ def test_save_adds_a_new_file_and_keeps_three(env):
 
 
 def test_save_upload_failure_deletes_nothing(env):
-    (env[1] / "state.db").write_bytes(b"nuevo")
+    make_state(env)
     assert run(env, "save", "upload_fail").returncode != 0
     assert not any("delete-asset" in line for line in log(env))
 
 
 def test_save_api_error_exits_nonzero(env):
-    (env[1] / "state.db").write_bytes(b"nuevo")
+    make_state(env)
     assert run(env, "save", "api_error").returncode != 0
 
 
 def test_save_without_state_fails(env):
     assert run(env, "save").returncode != 0
+
+
+@pytest.mark.parametrize("content", [b"basura" * 200, b""])
+def test_save_refuses_a_damaged_state(env, content):
+    (env[1] / "state.db").write_bytes(content)
+    assert run(env, "save").returncode != 0
+    assert not env[2].exists()  # no llega a tocar GitHub

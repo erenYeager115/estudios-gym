@@ -52,6 +52,8 @@ restore() {
 save() {
   [ -f state.db ] || { echo "no hay state.db que guardar" >&2; exit 1; }
   local file found=0
+  "${PYTHON:-python}" "$(dirname "$0")/check_state.py" state.db ||
+    { echo "state.db está dañado: no se guarda; se conserva la copia anterior" >&2; exit 1; }
   file="state-$(date -u +%Y%m%dT%H%M%SZ).db.gz"
   gzip -c state.db > "$file"
   list_assets || found=$?

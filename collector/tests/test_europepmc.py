@@ -40,6 +40,11 @@ def test_less_than_sign_is_not_treated_as_a_tag(raw):
     assert parse_result(raw).abstract == "Loads were <30% and p < 0.05 for strength > baseline."
 
 
+def test_escaped_tags_are_stripped_too(raw):
+    raw["title"] = "VO&lt;sub&gt;2&lt;/sub&gt;max and &lt;i&gt;load&lt;/i&gt; below &lt;30%"
+    assert parse_result(raw).title == "VO2max and load below <30%"
+
+
 def test_doi_lowercased_and_fallback_ids(raw):
     raw["doi"] = "10.1/ABC"
     assert parse_result(raw).id == "doi:10.1/abc"
