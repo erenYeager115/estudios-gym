@@ -5,7 +5,7 @@ Se hace una sola vez. Las cuentas y las claves las creas e introduces tú: no la
 ## Antes de empezar
 
 - El repositorio será **público**: cualquiera verá el código, la carpeta `docs/` y los datos publicados.
-- Cada cambio guardado en el repositorio lleva tu **nombre y correo**. Ahora mismo es tu correo de la universidad. Si no quieres publicarlo, activa en GitHub *Settings → Emails → Keep my email addresses private* y avisa antes de subir el código, para cambiarlo en el historial.
+- Cada cambio guardado en el repositorio lleva tu **nombre y correo**. Este proyecto ya está configurado con la dirección privada de GitHub (`@users.noreply.github.com`), así que no se publica ningún correo personal.
 
 ## 1. Cuenta de GitHub
 
