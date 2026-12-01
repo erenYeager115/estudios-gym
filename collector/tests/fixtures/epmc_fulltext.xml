@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<article>
+  <front><article-meta><title-group><article-title>Title</article-title></title-group></article-meta></front>
+  <body>
+    <sec><title>Methods</title><p>Twenty adults trained for <bold>eight</bold> weeks.</p></sec>
+    <sec><title>Results</title><p>Muscle size increased.</p></sec>
+  </body>
+  <back><ref-list><title>References</title><ref><mixed-citation>Someone 2001.</mixed-citation></ref></ref-list></back>
+</article>

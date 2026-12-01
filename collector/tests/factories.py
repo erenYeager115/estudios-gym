@@ -34,3 +34,34 @@ def make_study(**overrides) -> Study:
     )
     values.update(overrides)
     return Study(**values)
+
+
+class FakeResponse:
+    def __init__(self, status: int = 200, payload=None, text: str = "", headers=None):
+        self.status_code = status
+        self._payload = payload
+        self.text = text
+        self.content = text.encode("utf-8")
+        self.headers = headers or {}
+
+    def json(self):
+        if self._payload is None:
+            raise ValueError("sin JSON")
+        return self._payload
+
+
+class FakeSession:
+    """Devuelve las respuestas en orden; la última se repite. Admite excepciones."""
+
+    def __init__(self, responses: list):
+        self.responses = list(responses)
+        self.calls = 0
+        self.requests: list[tuple[str, str, dict]] = []
+
+    def request(self, method: str, url: str, **kwargs):
+        self.requests.append((method, url, kwargs))
+        response = self.responses[min(self.calls, len(self.responses) - 1)]
+        self.calls += 1
+        if isinstance(response, Exception):
+            raise response
+        return response

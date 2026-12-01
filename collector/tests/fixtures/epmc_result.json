@@ -1,0 +1,24 @@
+{
+  "id": "42356347",
+  "source": "MED",
+  "pmid": "42356347",
+  "pmcid": "PMC13305566",
+  "doi": "10.3390/nu18121961",
+  "title": "Carbohydrate intake and resistance training adaptations: a randomized controlled trial.",
+  "abstractText": "<h4>Background</h4>Participants performed resistance training for eight weeks.",
+  "authorString": "Autor A, Autora B.",
+  "journalInfo": {"journal": {"title": "Nutrients"}},
+  "firstPublicationDate": "2026-06-17",
+  "language": "eng",
+  "pubTypeList": {"pubType": ["research-article", "Randomized Controlled Trial", "Journal Article"]},
+  "meshHeadingList": {"meshHeading": [{"descriptorName": "Muscle, Skeletal"}, {"descriptorName": "Humans"}]},
+  "keywordList": {"keyword": ["Carbohydrates", "Resistance Training"]},
+  "isOpenAccess": "Y",
+  "inEPMC": "Y",
+  "citedByCount": 3,
+  "fullTextUrlList": {"fullTextUrl": [
+    {"availabilityCode": "S", "documentStyle": "doi", "url": "https://doi.org/10.3390/nu18121961"},
+    {"availabilityCode": "OA", "documentStyle": "html", "url": "https://europepmc.org/articles/PMC13305566"},
+    {"availabilityCode": "OA", "documentStyle": "pdf", "url": "https://europepmc.org/articles/PMC13305566?pdf=render"}
+  ]}
+}
