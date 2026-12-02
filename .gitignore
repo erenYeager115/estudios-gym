@@ -8,3 +8,12 @@ __pycache__/
 /collector/site/
 .env
 .superpowers/
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.apk
