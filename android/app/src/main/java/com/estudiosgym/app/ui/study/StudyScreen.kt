@@ -65,7 +65,7 @@ import com.estudiosgym.app.domain.RelatedView
 import com.estudiosgym.app.domain.categoryLabel
 import com.estudiosgym.app.domain.designLabel
 import com.estudiosgym.app.domain.relativeAge
-import com.estudiosgym.app.domain.verdictLabel
+import com.estudiosgym.app.domain.relationSentence
 import com.estudiosgym.app.ui.components.ScoreBadge
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.components.StudyRow
@@ -177,7 +177,9 @@ private fun SummaryTab(study: Study, related: RelatedView?, viewModel: StudyView
         ) {
             Column(Modifier.padding(12.dp)) {
                 Text("Hay evidencia más reciente", fontWeight = FontWeight.Bold)
-                Text("${verdictLabel(evidence.verdict)}: ${newer.displayTitle}", style = MaterialTheme.typography.bodySmall)
+                Text("${relationSentence(evidence)}: ${newer.displayTitle}", style = MaterialTheme.typography.bodySmall)
+                Text(AUTOMATIC, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -282,7 +284,7 @@ private fun RelatedTab(study: Study, related: RelatedView?, viewModel: StudyView
 private fun EvidenceItem(evidence: Evidence, other: Study, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(12.dp)) {
-            Text(verdictLabel(evidence.verdict), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(relationSentence(evidence).orEmpty(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Text(other.displayTitle, style = MaterialTheme.typography.bodyMedium)
             if (evidence.explanation.isNotBlank()) {
                 Text(evidence.explanation, style = MaterialTheme.typography.bodySmall)
@@ -346,5 +348,7 @@ private fun openUri(context: Context, uri: String, mimeType: String?) {
         context.startActivity(intent)
     } catch (e: ActivityNotFoundException) {
         // Sin app para abrirlo: no se puede hacer nada más desde aquí.
+    } catch (e: RuntimeException) {
+        // Una URI que el sistema no deja compartir no debe cerrar la app.
     }
 }

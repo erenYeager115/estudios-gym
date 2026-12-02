@@ -52,8 +52,13 @@ class SyncEngine(private val api: CatalogApi, private val store: CatalogStore) {
         } catch (e: CatalogException) {
             return false
         }
-        store.applyDeltas(files, manifest.version, manifest.generatedAt)
-        return true
+        return try {
+            // El almacén rechaza (sin cambiar nada) cambios fuera de orden o de otra versión.
+            store.applyDeltas(files, manifest.version, manifest.generatedAt)
+            true
+        } catch (e: IllegalArgumentException) {
+            false
+        }
     }
 
     private companion object {

@@ -160,6 +160,16 @@ class SyncEngineTest {
     }
 
     @Test
+    fun deltaRejectedByStoreFallsBackToSnapshot() = runTest {
+        // Un cambio cuyo contenido no casa con el manifiesto (p. ej. otra versión dentro).
+        store.version = 3
+        store.rejectDeltas = true
+        setManifest(4, snapshot(4, "a"), listOf(delta(4, "y")))
+        assertEquals(SyncResult.Updated(4), engine().sync())
+        assertEquals(setOf("a"), store.studies.keys)
+    }
+
+    @Test
     fun corruptGzipFails() = runTest {
         files["snapshot-4.json.gz"] = "no es gzip".toByteArray()
         val bytes = files.getValue("snapshot-4.json.gz")
@@ -176,6 +186,8 @@ class FakeCatalogStore : CatalogStore {
     val studies = mutableMapOf<String, Study>()
     val appliedDeltas = mutableListOf<Int>()
     var writes = 0
+    /** Simula que RoomCatalogStore rechaza los cambios por orden o versión incorrectos. */
+    var rejectDeltas = false
 
     override suspend fun localVersion() = version
 
@@ -188,6 +200,7 @@ class FakeCatalogStore : CatalogStore {
     }
 
     override suspend fun applyDeltas(deltas: List<CatalogFile>, version: Int, generatedAt: String) {
+        require(!rejectDeltas) { "cambio fuera de orden" }
         writes++
         deltas.forEach { delta ->
             appliedDeltas += delta.version

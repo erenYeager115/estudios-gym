@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.domain.EvidenceAlert
+import com.estudiosgym.app.domain.verdictLabel
 import com.estudiosgym.app.ui.components.NoticeCard
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.components.StudyRow
@@ -87,12 +88,7 @@ private fun NewsList(state: NewsUiState, onOpenStudy: (String) -> Unit, onRetry:
 
 @Composable
 private fun AlertCard(alert: EvidenceAlert, onClick: () -> Unit) {
-    val verb = when (alert.evidence.verdict) {
-        "confirma" -> "confirma"
-        "amplia" -> "amplía"
-        "contradice" -> "contradice"
-        else -> "revisa"
-    }
+    val verb = verdictLabel(alert.evidence.verdict).lowercase()
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -104,6 +100,11 @@ private fun AlertCard(alert: EvidenceAlert, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(alert.older.displayTitle, style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Interpretación automática",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

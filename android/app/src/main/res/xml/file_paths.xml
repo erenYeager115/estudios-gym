@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carpetas que la app puede compartir como content:// (Android 8-9 no tiene MediaStore.Downloads). -->
+<paths>
+    <external-path name="descargas" path="Download/" />
+    <external-files-path name="propios" path="." />
+</paths>

@@ -1,7 +1,10 @@
 package com.estudiosgym.app.data
 
-import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_LAST_VISIT
-import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_PREVIOUS_VISIT
+import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_PREVIOUS_SEEN_GENERATED_AT
+import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_PREVIOUS_SEEN_VERSION
+import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_SEEN_GENERATED_AT
+import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_SEEN_VERSION
+import com.estudiosgym.app.domain.SeenMark
 import com.estudiosgym.app.data.model.CatalogFile
 import com.estudiosgym.app.data.model.CatalogJson
 import com.estudiosgym.app.data.model.Study
@@ -35,21 +38,74 @@ class CatalogRepositoryTest {
 
     private fun engine(local: LocalCatalog) = SyncEngine(CatalogApi(OkHttpClient(), server.url("/")), local)
 
+    private fun repo(local: FakeLocalCatalog, scope: kotlinx.coroutines.CoroutineScope,
+                     dispatcher: kotlinx.coroutines.CoroutineDispatcher) =
+        CatalogRepository(local, engine(local), scope, clock, dispatcher)
+
     @Test
-    fun markVisitReturnsPrevious() = runTest {
-        val local = FakeLocalCatalog().apply { meta[META_LAST_VISIT] = "2026-12-01T08:00:00Z" }
-        val repo = CatalogRepository(local, engine(local), backgroundScope, clock, UnconfinedTestDispatcher(testScheduler))
-        assertEquals(Instant.parse("2026-12-01T08:00:00Z"), repo.markVisit())
-        assertEquals("2026-12-02T10:00:00Z", local.meta[META_LAST_VISIT])
-        assertEquals("2026-12-01T08:00:00Z", local.meta[META_PREVIOUS_VISIT])
-        assertEquals(Instant.parse("2026-12-01T08:00:00Z"), repo.previousVisit.value)
+    fun startVisitComparesWithLastSeenCatalog() = runTest {
+        val local = FakeLocalCatalog().apply {
+            meta[META_SEEN_VERSION] = "3"
+            meta[META_SEEN_GENERATED_AT] = "2026-12-01T05:00:00+00:00"
+        }
+        val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        repo.startVisit()
+        assertEquals(SeenMark(3, Instant.parse("2026-12-01T05:00:00Z")), repo.previousSeen.value)
+        assertEquals("3", local.meta[META_PREVIOUS_SEEN_VERSION])
     }
 
     @Test
     fun firstVisitHasNoPrevious() = runTest {
         val local = FakeLocalCatalog()
-        val repo = CatalogRepository(local, engine(local), backgroundScope, clock, UnconfinedTestDispatcher(testScheduler))
-        assertEquals(null, repo.markVisit())
+        val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        repo.startVisit()
+        assertEquals(null, repo.previousSeen.value)
+    }
+
+    @Test
+    fun offlineVisitKeepsTheMarker() = runTest {
+        val local = FakeLocalCatalog()
+        local.replaceAll(listOf(testStudy("a")), 3, "2026-12-01T05:00:00+00:00")
+        val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        repo.load()
+        repo.rememberSeen()                       // lunes: se vio la versión 3
+        repo.startVisit(); repo.load()            // martes sin conexión: no llega nada
+        repo.rememberSeen()
+        repo.startVisit()                         // martes por la tarde
+        assertEquals(3, repo.previousSeen.value?.version)
+    }
+
+    @Test
+    fun rememberSeenStoresLoadedVersion() = runTest {
+        val local = FakeLocalCatalog()
+        local.replaceAll(listOf(testStudy("a")), 4, "2026-12-02T05:00:00+00:00")
+        val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        repo.load()
+        repo.rememberSeen()
+        assertEquals("4", local.meta[META_SEEN_VERSION])
+        assertEquals("2026-12-02T05:00:00+00:00", local.meta[META_SEEN_GENERATED_AT])
+    }
+
+    @Test
+    fun rememberSeenSkipsWhenNothingLoaded() = runTest {
+        val local = FakeLocalCatalog()
+        val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        repo.load()
+        repo.rememberSeen()
+        assertEquals(null, local.meta[META_SEEN_VERSION])
+    }
+
+    @Test
+    fun restoredScreenKeepsThePreviousMarker() = runTest {
+        // Android cerró el proceso con la app en segundo plano y la pantalla se restaura.
+        val local = FakeLocalCatalog().apply {
+            meta[META_PREVIOUS_SEEN_VERSION] = "2"
+            meta[META_PREVIOUS_SEEN_GENERATED_AT] = "2026-11-30T05:00:00+00:00"
+            meta[META_SEEN_VERSION] = "4"
+        }
+        val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        repo.restoreVisit()
+        assertEquals(2, repo.previousSeen.value?.version)
     }
 
     @Test

@@ -5,7 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.core.net.toUri
+import androidx.core.content.FileProvider
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -65,29 +65,42 @@ class PdfDownloader(
     }
 }
 
-/** Guarda en la carpeta pública Descargas. */
-class MediaStorePdfSink(private val context: Context) : PdfSink {
-    override fun save(fileName: String, bytes: ByteArray): String {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val resolver = context.contentResolver
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
-                put(MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("no se pudo crear el fichero")
-            resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: throw IOException("no se pudo escribir")
-            values.clear()
-            values.put(MediaStore.Downloads.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            return uri.toString()
+/**
+ * Guarda en la carpeta pública Descargas y devuelve siempre una URI content://, que se puede
+ * abrir con otra app y borrar después (un file:// haría fallar la app en Android 8-9).
+ */
+class MediaStorePdfSink(
+    private val context: Context,
+    private val useMediaStore: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+    @Suppress("DEPRECATION")
+    private val legacyDir: () -> File = {
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    },
+) : PdfSink {
+    override fun save(fileName: String, bytes: ByteArray): String =
+        if (useMediaStore) saveWithMediaStore(fileName, bytes) else saveLegacy(fileName, bytes)
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    private fun saveWithMediaStore(fileName: String, bytes: ByteArray): String {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+            put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+            put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        @Suppress("DEPRECATION")
-        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        dir.mkdirs()
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw IOException("no se pudo crear el fichero")
+        resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: throw IOException("no se pudo escribir")
+        values.clear()
+        values.put(MediaStore.Downloads.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+        return uri.toString()
+    }
+
+    private fun saveLegacy(fileName: String, bytes: ByteArray): String {
+        val dir = legacyDir().apply { mkdirs() }
         val file = File(dir, fileName)
         file.writeBytes(bytes)
-        return file.toUri().toString()
+        return FileProvider.getUriForFile(context, context.packageName + ".files", file).toString()
     }
 }

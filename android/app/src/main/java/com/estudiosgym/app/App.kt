@@ -43,7 +43,6 @@ class App : Application() {
         abstractApi = AbstractApi(httpClient)
         pdfDownloader = PdfDownloader(httpClient, MediaStorePdfSink(this))
         scope.launch {
-            repository.markVisit()
             repository.load()
             repository.syncInBackground()
         }

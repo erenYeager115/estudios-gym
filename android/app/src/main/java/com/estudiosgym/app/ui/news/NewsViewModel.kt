@@ -30,7 +30,7 @@ data class NewsUiState(
 class NewsViewModel(private val repository: CatalogRepository) : ViewModel() {
 
     val state: StateFlow<NewsUiState> = combine(
-        repository.studies, repository.saved, repository.previousVisit,
+        repository.studies, repository.saved, repository.previousSeen,
         combine(repository.syncState, repository.generatedAt, repository.loaded, ::Triple),
     ) { studies, saved, previous, (sync, generatedAt, loaded) ->
         val result = (sync as? SyncUiState.Done)?.result

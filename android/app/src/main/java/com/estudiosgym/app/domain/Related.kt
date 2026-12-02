@@ -15,7 +15,7 @@ data class RelatedView(
 
 fun relatedFor(study: Study, byId: Map<String, Study>): RelatedView {
     val known = study.evidence
-        .filter { it.verdict != "sin_relacion" }
+        .filter { isShownVerdict(it.verdict) }
         .mapNotNull { e -> byId[e.otherId]?.let { e to it } }
     val (highlighted, rest) = known.partition { it.first.highlight }
     return RelatedView(

@@ -27,6 +27,14 @@ class LabelsTest {
     }
 
     @Test
+    fun relationSentencesSayWhichStudyIsNewer() {
+        assertEquals("Un estudio posterior amplía este", relationSentence(evidence("x", "amplia", otherIsNewer = true)))
+        assertEquals("Este estudio contradice uno anterior", relationSentence(evidence("x", "contradice", otherIsNewer = false)))
+        assertEquals(null, relationSentence(evidence("x", "sin_relacion")))
+        assertEquals(null, relationSentence(evidence("x", "raro")))
+    }
+
+    @Test
     fun scoreBands() {
         assertEquals(ScoreBand.GREEN, scoreBand(70))
         assertEquals(ScoreBand.AMBER, scoreBand(69))

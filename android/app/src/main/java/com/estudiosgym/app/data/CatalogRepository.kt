@@ -2,8 +2,11 @@ package com.estudiosgym.app.data
 
 import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_GENERATED_AT
 import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_LAST_SYNC
-import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_LAST_VISIT
-import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_PREVIOUS_VISIT
+import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_PREVIOUS_SEEN_GENERATED_AT
+import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_PREVIOUS_SEEN_VERSION
+import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_SEEN_GENERATED_AT
+import com.estudiosgym.app.data.RoomCatalogStore.Companion.META_SEEN_VERSION
+import com.estudiosgym.app.domain.SeenMark
 import com.estudiosgym.app.data.model.Study
 import com.estudiosgym.app.domain.parseInstant
 import java.time.Clock
@@ -49,8 +52,9 @@ class CatalogRepository(
     private val _generatedAt = MutableStateFlow<Instant?>(null)
     val generatedAt: StateFlow<Instant?> = _generatedAt.asStateFlow()
 
-    private val _previousVisit = MutableStateFlow<Instant?>(null)
-    val previousVisit: StateFlow<Instant?> = _previousVisit.asStateFlow()
+    private val _previousSeen = MutableStateFlow<SeenMark?>(null)
+    /** El catálogo de la visita anterior; null la primera vez. */
+    val previousSeen: StateFlow<SeenMark?> = _previousSeen.asStateFlow()
 
     private val _loaded = MutableStateFlow(false)
     /** true cuando ya se ha leído el catálogo local al menos una vez. */
@@ -86,13 +90,30 @@ class CatalogRepository(
         local.setSaved(id, !isSaved)
     }
 
-    /** Registra la visita actual y devuelve la anterior (null la primera vez). */
-    suspend fun markVisit(): Instant? = withContext(io) {
-        val previousText = local.meta(META_LAST_VISIT)
-        local.setMeta(META_PREVIOUS_VISIT, previousText ?: "")
-        local.setMeta(META_LAST_VISIT, clock.instant().toString())
-        previousText?.let(::parseInstant).also { _previousVisit.value = it }
+    /** Empieza una visita nueva: compara con el último catálogo que se llegó a tener. */
+    suspend fun startVisit() = withContext(io) {
+        val version = local.meta(META_SEEN_VERSION)
+        val generatedAt = local.meta(META_SEEN_GENERATED_AT)
+        local.setMeta(META_PREVIOUS_SEEN_VERSION, version.orEmpty())
+        local.setMeta(META_PREVIOUS_SEEN_GENERATED_AT, generatedAt.orEmpty())
+        _previousSeen.value = mark(version, generatedAt)
     }
+
+    /** La pantalla se restaura tras cerrar Android el proceso: sigue la misma visita. */
+    suspend fun restoreVisit() = withContext(io) {
+        _previousSeen.value = mark(local.meta(META_PREVIOUS_SEEN_VERSION), local.meta(META_PREVIOUS_SEEN_GENERATED_AT))
+    }
+
+    /** Al pasar a segundo plano: el catálogo cargado ya se ha visto. */
+    suspend fun rememberSeen() = withContext(io) {
+        if (!_loaded.value || _studies.value.isEmpty()) return@withContext
+        val version = local.localVersion() ?: return@withContext
+        local.setMeta(META_SEEN_VERSION, version.toString())
+        local.setMeta(META_SEEN_GENERATED_AT, local.meta(META_GENERATED_AT).orEmpty())
+    }
+
+    private fun mark(version: String?, generatedAt: String?): SeenMark? =
+        version?.toIntOrNull()?.let { SeenMark(it, generatedAt?.let(::parseInstant)) }
 
     suspend fun downloads(): List<String> = withContext(io) { local.downloads() }
 

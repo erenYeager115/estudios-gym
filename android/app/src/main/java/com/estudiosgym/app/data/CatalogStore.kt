@@ -96,8 +96,12 @@ class RoomCatalogStore(private val db: AppDatabase) : LocalCatalog {
     companion object {
         const val META_VERSION = "version"
         const val META_GENERATED_AT = "generated_at"
-        const val META_LAST_VISIT = "last_visit"
-        const val META_PREVIOUS_VISIT = "previous_visit"
+        /** Versión y hora del catálogo que había al pasar la app a segundo plano. */
+        const val META_SEEN_VERSION = "seen_version"
+        const val META_SEEN_GENERATED_AT = "seen_generated_at"
+        /** Lo visto antes de la visita actual: con esto se calculan las novedades. */
+        const val META_PREVIOUS_SEEN_VERSION = "previous_seen_version"
+        const val META_PREVIOUS_SEEN_GENERATED_AT = "previous_seen_generated_at"
         const val META_LAST_SYNC = "last_sync"
         private const val CHUNK = 500
     }

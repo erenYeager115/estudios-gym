@@ -34,6 +34,20 @@ fun designLabel(code: String): String = DESIGN_LABELS[code] ?: DESIGN_LABELS.get
 
 fun verdictLabel(code: String): String = VERDICT_LABELS[code] ?: code
 
+private val VERBS = mapOf("confirma" to "confirma", "amplia" to "amplía", "contradice" to "contradice")
+
+/** Veredictos que se muestran: el resto no se enseña. */
+fun isShownVerdict(code: String): Boolean = code in VERBS
+
+/**
+ * Frase que deja claro qué estudio es el nuevo: el veredicto siempre describe lo que hace el
+ * nuevo respecto al antiguo. Null si el veredicto no se muestra.
+ */
+fun relationSentence(evidence: com.estudiosgym.app.data.model.Evidence): String? {
+    val verb = VERBS[evidence.verdict] ?: return null
+    return if (evidence.otherIsNewer) "Un estudio posterior $verb este" else "Este estudio $verb uno anterior"
+}
+
 enum class ScoreBand { GREEN, AMBER, RED }
 
 fun scoreBand(total: Int): ScoreBand = when {
