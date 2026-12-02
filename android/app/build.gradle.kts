@@ -19,6 +19,15 @@ android {
         buildConfigField("String", "CATALOG_URL", "\"https://erenyeager115.github.io/estudios-gym/\"")
     }
 
+    buildTypes {
+        release {
+            // Uso personal: se firma con la clave local de depuración para poder instalarla
+            // y actualizarla sin gestionar otra clave. La compilación release es mucho más rápida.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

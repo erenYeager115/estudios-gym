@@ -20,7 +20,20 @@ interface CatalogStore {
     suspend fun setGeneratedAt(generatedAt: String)
 }
 
-class RoomCatalogStore(private val db: AppDatabase) : CatalogStore {
+/** Todo lo que la app usa del almacenamiento local. */
+interface LocalCatalog : CatalogStore {
+    suspend fun allStudies(): List<Study>
+    fun savedIds(): Flow<Set<String>>
+    suspend fun savedIdList(): List<String>
+    suspend fun setSaved(id: String, saved: Boolean)
+    suspend fun meta(key: String): String?
+    suspend fun setMeta(key: String, value: String)
+    suspend fun addDownload(uri: String, studyId: String)
+    suspend fun downloads(): List<String>
+    suspend fun clearDownloads()
+}
+
+class RoomCatalogStore(private val db: AppDatabase) : LocalCatalog {
     private val dao = db.dao()
     private val json = CatalogJson.json
 
@@ -53,25 +66,25 @@ class RoomCatalogStore(private val db: AppDatabase) : CatalogStore {
     override suspend fun setGeneratedAt(generatedAt: String) =
         dao.setMeta(MetaEntity(META_GENERATED_AT, generatedAt))
 
-    suspend fun allStudies(): List<Study> = dao.studies().map { json.decodeFromString<Study>(it.json) }
+    override suspend fun allStudies(): List<Study> = dao.studies().map { json.decodeFromString<Study>(it.json) }
 
-    fun savedIds(): Flow<Set<String>> = dao.savedIds().map { it.toSet() }
+    override fun savedIds(): Flow<Set<String>> = dao.savedIds().map { it.toSet() }
 
-    suspend fun savedIdList(): List<String> = dao.savedIdList()
+    override suspend fun savedIdList(): List<String> = dao.savedIdList()
 
-    suspend fun setSaved(id: String, saved: Boolean) {
+    override suspend fun setSaved(id: String, saved: Boolean) {
         if (saved) dao.insertSaved(SavedEntity(id, System.currentTimeMillis())) else dao.deleteSaved(id)
     }
 
-    suspend fun meta(key: String): String? = dao.meta(key)
+    override suspend fun meta(key: String): String? = dao.meta(key)
 
-    suspend fun setMeta(key: String, value: String) = dao.setMeta(MetaEntity(key, value))
+    override suspend fun setMeta(key: String, value: String) = dao.setMeta(MetaEntity(key, value))
 
-    suspend fun addDownload(uri: String, studyId: String) = dao.insertDownload(DownloadEntity(uri, studyId))
+    override suspend fun addDownload(uri: String, studyId: String) = dao.insertDownload(DownloadEntity(uri, studyId))
 
-    suspend fun downloads(): List<String> = dao.downloads()
+    override suspend fun downloads(): List<String> = dao.downloads()
 
-    suspend fun clearDownloads() = dao.clearDownloads()
+    override suspend fun clearDownloads() = dao.clearDownloads()
 
     private suspend fun setVersion(version: Int, generatedAt: String) {
         dao.setMeta(MetaEntity(META_VERSION, version.toString()))
