@@ -77,3 +77,7 @@ python -m venv .venv
 ```
 
 Sin claves, recopila y publica en la carpeta `site` sin resúmenes.
+
+## La app
+
+Cuando el recopilador ya publique datos, sigue [instalar-app.md](instalar-app.md) para instalar la app en el móvil.
