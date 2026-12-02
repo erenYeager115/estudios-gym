@@ -79,6 +79,21 @@ def test_rejected_key_stops_the_ai_stage(status):
         _client(FakeSession([FakeResponse(status)])).generate_json("x", SCHEMA)
 
 
+def test_error_message_explains_the_cause_without_leaking_the_key():
+    body = '{"error": {"message": "Key CLAVE is overloaded"}}'
+    with pytest.raises(QuotaExhausted) as error:
+        _client(FakeSession([FakeResponse(503, text=body)])).generate_json("x", SCHEMA)
+    assert "overloaded" in str(error.value) and "CLAVE" not in str(error.value)
+
+
+def test_overloaded_service_gets_long_waits_before_giving_up():
+    clock = Clock()
+    session = FakeSession([FakeResponse(503)])
+    with pytest.raises(QuotaExhausted):
+        _client(session, clock).generate_json("x", SCHEMA)
+    assert clock.sleeps == [15, 30, 60]
+
+
 def test_service_down_stops_the_ai_stage():
     with pytest.raises(QuotaExhausted):
         _client(FakeSession([FakeResponse(503)])).generate_json("x", SCHEMA)

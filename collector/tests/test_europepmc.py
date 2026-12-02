@@ -168,6 +168,21 @@ def test_request_retries_network_errors_then_fails_without_leaking_secrets():
     assert error.value.__cause__ is None and error.value.__suppress_context__
 
 
+def test_http_error_carries_a_short_body_snippet():
+    body = "x" * 50 + '{"error": {"message": "El modelo está sobrecargado"}}' + "y" * 600
+    fake = FakeSession([FakeResponse(503, text=body)])
+    with pytest.raises(http.HttpError) as error:
+        http.request(fake, "GET", "u", retries=0)
+    assert "sobrecargado" in str(error.value) and len(str(error.value)) < 400
+
+
+def test_backoff_base_is_configurable():
+    fake = FakeSession([FakeResponse(503), FakeResponse(503), FakeResponse(200)])
+    sleeps = []
+    http.request(fake, "GET", "u", backoff=15, sleep=sleeps.append)
+    assert sleeps == [15, 30]
+
+
 def test_request_does_not_retry_client_errors():
     fake = FakeSession([FakeResponse(400)])
     with pytest.raises(http.HttpError) as error:

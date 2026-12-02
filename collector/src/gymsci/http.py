@@ -1,5 +1,6 @@
 """Peticiones HTTP con reintentos. Los errores nunca incluyen cabeceras ni parámetros."""
 
+import json
 import time
 
 import requests
@@ -15,14 +16,25 @@ class HttpError(Exception):
         super().__init__(f"{message}: {detail}" if detail else message)
 
 
-def _wait_seconds(response, attempt: int) -> int:
+def _wait_seconds(response, attempt: int, backoff: int) -> int:
     value = response.headers.get("Retry-After", "") if response is not None else ""
-    seconds = int(value) if value.isdigit() else 2 ** (attempt + 1)
+    seconds = int(value) if value.isdigit() else backoff * 2 ** attempt
     return min(seconds, _MAX_WAIT)
 
 
-def request(session, method: str, url: str, *, retries: int = 3, sleep=time.sleep,
-            **kwargs) -> requests.Response:
+def _snippet(response) -> str:
+    """Explicación breve que da el servicio; ayuda a saber por qué falla."""
+    text = getattr(response, "text", "") or ""
+    try:
+        message = json.loads(text)["error"]["message"]
+        text = message if isinstance(message, str) else text
+    except (ValueError, KeyError, TypeError):
+        pass
+    return " ".join(text.split())[:200]
+
+
+def request(session, method: str, url: str, *, retries: int = 3, backoff: int = 2,
+            sleep=time.sleep, **kwargs) -> requests.Response:
     headers = {"User-Agent": USER_AGENT, **kwargs.pop("headers", {})}
     kwargs.setdefault("timeout", 90)
     for attempt in range(retries + 1):
@@ -34,9 +46,10 @@ def request(session, method: str, url: str, *, retries: int = 3, sleep=time.slee
             status, detail = response.status_code, ""
             if status < 400:
                 return response
+            detail = _snippet(response)
             if status != 429 and status < 500:
                 break
         if attempt < retries:
-            sleep(_wait_seconds(response, attempt))
+            sleep(_wait_seconds(response, attempt, backoff))
     # `from None`: la excepción original puede contener la URL con la clave.
     raise HttpError(status, detail) from None

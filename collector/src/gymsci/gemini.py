@@ -49,11 +49,13 @@ class GeminiClient:
         headers = {"x-goog-api-key": self._api_key, "Api-Revision": "2026-05-20"}
         try:
             response = http.request(self._session, "POST", URL, headers=headers, json=body,
-                                    timeout=180, sleep=self._sleep)
+                                    timeout=180, backoff=15, sleep=self._sleep)
         except http.HttpError as error:
+            # Un servicio sobrecargado (503) necesita esperas largas antes de rendirse.
+            message = str(error).replace(self._api_key, "***")
             if error.status in (401, 403, 404, 429) or error.status is None or error.status >= 500:
-                raise QuotaExhausted(str(error)) from None
-            raise GeminiError(str(error)) from None
+                raise QuotaExhausted(message) from None
+            raise GeminiError(message) from None
         return _parse(response)
 
 
