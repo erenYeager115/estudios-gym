@@ -21,6 +21,9 @@ from gymsci.filters import exclusion_reason
     (dict(title="Training and craving in methamphetamine use disorder"), "enfermedad"),
     (dict(title="Elastic band training for metabolic syndrome components"), "enfermedad"),
     (dict(title="Resistance training in adults with haemophilia"), "enfermedad"),
+    (dict(title="Exercise for primary dysmenorrhea: a network meta-analysis"), "fuera_de_tema"),
+    (dict(title="Strength training and depressive symptoms in adults"), "fuera_de_tema"),
+    (dict(title="Aerobic and resistance exercise on blood pressure in pregnancy"), "fuera_de_tema"),
 ])
 def test_excluded(kw, reason):
     assert exclusion_reason(make_study(**kw)) == reason

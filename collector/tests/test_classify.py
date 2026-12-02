@@ -56,11 +56,24 @@ def test_ambiguous_terms(title, expected):
     assert classify_categories(make_study(title=title, abstract="")) == expected
 
 
-def test_abstract_needs_two_mentions():
-    once = make_study(title="Training study", abstract="We measured the quadriceps.")
+def test_abstract_needs_three_mentions():
     twice = make_study(title="Training study", abstract="Quadriceps size rose. Quadriceps strength too.")
-    assert classify_categories(once) == ["general"]
-    assert classify_categories(twice) == ["cuadriceps"]
+    thrice = make_study(title="Training study",
+                        abstract="Quadriceps size rose. Quadriceps strength too. Quadriceps fatigue fell.")
+    assert classify_categories(twice) == ["general"]
+    assert classify_categories(thrice) == ["cuadriceps"]
+
+
+def test_more_than_three_muscles_means_no_specific_muscle():
+    s = make_study(title="Pectoralis, latissimus, deltoid and biceps training", abstract="")
+    assert classify_categories(s) == ["general"]
+
+
+def test_limit_muscles_keeps_nutrition():
+    from gymsci.classify import limit_muscles
+    many = ["pecho", "espalda", "hombros", "biceps", "creatina"]
+    assert limit_muscles(many) == ["creatina"]
+    assert limit_muscles(["pecho", "creatina"]) == ["pecho", "creatina"]
 
 
 def test_keywords_count():

@@ -96,7 +96,7 @@ def test_pairs_skip_already_compared_and_low_similarity():
 def test_pairs_skip_retracted_and_sort_by_similarity():
     studies = [study(n, n, ["pecho"], y, summary=make_summary())
                for n, y in (("a", 2020), ("b", 2021), ("c", 2022))]
-    similar = {"a": [("b", 0.4), ("c", 0.8)]}
+    similar = {"a": [("b", 0.5), ("c", 0.8)]}
     assert [n.id for _, n in candidate_pairs(studies, similar, set())] == ["c", "b"]
     studies[2].retracted = True
     assert [n.id for _, n in candidate_pairs(studies, similar, set())] == ["b"]

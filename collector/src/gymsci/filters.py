@@ -25,6 +25,13 @@ _DISEASE = _rx(
     r"multiple sclerosis", r"pacientes", r"prediabet\w*", r"dystrophy", r"spinal muscular atrophy",
     r"h(?:a)?emophilia",
 )
+# Condiciones y poblaciones clínicas ajenas a entrenar en el gimnasio (solo en el título).
+_OFF_TOPIC_TITLE = _rx(
+    r"hypothyroid\w*", r"hiv", r"dysmenorrh\w*", r"pregnan\w*", r"gestational", r"postpartum",
+    r"infertil\w*", r"arterial stiffness", r"bariatric", r"gastrectomy", r"osteopor\w*",
+    r"bone mineral density", r"depress\w*", r"insomnia", r"hypertensi\w*", r"blood pressure",
+    r"cardiac autonomic",
+)
 # Demasiado amplias para MeSH, que las usa también como tema en personas sanas.
 _DISEASE_TITLE_ONLY = _rx(r"syndromes?", r"disorders?")
 
@@ -42,6 +49,8 @@ def exclusion_reason(study: Study) -> str | None:
         return "animal"
     if (mesh & _MINOR_MESH and not mesh & _ADULT_MESH) or _MINORS_TITLE.search(study.title):
         return "menores"
+    if _OFF_TOPIC_TITLE.search(study.title):
+        return "fuera_de_tema"
     if (_DISEASE.search(study.title) or _DISEASE_TITLE_ONLY.search(study.title)
             or any(_DISEASE.search(m) for m in study.mesh)):
         return "enfermedad"

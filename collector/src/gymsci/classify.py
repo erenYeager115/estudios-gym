@@ -60,16 +60,28 @@ _NUTRITION = {
 }
 
 
-def _match_group(group: dict, strong: str, abstract: str) -> list[str]:
+MAX_MUSCLES = 3
+
+
+def _match_group(group: dict, strong: str, abstract: str, mentions: int = 2) -> list[str]:
     found = [code for code, rx in group.items() if rx.search(strong)]
     if found:
         return found
-    return [code for code, rx in group.items() if len(rx.findall(abstract)) >= 2]
+    return [code for code, rx in group.items() if len(rx.findall(abstract)) >= mentions]
+
+
+def limit_muscles(categories) -> list[str]:
+    """Un estudio de más de 3 músculos trata del cuerpo entero: se queda sin músculo concreto."""
+    if len([c for c in categories if c in _MUSCLES]) <= MAX_MUSCLES:
+        return list(categories)
+    return [c for c in categories if c not in _MUSCLES]
 
 
 def classify_categories(study: Study) -> list[str]:
     strong = " . ".join([study.title, *study.keywords])
-    found = set(_match_group(_MUSCLES, strong, study.abstract))
+    found = set(_match_group(_MUSCLES, strong, study.abstract, mentions=3))
+    if len(found) > MAX_MUSCLES:
+        found = set()
     found |= set(_match_group(_NUTRITION, strong, study.abstract))
     if not found:
         return ["general"]

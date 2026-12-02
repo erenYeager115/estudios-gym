@@ -37,3 +37,13 @@ Muestra aleatoria de la versión 3 publicada (4.070 estudios, 246 con resumen, 4
 3. Prompt de comparación más estricto y umbral de similitud 0,45.
 4. Priorizar qué se resume primero (puntuación de fiabilidad y fecha).
 5. Comprobar por qué los tres primeros modelos no respondieron y ajustar el orden de `GEMINI_MODEL`.
+
+## Aplicado (2026-12-02)
+
+1. Filtro de entrada: nuevos temas fuera de alcance en el título (hipotiroidismo, VIH, dismenorrea, embarazo, infertilidad, depresión, tensión arterial…). Además se vuelve a aplicar a lo ya guardado en cada ejecución. Más de 3 músculos = sin músculo concreto; en el resumen del artículo hacen falta 3 menciones.
+2. Prompt del resumen: «por qué» de 2 frases, sin causa inventada, sin limitaciones de relleno (se descartan), máximo 3 músculos y criterios de «fuera de alcance» más claros.
+3. Comparaciones: prompt estricto (`sin_relacion` salvo misma pregunta) y umbral de pareja 0,45.
+4. Prioridad de resumen: ya existía (recientes primero, luego por fiabilidad), no hizo falta cambiar nada.
+5. Pendiente: averiguar por qué los tres primeros modelos no respondieron (hay que mirar el registro de la siguiente ejecución).
+
+Los 246 resúmenes ya publicados no se regeneran; los nuevos usarán los prompts nuevos.

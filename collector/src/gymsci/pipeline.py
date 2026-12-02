@@ -89,6 +89,14 @@ def _ingest(store: Store, session, today: date, report: RunReport) -> None:
     store.set_meta("last_ingest", today.isoformat())
 
 
+def _refilter(store: Store) -> None:
+    """Aplica el filtro actual a lo ya guardado: los criterios se endurecen con el tiempo."""
+    for study in store.studies():
+        if exclusion_reason(study):
+            study.excluded = True
+            store.save(study)
+
+
 def _enrich(store: Store, session, key: str, now: datetime, report: RunReport) -> None:
     pending = [s for s in store.studies() if openalex.needs_enrichment(s, now)]
     for start in range(0, len(pending), 50):
@@ -179,6 +187,7 @@ def run(store: Store, session, out_dir: Path, now: datetime, openalex_key: str |
     report = RunReport()
     deadline = clock() + _AI_TIME_LIMIT
     _ingest(store, session, now.date(), report)
+    _refilter(store)
     if openalex_key:
         _enrich(store, session, openalex_key, now, report)
     else:
