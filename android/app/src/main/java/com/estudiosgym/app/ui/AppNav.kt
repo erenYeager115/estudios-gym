@@ -27,7 +27,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.estudiosgym.app.App
+import com.estudiosgym.app.ui.explore.ExploreScreen
+import com.estudiosgym.app.ui.explore.ExploreViewModel
 import com.estudiosgym.app.ui.news.NewsScreen
+import com.estudiosgym.app.ui.saved.SavedScreen
 import com.estudiosgym.app.ui.news.NewsViewModel
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -73,8 +76,10 @@ fun AppNav() {
             composable("news") {
                 NewsScreen(viewModel { NewsViewModel(app.repository) }, onOpenStudy = nav::openStudy)
             }
-            composable("explore") { Pending("Explorar") }
-            composable("saved") { Pending("Guardados") }
+            composable("explore") {
+                ExploreScreen(viewModel { ExploreViewModel(app.repository) }, app.repository.today(), nav::openStudy)
+            }
+            composable("saved") { SavedScreen(app.repository, nav::openStudy) }
             composable("settings") { Pending("Ajustes") }
             composable("study/{id}") { Pending("Estudio") }
         }
