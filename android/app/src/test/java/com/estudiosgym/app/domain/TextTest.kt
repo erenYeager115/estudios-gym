@@ -12,6 +12,12 @@ class TextTest {
     }
 
     @Test
+    fun keepsLessThanSignsThatAreNotTags() {
+        assertEquals("times (p < 0.05). Conclusion BCAAs help (p<0.01 and n>10).",
+            stripTags("times (p < 0.05). <h4>Conclusion</h4> BCAAs help (p<0.01 and n>10)."))
+    }
+
+    @Test
     fun normalizesForSearch() {
         assertEquals("cafeina y musculo", normalize("Cafeína y MÚSCULO"))
     }

@@ -2,7 +2,8 @@ package com.estudiosgym.app.domain
 
 import java.text.Normalizer
 
-private val TAG = Regex("<[^>]*>")
+// Solo etiquetas reales (<p>, </h4>, <br/>): un "<" seguido de número o espacio es texto.
+private val TAG = Regex("</?[A-Za-z][^<>]*>")
 private val SPACES = Regex("\\s+")
 private val MARKS = Regex("\\p{M}+")
 

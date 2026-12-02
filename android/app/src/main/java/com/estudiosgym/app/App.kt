@@ -2,6 +2,9 @@ package com.estudiosgym.app
 
 import android.app.Application
 import com.estudiosgym.app.data.CatalogRepository
+import com.estudiosgym.app.data.MediaStorePdfSink
+import com.estudiosgym.app.data.PdfDownloader
+import com.estudiosgym.app.data.remote.AbstractApi
 import com.estudiosgym.app.data.RoomCatalogStore
 import com.estudiosgym.app.data.SyncEngine
 import com.estudiosgym.app.data.db.AppDatabase
@@ -21,6 +24,10 @@ class App : Application() {
         private set
     lateinit var httpClient: OkHttpClient
         private set
+    lateinit var abstractApi: AbstractApi
+        private set
+    lateinit var pdfDownloader: PdfDownloader
+        private set
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -33,6 +40,8 @@ class App : Application() {
         val store = RoomCatalogStore(AppDatabase.create(this))
         val api = CatalogApi(httpClient, BuildConfig.CATALOG_URL.toHttpUrl())
         repository = CatalogRepository(store, SyncEngine(api, store), scope)
+        abstractApi = AbstractApi(httpClient)
+        pdfDownloader = PdfDownloader(httpClient, MediaStorePdfSink(this))
         scope.launch {
             repository.markVisit()
             repository.load()
