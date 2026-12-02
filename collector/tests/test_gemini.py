@@ -29,7 +29,12 @@ class Clock:
 
 def _client(session, clock=None, **kwargs):
     clock = clock or Clock()
+    kwargs.setdefault("model", "gemini-4-hydrogen")
     return GeminiClient(session, "CLAVE", sleep=clock.sleep, clock=clock, **kwargs)
+
+
+def _models_asked(session):
+    return [request[2]["json"]["model"] for request in session.requests]
 
 
 def test_sends_expected_request():
@@ -92,6 +97,46 @@ def test_overloaded_service_gets_long_waits_before_giving_up():
     with pytest.raises(QuotaExhausted):
         _client(session, clock).generate_json("x", SCHEMA)
     assert clock.sleeps == [15, 30, 60]
+
+
+def test_moves_to_the_next_model_when_one_is_overloaded_and_remembers_it():
+    session = FakeSession([FakeResponse(503)] * 4 + [_answer('{"a": 1}'), _answer('{"a": 2}')])
+    client = _client(session, model="uno, dos")
+    assert client.generate_json("x", SCHEMA) == {"a": 1}
+    assert client.model == "dos"
+    assert client.generate_json("x", SCHEMA) == {"a": 2}
+    assert _models_asked(session) == ["uno"] * 4 + ["dos"] * 2
+
+
+@pytest.mark.parametrize("status", [429, 404])
+def test_moves_to_the_next_model_when_one_has_no_quota_or_does_not_exist(status):
+    attempts = 4 if status == 429 else 1  # un 404 no se reintenta
+    session = FakeSession([FakeResponse(status)] * attempts + [_answer()])
+    client = _client(session, model="uno,dos")
+    client.generate_json("x", SCHEMA)
+    assert client.model == "dos"
+
+
+def test_stops_when_every_model_fails():
+    session = FakeSession([FakeResponse(503)])
+    with pytest.raises(QuotaExhausted):
+        _client(session, model="uno,dos").generate_json("x", SCHEMA)
+    assert _models_asked(session) == ["uno"] * 4 + ["dos"] * 4
+
+
+def test_a_rejected_key_does_not_try_other_models():
+    session = FakeSession([FakeResponse(403)])
+    with pytest.raises(QuotaExhausted):
+        _client(session, model="uno,dos").generate_json("x", SCHEMA)
+    assert session.calls == 1
+
+
+def test_a_failed_answer_does_not_switch_models():
+    session = FakeSession([_answer(text="no es json")])
+    client = _client(session, model="uno,dos")
+    with pytest.raises(GeminiError):
+        client.generate_json("x", SCHEMA)
+    assert client.model == "uno"
 
 
 def test_service_down_stops_the_ai_stage():

@@ -6,7 +6,9 @@ import time
 from gymsci import http
 
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
-DEFAULT_MODEL = "gemini-4-hydrogen"
+# Modelos con capa gratuita, por orden de preferencia. Cada uno tiene su propio cupo
+# y puede saturarse por separado, así que se pasa al siguiente cuando falla.
+DEFAULT_MODELS = "gemini-3.8-flash,gemini-4-hydrogen,gemini-3.6-flash,gemini-3.5-flash-lite"
 
 
 class QuotaExhausted(Exception):
@@ -18,10 +20,14 @@ class GeminiError(Exception):
 
 
 class GeminiClient:
-    def __init__(self, session, api_key: str, model: str = DEFAULT_MODEL,
+    def __init__(self, session, api_key: str, model: str = DEFAULT_MODELS,
                  min_interval: float = 6.0, max_calls: int = 500,
                  sleep=time.sleep, clock=time.monotonic):
-        self.model = model
+        self._models = [m.strip() for m in model.split(",") if m.strip()]
+        if not self._models:
+            raise ValueError("hace falta al menos un modelo")
+        self._next = 0
+        self.model = self._models[0]  # el que respondió por última vez
         self.calls = 0
         self._session = session
         self._api_key = api_key
@@ -40,23 +46,32 @@ class GeminiClient:
                 self._sleep(wait)
         self.calls += 1
         self._last_call = self._clock()
-        body = {
-            "model": self.model,
-            "input": prompt,
-            "store": False,
-            "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
-        }
         headers = {"x-goog-api-key": self._api_key, "Api-Revision": "2026-05-20"}
-        try:
-            response = http.request(self._session, "POST", URL, headers=headers, json=body,
-                                    timeout=180, backoff=15, sleep=self._sleep)
-        except http.HttpError as error:
-            # Un servicio sobrecargado (503) necesita esperas largas antes de rendirse.
-            message = str(error).replace(self._api_key, "***")
-            if error.status in (401, 403, 404, 429) or error.status is None or error.status >= 500:
-                raise QuotaExhausted(message) from None
-            raise GeminiError(message) from None
-        return _parse(response)
+        last = "ningún modelo disponible"
+        while self._next < len(self._models):
+            name = self._models[self._next]
+            body = {
+                "model": name,
+                "input": prompt,
+                "store": False,
+                "response_format": {"type": "text", "mime_type": "application/json",
+                                    "schema": schema},
+            }
+            try:
+                # Un servicio sobrecargado (503) necesita esperas largas antes de rendirse.
+                response = http.request(self._session, "POST", URL, headers=headers, json=body,
+                                        timeout=180, backoff=15, sleep=self._sleep)
+            except http.HttpError as error:
+                last = f"{name}: {str(error).replace(self._api_key, '***')}"
+                if error.status in (401, 403) or error.status is None:
+                    raise QuotaExhausted(last) from None
+                if error.status in (404, 429) or error.status >= 500:
+                    self._next += 1  # sin cupo, inexistente o saturado: se prueba otro modelo
+                    continue
+                raise GeminiError(last) from None
+            self.model = name
+            return _parse(response)
+        raise QuotaExhausted(last)
 
 
 def _parse(response) -> dict:

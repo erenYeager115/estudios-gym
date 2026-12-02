@@ -37,7 +37,7 @@ En el repositorio: *Settings → Secrets and variables → Actions → New repos
 | `GEMINI_API_KEY` | tu clave de Gemini |
 | `OPENALEX_API_KEY` | tu clave de OpenAlex |
 
-Opcional, en la pestaña *Variables*: `GEMINI_MODEL` (por defecto `gemini-4-hydrogen`) y `GEMINI_MAX_CALLS` (llamadas por ejecución, por defecto 500).
+Opcional, en la pestaña *Variables*: `GEMINI_MODEL` (uno o varios modelos separados por comas; por defecto `gemini-3.8-flash,gemini-4-hydrogen,gemini-3.6-flash,gemini-3.5-flash-lite`, y pasa al siguiente si uno está saturado o sin cupo) y `GEMINI_MAX_CALLS` (llamadas por ejecución, por defecto 500).
 
 ## 6. Activar la web de datos
 

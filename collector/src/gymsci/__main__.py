@@ -11,7 +11,7 @@ import requests
 
 from gymsci import pipeline
 from gymsci.db import Store
-from gymsci.gemini import DEFAULT_MODEL, GeminiClient
+from gymsci.gemini import DEFAULT_MODELS, GeminiClient
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
         if key:
             gemini = GeminiClient(
                 session, key,
-                model=os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL,
+                model=os.environ.get("GEMINI_MODEL") or DEFAULT_MODELS,
                 max_calls=int(os.environ.get("GEMINI_MAX_CALLS") or 500))
         store = Store(args.state)
         report = pipeline.run(store, session, args.out, datetime.now(timezone.utc),

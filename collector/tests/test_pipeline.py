@@ -255,7 +255,7 @@ def test_cli_exit_code_on_failure(tmp_path, monkeypatch, capsys):
     ({}, (None, None)),
     ({"OPENALEX_API_KEY": "", "GEMINI_API_KEY": ""}, (None, None)),
     ({"OPENALEX_API_KEY": "o", "GEMINI_API_KEY": "g", "GEMINI_MODEL": "",
-      "GEMINI_MAX_CALLS": ""}, ("o", "gemini-4-hydrogen")),
+      "GEMINI_MAX_CALLS": ""}, ("o", "gemini-3.8-flash")),
     ({"GEMINI_API_KEY": "g", "GEMINI_MODEL": "otro", "GEMINI_MAX_CALLS": "7"}, (None, "otro")),
 ])
 def test_cli_reads_environment(tmp_path, monkeypatch, env, expected):
