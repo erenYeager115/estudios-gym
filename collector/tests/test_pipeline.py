@@ -272,3 +272,15 @@ def test_cli_reads_environment(tmp_path, monkeypatch, env, expected):
         monkeypatch.setenv(name, value)
     assert cli.main(["run", "--state", str(tmp_path / "s.db"), "--out", str(tmp_path / "o")]) == 0
     assert seen["values"] == expected
+
+
+def test_refilter_excludes_off_topic_and_trims_muscles(store):
+    off = make_study(id="doi:off", title="Exercise for primary dysmenorrhea")
+    wide = make_study(id="doi:wide", title="Body composition review")
+    wide.categories = ["pecho", "espalda", "hombros", "biceps", "proteina"]
+    for s in (off, wide):
+        store.save(s)
+    pipeline._refilter(store)
+    kept = {s.id: s for s in store.studies()}
+    assert "doi:off" not in kept
+    assert kept["doi:wide"].categories == ["proteina"]

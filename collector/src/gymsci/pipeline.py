@@ -9,6 +9,7 @@ from pathlib import Path
 
 from gymsci import europepmc, openalex
 from gymsci.db import Store
+from gymsci.classify import limit_muscles
 from gymsci.filters import exclusion_reason
 from gymsci.gemini import GeminiError, QuotaExhausted
 from gymsci.http import HttpError
@@ -92,9 +93,14 @@ def _ingest(store: Store, session, today: date, report: RunReport) -> None:
 def _refilter(store: Store) -> None:
     """Aplica el filtro actual a lo ya guardado: los criterios se endurecen con el tiempo."""
     for study in store.studies():
+        categories = limit_muscles(study.categories) or ["general"]
         if exclusion_reason(study):
             study.excluded = True
-            store.save(study)
+        elif categories != study.categories:
+            study.categories = categories
+        else:
+            continue
+        store.save(study)
 
 
 def _enrich(store: Store, session, key: str, now: datetime, report: RunReport) -> None:

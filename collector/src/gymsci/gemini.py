@@ -1,9 +1,12 @@
 """Cliente mínimo de la API Interactions de Gemini con respuesta en JSON."""
 
 import json
+import logging
 import time
 
 from gymsci import http
+
+log = logging.getLogger(__name__)
 
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 # Modelos con capa gratuita, por orden de preferencia. Cada uno tiene su propio cupo
@@ -66,7 +69,9 @@ class GeminiClient:
                 if error.status in (401, 403) or error.status is None:
                     raise QuotaExhausted(last) from None
                 if error.status in (404, 429) or error.status >= 500:
-                    self._next += 1  # sin cupo, inexistente o saturado: se prueba otro modelo
+                    # sin cupo, inexistente o saturado: se prueba otro modelo
+                    log.warning("Gemini: se descarta %s", last)
+                    self._next += 1
                     continue
                 raise GeminiError(last) from None
             self.model = name
