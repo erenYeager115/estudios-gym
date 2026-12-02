@@ -1,0 +1,241 @@
+{
+ "schema": 1,
+ "version": 4,
+ "studies": [
+  {
+   "added_at": "2026-12-01T19:18:02.542614+00:00",
+   "added_version": 1,
+   "authors": "Bruggisser F, Ritter S, Roth R, Ritter ET, Infanger D, Ledergerber R, Hinrichs T, Scheer FAJL, Handschin C, Hanssen H, Knaier R.",
+   "categories": [
+    "general"
+   ],
+   "citations": 1,
+   "design": "rct",
+   "doi": "10.1002/jcsm.70390",
+   "duration_weeks": 12.0,
+   "evidence": [
+    {
+     "created_at": "2026-12-02T17:38:24.472160+00:00",
+     "explanation": "El estudio antiguo concluye que el rendimiento mejora cuando la hora del entrenamiento coincide con la de la prueba, mientras que el nuevo añade el matiz de que en adultos mayores entrenar en el momento de mayor rendimiento no ofrece ventajas frente al de menor rendimiento.",
+     "highlight": false,
+     "other_id": "doi:10.1186/s40798-023-00577-5",
+     "other_is_newer": false,
+     "verdict": "amplia"
+    }
+   ],
+   "id": "doi:10.1002/jcsm.70390",
+   "included_studies": null,
+   "journal": "Journal of cachexia, sarcopenia and muscle",
+   "links": {
+    "pdf": "https://europepmc.org/articles/PMC13614912?pdf=render",
+    "web": "https://doi.org/10.1002/jcsm.70390"
+   },
+   "participants": 108,
+   "pmcid": "PMC13614912",
+   "pmid": "42791208",
+   "published": "2026-10-01",
+   "retracted": false,
+   "score": {
+    "parts": [
+     {
+      "factor": "tipo",
+      "label": "Ensayo aleatorizado",
+      "max": 50,
+      "points": 38
+     },
+     {
+      "factor": "participantes",
+      "label": "108 participantes",
+      "max": 20,
+      "points": 20
+     },
+     {
+      "factor": "duracion",
+      "label": "12 semanas",
+      "max": 10,
+      "points": 10
+     },
+     {
+      "factor": "citas",
+      "label": "Citas: demasiado reciente",
+      "max": 20,
+      "points": 10
+     }
+    ],
+    "provisional": false,
+    "total": 78
+   },
+   "similar": [
+    "doi:10.1186/s40798-023-00577-5",
+    "doi:10.1080/07420528.2019.1567524",
+    "doi:10.1007/s40279-015-0385-9",
+    "doi:10.1186/s12877-015-0101-5",
+    "doi:10.1038/s41598-025-03070-z"
+   ],
+   "source": "MED",
+   "source_id": "42791208",
+   "summary": {
+    "generated_at": "2026-12-02T15:30:25.774506+00:00",
+    "limitations": [
+     "las horas pico y valle se estimaron a partir de un único periodo de perfilado de cuatro días, lo que significa que representan una estimación y no una determinación definitiva",
+     "la exposición repetida al ejercicio a una hora constante pudo haber generado una aclimatación temporal",
+     "los participantes eran relativamente sanos y con buena funcionalidad, por lo que los hallazgos pueden no generalizarse a poblaciones frágiles, sarcopénicas, multimórbidas o institucionalizadas",
+     "la distribución desigual del sexo entre los grupos y la ausencia de información sobre el estado menopáusico pudieron introducir variabilidad residual",
+     "el estudio no lo explica"
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "one_line": "Entrenar a la hora de mayor rendimiento físico individual no ofrece ventajas significativas frente a entrenar en el momento de menor rendimiento en adultos mayores.",
+    "source": "fulltext",
+    "why": "Lo que se midió fueron la fuerza isométrica máxima, la fuerza de prensión manual y el índice de masa magra apendicular. Como causa, los autores proponen que los sistemas fisiológicos que impulsan el rendimiento agudo pueden alcanzar su punto máximo en momentos diferentes a los que regulan los procesos celulares y que el entrenamiento al fallo muscular proporciona un estímulo relativo comparable independientemente de la hora del día."
+   },
+   "title": "Effects of Daily Rhythm-Aligned Training on Skeletal Muscle Adaptation in Older Adults: A Randomized Controlled Trial.",
+   "title_es": "Efectos del entrenamiento alineado con el ritmo diario en la adaptación del músculo esquelético en adultos mayores: un ensayo controlado aleatorizado"
+  },
+  {
+   "added_at": "2026-12-01T19:18:02.542614+00:00",
+   "added_version": 1,
+   "authors": "Sink KM, Espeland MA, Castro CM, Church T, Cohen R, Dodson JA, Guralnik J, Hendrie HC, Jennings J, Katula J, Lopez OL, McDermott MM, Pahor M, Reid KF, Rushing J, Verghese J, Rapp S, Williamson JD, LIFE Study Investigators.",
+   "categories": [
+    "general"
+   ],
+   "citations": 480,
+   "design": "rct",
+   "doi": "10.1001/jama.2015.9617",
+   "duration_weeks": null,
+   "evidence": [],
+   "id": "doi:10.1001/jama.2015.9617",
+   "included_studies": null,
+   "journal": "JAMA",
+   "links": {
+    "pdf": "https://europepmc.org/articles/PMC4698980?pdf=render",
+    "web": "https://doi.org/10.1001/jama.2015.9617"
+   },
+   "participants": null,
+   "pmcid": "PMC4698980",
+   "pmid": "26305648",
+   "published": "2015-08-01",
+   "retracted": false,
+   "score": {
+    "parts": [
+     {
+      "factor": "tipo",
+      "label": "Ensayo aleatorizado",
+      "max": 50,
+      "points": 38
+     },
+     {
+      "factor": "participantes",
+      "label": "Participantes: sin dato",
+      "max": 20,
+      "points": 0
+     },
+     {
+      "factor": "duracion",
+      "label": "Duración: sin dato",
+      "max": 10,
+      "points": 0
+     },
+     {
+      "factor": "citas",
+      "label": "480 citas",
+      "max": 20,
+      "points": 20
+     }
+    ],
+    "provisional": true,
+    "total": 58
+   },
+   "similar": [
+    "doi:10.1186/s12889-026-27418-w",
+    "doi:10.1002/alz.71019",
+    "doi:10.1016/j.arr.2020.101113",
+    "doi:10.3389/fpubh.2026.1794345",
+    "doi:10.1093/ageing/afaa086"
+   ],
+   "source": "MED",
+   "source_id": "26305648",
+   "summary": null,
+   "title": "Effect of a 24-Month Physical Activity Intervention vs Health Education on Cognitive Outcomes in Sedentary Older Adults: The LIFE Randomized Trial.",
+   "title_es": null
+  },
+  {
+   "added_at": "2026-12-01T19:18:02.542614+00:00",
+   "added_version": 1,
+   "authors": "Yigit S, Oral A, Akinci B.",
+   "categories": [
+    "general"
+   ],
+   "citations": 0,
+   "design": "rct",
+   "doi": "10.1016/j.apmr.2026.09.017",
+   "duration_weeks": 10,
+   "evidence": [],
+   "id": "doi:10.1016/j.apmr.2026.09.017",
+   "included_studies": null,
+   "journal": "Archives of physical medicine and rehabilitation",
+   "links": {
+    "pdf": null,
+    "web": "https://doi.org/10.1016/j.apmr.2026.09.017"
+   },
+   "participants": 51,
+   "pmcid": null,
+   "pmid": "42982319",
+   "published": "2026-11-04",
+   "retracted": false,
+   "score": {
+    "parts": [
+     {
+      "factor": "tipo",
+      "label": "Ensayo aleatorizado",
+      "max": 50,
+      "points": 38
+     },
+     {
+      "factor": "participantes",
+      "label": "51 participantes",
+      "max": 20,
+      "points": 16
+     },
+     {
+      "factor": "duracion",
+      "label": "10 semanas",
+      "max": 10,
+      "points": 8
+     },
+     {
+      "factor": "citas",
+      "label": "Citas: demasiado reciente",
+      "max": 20,
+      "points": 10
+     }
+    ],
+    "provisional": false,
+    "total": 72
+   },
+   "similar": [
+    "doi:10.1111/obr.13239",
+    "doi:10.1016/j.resp.2019.103285",
+    "doi:10.1111/obr.13137",
+    "doi:10.3390/ijerph192214928",
+    "doi:10.1007/s00392-017-1089-y"
+   ],
+   "source": "MED",
+   "source_id": "42982319",
+   "summary": {
+    "generated_at": "2026-12-02T15:30:25.774506+00:00",
+    "limitations": [
+     "el estudio no lo explica"
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "one_line": "El entrenamiento muscular inspiratorio combinado con ejercicio mejoró la capacidad funcional y ofreció beneficios adicionales en la ventilación frente al ejercicio convencional en personas con obesidad.",
+    "source": "abstract",
+    "why": "Se midieron la capacidad funcional, marcadores cardiometabólicos, composición corporal, fuerza muscular periférica, función pulmonar, rendimiento de los músculos respiratorios, respuestas ventilatorias y actividad física. Los autores proponen que integrar el entrenamiento inspiratorio en el ejercicio aporta beneficios adicionales en las respuestas ventilatorias y el rendimiento de los músculos respiratorios."
+   },
+   "title": "Effects of Functional Inspiratory Muscle Training in Individuals With Obesity: A Randomized Controlled Trial.",
+   "title_es": "Efectos del entrenamiento muscular inspiratorio funcional en personas con obesidad: un ensayo controlado aleatorizado"
+  }
+ ],
+ "removed": [
+  "doi:10.0/quitado"
+ ]
+}
