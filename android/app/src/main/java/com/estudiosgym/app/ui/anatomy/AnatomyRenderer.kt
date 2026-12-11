@@ -1,0 +1,296 @@
+package com.estudiosgym.app.ui.anatomy
+
+import android.opengl.GLES30
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import android.os.SystemClock
+import android.util.Log
+import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.OrbitCamera
+import com.estudiosgym.app.domain.anatomy.Piece
+import com.estudiosgym.app.domain.anatomy.PickIds
+import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.SceneState
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+
+/**
+ * Dibuja el cuerpo con OpenGL ES 3.0. El modelo se sube una sola vez a la GPU (un VBO con todos los
+ * vértices y un IBO con todos los índices, tal cual vienen del archivo) y se vuelve a subir si el
+ * contexto se pierde. Los vértices llegan cuantizados: el sombreador de vértices los devuelve a
+ * milímetros con la caja de cada pieza, así que la CPU no toca ningún vértice.
+ *
+ * Sin `glDrawElementsBaseVertex` (es de ES 3.2): por pieza se fijan los punteros de atributos con su
+ * desplazamiento en el VBO y se pinta con el desplazamiento de sus índices.
+ *
+ * Todo lo público salvo [scene] y [background] se llama desde el hilo de OpenGL.
+ */
+internal class AnatomyRenderer(
+    private val model: AnatomyModel,
+    private val camera: OrbitCamera,
+    private val onFailure: (String) -> Unit,
+) : GLSurfaceView.Renderer {
+
+    @Volatile var scene: SceneState = SceneState(Array(model.pieces.size) { PieceStyle.NORMAL })
+
+    /** Color de fondo RGB (0 a 1); la vista lo toma del tema para que el cuerpo parezca sobre la pantalla. */
+    @Volatile var background: FloatArray = floatArrayOf(1f, 1f, 1f)
+
+    private val baseColors = Array(model.pieces.size) { PieceColors.base(model.pieces[it]) }
+    private val createdAt = SystemClock.elapsedRealtime()
+    private var firstFrameLogged = false
+
+    private var program = 0
+    private var vbo = 0
+    private var ibo = 0
+    private var uMvp = -1
+    private var uNormal = -1
+    private var uMin = -1
+    private var uSize = -1
+    private var uColor = -1
+    private var uFlat = -1
+    private var width = 0
+    private var height = 0
+    private var ready = false
+    private var failed = false
+
+    // FBO de 1×1 para el pase de identificadores.
+    private var pickFbo = 0
+    private var pickColor = 0
+    private var pickDepth = 0
+
+    private val view = FloatArray(16)
+    private val viewProjection = FloatArray(16)
+    private val normalMat = FloatArray(9)
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        // El contexto anterior (si lo hubo) ya no existe: todos los identificadores valen de nuevo desde cero.
+        program = 0; vbo = 0; ibo = 0; pickFbo = 0; pickColor = 0; pickDepth = 0
+        ready = false
+        Log.i(TAG, "contexto nuevo: se sube el modelo (${model.pieces.size} piezas)")
+        try {
+            program = buildProgram()
+            uMvp = GLES30.glGetUniformLocation(program, "uMvp")
+            uNormal = GLES30.glGetUniformLocation(program, "uNormalMat")
+            uMin = GLES30.glGetUniformLocation(program, "uMin")
+            uSize = GLES30.glGetUniformLocation(program, "uSize")
+            uColor = GLES30.glGetUniformLocation(program, "uColor")
+            uFlat = GLES30.glGetUniformLocation(program, "uFlat")
+            upload()
+            GLES30.glDisable(GLES30.GL_DITHER) // con dither los colores planos del pase de elección no serían exactos
+            GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+            GLES30.glEnable(GLES30.GL_CULL_FACE)
+            GLES30.glEnableVertexAttribArray(0)
+            GLES30.glEnableVertexAttribArray(1)
+            ready = true
+            Log.i(TAG, "modelo subido: ${SystemClock.elapsedRealtime() - createdAt} ms desde crear el dibujador")
+        } catch (e: Exception) {
+            fail(e.message ?: "no se pudo preparar OpenGL")
+        }
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        this.width = width
+        this.height = height
+        GLES30.glViewport(0, 0, width, height)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        val bg = background
+        GLES30.glClearColor(bg[0], bg[1], bg[2], 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        if (!ready || width == 0 || height == 0) return
+
+        GLES30.glUseProgram(program)
+        camera.matrices(width.toFloat() / height, view, viewProjection)
+        drawPieces(viewProjection, flat = false)
+
+        if (!firstFrameLogged) {
+            firstFrameLogged = true
+            GLES30.glFinish()
+            Log.i(TAG, "primer cuadro ${SystemClock.elapsedRealtime() - createdAt} ms después de crear el dibujador")
+        }
+    }
+
+    /**
+     * Pase de identificadores: pinta cada pieza visible de un color plano `índice + 1` en un FBO de 1×1
+     * con la matriz desplazada para que ocupe solo el píxel tocado, y lee ese único píxel.
+     * `x` e `y` son píxeles de la vista, con el origen arriba a la izquierda. Devuelve `null` si cae en el fondo.
+     */
+    fun pick(x: Int, y: Int): Piece? {
+        if (!ready || width == 0 || height == 0 || x !in 0 until width || y !in 0 until height) return null
+        if (!ensurePickTarget()) return null
+
+        camera.matrices(width.toFloat() / height, view, viewProjection)
+        val ndcX = 2f * (x + 0.5f) / width - 1f
+        val ndcY = 1f - 2f * (y + 0.5f) / height
+        val window = FloatArray(16)
+        Matrix.setIdentityM(window, 0)
+        window[0] = width.toFloat()
+        window[5] = height.toFloat()
+        window[12] = -ndcX * width
+        window[13] = -ndcY * height
+        val mvp = FloatArray(16)
+        Matrix.multiplyMM(mvp, 0, window, 0, viewProjection, 0)
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, pickFbo)
+        GLES30.glViewport(0, 0, 1, 1)
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        GLES30.glUseProgram(program)
+        drawPieces(mvp, flat = true)
+        val pixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+        GLES30.glReadPixels(0, 0, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixel)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
+
+        val rgb = ((pixel.get(0).toInt() and 0xFF) shl 16) or
+            ((pixel.get(1).toInt() and 0xFF) shl 8) or (pixel.get(2).toInt() and 0xFF)
+        return PickIds.decode(rgb)?.let { model.pieces.getOrNull(it) }
+    }
+
+    /** Pinta todas las piezas no ocultas; `flat` usa el color de identificador en vez de color y luz. */
+    private fun drawPieces(mvp: FloatArray, flat: Boolean) {
+        val styles = scene.styles
+        GLES30.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
+        // La vista solo gira, así que su parte 3×3 sirve para las normales.
+        for (col in 0..2) for (row in 0..2) normalMat[col * 3 + row] = view[col * 4 + row]
+        GLES30.glUniformMatrix3fv(uNormal, 1, false, normalMat, 0)
+        GLES30.glUniform1i(uFlat, if (flat) 1 else 0)
+
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
+        val stride = model.vertexStride
+        for (piece in model.pieces) {
+            val style = styles.getOrNull(piece.index) ?: PieceStyle.NORMAL
+            if (style == PieceStyle.HIDDEN || piece.indexCount == 0) continue
+
+            GLES30.glUniform3f(uMin, piece.min.x, piece.min.y, piece.min.z)
+            GLES30.glUniform3f(uSize, piece.max.x - piece.min.x, piece.max.y - piece.min.y, piece.max.z - piece.min.z)
+            if (flat) {
+                val id = PickIds.encode(piece.index)
+                GLES30.glUniform3f(
+                    uColor, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f,
+                )
+            } else {
+                val c = PieceColors.styled(piece, style, baseColors[piece.index])
+                GLES30.glUniform3f(uColor, c[0], c[1], c[2])
+            }
+            // Posición: int16 ×3 normalizados al inicio del vértice; normal: int8 ×3 normalizados a los 6 bytes.
+            GLES30.glVertexAttribPointer(0, 3, GLES30.GL_SHORT, true, stride, piece.vertexOffset)
+            GLES30.glVertexAttribPointer(1, 3, GLES30.GL_BYTE, true, stride, piece.vertexOffset + 6)
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, piece.indexCount, GLES30.GL_UNSIGNED_SHORT, piece.indexOffset)
+        }
+    }
+
+    private fun upload() {
+        val buffers = IntArray(2)
+        GLES30.glGenBuffers(2, buffers, 0)
+        vbo = buffers[0]
+        ibo = buffers[1]
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, model.vertexData.capacity(), model.vertexData, GLES30.GL_STATIC_DRAW)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
+        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, model.indexData.capacity(), model.indexData, GLES30.GL_STATIC_DRAW)
+        val error = GLES30.glGetError()
+        check(error == GLES30.GL_NO_ERROR) { "la GPU no pudo guardar el modelo (error $error)" }
+    }
+
+    private fun ensurePickTarget(): Boolean {
+        if (pickFbo != 0) return true
+        val ids = IntArray(3)
+        GLES30.glGenFramebuffers(1, ids, 0)
+        GLES30.glGenRenderbuffers(2, ids, 1)
+        pickFbo = ids[0]; pickColor = ids[1]; pickDepth = ids[2]
+        GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER, pickColor)
+        GLES30.glRenderbufferStorage(GLES30.GL_RENDERBUFFER, GLES30.GL_RGBA8, 1, 1)
+        GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER, pickDepth)
+        GLES30.glRenderbufferStorage(GLES30.GL_RENDERBUFFER, GLES30.GL_DEPTH_COMPONENT24, 1, 1)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, pickFbo)
+        GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_RENDERBUFFER, pickColor)
+        GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_RENDERBUFFER, pickDepth)
+        val complete = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        if (!complete) {
+            Log.w(TAG, "el FBO de elección no está completo; no se podrán tocar piezas")
+            GLES30.glDeleteFramebuffers(1, ids, 0)
+            GLES30.glDeleteRenderbuffers(2, ids, 1)
+            pickFbo = 0
+            return false
+        }
+        return true
+    }
+
+    private fun fail(reason: String) {
+        if (failed) return
+        failed = true
+        ready = false
+        Log.e(TAG, reason)
+        onFailure(reason)
+    }
+
+    private fun buildProgram(): Int {
+        val vertex = compile(GLES30.GL_VERTEX_SHADER, VERTEX_SHADER)
+        val fragment = compile(GLES30.GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
+        val program = GLES30.glCreateProgram()
+        GLES30.glAttachShader(program, vertex)
+        GLES30.glAttachShader(program, fragment)
+        GLES30.glLinkProgram(program)
+        val status = IntArray(1)
+        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
+        check(status[0] == GLES30.GL_TRUE) { "no se pudo enlazar el programa: ${GLES30.glGetProgramInfoLog(program)}" }
+        GLES30.glDeleteShader(vertex)
+        GLES30.glDeleteShader(fragment)
+        return program
+    }
+
+    private fun compile(type: Int, source: String): Int {
+        val shader = GLES30.glCreateShader(type)
+        GLES30.glShaderSource(shader, source)
+        GLES30.glCompileShader(shader)
+        val status = IntArray(1)
+        GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, status, 0)
+        check(status[0] == GLES30.GL_TRUE) { "no se pudo compilar un sombreador: ${GLES30.glGetShaderInfoLog(shader)}" }
+        return shader
+    }
+
+    private companion object {
+        const val TAG = "AnatomyGL"
+
+        // Posición: int16 normalizado (q / 32767) → (q + 32768) / 65535 dentro de la caja de la pieza.
+        const val VERTEX_SHADER = """#version 300 es
+uniform mat4 uMvp;
+uniform mat3 uNormalMat;
+uniform vec3 uMin;
+uniform vec3 uSize;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+out vec3 vNormal;
+void main() {
+    vec3 p = uMin + (aPos * 32767.0 + 32768.0) / 65535.0 * uSize;
+    vNormal = uNormalMat * aNormal;
+    gl_Position = uMvp * vec4(p, 1.0);
+}
+"""
+
+        // Luz suave desde arriba a la izquierda y delante de la cámara, sin brillos ni sombras.
+        const val FRAGMENT_SHADER = """#version 300 es
+precision highp float;
+uniform vec3 uColor;
+uniform int uFlat;
+in vec3 vNormal;
+out vec4 outColor;
+void main() {
+    if (uFlat == 1) {
+        outColor = vec4(uColor, 1.0);
+        return;
+    }
+    vec3 light = normalize(vec3(-0.35, 0.55, 0.80));
+    float d = dot(normalize(vNormal), light) * 0.5 + 0.5;
+    outColor = vec4(uColor * (0.40 + 0.70 * d * d), 1.0);
+}
+"""
+    }
+}

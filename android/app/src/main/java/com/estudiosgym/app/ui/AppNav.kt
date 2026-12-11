@@ -27,6 +27,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.estudiosgym.app.App
+import com.estudiosgym.app.ui.anatomy.AnatomyScreen
 import com.estudiosgym.app.ui.routine.DayScreen
 import com.estudiosgym.app.ui.routine.ExerciseScreen
 import com.estudiosgym.app.ui.routine.RoutineViewModel
@@ -183,7 +184,7 @@ fun AppNav() {
                     onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
                 )
             }
-            composable("anatomy") { SoonScreen("Anatomía") }
+            composable("anatomy") { AnatomyScreen() }
             composable("technique") { SoonScreen("Técnica") }
             composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }
             composable("social") { SoonScreen("Social") }

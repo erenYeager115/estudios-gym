@@ -1,0 +1,194 @@
+package com.estudiosgym.app.domain.anatomy
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tan
+
+/**
+ * Cámara que orbita alrededor de un punto del cuerpo. Ejes del modelo en milímetros: +x a la
+ * izquierda del cuerpo, +y hacia la espalda, +z arriba; el cuerpo mira hacia −y.
+ * Con `yaw = 0` la cámara está en −y y ve el frente; con `yaw = π` ve la espalda. `pitch` > 0 la sube.
+ *
+ * Los métodos que cambian o leen el estado son atómicos entre sí (el dedo mueve la cámara en el hilo
+ * principal y el dibujador la lee en el hilo de OpenGL).
+ */
+class OrbitCamera(
+    var yaw: Float = 0f,
+    var pitch: Float = 0.1f,
+    var distance: Float = 3000f,
+    var target: Vec3 = Vec3(0f, 0f, 800f),
+) {
+    val minDistance = 400f
+    val maxDistance = 8000f
+
+    // Vista a la que vuelve `reset()`: la orientación inicial, y la distancia y el centro que dejó `frame`.
+    private var homeYaw = yaw
+    private var homePitch = pitch
+    private var homeDistance = distance
+    private var homeTarget = target
+
+    /** `true` cuando ya se llamó a [frame] (así la pantalla encuadra una sola vez y conserva el giro). */
+    var isFramed = false
+        private set
+
+    /** Gira la cámara. `dxRad` suma al giro horizontal; `dyRad` sube (positivo) o baja la cámara, hasta ±80°. */
+    @Synchronized
+    fun rotate(dxRad: Float, dyRad: Float) {
+        if (!dxRad.isFinite() || !dyRad.isFinite()) return
+        yaw = wrapAngle(yaw + dxRad)
+        pitch = (pitch + dyRad).coerceIn(-MAX_PITCH, MAX_PITCH)
+    }
+
+    /** `factor` > 1 acerca (la distancia se divide), < 1 aleja; se queda entre [minDistance] y [maxDistance]. */
+    @Synchronized
+    fun zoom(factor: Float) {
+        if (!factor.isFinite() || factor <= 0f) return
+        distance = (distance / factor).coerceIn(minDistance, maxDistance)
+    }
+
+    /**
+     * Centra la cámara en la caja y la aleja lo justo para que sus ocho esquinas quepan con la
+     * orientación actual en una vista de proporción `aspect` (ancho / alto). Esa vista pasa a ser
+     * la de [reset].
+     */
+    @Synchronized
+    fun frame(min: Vec3, max: Vec3, aspect: Float = 0.5f) {
+        val ratio = if (aspect.isFinite() && aspect > 0.05f) aspect else 0.5f
+        val center = Vec3((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2)
+        val basis = basis()
+        val tanY = tan(FOV_Y / 2) * FIT_MARGIN
+        val tanX = tanY * ratio
+        var needed = minDistance
+        for (x in listOf(min.x, max.x)) for (y in listOf(min.y, max.y)) for (z in listOf(min.z, max.z)) {
+            val dx = x - center.x
+            val dy = y - center.y
+            val dz = z - center.z
+            val across = dx * basis[0] + dy * basis[1] + dz * basis[2]
+            val up = dx * basis[3] + dy * basis[4] + dz * basis[5]
+            val ahead = dx * basis[6] + dy * basis[7] + dz * basis[8] // hacia donde mira: más lejos de la cámara
+            needed = max(needed, max(abs(across) / tanX, abs(up) / tanY) - ahead)
+        }
+        target = center
+        distance = needed.coerceIn(minDistance, maxDistance)
+        homeDistance = distance
+        homeTarget = center
+        isFramed = true
+    }
+
+    /** Vuelve a la vista inicial (de frente, o la encuadrada por [frame]). */
+    @Synchronized
+    fun reset() {
+        yaw = homeYaw
+        pitch = homePitch
+        distance = homeDistance
+        target = homeTarget
+    }
+
+    /** `view` (16 floats) y `viewProjection` (16 floats), columna a columna, calculadas a la vez con el mismo estado. */
+    @Synchronized
+    fun matrices(aspect: Float, view: FloatArray, viewProjection: FloatArray) {
+        require(view.size >= 16 && viewProjection.size >= 16)
+        val b = basis()
+        val e = eye()
+        // Filas: derecha, arriba y −adelante; la traslación lleva el ojo al origen.
+        val right = floatArrayOf(b[0], b[1], b[2])
+        val up = floatArrayOf(b[3], b[4], b[5])
+        val back = floatArrayOf(-b[6], -b[7], -b[8])
+        val rows = arrayOf(right, up, back)
+        for (row in 0..2) {
+            for (col in 0..2) view[col * 4 + row] = rows[row][col]
+            view[12 + row] = -(rows[row][0] * e.x + rows[row][1] * e.y + rows[row][2] * e.z)
+        }
+        view[3] = 0f; view[7] = 0f; view[11] = 0f; view[15] = 1f
+
+        val near = max(10f, distance * 0.05f)
+        val far = distance + FAR_MARGIN
+        val f = 1f / tan(FOV_Y / 2)
+        val p = FloatArray(16)
+        p[0] = f / aspect
+        p[5] = f
+        p[10] = (far + near) / (near - far)
+        p[11] = -1f
+        p[14] = 2f * far * near / (near - far)
+        // viewProjection = proyección · vista
+        for (col in 0..3) for (row in 0..3) {
+            var sum = 0f
+            for (k in 0..3) sum += p[k * 4 + row] * view[col * 4 + k]
+            viewProjection[col * 4 + row] = sum
+        }
+    }
+
+    /** Proyección · vista (16 floats, columna a columna). */
+    fun viewProjection(aspect: Float, out: FloatArray) = matrices(aspect, FloatArray(16), out)
+
+    /** Estado completo, para guardarlo al girar la pantalla (ver [restore]). */
+    @Synchronized
+    fun snapshot(): FloatArray = floatArrayOf(
+        yaw, pitch, distance, target.x, target.y, target.z,
+        homeYaw, homePitch, homeDistance, homeTarget.x, homeTarget.y, homeTarget.z,
+        if (isFramed) 1f else 0f,
+    )
+
+    @Synchronized
+    fun restore(values: FloatArray) {
+        if (values.size != 13 || values.any { !it.isFinite() }) return
+        yaw = values[0]
+        pitch = values[1].coerceIn(-MAX_PITCH, MAX_PITCH)
+        distance = values[2].coerceIn(minDistance, maxDistance)
+        target = Vec3(values[3], values[4], values[5])
+        homeYaw = values[6]
+        homePitch = values[7]
+        homeDistance = values[8]
+        homeTarget = Vec3(values[9], values[10], values[11])
+        isFramed = values[12] != 0f
+    }
+
+    private fun eye(): Vec3 {
+        val cp = cos(pitch)
+        return Vec3(
+            target.x + distance * sin(yaw) * cp,
+            target.y - distance * cos(yaw) * cp,
+            target.z + distance * sin(pitch),
+        )
+    }
+
+    /** Derecha, arriba y adelante (9 números, unitarios) de la cámara. */
+    private fun basis(): FloatArray {
+        val cp = cos(pitch)
+        val fx = -sin(yaw) * cp
+        val fy = cos(yaw) * cp
+        val fz = -sin(pitch)
+        // derecha = adelante × (0, 0, 1); como |pitch| ≤ 80° nunca se anula.
+        var rx = fy
+        var ry = -fx
+        val rl = sqrt(rx * rx + ry * ry)
+        rx /= rl
+        ry /= rl
+        // arriba = derecha × adelante
+        val ux = ry * fz
+        val uy = -rx * fz
+        val uz = rx * fy - ry * fx
+        return floatArrayOf(rx, ry, 0f, ux, uy, uz, fx, fy, fz)
+    }
+
+    private fun wrapAngle(a: Float): Float {
+        val twoPi = (2 * PI).toFloat()
+        var r = a % twoPi
+        if (r > PI) r -= twoPi
+        if (r < -PI) r += twoPi
+        return r
+    }
+
+    companion object {
+        /** Campo de visión vertical (40°). */
+        const val FOV_Y = (40.0 * PI / 180.0).toFloat()
+        private val MAX_PITCH = (80.0 * PI / 180.0).toFloat()
+        private const val FIT_MARGIN = 0.92f
+        private const val FAR_MARGIN = 4000f
+    }
+}
