@@ -34,6 +34,10 @@ MIN_ANCHORS = 3
 Z_COMPETITOR_MEDIAN = statistics.NormalDist().inv_cdf(0.95)
 Z_COMPETITOR_P95 = statistics.NormalDist().inv_cdf(0.997)
 
+# Quien entrena trabaja mucho menos la sentadilla y el peso muerto que un competidor de
+# powerlifting, así que sus medianas se rebajan. Es una estimación, no un dato medido.
+GYM_SCALE = {"SQUAT": 0.84, "BENCH": 1.0, "DEADLIFT": 0.85}
+
 
 def number(text):
     try:
@@ -82,7 +86,7 @@ def quantile(ordered, p):
     return ordered[below] + (ordered[above] - ordered[below]) * (position - below)
 
 
-def fit(marks, anchors):
+def fit(marks, anchors, scale):
     """Filas [peso, mediana, sigma] de quien entrena para las anclas con datos suficientes."""
     rows = []
     for anchor, (low, high) in zip(anchors, anchor_ranges(anchors)):
@@ -92,7 +96,7 @@ def fit(marks, anchors):
         m = quantile(lifted, 0.5)
         q = quantile(lifted, 0.95)
         sigma = math.log(q / m) / (Z_COMPETITOR_P95 - Z_COMPETITOR_MEDIAN)
-        median = m / math.exp(Z_COMPETITOR_MEDIAN * sigma)
+        median = scale * m / math.exp(Z_COMPETITOR_MEDIAN * sigma)
         rows.append([anchor, median, sigma])
     return rows
 
@@ -116,7 +120,7 @@ def build(best):
                 if mark_sex == sex and mark_lift == lift:
                     index = next(i for i, max_age in enumerate(AGE_BANDS) if age <= max_age)
                     by_band[index].append((kg, body))
-            tables = [fit(marks, ANCHORS[sex]) for marks in by_band]
+            tables = [fit(marks, ANCHORS[sex], GYM_SCALE[lift]) for marks in by_band]
             if len(tables[1]) < MIN_ANCHORS:
                 sys.exit(f"Sin datos suficientes en 24-39 para {sex} {lift}")
             for index, neighbour in FILL_ORDER:

@@ -16,6 +16,14 @@ class StandardsTest {
         assertTrue("$median", median in 65.0..90.0)
     }
 
+    /** Sentadilla y peso muerto van rebajados: quien entrena no los trabaja como un competidor. */
+    @Test fun squatAndDeadliftStayInProportionToTheBench() {
+        val squat = standards.weightAt(Lift.SQUAT, Sex.MALE, 30, 80.0, 50.0)
+        val deadlift = standards.weightAt(Lift.DEADLIFT, Sex.MALE, 30, 80.0, 50.0)
+        assertTrue("$squat", squat in 100.0..115.0)
+        assertTrue("$deadlift", deadlift in 125.0..140.0)
+    }
+
     @Test fun quantileAndCdfAreInverses() {
         for (i in 10..999) {
             val p = i / 1000.0

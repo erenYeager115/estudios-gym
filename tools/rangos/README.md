@@ -41,6 +41,11 @@ otros se **supone** que la fuerza de quien entrena sigue una distribución log-n
 - la **mediana de los competidores es el percentil 95**, y
 - el **percentil 95 de los competidores es el percentil 99,7**.
 
-No está medido: es una suposición. Control de cordura: para un hombre de 24-39 años y 80 kg, la
-mediana en press banca debe quedar entre 65 y 90 kg (hay una prueba que lo comprueba). Si no se
+Además, las medianas de **sentadilla se multiplican por 0,84** y las de **peso muerto por 0,85**
+(`GYM_SCALE`): quien entrena los trabaja bastante menos que un competidor, y sin la rebaja casi
+todo el mundo saldría flojo de piernas.
+
+Nada de esto está medido: son suposiciones. Control de cordura: para un hombre de 24-39 años y 80 kg, la
+mediana en press banca debe quedar entre 65 y 90 kg, la de sentadilla entre 100 y 115 kg y la de
+peso muerto entre 125 y 140 kg (hay pruebas que lo comprueban). Si no se
 cumple, no se toca el modelo sin revisarlo antes.

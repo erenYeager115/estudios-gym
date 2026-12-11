@@ -40,6 +40,8 @@ No se usan las tablas de otras apps o webs: tienen dueño.
 
 **Ajuste a gente que entrena (propuesta, y es una suposición):** se supone que la fuerza de la gente que entrena sigue una distribución log-normal en la que la **mediana de los competidores es el percentil 95** y el **percentil 95 de los competidores es el 99,7**. Control de cordura que la tabla generada debe cumplir: para un hombre de 24–39 años y 80 kg, la **mediana** en press banca debe quedar entre 65 y 90 kg. Si no, se revisa el ajuste con el usuario.
 
+**Rebaja de sentadilla y peso muerto (decidida por el usuario tras la revisión final):** sus medianas se multiplican por 0,84 y 0,85, porque quien entrena los trabaja menos que un competidor. Para el mismo hombre de 80 kg, la mediana queda entre 100 y 115 kg en sentadilla y entre 125 y 140 kg en peso muerto.
+
 ## 5. Rangos
 
 ### Escalones **(propuesta)**
