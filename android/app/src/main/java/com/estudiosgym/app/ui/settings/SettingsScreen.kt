@@ -25,7 +25,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +42,7 @@ import com.estudiosgym.app.data.CatalogRepository
 import com.estudiosgym.app.data.SyncResult
 import com.estudiosgym.app.data.SyncUiState
 import com.estudiosgym.app.domain.ScoreBand
+import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.news.NEEDS_APP_UPDATE
 import com.estudiosgym.app.ui.theme.color
@@ -56,7 +56,7 @@ private val DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(repository: CatalogRepository) {
+fun SettingsScreen(repository: CatalogRepository, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val generatedAt by repository.generatedAt.collectAsStateWithLifecycle()
@@ -65,7 +65,7 @@ fun SettingsScreen(repository: CatalogRepository) {
     var pdfCount by remember { mutableStateOf<Int?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Ajustes") }) }) { padding ->
+    Scaffold(topBar = { BackTopBar("Ajustes", onBack) }) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

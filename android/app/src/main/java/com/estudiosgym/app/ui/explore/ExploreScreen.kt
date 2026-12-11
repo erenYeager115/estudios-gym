@@ -24,15 +24,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -50,26 +47,22 @@ import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.components.StudyRow
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExploreScreen(viewModel: ExploreViewModel, today: LocalDate, onOpenStudy: (String) -> Unit) {
     val showingList by viewModel.showingList.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     BackHandler(enabled = showingList) { viewModel.backToGrid() }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (showingList) query.category?.let(::categoryLabel) ?: "Todos" else "Explorar") },
-                navigationIcon = {
-                    if (showingList) IconButton(onClick = viewModel::backToGrid) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            if (showingList) StudyList(viewModel, today, onOpenStudy) else CategoryGrid(viewModel::open)
+    Column(Modifier.fillMaxSize()) {
+        if (showingList) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = viewModel::backToGrid) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                }
+                Text(query.category?.let(::categoryLabel) ?: "Todos", style = MaterialTheme.typography.titleMedium)
+            }
+            StudyList(viewModel, today, onOpenStudy)
+        } else {
+            CategoryGrid(viewModel::open)
         }
     }
 }

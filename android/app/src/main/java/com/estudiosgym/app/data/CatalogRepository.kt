@@ -90,8 +90,18 @@ class CatalogRepository(
         local.setSaved(id, !isSaved)
     }
 
+    @Volatile private var newsWasShown = false
+
+    /** La app ya no se abre en Novedades: solo lo que se ha podido ver cuenta como visto. */
+    fun newsShown() { newsWasShown = true }
+
     /** Empieza una visita nueva: compara con el último catálogo que se llegó a tener. */
-    suspend fun startVisit() = withContext(io) {
+    suspend fun startVisit() {
+        newsWasShown = false
+        withContext(io) { rotateSeenMark() }
+    }
+
+    private suspend fun rotateSeenMark() {
         val version = local.meta(META_SEEN_VERSION)
         val generatedAt = local.meta(META_SEEN_GENERATED_AT)
         local.setMeta(META_PREVIOUS_SEEN_VERSION, version.orEmpty())
@@ -106,7 +116,7 @@ class CatalogRepository(
 
     /** Al pasar a segundo plano: el catálogo cargado ya se ha visto. */
     suspend fun rememberSeen() = withContext(io) {
-        if (!_loaded.value || _studies.value.isEmpty()) return@withContext
+        if (!newsWasShown || !_loaded.value || _studies.value.isEmpty()) return@withContext
         val version = local.localVersion() ?: return@withContext
         local.setMeta(META_SEEN_VERSION, version.toString())
         local.setMeta(META_SEEN_GENERATED_AT, local.meta(META_GENERATED_AT).orEmpty())

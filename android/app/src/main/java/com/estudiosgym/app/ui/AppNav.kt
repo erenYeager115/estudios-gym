@@ -2,10 +2,11 @@ package com.estudiosgym.app.ui
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.NewReleases
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -24,22 +25,21 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.estudiosgym.app.App
-import com.estudiosgym.app.ui.explore.ExploreScreen
-import com.estudiosgym.app.ui.explore.ExploreViewModel
-import com.estudiosgym.app.ui.news.NewsScreen
-import com.estudiosgym.app.ui.saved.SavedScreen
 import com.estudiosgym.app.ui.settings.SettingsScreen
+import com.estudiosgym.app.ui.soon.SoonScreen
+import com.estudiosgym.app.ui.studies.StudiesScreen
+import com.estudiosgym.app.ui.train.TrainScreen
 import com.estudiosgym.app.ui.study.StudyScreen
 import com.estudiosgym.app.ui.study.StudyViewModel
-import com.estudiosgym.app.ui.news.NewsViewModel
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
-    Tab("news", "Novedades", Icons.Filled.NewReleases),
-    Tab("explore", "Explorar", Icons.Filled.Explore),
-    Tab("saved", "Guardados", Icons.Filled.Star),
-    Tab("settings", "Ajustes", Icons.Filled.Settings),
+    Tab("train", "Entreno", Icons.Filled.FitnessCenter),
+    Tab("anatomy", "Anatomía", Icons.Filled.Accessibility),
+    Tab("technique", "Técnica", Icons.Filled.Videocam),
+    Tab("studies", "Estudios", Icons.AutoMirrored.Filled.MenuBook),
+    Tab("social", "Social", Icons.Filled.Groups),
 )
 
 fun NavHostController.openStudy(id: String) = navigate("study/" + android.net.Uri.encode(id))
@@ -65,22 +65,21 @@ fun AppNav() {
                                 }
                             },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) },
+                            label = { Text(tab.label, maxLines = 1) },
                         )
                     }
                 }
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "news", modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
-            composable("news") {
-                NewsScreen(viewModel { NewsViewModel(app.repository) }, onOpenStudy = nav::openStudy)
-            }
-            composable("explore") {
-                ExploreScreen(viewModel { ExploreViewModel(app.repository) }, app.repository.today(), nav::openStudy)
-            }
-            composable("saved") { SavedScreen(app.repository, nav::openStudy) }
-            composable("settings") { SettingsScreen(app.repository) }
+        NavHost(nav, startDestination = "train", modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
+            val openSettings = { nav.navigate("settings") { launchSingleTop = true } }
+            composable("train") { TrainScreen(onSettings = openSettings) }
+            composable("anatomy") { SoonScreen("Anatomía") }
+            composable("technique") { SoonScreen("Técnica") }
+            composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }
+            composable("social") { SoonScreen("Social") }
+            composable("settings") { SettingsScreen(app.repository, onBack = { nav.popBackStack() }) }
             composable("study/{id}") { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
                 StudyScreen(

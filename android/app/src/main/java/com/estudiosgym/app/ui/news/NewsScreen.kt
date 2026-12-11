@@ -13,13 +13,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,19 +32,16 @@ import com.estudiosgym.app.ui.components.StudyRow
 
 const val NEEDS_APP_UPDATE = "Hay una versión nueva del formato de datos: actualiza la app."
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewsScreen(viewModel: NewsViewModel, onOpenStudy: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Scaffold(topBar = { TopAppBar(title = { Text("Novedades") }) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (state.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            when {
-                !state.loaded || (state.empty && state.syncing) -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-                else -> NewsList(state, onOpenStudy, viewModel::retry)
+    Column(Modifier.fillMaxSize()) {
+        if (state.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        when {
+            !state.loaded || (state.empty && state.syncing) -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                CircularProgressIndicator()
             }
+            else -> NewsList(state, onOpenStudy, viewModel::retry)
         }
     }
 }

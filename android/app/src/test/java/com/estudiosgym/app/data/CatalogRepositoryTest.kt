@@ -68,8 +68,10 @@ class CatalogRepositoryTest {
         local.replaceAll(listOf(testStudy("a")), 3, "2026-12-01T05:00:00+00:00")
         val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
         repo.load()
+        repo.newsShown()
         repo.rememberSeen()                       // lunes: se vio la versión 3
         repo.startVisit(); repo.load()            // martes sin conexión: no llega nada
+        repo.newsShown()
         repo.rememberSeen()
         repo.startVisit()                         // martes por la tarde
         assertEquals(3, repo.previousSeen.value?.version)
@@ -81,9 +83,32 @@ class CatalogRepositoryTest {
         local.replaceAll(listOf(testStudy("a")), 4, "2026-12-02T05:00:00+00:00")
         val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
         repo.load()
+        repo.newsShown()
         repo.rememberSeen()
         assertEquals("4", local.meta[META_SEEN_VERSION])
         assertEquals("2026-12-02T05:00:00+00:00", local.meta[META_SEEN_GENERATED_AT])
+    }
+
+    @Test
+    fun catalogIsNotSeenIfNewsWasNeverOpened() = runTest {
+        val local = FakeLocalCatalog()
+        local.replaceAll(listOf(testStudy("a")), 4, "2026-12-02T05:00:00+00:00")
+        val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        repo.load()
+        repo.rememberSeen()
+        assertEquals(null, local.meta[META_SEEN_VERSION])
+    }
+
+    @Test
+    fun newVisitForgetsThatNewsWasOpened() = runTest {
+        val local = FakeLocalCatalog()
+        local.replaceAll(listOf(testStudy("a")), 4, "2026-12-02T05:00:00+00:00")
+        val repo = repo(local, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        repo.load()
+        repo.newsShown()
+        repo.startVisit()
+        repo.rememberSeen()
+        assertEquals(null, local.meta[META_SEEN_VERSION])
     }
 
     @Test
