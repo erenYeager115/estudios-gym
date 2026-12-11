@@ -186,7 +186,8 @@ private fun ExerciseBlock(
     if (exercise.skipped) Text("Saltado hoy.", color = MaterialTheme.colorScheme.error)
 
     Row(Modifier.fillMaxWidth()) {
-        Text("Serie", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium)
+        // «Serie» no cabe en esta columna con la letra grande.
+        Text("Nº", Modifier.width(36.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
         Text(
             weightHeader(info?.load), Modifier.weight(1f), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelMedium,

@@ -29,9 +29,15 @@ Al abrirla por primera vez descarga el catálogo (unos 1 MB) y a partir de ahí 
 
 ## Actualizar la app
 
-Genera el APK de nuevo e instálalo encima: se conservan el catálogo, los guardados y los PDF.
+Genera el APK de nuevo e instálalo encima: se conservan el catálogo, los guardados, los PDF y tus entrenos.
 
-Esto funciona mientras el APK se genere **en este mismo ordenador**, porque va firmado con su clave local de desarrollo (`.android\debug.keystore` en tu carpeta de usuario). Si cambias de ordenador o borras esa clave, Android no dejará instalar encima: habría que desinstalar la app (perdiendo los guardados) e instalarla de nuevo. Si quieres evitarlo, guarda una copia de ese fichero.
+Esto funciona mientras el APK se genere **en este mismo ordenador**, porque va firmado con su clave local de desarrollo (`.android\debug.keystore` en tu carpeta de usuario). Si cambias de ordenador o borras esa clave, Android no dejará instalar encima: habría que desinstalar la app (perdiendo guardados y entrenos si no los exportas antes) e instalarla de nuevo. Si quieres evitarlo, guarda una copia de ese fichero.
+
+## Copia de tus datos
+
+La rutina, el historial, el peso y los estudios guardados están solo en el móvil. En **Ajustes → Mis datos → Exportar mis datos** se guardan en un fichero que puedes llevar a donde quieras; **Importar** los recupera (sustituye lo que haya).
+
+**Exporta siempre antes de desinstalar.** Cuando la app se publique en Google Play irá firmada con otra clave: para instalar esa versión habrá que desinstalar la de ahora. El orden es exportar, desinstalar, instalar desde Play e importar.
 
 ## Si algo va mal
 
