@@ -48,7 +48,7 @@ Se construye siempre el lado derecho; para el izquierdo se reflejan las mallas d
 resultado, así cada lado se apoya sobre sus propios huesos.
 
 - **Dorsal ancho** (`make_lats`): rejilla de 44 × 24 puntos entre una curva de origen (puntas de las
-  apófisis espinosas de D7 a L5, sacro, tercio posterior de la cresta ilíaca y costillas 11 y 10) y
+  apófisis espinosas de D7 a L5, sacro, tercio posterior de la cresta ilíaca y costillas 10.ª y 11.ª) y
   una línea de inserción corta en la cara anteromedial del húmero, justo por delante de la inserción
   del redondo mayor (surco intertubercular). Cada fila va del origen (columna 0) a la inserción
   (última columna), así que los vértices están ordenados a lo largo de las fibras. Cada punto se
@@ -79,8 +79,8 @@ no van seguidas, `side` no cuadra con el signo de la x del centro de la pieza (`
 del plano x = 0), falta algún `nameEs`, un `muscle` no es un `Muscle` válido, hay ids repetidos o
 datos no finitos, hay dos piezas con el mismo músculo y lado, un hueso no está en la capa 2, la caja
 de una pieza se sale del `min`/`max` global, falta alguno de los 27 músculos, `LATS` o
-`RECTUS_ABDOMINIS` no tienen una pieza por lado con `generated: true`, o una pieza generada pasa de
-4 500 triángulos. Avisa (sin fallar) si una pieza tiene triángulos sin área o parece estar al revés.
+`RECTUS_ABDOMINIS` no tienen una pieza por lado con `generated: true`, una pieza generada pasa de
+4 500 triángulos o no es cerrada y coherente (cada arista dirigida una sola vez y con su inversa). Avisa (sin fallar) si una pieza tiene triángulos sin área o parece estar al revés.
 
 ## Ver el resultado
 

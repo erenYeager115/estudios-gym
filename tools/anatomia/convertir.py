@@ -582,6 +582,16 @@ def decodificar(pieza, zona_v, zona_i, stride):
     return pos, nor, idx.reshape(-1, 3)
 
 
+def aristas_incoherentes(tri):
+    """(aristas dirigidas repetidas, aristas dirigidas sin su inversa) de una malla. En una malla
+    cerrada y con todos los triángulos en el mismo sentido las dos cuentas son 0."""
+    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]]).astype(np.int64)
+    clave = e[:, 0] * (MAX_VERTICES_PIEZA + 1) + e[:, 1]
+    unicas, cuenta = np.unique(clave, return_counts=True)
+    inversa = np.unique(e[:, 1] * (MAX_VERTICES_PIEZA + 1) + e[:, 0])
+    return int((cuenta > 1).sum()), int((~np.isin(unicas, inversa)).sum())
+
+
 def comprobar(ruta, ruta_kt=RUTA_MUSCLES_KT):
     """Valida el binario. Devuelve la lista de errores (vacía si todo está bien) e imprime el resumen."""
     errores, avisos = [], []
@@ -657,6 +667,14 @@ def comprobar(ruta, ruta_kt=RUTA_MUSCLES_KT):
             ab = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
             if (np.linalg.norm(ab, axis=1) < 1e-9).any():
                 avisos.append(f"{nombre}: triángulos sin área")
+            if p["generated"]:
+                # las piezas generadas son láminas cerradas: cada arista dirigida una sola vez y
+                # con su inversa (las de BodyParts3D, tras la agrupación de vértices, no lo cumplen
+                # del todo y no se exige)
+                dup, sueltas = aristas_incoherentes(tri)
+                if dup or sueltas:
+                    errores.append(f"{nombre}: malla generada no cerrada o con triángulos al revés "
+                                   f"({dup} aristas dirigidas repetidas, {sueltas} sin su inversa)")
             vol = volumen_firmado(pos, tri)
             if vol < 0:
                 avisos.append(f"{nombre}: orientación dudosa (volumen {vol:.0f} < 0)")
@@ -724,8 +742,9 @@ def main(argv):
     if sin:
         print(f"\nFALTAN músculos: {sin}. No se escribe nada.")
         return 2
-    escribir(piezas, argv[3])
+    # primero las zonas: si fallan, no queda un .bin nuevo junto a un JSON viejo
     escribir_zonas(piezas, RUTA_ZONAS)
+    escribir(piezas, argv[3])
     print(f"\nEscrito {argv[3]} y {RUTA_ZONAS.name}")
     return 0
 

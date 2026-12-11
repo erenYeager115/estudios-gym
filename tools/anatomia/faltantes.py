@@ -192,11 +192,13 @@ def _lamina(M, N, grosor):
     a, b, c, d = idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(), idx[1:, 1:].ravel(), idx[:-1, 1:].ravel()
     cara = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
     t = [cara, cara[:, [0, 2, 1]] + k]
-    # bordes: une el contorno de fuera con el de dentro
+    # bordes: une el contorno de fuera con el de dentro. El contorno va en el mismo sentido que
+    # las aristas de borde de `cara`, así que los muros las recorren al revés (e -> s) y cada
+    # arista dirigida queda con su inversa: la pieza es cerrada y coherente
     contorno = np.concatenate([idx[:, 0], idx[-1, 1:], idx[-2::-1, -1], idx[0, -2:0:-1]])
     s, e = contorno, np.roll(contorno, -1)
-    t.append(np.stack([s, e, e + k], 1))
-    t.append(np.stack([s, e + k, s + k], 1))
+    t.append(np.stack([e, s, e + k], 1))
+    t.append(np.stack([s + k, e + k, s], 1))
     t = np.concatenate(t)
     # orientación: con la normal N hacia fuera, la cara de fuera tiene que mirar como N
     p = v[t[0]]
@@ -476,7 +478,7 @@ def zonas(bones, muscles):
         _zona("origin", "t9_C", org[:6], "Apófisis espinosas de D7 a D12"),
         _zona("origin", "l3_C", org[6:12], "Apófisis espinosas lumbares y sacro (fascia toracolumbar)"),
         _zona("origin", "hip_bone_R", ref["cresta"], "Cresta ilíaca: tercio posterior"),
-        _zona("origin", "rib_11_R", ref["costillas"], "Costillas 10.ª a 12.ª"),
+        _zona("origin", "rib_11_R", ref["costillas"], "Costillas 10.ª y 11.ª"),
         _zona("insertion", "humerus_R", ref["insercion"], "Húmero: surco intertubercular"),
     ]
     # recto: borde de abajo (cara profunda) y borde de arriba, partido en xifoides y cartílagos
