@@ -28,7 +28,11 @@ import com.estudiosgym.app.App
 import com.estudiosgym.app.ui.settings.SettingsScreen
 import com.estudiosgym.app.ui.soon.SoonScreen
 import com.estudiosgym.app.ui.studies.StudiesScreen
+import com.estudiosgym.app.ui.train.TrainActions
 import com.estudiosgym.app.ui.train.TrainScreen
+import com.estudiosgym.app.ui.train.TrainViewModel
+import com.estudiosgym.app.ui.profile.QuestionnaireScreen
+import com.estudiosgym.app.ui.profile.QuestionnaireViewModel
 import com.estudiosgym.app.ui.study.StudyScreen
 import com.estudiosgym.app.ui.study.StudyViewModel
 
@@ -74,7 +78,28 @@ fun AppNav() {
     ) { padding ->
         NavHost(nav, startDestination = "train", modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
             val openSettings = { nav.navigate("settings") { launchSingleTop = true } }
-            composable("train") { TrainScreen(onSettings = openSettings) }
+            composable("train") {
+                TrainScreen(
+                    viewModel { TrainViewModel(app.training) },
+                    app.exercises,
+                    TrainActions(
+                        settings = openSettings,
+                        questionnaire = { nav.navigate("questionnaire") { launchSingleTop = true } },
+                        workout = {},
+                        day = {},
+                        history = {},
+                        bodyWeight = {},
+                    ),
+                )
+            }
+            composable("questionnaire") {
+                QuestionnaireScreen(
+                    viewModel { QuestionnaireViewModel(app.training, app.exercises) },
+                    app.exercises,
+                    onSaved = { nav.popBackStack("train", inclusive = false) },
+                    onExit = { nav.popBackStack() },
+                )
+            }
             composable("anatomy") { SoonScreen("Anatomía") }
             composable("technique") { SoonScreen("Técnica") }
             composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }

@@ -1,18 +1,140 @@
 package com.estudiosgym.app.ui.train
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.estudiosgym.app.data.training.ExerciseCatalog
+import com.estudiosgym.app.domain.training.RoutineDay
+import com.estudiosgym.app.domain.training.estimateMinutes
+import com.estudiosgym.app.domain.training.formatKg
+import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.components.SectionTopBar
 
+/** Todo lo que se puede abrir desde la pantalla de Entreno. */
+data class TrainActions(
+    val settings: () -> Unit,
+    val questionnaire: () -> Unit,
+    val workout: () -> Unit,
+    val day: (Int) -> Unit,
+    val history: () -> Unit,
+    val bodyWeight: () -> Unit,
+)
+
 @Composable
-fun TrainScreen(onSettings: () -> Unit) {
-    Scaffold(topBar = { SectionTopBar("Entreno", onSettings) }) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) { Text("Próximamente") }
+fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: TrainActions) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var discarding by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    Scaffold(topBar = { SectionTopBar("Entreno", actions.settings) }) { padding ->
+        val routine = state.routine
+        if (!state.loaded) return@Scaffold
+        if (routine == null && state.activeSessionId == null) {
+            Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Todavía no tienes rutina.")
+                    Button(onClick = actions.questionnaire) { Text("Crear mi rutina") }
+                }
+            }
+            return@Scaffold
+        }
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val active = state.activeSessionId
+            if (active != null) {
+                item {
+                    Highlight("Entreno en curso", state.activeDayName.orEmpty()) {
+                        Button(onClick = actions.workout) { Text("Continuar") }
+                        TextButton(onClick = { discarding = active }) { Text("Descartar") }
+                    }
+                }
+            } else {
+                routine?.days?.getOrNull(state.nextDay)?.takeIf { it.exercises.isNotEmpty() }?.let { day ->
+                    item {
+                        Highlight("Siguiente: ${day.name}", summary(day, catalog)) {
+                            Button(onClick = { viewModel.start(state.nextDay, actions.workout) }) { Text("Empezar") }
+                        }
+                    }
+                }
+            }
+            if (routine != null) {
+                item { SectionHeader("Tu rutina") }
+                itemsIndexed(routine.days) { index, day ->
+                    Card(Modifier.fillMaxWidth().clickable { actions.day(index) }) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(day.name, style = MaterialTheme.typography.titleMedium)
+                            Text(summary(day, catalog), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = actions.history) { Text("Historial") }
+                    OutlinedButton(onClick = actions.bodyWeight) {
+                        Text(state.bodyWeightKg?.let { "Mi peso: ${formatKg(it)} kg" } ?: "Mi peso")
+                    }
+                }
+            }
+            item { TextButton(onClick = actions.questionnaire) { Text("Cambiar mis respuestas") } }
+        }
+    }
+
+    discarding?.let { id ->
+        AlertDialog(
+            onDismissRequest = { discarding = null },
+            title = { Text("Descartar entreno") },
+            text = { Text("Se perderán las series de este entreno.") },
+            confirmButton = { TextButton(onClick = { discarding = null; viewModel.discard(id) }) { Text("Descartar") } },
+            dismissButton = { TextButton(onClick = { discarding = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+private fun summary(day: RoutineDay, catalog: ExerciseCatalog): String = when (day.exercises.size) {
+    0 -> "Sin ejercicios"
+    1 -> "1 ejercicio · unos ${estimateMinutes(day, catalog)} min"
+    else -> "${day.exercises.size} ejercicios · unos ${estimateMinutes(day, catalog)} min"
+}
+
+@Composable
+private fun Highlight(title: String, subtitle: String, buttons: @Composable () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+        }
     }
 }
