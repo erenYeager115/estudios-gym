@@ -121,6 +121,7 @@ Antes de empezar, un aviso: la app no sustituye a un médico ni a un entrenador;
 - Cada uno: nombre, músculos principales y secundarios, tipo de movimiento, material necesario, nivel mínimo, si es compuesto o de aislamiento, zonas que carga, forma de cargarlo (barra, mancuerna, máquina, polea, peso corporal, con ayuda), incremento de peso habitual y tres indicaciones breves de ejecución.
 - **Músculos detallados** (unos 25), porque las entregas 2 y 3 los necesitan: por ejemplo, deltoides anterior, lateral y posterior; dorsal, trapecio y romboides; glúteo mayor y medio; gemelo y sóleo. Cada músculo pertenece a una de las categorías que ya usan los estudios.
 - Ficha de ejercicio: indicaciones, músculos (como texto; el mapa corporal llega en la entrega 2) y un enlace **«Ver estudios»** a los de su músculo principal **(propuesta)**.
+- Hay ejercicios **por repeticiones** y **por tiempo** (plancha, plancha lateral, sentadilla isométrica en pared, colgarse de la barra, paseo del granjero…). Los de tiempo se miden en segundos (pedido el 2026-12-11).
 - El usuario puede revisar el catálogo antes de darlo por bueno.
 
 ## 8. Generación de la rutina
@@ -147,7 +148,9 @@ Todos los números de esta sección son **(propuesta)** orientativa, no una verd
 | Ganar músculo y perder grasa | 6–10, 2,5 min | 10–15, 90 s |
 | Ponerme en forma | 8–12, 90 s | 10–15, 60 s |
 
-**Tiempo.** Se estima 8 minutos de calentamiento, 40 segundos por serie más su descanso y 1 minuto por cambio de ejercicio. Ninguna sesión supera el tiempo elegido. Si no caben las series, se recorta primero el aislamiento de músculos no prioritarios, y la app lo dice claramente («con 2 días de 30 minutos, estos músculos quedan por debajo de lo recomendado»).
+**Por tiempo:** series de 20 a 60 segundos con 60 segundos de descanso, sea cual sea el objetivo. Cuentan como una serie para el músculo, igual que las de repeticiones.
+
+**Tiempo.** Se estima 8 minutos de calentamiento, 40 segundos por serie (en los ejercicios por tiempo, el máximo de su rango) más su descanso y 1 minuto por cambio de ejercicio. Ninguna sesión supera el tiempo elegido. Si no caben las series, se recorta primero el aislamiento de músculos no prioritarios, y la app lo dice claramente («con 2 días de 30 minutos, estos músculos quedan por debajo de lo recomendado»).
 
 **Elección de ejercicios.** Solo los que encajan con material, nivel y molestias. Los de músculos prioritarios y los compuestos van primero. Se evita repetir el mismo ejercicio en la semana si hay alternativa. Si ningún ejercicio sirve para un músculo (puede pasar solo con peso corporal), se indica. Las mismas respuestas dan siempre la misma rutina.
 
@@ -197,9 +200,16 @@ Descanso  1:48
 - **Historial:** sesiones por fecha, con detalle; se pueden corregir o borrar. Por ejercicio: últimas sesiones, mejor peso y 1RM estimado.
 - **Peso corporal:** se puede apuntar cuando se quiera; el del cuestionario es el primero.
 
+### Ejercicios por tiempo
+
+- Cada serie tiene un botón **Iniciar**: 5 segundos para colocarte, cuenta los segundos y vibra al llegar al objetivo. **Parar** apunta lo aguantado; también se puede escribir a mano.
+- La pregunta de esfuerzo es «¿Cuántos segundos más podrías haber aguantado?»: ninguno, 5–10, 15 o más.
+- La sugerencia sigue las mismas reglas con segundos: se suman 0, 5 o 10 según el esfuerzo y, al llegar al máximo en todas las series, se añade peso (si el ejercicio lo admite) o se propone una variante más difícil.
+- No suman volumen en kg ni tienen 1RM; la marca es aguantar más que nunca con el mismo peso o más, o usar más peso que nunca.
+
 ### Qué se guarda
 
-Por sesión: inicio, fin, día de la rutina y peso corporal vigente. Por ejercicio: cuál, orden y esfuerzo. Por serie: peso, repeticiones, si es calentamiento y cuándo se hizo. En mancuernas el peso es el de **una** mancuerna; en barra, el total con la barra; en peso corporal, el lastre añadido; en ejercicios con ayuda, la ayuda.
+Por sesión: inicio, fin, día de la rutina y peso corporal vigente. Por ejercicio: cuál, orden y esfuerzo. Por serie: peso, repeticiones o segundos, si es calentamiento y cuándo se hizo. En mancuernas el peso es el de **una** mancuerna; en barra, el total con la barra; en peso corporal, el lastre añadido; en ejercicios con ayuda, la ayuda.
 
 ### Sugerencia de peso **(propuesta)**
 
