@@ -17,8 +17,8 @@ import com.estudiosgym.app.domain.progress.Tier
 
 private val UNRANKED = Color(0xFF8A8F8D)
 
-/** Tonos medios: se distinguen tanto sobre fondo claro como oscuro. */
-private fun Tier.color(): Color = when (this) {
+/** Tonos medios: se distinguen tanto sobre fondo claro como oscuro. También los usa el mapa del cuerpo. */
+internal fun Tier.color(): Color = when (this) {
     Tier.IRON -> Color(0xFF6E6A66)
     Tier.BRONZE -> Color(0xFFA5673F)
     Tier.SILVER -> Color(0xFF8D9AA8)

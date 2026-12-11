@@ -44,6 +44,7 @@ fun ProgressScreen(
             if (!state.loaded) return@Column
             when (section) {
                 0 -> RankTab(state, catalog, viewModel::compareAs, onQuestionnaire, onExercise)
+                1 -> BodyTab(state, catalog, onStudies)
                 else -> Text("Próximamente", Modifier.padding(16.dp))
             }
         }
