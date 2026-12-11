@@ -15,6 +15,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,7 +28,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.estudiosgym.app.App
+import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.anatomy.AnatomyScreen
+import com.estudiosgym.app.ui.anatomy.AnatomyViewModel
+import com.estudiosgym.app.ui.anatomy.MuscleScreen
 import com.estudiosgym.app.ui.routine.DayScreen
 import com.estudiosgym.app.ui.routine.ExerciseScreen
 import com.estudiosgym.app.ui.routine.RoutineViewModel
@@ -184,7 +188,21 @@ fun AppNav() {
                     onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
                 )
             }
-            composable("anatomy") { AnatomyScreen() }
+            composable("anatomy") {
+                AnatomyScreen(
+                    viewModel { AnatomyViewModel() },
+                    onOpenMuscle = { nav.navigate("anatomy/${it.name}") { launchSingleTop = true } },
+                )
+            }
+            composable("anatomy/{muscle}") { entry ->
+                val muscle = Muscle.entries.firstOrNull { it.name == entry.arguments?.getString("muscle") }
+                if (muscle == null) {
+                    // Nombre desconocido (un enlace viejo, por ejemplo): se vuelve atrás sin cerrar la app.
+                    LaunchedEffect(Unit) { nav.popBackStack() }
+                } else {
+                    MuscleScreen(muscle, onBack = { nav.popBackStack() })
+                }
+            }
             composable("technique") { SoonScreen("Técnica") }
             composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }
             composable("social") { SoonScreen("Social") }

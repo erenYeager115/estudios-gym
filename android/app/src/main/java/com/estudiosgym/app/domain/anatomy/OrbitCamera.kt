@@ -81,6 +81,25 @@ class OrbitCamera(
         isFramed = true
     }
 
+    /**
+     * Vuelve a encuadrar para una vista de proporción `aspect` (p. ej. al girar la pantalla o cambiar el
+     * espacio disponible) sin perder lo que hizo el usuario: conserva el giro actual y cuánto acercó o
+     * alejó respecto de la vista encuadrada. [reset] vuelve al nuevo encuadre.
+     */
+    @Synchronized
+    fun refit(min: Vec3, max: Vec3, aspect: Float) {
+        val zoomRatio = if (isFramed && homeDistance > 0f) distance / homeDistance else 1f
+        val userYaw = yaw
+        val userPitch = pitch
+        // El encuadre se calcula con la orientación inicial, no con la que tenga ahora el cuerpo.
+        yaw = homeYaw
+        pitch = homePitch
+        frame(min, max, aspect)
+        yaw = userYaw
+        pitch = userPitch
+        distance = (homeDistance * zoomRatio).coerceIn(minDistance, maxDistance)
+    }
+
     /** Vuelve a la vista inicial (de frente, o la encuadrada por [frame]). */
     @Synchronized
     fun reset() {

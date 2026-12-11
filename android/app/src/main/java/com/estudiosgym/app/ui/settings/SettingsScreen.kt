@@ -44,6 +44,7 @@ import com.estudiosgym.app.data.SyncResult
 import com.estudiosgym.app.data.SyncUiState
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.ScoreBand
+import com.estudiosgym.app.ui.anatomy.BODYPARTS3D_CREDIT
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.news.NEEDS_APP_UPDATE
@@ -172,6 +173,8 @@ private fun Sources() {
             "(github.com/HichamELBSI/react-native-body-highlighter), con licencia MIT:",
     )
     Text(bodyLicense, style = MaterialTheme.typography.bodySmall)
+    Text("Cuerpo humano en 3D (pantalla Anatomía): modelo BodyParts3D, con licencia CC BY 4.0 (creativecommons.org/licenses/by/4.0).")
+    Text(BODYPARTS3D_CREDIT, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

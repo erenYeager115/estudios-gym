@@ -53,6 +53,44 @@ class OrbitCameraTest {
         assertTrue(camera.isFramed)
     }
 
+    @Test fun refitFramesForTheRealAspectAndKeepsTheUsersView() {
+        val camera = OrbitCamera()
+        camera.frame(boxMin, boxMax, 0.5f)
+        val portraitDistance = camera.distance
+        camera.rotate(1f, 0.3f)   // el usuario gira y acerca
+        camera.zoom(2f)
+        val yaw = camera.yaw
+        val pitch = camera.pitch
+        val zoomRatio = camera.distance / portraitDistance
+        // La vista pasa a ser muy ancha (p. ej. el móvil en horizontal).
+        camera.refit(boxMin, boxMax, 2f)
+        assertEquals(yaw, camera.yaw, 0f)
+        assertEquals(pitch, camera.pitch, 0f)
+        // Se conserva cuánto acercó el usuario respecto de la vista encuadrada.
+        val reference = OrbitCamera().also { it.frame(boxMin, boxMax, 2f) }
+        assertEquals(reference.distance * zoomRatio, camera.distance, 1e-2f)
+        // Y reset vuelve al encuadre bueno para ese aspecto, de frente.
+        camera.reset()
+        assertEquals(reference.distance, camera.distance, 1e-2f)
+        assertEquals(0f, camera.yaw, 0f)
+    }
+
+    @Test fun refitAfterTurningStillFitsTheBodyAtHome() {
+        for (aspect in listOf(0.3f, 0.5f, 1f, 2f)) {
+            val camera = OrbitCamera()
+            camera.frame(boxMin, boxMax, 0.5f)
+            camera.rotate(Math.PI.toFloat() / 2, 0f) // de perfil, donde la caja se ve más estrecha
+            camera.refit(boxMin, boxMax, aspect)
+            camera.reset()
+            val m = matrix(camera, aspect)
+            for (corner in corners(boxMin, boxMax)) {
+                val c = clip(m, corner)
+                assertTrue("x $aspect ${c[0] / c[3]}", Math.abs(c[0] / c[3]) <= 1f)
+                assertTrue("y $aspect ${c[1] / c[3]}", Math.abs(c[1] / c[3]) <= 1f)
+            }
+        }
+    }
+
     @Test fun pitchIsLimitedToEightyDegrees() {
         val limit = Math.toRadians(80.0).toFloat()
         val camera = OrbitCamera()

@@ -20,10 +20,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.estudiosgym.app.BuildConfig
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.SceneState
+import java.io.File
+
+/** Lo que lee TalkBack al llegar al cuerpo en 3D. */
+const val BODY_DESCRIPTION = "Cuerpo humano en 3D. Gira con un dedo, acerca con dos. La lista de músculos es otra vía para elegir uno."
 
 /** Radianes de giro por píxel arrastrado. */
 private const val RADIANS_PER_PIXEL = 0.005f
@@ -35,6 +40,8 @@ private const val RADIANS_PER_PIXEL = 0.005f
  * `onUnavailable(motivo)` y no dibuja nada.
  *
  * `scene` y `camera` pueden cambiar entre recomposiciones; el modelo es el mismo mientras viva la vista.
+ * `redraw` es un contador: al cambiar (p. ej. durante una animación de la cámara hecha desde fuera) se pide un cuadro nuevo.
+ * El cuerpo se encuadra con la proporción real de la vista, también al girar la pantalla.
  */
 @Composable
 fun AnatomyView(
@@ -42,6 +49,7 @@ fun AnatomyView(
     scene: SceneState,
     camera: OrbitCamera,
     modifier: Modifier = Modifier,
+    redraw: Int = 0,
     onPick: (Piece?) -> Unit,
     onUnavailable: (String) -> Unit,
 ) {
@@ -49,8 +57,9 @@ fun AnatomyView(
     val probe = remember { Gles3Probe.check(context) }
     val currentOnPick by rememberUpdatedState(onPick)
     val currentOnUnavailable by rememberUpdatedState(onUnavailable)
-    if (probe.reason != null) {
-        LaunchedEffect(probe.reason) { currentOnUnavailable(probe.reason) }
+    val unavailableReason = probe.reason ?: AnatomyDebug.forcedUnavailable(context)
+    if (unavailableReason != null) {
+        LaunchedEffect(unavailableReason) { currentOnUnavailable(unavailableReason) }
         return
     }
 
@@ -82,6 +91,7 @@ fun AnatomyView(
         factory = { glView.view },
         modifier = modifier,
         update = {
+            @Suppress("UNUSED_EXPRESSION") redraw
             glView.renderer.scene = scene
             glView.renderer.background = surface.toRgb()
             glView.view.requestRender()
@@ -109,6 +119,9 @@ private fun createGlView(
     onUnavailable: (String) -> Unit,
 ): GlView {
     val view = GLSurfaceView(context)
+    // TalkBack no puede girar el cuerpo con gestos: la descripción manda a la lista de músculos.
+    // (Va en la vista, no en la semántica de Compose, porque así sí la ve el servicio de accesibilidad.)
+    view.contentDescription = BODY_DESCRIPTION
     var reported = false
     val renderer = AnatomyRenderer(model, camera) { reason ->
         // Llega desde el hilo de OpenGL; el aviso se da una sola vez y en el hilo principal.
@@ -116,6 +129,20 @@ private fun createGlView(
             if (!reported) {
                 reported = true
                 onUnavailable("No se pudo dibujar el cuerpo en 3D: $reason")
+            }
+        }
+    }
+    // Encuadra con la proporción real en cuanto se conoce el tamaño y cada vez que cambia.
+    var framedAspect = 0f
+    view.addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
+        val w = right - left
+        val h = bottom - top
+        if (w > 0 && h > 0) {
+            val aspect = w.toFloat() / h
+            if (aspect != framedAspect) {
+                framedAspect = aspect
+                camera.refit(model.min, model.max, aspect)
+                (v as GLSurfaceView).requestRender()
             }
         }
     }
@@ -141,7 +168,8 @@ private fun createGlView(
             return true
         }
 
-        override fun onSingleTapUp(e: MotionEvent): Boolean {
+        // Se espera a que no llegue un segundo toque: así el doble toque (reiniciar la vista) no cambia la selección.
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
             val x = e.x.toInt()
             val y = e.y.toInt()
             // El pase de identificadores corre en el hilo de OpenGL; el resultado vuelve al principal.
@@ -166,4 +194,22 @@ private fun createGlView(
         true
     }
     return GlView(view, renderer)
+}
+
+/**
+ * Solo en compilaciones de depuración: un archivo vacío en la carpeta privada de la app fuerza el fallo
+ * para ver la pantalla sin 3D en el emulador. Con `adb -s emulator-5554 shell run-as com.estudiosgym.app
+ * touch files/debug_anatomy_no3d` (o `debug_anatomy_bad_model`) se activa y con `rm` se quita.
+ * En la versión de release no hace nada.
+ */
+internal object AnatomyDebug {
+    private fun flag(context: Context, name: String) =
+        BuildConfig.DEBUG && File(context.filesDir, name).exists()
+
+    /** Motivo de «no hay 3D» forzado, o `null`. */
+    fun forcedUnavailable(context: Context): String? =
+        if (flag(context, "debug_anatomy_no3d")) "Fallo de OpenGL simulado (solo en depuración)." else null
+
+    /** `true` si hay que tratar el modelo como dañado. */
+    fun forcedBadModel(context: Context): Boolean = flag(context, "debug_anatomy_bad_model")
 }

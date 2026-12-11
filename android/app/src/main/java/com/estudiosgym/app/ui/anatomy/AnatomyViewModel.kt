@@ -1,0 +1,107 @@
+package com.estudiosgym.app.ui.anatomy
+
+import androidx.lifecycle.ViewModel
+import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.Piece
+import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.isVisible
+import com.estudiosgym.app.domain.normalize
+import com.estudiosgym.app.domain.training.Muscle
+import kotlin.math.PI
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * Estilo de cada pieza, en el orden de `model.pieces`. Lo que no se ve (capa o esqueleto) es `HIDDEN`
+ * aunque esté seleccionado. Un músculo de los 27 (`selected`) se resalta en **todas** sus piezas
+ * (izquierda y derecha); un músculo o hueso que la app no lista (`selectedOther`) se resalta junto con
+ * su espejo del otro lado. Lo demás va normal: `DIMMED` se reserva para cuando haga falta apartar ruido.
+ */
+fun sceneStyles(
+    model: AnatomyModel,
+    selected: Muscle?,
+    selectedOther: Piece?,
+    visibleFromLayer: Int,
+    skeleton: Boolean,
+): Array<PieceStyle> {
+    val otherKey = selectedOther?.let { mirrorKey(it) }
+    return Array(model.pieces.size) { i ->
+        val piece = model.pieces[i]
+        when {
+            !isVisible(piece, visibleFromLayer, skeleton) -> PieceStyle.HIDDEN
+            selected != null && piece.muscle == selected -> PieceStyle.SELECTED
+            otherKey != null && piece.muscle == null && mirrorKey(piece) == otherKey -> PieceStyle.SELECTED
+            else -> PieceStyle.NORMAL
+        }
+    }
+}
+
+/** Mismo tipo y mismo id sin el sufijo de lado (`_L`, `_R`, `_C`): une un músculo con su espejo. */
+private fun mirrorKey(piece: Piece): String = piece.kind.name + ":" + piece.id.substringBeforeLast('_')
+
+/** Los músculos de la lista cuya etiqueta contiene todas las palabras de la búsqueda (sin tildes ni mayúsculas); vacío = los 27. */
+fun searchMuscles(query: String): List<Muscle> {
+    val words = normalize(query).split(' ', '\t', '\n').filter { it.isNotEmpty() }
+    if (words.isEmpty()) return Muscle.entries.toList()
+    return Muscle.entries.filter { muscle ->
+        val label = normalize(muscle.label)
+        words.all { it in label }
+    }
+}
+
+/**
+ * Hacia qué lado hay que girar la cámara para ver un músculo: 0 (de frente) o π (de espalda).
+ * Compara el centro del músculo con la mediana de los centros de todas las piezas (+y es la espalda).
+ */
+fun facingYaw(model: AnatomyModel, muscle: Muscle): Float {
+    val own = model.piecesOf(muscle)
+    if (own.isEmpty() || model.pieces.isEmpty()) return 0f
+    val reference = model.pieces.map { centerY(it) }.sorted().let { it[it.size / 2] }
+    val y = own.map { centerY(it) }.average().toFloat()
+    return if (y > reference) PI.toFloat() else 0f
+}
+
+private fun centerY(piece: Piece) = (piece.min.y + piece.max.y) / 2f
+
+/** Lo que la pantalla de Anatomía recuerda mientras no se cierre (también al girar el móvil o cambiar de pestaña). */
+data class AnatomyUiState(
+    /** 0 superficial, 1 intermedia, 2 profunda: se ven los músculos de esa capa hacia dentro. */
+    val visibleFromLayer: Int = 0,
+    val skeleton: Boolean = true,
+    /** Un músculo de los 27 (con ficha). */
+    val selectedMuscle: Muscle? = null,
+    /** Una pieza sin ficha (músculo que la app no lista, o hueso): solo muestra su nombre. */
+    val selectedPieceIndex: Int? = null,
+)
+
+class AnatomyViewModel : ViewModel() {
+
+    private val _state = MutableStateFlow(AnatomyUiState())
+    val state: StateFlow<AnatomyUiState> = _state.asStateFlow()
+
+    /** Un toque en el cuerpo: `null` (el fondo) quita la selección. */
+    fun pick(piece: Piece?) = _state.update {
+        when {
+            piece == null -> it.copy(selectedMuscle = null, selectedPieceIndex = null)
+            piece.muscle != null -> it.copy(selectedMuscle = piece.muscle, selectedPieceIndex = null)
+            else -> it.copy(selectedMuscle = null, selectedPieceIndex = piece.index)
+        }
+    }
+
+    /**
+     * Elegir un músculo en la lista. Si el modelo está, la capa baja o sube hasta la del músculo para que
+     * no quede oculto ni tapado por las capas de encima.
+     */
+    fun selectFromList(muscle: Muscle, model: AnatomyModel?) = _state.update {
+        val layer = model?.piecesOf(muscle)?.minOfOrNull { piece -> piece.layer } ?: it.visibleFromLayer
+        it.copy(selectedMuscle = muscle, selectedPieceIndex = null, visibleFromLayer = layer)
+    }
+
+    fun clearSelection() = _state.update { it.copy(selectedMuscle = null, selectedPieceIndex = null) }
+
+    fun setLayer(layer: Int) = _state.update { it.copy(visibleFromLayer = layer.coerceIn(0, 2)) }
+
+    fun setSkeleton(on: Boolean) = _state.update { it.copy(skeleton = on) }
+}
