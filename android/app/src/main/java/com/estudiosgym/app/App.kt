@@ -9,6 +9,8 @@ import com.estudiosgym.app.data.RoomCatalogStore
 import com.estudiosgym.app.data.SyncEngine
 import com.estudiosgym.app.data.db.AppDatabase
 import com.estudiosgym.app.data.remote.CatalogApi
+import com.estudiosgym.app.data.training.ExerciseCatalog
+import com.estudiosgym.app.data.training.TrainingRepository
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +31,13 @@ class App : Application() {
     lateinit var pdfDownloader: PdfDownloader
         private set
 
+    /** El catálogo de ejercicios se lee la primera vez que se usa. */
+    val exercises: ExerciseCatalog by lazy { ExerciseCatalog.fromAssets(this) }
+    lateinit var training: TrainingRepository
+        private set
+
+    private val database: AppDatabase by lazy { AppDatabase.create(this) }
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
@@ -37,7 +46,8 @@ class App : Application() {
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
-        val store = RoomCatalogStore(AppDatabase.create(this))
+        val store = RoomCatalogStore(database)
+        training = TrainingRepository(database, exercises)
         val api = CatalogApi(httpClient, BuildConfig.CATALOG_URL.toHttpUrl())
         repository = CatalogRepository(store, SyncEngine(api, store), scope)
         abstractApi = AbstractApi(httpClient)

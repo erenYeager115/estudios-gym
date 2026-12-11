@@ -1,0 +1,79 @@
+package com.estudiosgym.app.data.db
+
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import androidx.room.Relation
+
+/** Las respuestas del cuestionario y la rutina activa: una fila cada una, en JSON. */
+@Entity(tableName = "profile")
+data class ProfileEntity(@PrimaryKey val id: Int, val json: String)
+
+@Entity(tableName = "routine")
+data class RoutineEntity(@PrimaryKey val id: Int, val json: String)
+
+/** Un entreno. Sin `endedAt` está en curso. */
+@Entity(tableName = "sessions")
+data class SessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startedAt: Long,
+    val endedAt: Long?,
+    val dayIndex: Int,
+    val dayName: String,
+    val bodyWeightKg: Double?,
+)
+
+@Entity(
+    tableName = "session_exercises",
+    foreignKeys = [ForeignKey(SessionEntity::class, ["id"], ["sessionId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("sessionId"), Index("exerciseId")],
+)
+data class SessionExerciseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val exerciseId: String,
+    val position: Int,
+    val measure: String,
+    val repMin: Int,
+    val repMax: Int,
+    val plannedSets: Int,
+    val restSeconds: Int,
+    val effort: String?,
+    val skipped: Boolean,
+)
+
+/** Una serie. Sin `doneAt` es solo lo previsto y no cuenta. */
+@Entity(
+    tableName = "sets",
+    foreignKeys = [ForeignKey(SessionExerciseEntity::class, ["id"], ["sessionExerciseId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("sessionExerciseId")],
+)
+data class SetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionExerciseId: Long,
+    val position: Int,
+    val weightKg: Double?,
+    val reps: Int,
+    val warmup: Boolean,
+    val doneAt: Long?,
+)
+
+@Entity(tableName = "body_weights")
+data class BodyWeightEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val at: Long, val kg: Double)
+
+/** Incremento de peso que el usuario ha cambiado para un ejercicio. */
+@Entity(tableName = "increments")
+data class IncrementEntity(@PrimaryKey val exerciseId: String, val kg: Double)
+
+data class SessionExerciseWithSets(
+    @Embedded val exercise: SessionExerciseEntity,
+    @Relation(parentColumn = "id", entityColumn = "sessionExerciseId") val sets: List<SetEntity>,
+)
+
+data class SessionWithExercises(
+    @Embedded val session: SessionEntity,
+    @Relation(entity = SessionExerciseEntity::class, parentColumn = "id", entityColumn = "sessionId")
+    val exercises: List<SessionExerciseWithSets>,
+)

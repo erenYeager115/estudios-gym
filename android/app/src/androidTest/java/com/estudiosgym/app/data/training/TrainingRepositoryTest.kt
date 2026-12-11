@@ -1,0 +1,232 @@
+package com.estudiosgym.app.data.training
+
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.estudiosgym.app.data.db.AppDatabase
+import com.estudiosgym.app.domain.training.Effort
+import com.estudiosgym.app.domain.training.Gear
+import com.estudiosgym.app.domain.training.Goal
+import com.estudiosgym.app.domain.training.Level
+import com.estudiosgym.app.domain.training.Routine
+import com.estudiosgym.app.domain.training.RoutineDay
+import com.estudiosgym.app.domain.training.RoutineExercise
+import com.estudiosgym.app.domain.training.Sex
+import com.estudiosgym.app.domain.training.UserProfile
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private class MutableClock(var now: Instant) : Clock() {
+    override fun instant() = now
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+    override fun withZone(zone: ZoneId): Clock = this
+    fun pass(duration: Duration) { now = now.plus(duration) }
+}
+
+@RunWith(AndroidJUnit4::class)
+class TrainingRepositoryTest {
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val catalog = ExerciseCatalog.fromAssets(context)
+    private val clock = MutableClock(Instant.parse("2026-12-01T10:00:00Z"))
+    private lateinit var db: AppDatabase
+    private lateinit var repo: TrainingRepository
+
+    private val bench = RoutineExercise("press-banca-barra", 3, 6, 10, 150)
+    private val squat = RoutineExercise("sentadilla-barra", 3, 6, 10, 150)
+    private val routine = Routine(listOf(RoutineDay("Día A", listOf(bench)), RoutineDay("Día B", listOf(squat))))
+    private val profile = UserProfile(
+        Sex.MALE, 30, 175, 75.0, Goal.MUSCLE, 75.0, Level.INTERMEDIATE, 2, 60, Gear.FULL_GYM, false, emptySet(), emptySet(),
+    )
+
+    @Before
+    fun setUp() = runBlocking {
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        repo = TrainingRepository(db, catalog, clock, zone = ZoneOffset.UTC)
+        repo.saveProfileAndRoutine(profile, routine)
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private suspend fun active() = repo.activeSession.first()!!
+
+    /** Hace todas las series de la sesión activa y la termina. */
+    private suspend fun train(dayIndex: Int, weight: Double, reps: Int): SessionSummary? {
+        val id = repo.startSession(dayIndex)
+        active().exercises.flatMap { it.sets }.forEach { repo.updateSet(it.id, weight, reps, false, true) }
+        clock.pass(Duration.ofMinutes(45))
+        val summary = repo.finishSession(id)
+        clock.pass(Duration.ofDays(3))
+        return summary
+    }
+
+    @Test
+    fun onlyOneActiveSession() = runBlocking {
+        val first = repo.startSession(0)
+        assertEquals(first, repo.startSession(1))
+        assertEquals("Día A", active().header.dayName)
+    }
+
+    @Test
+    fun startPrefillsPlannedSets() = runBlocking {
+        repo.startSession(0)
+        val exercise = active().exercises.single()
+        assertEquals(3, exercise.sets.size)
+        assertNull(exercise.sets[0].weightKg)
+        assertEquals(6, exercise.sets[0].reps)
+        assertEquals(75.0, active().header.bodyWeightKg!!, 0.0)
+        assertNotNull(exercise.suggestion)
+    }
+
+    @Test
+    fun finishingWithoutDoneSetsDeletesSession() = runBlocking {
+        val id = repo.startSession(0)
+        assertNull(repo.finishSession(id))
+        assertTrue(repo.history.first().isEmpty())
+        assertNull(repo.activeSession.first())
+    }
+
+    @Test
+    fun secondSessionGetsSuggestion() = runBlocking {
+        train(0, 60.0, 10)
+        repo.startSession(0)
+        val exercise = active().exercises.single()
+        assertEquals(62.5, exercise.suggestion!!.weightKg!!, 0.0)
+        assertEquals(62.5, exercise.sets[0].weightKg!!, 0.0)
+    }
+
+    @Test
+    fun doneSetNeedsValidWeight() = runBlocking {
+        repo.startSession(0)
+        val set = active().exercises.single().sets[0]
+        listOf<Pair<Double?, Int>>(null to 8, -1.0 to 8, 501.0 to 8, 60.0 to 101).forEach { (weight, reps) ->
+            try {
+                repo.updateSet(set.id, weight, reps, false, true)
+                fail("$weight $reps")
+            } catch (expected: IllegalArgumentException) {
+            }
+        }
+        assertEquals(false, active().exercises.single().sets[0].done)
+    }
+
+    @Test
+    fun unknownExerciseDoesNotBreakSession() = runBlocking {
+        repo.saveRoutine(Routine(listOf(RoutineDay("X", listOf(RoutineExercise("no-existe", 2, 8, 12, 60))))))
+        repo.startSession(0)
+        val exercise = active().exercises.single()
+        assertNull(exercise.suggestion)
+        repo.updateSet(exercise.sets[0].id, 10.0, 8, false, true)
+        assertNotNull(repo.finishSession(active().header.id))
+    }
+
+    @Test
+    fun emptyRoutineIsRejected() = runBlocking {
+        try {
+            repo.saveProfileAndRoutine(profile, Routine(listOf(RoutineDay("A", emptyList()))))
+            fail("debía fallar")
+        } catch (expected: IllegalArgumentException) {
+        }
+        assertEquals(routine, repo.routine.first())
+    }
+
+    @Test
+    fun nextDayRotatesAndSkipsEmptyDays() = runBlocking {
+        assertEquals(0, repo.nextDayIndex())
+        train(0, 60.0, 8)
+        assertEquals(1, repo.nextDayIndex())
+        train(1, 60.0, 8)
+        assertEquals(0, repo.nextDayIndex())
+        train(0, 60.0, 8)
+        repo.saveRoutine(Routine(listOf(routine.days[0], RoutineDay("Vacío", emptyList()))))
+        assertEquals(0, repo.nextDayIndex())
+    }
+
+    @Test
+    fun summaryCountsVolumeAndRecords() = runBlocking {
+        assertEquals(emptyList<String>(), train(0, 60.0, 8)!!.recordExerciseIds)
+        val summary = train(0, 62.5, 8)!!
+        assertEquals(45, summary.minutes)
+        assertEquals(3, summary.sets)
+        assertEquals(1500.0, summary.volumeKg, 0.0)
+        assertEquals(listOf("press-banca-barra"), summary.recordExerciseIds)
+    }
+
+    @Test
+    fun swapKeepsDoneSetsAndRoutine() = runBlocking {
+        repo.startSession(0)
+        val before = active().exercises.single()
+        repo.updateSet(before.sets[0].id, 60.0, 8, false, true)
+        repo.swapExercise(before.id, "press-banca-mancuernas")
+        val after = active().exercises
+        assertEquals(listOf("press-banca-barra", "press-banca-mancuernas"), after.map { it.exerciseId })
+        assertEquals(1, after[0].sets.size)
+        assertEquals(2, after[1].sets.size)
+        assertEquals(routine, repo.routine.first())
+    }
+
+    @Test
+    fun swapWithoutDoneSetsReplacesInPlace() = runBlocking {
+        repo.startSession(0)
+        repo.swapExercise(active().exercises.single().id, "press-banca-mancuernas")
+        assertEquals(listOf("press-banca-mancuernas"), active().exercises.map { it.exerciseId })
+        assertEquals(3, active().exercises.single().sets.size)
+    }
+
+    @Test
+    fun deletingSessionDeletesItsSets() = runBlocking {
+        train(0, 60.0, 10)
+        repo.deleteSession(repo.history.first().single().id)
+        assertTrue(repo.performances("press-banca-barra").isEmpty())
+    }
+
+    @Test
+    fun effortAndSkipAreStored() = runBlocking {
+        repo.startSession(0)
+        val id = active().exercises.single().id
+        repo.setEffort(id, Effort.PLENTY)
+        repo.setSkipped(id, true)
+        assertEquals(Effort.PLENTY, active().exercises.single().effort)
+        assertEquals(true, active().exercises.single().skipped)
+    }
+
+    @Test
+    fun editingAFinishedSessionChangesSuggestion() = runBlocking {
+        train(0, 60.0, 10)
+        val session = repo.session(repo.history.first().single().id)!!
+        repo.updateSet(session.exercises.single().sets[2].id, 60.0, 8, false, true)
+        repo.startSession(0)
+        assertEquals(60.0, active().exercises.single().suggestion!!.weightKg!!, 0.0)
+    }
+
+    @Test
+    fun bodyWeightsAreNewestFirstAndSessionKeepsItsOwn() = runBlocking {
+        train(0, 60.0, 8)
+        repo.addBodyWeight(77.5)
+        assertEquals(listOf(77.5, 75.0), repo.bodyWeights.first().map { it.kg })
+        assertEquals(75.0, repo.history.first().single().bodyWeightKg!!, 0.0)
+    }
+
+    @Test
+    fun incrementCanBeChanged() = runBlocking {
+        assertEquals(2.5, repo.increment("press-banca-barra"), 0.0)
+        repo.setIncrement("press-banca-barra", 5.0)
+        train(0, 60.0, 10)
+        repo.startSession(0)
+        assertEquals(65.0, active().exercises.single().suggestion!!.weightKg!!, 0.0)
+    }
+}

@@ -1,0 +1,313 @@
+package com.estudiosgym.app.data.training
+
+import androidx.room.withTransaction
+import com.estudiosgym.app.data.db.AppDatabase
+import com.estudiosgym.app.data.db.BodyWeightEntity
+import com.estudiosgym.app.data.db.IncrementEntity
+import com.estudiosgym.app.data.db.ProfileEntity
+import com.estudiosgym.app.data.db.RoutineEntity
+import com.estudiosgym.app.data.db.SessionEntity
+import com.estudiosgym.app.data.db.SessionExerciseEntity
+import com.estudiosgym.app.data.db.SessionExerciseWithSets
+import com.estudiosgym.app.data.db.SessionWithExercises
+import com.estudiosgym.app.data.db.SetEntity
+import com.estudiosgym.app.domain.training.Effort
+import com.estudiosgym.app.domain.training.Goal
+import com.estudiosgym.app.domain.training.LoadType
+import com.estudiosgym.app.domain.training.MAX_REPS
+import com.estudiosgym.app.domain.training.MAX_SECONDS
+import com.estudiosgym.app.domain.training.MAX_WEIGHT_KG
+import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.Performance
+import com.estudiosgym.app.domain.training.Routine
+import com.estudiosgym.app.domain.training.RoutineExercise
+import com.estudiosgym.app.domain.training.SetLog
+import com.estudiosgym.app.domain.training.Suggestion
+import com.estudiosgym.app.domain.training.UserProfile
+import com.estudiosgym.app.domain.training.isRecord
+import com.estudiosgym.app.domain.training.repScheme
+import com.estudiosgym.app.domain.training.suggest
+import com.estudiosgym.app.domain.training.volumeKg
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+
+private const val DEFAULT_INCREMENT = 2.5
+private const val HISTORY_FOR_SUGGESTION = 20
+val BODY_WEIGHT_RANGE = 20.0..300.0
+
+/** Punto único de acceso a los datos de entreno del usuario. */
+class TrainingRepository(
+    private val db: AppDatabase,
+    private val catalog: ExerciseCatalog,
+    private val clock: Clock = Clock.systemUTC(),
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val zone: ZoneId = ZoneId.systemDefault(),
+) {
+    private val dao = db.training()
+    private val json = Json { ignoreUnknownKeys = true }
+
+    val profile: Flow<UserProfile?> = dao.profile().map(::decodeProfile).flowOn(io)
+    val routine: Flow<Routine?> = dao.routine().map(::decodeRoutine).flowOn(io)
+    val activeSession: Flow<SessionDetail?> = dao.activeSession().map { it?.let { s -> detail(s, suggestions = true) } }.flowOn(io)
+    val history: Flow<List<SessionHeader>> = dao.history().map { list -> list.map(::header) }
+    val bodyWeights: Flow<List<BodyWeight>> =
+        dao.bodyWeights().map { list -> list.map { BodyWeight(it.id, Instant.ofEpochMilli(it.at), it.kg) } }
+
+    // ── Perfil y rutina ──────────────────────────────────────────────────────
+
+    suspend fun saveProfileAndRoutine(profile: UserProfile, routine: Routine) = write {
+        require(!routine.isEmpty) { "la rutina no tiene ejercicios" }
+        dao.setProfile(ProfileEntity(1, json.encodeToString(profile)))
+        dao.setRoutine(RoutineEntity(1, json.encodeToString(routine)))
+        if (dao.bodyWeightList().firstOrNull()?.kg != profile.weightKg) {
+            dao.insertBodyWeight(BodyWeightEntity(at = clock.millis(), kg = profile.weightKg))
+        }
+    }
+
+    suspend fun saveRoutine(routine: Routine) = write { dao.setRoutine(RoutineEntity(1, json.encodeToString(routine))) }
+
+    /** El día que sigue al último entrenado, saltando los que no tienen ejercicios. */
+    suspend fun nextDayIndex(): Int = withContext(io) {
+        val days = decodeRoutine(dao.routineJson())?.days.orEmpty()
+        if (days.isEmpty()) return@withContext 0
+        val start = dao.lastDayIndex()?.let { (it + 1) % days.size } ?: 0
+        days.indices.map { (start + it) % days.size }.firstOrNull { days[it].exercises.isNotEmpty() } ?: start
+    }
+
+    // ── Entreno en curso ─────────────────────────────────────────────────────
+
+    suspend fun startSession(dayIndex: Int): Long = write {
+        dao.activeSessionId()?.let { return@write it }
+        val day = requireNotNull(decodeRoutine(dao.routineJson())?.days?.getOrNull(dayIndex)) { "no hay ese día" }
+        require(day.exercises.isNotEmpty()) { "el día no tiene ejercicios" }
+        val sessionId = dao.insertSession(
+            SessionEntity(
+                startedAt = clock.millis(), endedAt = null, dayIndex = dayIndex, dayName = day.name,
+                bodyWeightKg = dao.bodyWeightList().firstOrNull()?.kg,
+            ),
+        )
+        day.exercises.forEachIndexed { position, entry -> insertExercise(sessionId, position, entry, entry.sets) }
+        sessionId
+    }
+
+    private suspend fun insertExercise(sessionId: Long, position: Int, entry: RoutineExercise, count: Int) {
+        val measure = catalog.find(entry.exerciseId)?.measure ?: Measure.REPS
+        val id = dao.insertExercise(
+            SessionExerciseEntity(
+                sessionId = sessionId, exerciseId = entry.exerciseId, position = position, measure = measure.name,
+                repMin = entry.repMin, repMax = entry.repMax, plannedSets = entry.sets,
+                restSeconds = entry.restSeconds, effort = null, skipped = false,
+            ),
+        )
+        insertPlannedSets(id, entry, count, firstPosition = 0)
+    }
+
+    private suspend fun insertPlannedSets(exerciseRowId: Long, entry: RoutineExercise, count: Int, firstPosition: Int) {
+        val suggestion = suggestionFor(entry.exerciseId, entry.repMin, entry.repMax, entry.sets)
+        repeat(count) { i ->
+            dao.insertSet(
+                SetEntity(
+                    sessionExerciseId = exerciseRowId, position = firstPosition + i,
+                    weightKg = suggestion?.weightKg, reps = suggestion?.reps?.getOrNull(i) ?: entry.repMin,
+                    warmup = false, doneAt = null,
+                ),
+            )
+        }
+    }
+
+    suspend fun updateSet(setId: Long, weightKg: Double?, reps: Int, warmup: Boolean, done: Boolean) = write {
+        val set = dao.set(setId) ?: return@write
+        val measure = dao.exercise(set.sessionExerciseId)?.measure
+        val maxReps = if (measure == Measure.SECONDS.name) MAX_SECONDS else MAX_REPS
+        require(weightKg == null || weightKg in 0.0..MAX_WEIGHT_KG) { "peso fuera de rango" }
+        require(reps in 0..maxReps) { "repeticiones fuera de rango" }
+        require(!done || weightKg != null) { "falta el peso" }
+        dao.updateSet(
+            set.copy(weightKg = weightKg, reps = reps, warmup = warmup, doneAt = if (done) set.doneAt ?: clock.millis() else null),
+        )
+    }
+
+    suspend fun addSet(sessionExerciseId: Long) = write {
+        val exercise = dao.exercise(sessionExerciseId) ?: return@write
+        val last = dao.setsOf(sessionExerciseId).lastOrNull()
+        dao.insertSet(
+            SetEntity(
+                sessionExerciseId = sessionExerciseId, position = (last?.position ?: -1) + 1,
+                weightKg = last?.weightKg, reps = last?.reps ?: exercise.repMin, warmup = false, doneAt = null,
+            ),
+        )
+        Unit
+    }
+
+    suspend fun removeSet(setId: Long) = write { dao.deleteSet(setId) }
+
+    /**
+     * Cambia un ejercicio solo en este entreno. Las series ya hechas se quedan con el ejercicio
+     * con el que se hicieron y el nuevo se añade a continuación.
+     */
+    suspend fun swapExercise(sessionExerciseId: Long, exerciseId: String) = write {
+        val old = dao.exercise(sessionExerciseId) ?: return@write
+        val replacement = catalog.find(exerciseId) ?: return@write
+        val sets = dao.setsOf(sessionExerciseId)
+        val done = sets.count { it.doneAt != null }
+        sets.filter { it.doneAt == null }.forEach { dao.deleteSet(it.id) }
+
+        val sameKind = catalog.find(old.exerciseId)?.compound == replacement.compound && old.measure == replacement.measure.name
+        val goal = decodeProfile(dao.profileJson())?.goal ?: Goal.MUSCLE
+        val scheme = repScheme(goal, replacement.compound, replacement.measure)
+        val entry = RoutineExercise(
+            exerciseId,
+            sets = (old.plannedSets - done).coerceAtLeast(1),
+            repMin = if (sameKind) old.repMin else scheme.repMin,
+            repMax = if (sameKind) old.repMax else scheme.repMax,
+            restSeconds = if (sameKind) old.restSeconds else scheme.restSeconds,
+        )
+        if (done == 0) {
+            dao.updateExercise(
+                old.copy(
+                    exerciseId = exerciseId, measure = replacement.measure.name, repMin = entry.repMin,
+                    repMax = entry.repMax, plannedSets = entry.sets, restSeconds = entry.restSeconds,
+                    effort = null, skipped = false,
+                ),
+            )
+            insertPlannedSets(sessionExerciseId, entry, entry.sets, firstPosition = 0)
+        } else {
+            dao.updateExercise(old.copy(plannedSets = done))
+            dao.shiftExercises(old.sessionId, old.position)
+            insertExercise(old.sessionId, old.position + 1, entry, entry.sets)
+        }
+    }
+
+    suspend fun setSkipped(sessionExerciseId: Long, skipped: Boolean) = write {
+        dao.exercise(sessionExerciseId)?.let { dao.updateExercise(it.copy(skipped = skipped)) }
+        Unit
+    }
+
+    suspend fun setEffort(sessionExerciseId: Long, effort: Effort) = write {
+        dao.exercise(sessionExerciseId)?.let { dao.updateExercise(it.copy(effort = effort.name)) }
+        Unit
+    }
+
+    /** Termina el entreno. Sin ninguna serie hecha no se guarda nada y devuelve null. */
+    suspend fun finishSession(id: Long): SessionSummary? = write {
+        val session = dao.session(id) ?: return@write null
+        val done = session.exercises.sortedBy { it.exercise.position }
+            .map { it to it.sets.filter { set -> set.doneAt != null } }
+        if (done.all { it.second.isEmpty() }) {
+            dao.deleteSession(id)
+            return@write null
+        }
+        // Las marcas se comparan con lo anterior, antes de dar este entreno por terminado.
+        val records = done.filter { it.second.isNotEmpty() }.groupBy { it.first.exercise.exerciseId }.filter { (exerciseId, rows) ->
+            val exercise = catalog.find(exerciseId) ?: return@filter false
+            val before = performances(exerciseId, limit = -1).flatMap { it.sets }
+            isRecord(exercise.measure, exercise.load, rows.flatMap { row -> row.second.map(::log) }, before)
+        }.keys.toList()
+
+        done.forEach { (row, sets) ->
+            if (sets.isEmpty()) dao.deleteExercise(row.exercise.id)
+            else row.sets.filter { it.doneAt == null }.forEach { dao.deleteSet(it.id) }
+        }
+        val now = clock.millis()
+        dao.endSession(id, now)
+
+        val working = done.sumOf { (_, sets) -> sets.count { !it.warmup } }
+        val volume = done.sumOf { (row, sets) ->
+            val load = catalog.find(row.exercise.exerciseId)?.load ?: LoadType.BARBELL
+            volumeKg(Measure.valueOf(row.exercise.measure), load, sets.map(::log))
+        }
+        val minutes = Duration.ofMillis(now - session.session.startedAt).toMinutes().toInt()
+        SessionSummary(minutes, working, volume, records)
+    }
+
+    suspend fun discardSession(id: Long) = write { dao.deleteSession(id) }
+
+    suspend fun deleteSession(id: Long) = write { dao.deleteSession(id) }
+
+    // ── Historial ────────────────────────────────────────────────────────────
+
+    suspend fun session(id: Long): SessionDetail? = withContext(io) { dao.session(id)?.let { detail(it, suggestions = false) } }
+
+    /** Lo hecho en un ejercicio, lo más reciente primero. Solo con la forma de medirlo actual. */
+    suspend fun performances(exerciseId: String, limit: Int = -1): List<Performance> = withContext(io) {
+        val measure = catalog.find(exerciseId)?.measure
+        dao.sessionsWith(exerciseId, limit).flatMap { session ->
+            val date = Instant.ofEpochMilli(session.session.startedAt).atZone(zone).toLocalDate()
+            session.exercises
+                .filter { it.exercise.exerciseId == exerciseId && (measure == null || it.exercise.measure == measure.name) }
+                .sortedByDescending { it.exercise.position }
+                .mapNotNull { row ->
+                    val sets = row.sets.filter { it.doneAt != null }.sortedBy { it.position }.map(::log)
+                    if (sets.isEmpty()) null else Performance(
+                        date, row.exercise.repMin, row.exercise.repMax, row.exercise.plannedSets, sets,
+                        row.exercise.effort?.let(Effort::valueOf),
+                    )
+                }
+        }
+    }
+
+    suspend fun increment(exerciseId: String): Double = withContext(io) {
+        dao.increment(exerciseId) ?: catalog.find(exerciseId)?.increment ?: DEFAULT_INCREMENT
+    }
+
+    suspend fun setIncrement(exerciseId: String, kg: Double) = write {
+        require(kg > 0 && kg <= 100) { "incremento fuera de rango" }
+        dao.setIncrement(IncrementEntity(exerciseId, kg))
+    }
+
+    suspend fun addBodyWeight(kg: Double) = write {
+        require(kg in BODY_WEIGHT_RANGE) { "peso fuera de rango" }
+        dao.insertBodyWeight(BodyWeightEntity(at = clock.millis(), kg = kg))
+    }
+
+    suspend fun deleteBodyWeight(id: Long) = write { dao.deleteBodyWeight(id) }
+
+    // ── Interno ──────────────────────────────────────────────────────────────
+
+    private suspend fun <T> write(block: suspend () -> T): T = withContext(io) { db.withTransaction { block() } }
+
+    private fun decodeProfile(text: String?): UserProfile? =
+        text?.let { runCatching { json.decodeFromString<UserProfile>(it) }.getOrNull() }
+
+    private fun decodeRoutine(text: String?): Routine? =
+        text?.let { runCatching { json.decodeFromString<Routine>(it) }.getOrNull() }
+
+    private suspend fun suggestionFor(exerciseId: String, repMin: Int, repMax: Int, sets: Int): Suggestion? {
+        val exercise = catalog.find(exerciseId) ?: return null
+        return suggest(
+            exercise, increment(exerciseId), performances(exerciseId, HISTORY_FOR_SUGGESTION), repMin, repMax, sets,
+            clock.instant().atZone(zone).toLocalDate(), exercise.harder?.let(catalog::find)?.name,
+        )
+    }
+
+    private fun header(session: SessionEntity) = SessionHeader(
+        session.id, Instant.ofEpochMilli(session.startedAt), session.endedAt?.let(Instant::ofEpochMilli),
+        session.dayIndex, session.dayName, session.bodyWeightKg,
+    )
+
+    private suspend fun detail(session: SessionWithExercises, suggestions: Boolean) = SessionDetail(
+        header(session.session),
+        session.exercises.sortedBy { it.exercise.position }.map { exercise(it, suggestions) },
+    )
+
+    private suspend fun exercise(row: SessionExerciseWithSets, suggestions: Boolean): SessionExercise {
+        val e = row.exercise
+        return SessionExercise(
+            e.id, e.exerciseId, Measure.valueOf(e.measure), e.repMin, e.repMax, e.plannedSets, e.restSeconds,
+            e.effort?.let(Effort::valueOf), e.skipped,
+            if (suggestions) suggestionFor(e.exerciseId, e.repMin, e.repMax, e.plannedSets) else null,
+            row.sets.sortedBy { it.position }.map { SessionSet(it.id, it.weightKg, it.reps, it.warmup, it.doneAt != null) },
+        )
+    }
+
+    private fun log(set: SetEntity) = SetLog(set.weightKg ?: 0.0, set.reps, set.warmup)
+}
