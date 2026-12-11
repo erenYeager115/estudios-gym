@@ -14,14 +14,16 @@ Anatomía. Solo se usan para generar el archivo; nada de esto va en la app.
 - El modelo es de un hombre. Coordenadas en milímetros: +x hacia la izquierda del cuerpo,
   +y hacia la espalda, +z hacia arriba; el cuerpo mira hacia −y.
 - BodyParts3D no tiene dorsal ancho ni recto abdominal (ni oblicuo interno). Los dos primeros los
-  añade `faltantes.py` (tarea posterior) a través de `piezas_generadas` en `convertir.py`.
+  genera `faltantes.py` (ver «Músculos generados») y entran por `piezas_generadas` en `convertir.py`.
 
 ## Preparar el entorno
 
 ```
-python -m venv venv
-venv/Scripts/python -m pip install -r requirements.txt
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
 ```
+
+La carpeta `.venv/` está en `.gitignore`. Usar siempre `python -I` (no carga nada de la carpeta actual).
 
 ## Regenerar `anatomy.bin`
 
@@ -31,9 +33,39 @@ python -I convertir.py <isa_BP3D_4.0_obj_99.zip> <isa_element_parts.txt> <isa_pa
 
 Lee el zip sin extraerlo, junta las mallas de cada músculo de la app según la tabla `MAPA`
 (`NOMBRES` da el nombre en español y `CAPAS` la capa de cada pieza), las simplifica y escribe el
-binario. Al terminar imprime la tabla de cobertura de los 27 `Muscle`; si faltan más que
-`LATS` y `RECTUS_ABDOMINIS` se detiene sin escribir. Las etiquetas y la lista de músculos válidos se
-leen de `domain/training/Muscles.kt` (otra ruta con `--muscles`). Tarda unos segundos.
+binario. Añade las cuatro piezas generadas (dorsal ancho y recto abdominal, dos lados) y escribe
+también `generated_zones.json` junto al script. Al terminar imprime la tabla de cobertura de los
+27 `Muscle`; si falta alguno se detiene sin escribir. Si falta en el zip alguno de los `.obj` que
+pide la tabla, se para con un error. Las etiquetas y la lista de músculos válidos se leen de
+`domain/training/Muscles.kt` (otra ruta con `--muscles`). Tarda unos segundos.
+
+## Músculos generados (`faltantes.py`)
+
+BodyParts3D no trae el dorsal ancho ni el recto abdominal; `faltantes.py` los modela con forma
+aproximada (la app lo indica con «forma aproximada») sobre las mallas ya simplificadas. Piezas
+`lats_L/R` y `rectus_abdominis_L/R`, `generated: true`, capa 0, **≤ 4 500 triángulos cada una**.
+Se construye siempre el lado derecho; para el izquierdo se reflejan las mallas de entrada y luego el
+resultado, así cada lado se apoya sobre sus propios huesos.
+
+- **Dorsal ancho** (`make_lats`): rejilla de 44 × 24 puntos entre una curva de origen (puntas de las
+  apófisis espinosas de D7 a L5, sacro, tercio posterior de la cresta ilíaca y costillas 11 y 10) y
+  una línea de inserción corta en la cara anteromedial del húmero, justo por delante de la inserción
+  del redondo mayor (surco intertubercular). Cada fila va del origen (columna 0) a la inserción
+  (última columna), así que los vértices están ordenados a lo largo de las fibras. Cada punto se
+  proyecta hacia fuera desde un eje vertical del tronco hasta lo que hay debajo (erectores, serratos,
+  oblicuo externo, redondo mayor, costillas, escápula…) y queda 6,5 mm por encima, con un suavizado
+  que nunca baja de esa superficie; bajo el trapecio inferior queda por debajo de su cara profunda.
+  En el último 45 % la lámina se despega del tronco y acaba recta en el húmero. Grosor 4–6 mm.
+- **Recto abdominal** (`make_rectus_abdominis`): banda de 13 × 76 puntos a cada lado de la línea alba,
+  de la cresta del pubis a la xifoides y los cartílagos 5.º–7.º, ≈ 70 mm de ancho (más estrecha en el
+  pubis), apoyada sobre la cara de delante del oblicuo externo (sin usar la piel), 12 mm de grosor
+  en el centro (lente a lo ancho), con tres intersecciones tendinosas como surcos (ombligo y dos por
+  encima). El borde de arriba se corta donde empieza a taparlo el pectoral; abajo la cara profunda
+  baja hasta el pubis.
+- `generated_zones.json`: por músculo (`LATS`, `RECTUS_ABDOMINIS`), sus zonas de origen e inserción
+  del lado derecho, `{"kind": "origin"|"insertion", "pieceId": hueso, "center": [x, y, z],
+  "radius": mm, "labelEs": "..."}`, calculadas sobre los mismos puntos de referencia que las mallas.
+  Lo lee la tarea de zonas (`zonas.py`).
 
 ## Comprobar
 
@@ -45,17 +77,25 @@ Falla (código 1) si: pesa más de 12 MB, tiene más de 350 000 triángulos, una
 vértices, algún índice se sale de rango, la longitud de las zonas no cuadra con el archivo, las piezas
 no van seguidas, `side` no cuadra con el signo de la x del centro de la pieza (`C`: a menos de 30 mm
 del plano x = 0), falta algún `nameEs`, un `muscle` no es un `Muscle` válido, hay ids repetidos o
-datos no finitos. Avisa (sin fallar) si una pieza tiene triángulos sin área o parece estar al revés.
+datos no finitos, hay dos piezas con el mismo músculo y lado, un hueso no está en la capa 2, la caja
+de una pieza se sale del `min`/`max` global, falta alguno de los 27 músculos, `LATS` o
+`RECTUS_ABDOMINIS` no tienen una pieza por lado con `generated: true`, o una pieza generada pasa de
+4 500 triángulos. Avisa (sin fallar) si una pieza tiene triángulos sin área o parece estar al revés.
 
 ## Ver el resultado
 
 ```
-python -I vista.py <anatomy.bin> <salida.png> [--view front|back|left] [--muscle QUADRICEPS]
+python -I vista.py <anatomy.bin> <salida.png> [--view VISTA] [--muscle QUADRICEPS]
+                   [--zoom ZMIN,ZMAX[,CENTRO]] [--hide prefijo,prefijo]
 ```
 
 Dibuja por salpicado de puntos con z-buffer, solo los triángulos que miran a la cámara (una pieza
-con los triángulos al revés se ve hueca). Huesos en hueso, músculos de la app en rojo, otros
-músculos en rojo apagado; con `--muscle` se resalta ese músculo y el resto se apaga.
+con los triángulos al revés se ve hueca). Huesos en hueso, músculos de la app en rojo, los generados
+en naranja, otros músculos en rojo apagado; con `--muscle` se resalta ese músculo y el resto se
+apaga (el nombre tiene que existir en el binario o da error). Vistas: `front`, `back`, `left`,
+`right`, `back_right`, `back_left`, `front_right`, `front_left`. `--zoom` encuadra una franja de
+alturas en mm (y, si se da, centra en CENTRO mm en horizontal); `--hide` no dibuja las piezas cuyo
+id empieza por esos prefijos (p. ej. para ver la axila sin el brazo).
 
 ## Formato
 

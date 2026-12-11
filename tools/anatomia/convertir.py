@@ -6,7 +6,8 @@ Uso:  python -I convertir.py <zip> <isa_element_parts.txt> <isa_parts_list_e.txt
 El zip se lee sin extraerlo. Elige las mallas con la tabla MAPA, junta las que forman cada
 músculo de la app, las simplifica (agrupando vértices con numpy, con posición por cuádricas),
 recalcula normales y escribe `anatomy.bin` (formato en el README). `--check` valida el binario.
-Punto de enganche para músculos generados por el script: `piezas_generadas`.
+El dorsal ancho y el recto abdominal (que BodyParts3D no trae) los genera `faltantes.py` y entran
+por `piezas_generadas`; sus zonas de origen e inserción van a `generated_zones.json`.
 """
 
 import json
@@ -19,6 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I no añade la carpeta del script (faltantes.py)
+
 # ---------------------------------------------------------------------------------------------
 # Presupuesto y formato
 # ---------------------------------------------------------------------------------------------
@@ -30,6 +33,9 @@ PRESUPUESTO_HUESOS = 62_000
 MIN_TRIANGULOS_PIEZA = 150
 PESO_OTROS = 0.6                # los músculos que no son de la app llevan menos detalle
 TOLERANCIA_CENTRO = 30.0        # mm: una pieza «C» tiene su centro a menos de esto del plano x = 0
+MAX_TRIANGULOS_GENERADA = 4_500  # por pieza generada (dorsal ancho, recto abdominal)
+GENERADOS = ("LATS", "RECTUS_ABDOMINIS")  # músculos de la app que no vienen de BodyParts3D
+RUTA_ZONAS = Path(__file__).resolve().parent / "generated_zones.json"
 BYTES_VERTICE = 10              # int16 x3 + int8 x3 + 1 de relleno
 VERSION = 1
 
@@ -456,8 +462,8 @@ def construir(ruta_zip, ruta_elementos, ruta_lista, etiquetas):
                 try:
                     v, t = leer_obj(zf, archivo)
                 except KeyError:
-                    print(f"AVISO: falta {archivo}.obj en el zip", file=sys.stderr)
-                    continue
+                    raise SystemExit(f"ERROR: falta {archivo}.obj en el zip (pieza {clave}_{lado}); "
+                                     "¿es el zip correcto?") from None
                 if len(t) == 0:
                     continue
                 if volumen_firmado(v, t) < 0:  # orientación: los triángulos deben mirar hacia fuera
@@ -488,15 +494,34 @@ def construir(ruta_zip, ruta_elementos, ruta_lista, etiquetas):
     orden = {f[0]: i for i, f in enumerate(MAPA)}
     piezas.sort(key=lambda p: (orden[p["clave"]], p["side"]))
     # PUNTO DE ENGANCHE: aquí se añaden las piezas que no vienen de BodyParts3D (dorsal ancho y
-    # recto abdominal, tarea 2). Cada una es un dict como los de arriba, con `generated=True`.
-    piezas += piezas_generadas(piezas)
+    # recto abdominal). Cada una es un dict como los de arriba, con `generated=True`.
+    piezas += piezas_generadas(piezas, etiquetas)
     return piezas
 
 
-def piezas_generadas(piezas):
+def _mallas_por_id(piezas):
+    """({id: (v, t)} de huesos, {id: (v, t)} de músculos) de las piezas ya simplificadas."""
+    huesos = {p["id"]: (p["v"], p["t"]) for p in piezas if p["kind"] == "bone"}
+    musculos = {p["id"]: (p["v"], p["t"]) for p in piezas if p["kind"] == "muscle"}
+    return huesos, musculos
+
+
+def piezas_generadas(piezas, etiquetas):
     """Piezas extra ya construidas (id, nameEn, nameEs, kind, muscle, side, layer, generated=True,
-    v en mm, t antihorarios). Todavía no hay ninguna: LATS y RECTUS_ABDOMINIS las añade la tarea 2."""
-    return []
+    v en mm, t antihorarios): dorsal ancho y recto abdominal, que hace `faltantes.py` apoyándolos
+    sobre los huesos y músculos ya simplificados. No pasan por la simplificación."""
+    import faltantes  # noqa: PLC0415 (mismo directorio)
+    huesos, musculos = _mallas_por_id(piezas)
+    return faltantes.piezas(huesos, musculos, etiquetas)
+
+
+def escribir_zonas(piezas, ruta):
+    """Escribe `generated_zones.json` (zonas de origen e inserción del lado derecho de los
+    músculos generados) para la tarea de zonas."""
+    import faltantes  # noqa: PLC0415
+    huesos, musculos = _mallas_por_id([p for p in piezas if not p["generated"]])
+    datos = faltantes.zonas(huesos, musculos)
+    Path(ruta).write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -575,6 +600,8 @@ def comprobar(ruta, ruta_kt=RUTA_MUSCLES_KT):
     elif any(Path(ruta).read_bytes()[8 + h:8 + h + (-h % 4)]):
         errores.append("el relleno tras la cabecera no son ceros")
     triangulos, vistos, muscles_con_malla = 0, set(), defaultdict(int)
+    lados_vistos = set()
+    gmin, gmax = np.array(cab["min"], float), np.array(cab["max"], float)
     siguiente_v = siguiente_i = 0
     for p in cab["pieces"]:
         nombre = p.get("id", "?")
@@ -591,6 +618,16 @@ def comprobar(ruta, ruta_kt=RUTA_MUSCLES_KT):
             errores.append(f"{nombre}: un hueso no puede llevar muscle")
         if p["layer"] not in (0, 1, 2):
             errores.append(f"{nombre}: layer {p['layer']}")
+        if p["kind"] == "bone" and p["layer"] != 2:
+            errores.append(f"{nombre}: un hueso tiene que ir en la capa 2 (tiene {p['layer']})")
+        if p["muscle"] is not None:
+            if (p["muscle"], p["side"]) in lados_vistos:
+                errores.append(f"{nombre}: hay dos piezas de {p['muscle']} en el lado {p['side']}")
+            lados_vistos.add((p["muscle"], p["side"]))
+        if (np.array(p["min"]) < gmin - 1e-6).any() or (np.array(p["max"]) > gmax + 1e-6).any():
+            errores.append(f"{nombre}: su caja se sale del min/max global de la cabecera")
+        if p["generated"] and p["indexCount"] // 3 > MAX_TRIANGULOS_GENERADA:
+            errores.append(f"{nombre}: pieza generada con {p['indexCount'] // 3} triángulos > {MAX_TRIANGULOS_GENERADA}")
         if p["side"] not in ("L", "R", "C"):
             errores.append(f"{nombre}: side {p['side']}")
         if p["vertexCount"] > MAX_VERTICES_PIEZA:
@@ -621,7 +658,7 @@ def comprobar(ruta, ruta_kt=RUTA_MUSCLES_KT):
             if (np.linalg.norm(ab, axis=1) < 1e-9).any():
                 avisos.append(f"{nombre}: triángulos sin área")
             vol = volumen_firmado(pos, tri)
-            if vol < 0 and p["generated"] is False:
+            if vol < 0:
                 avisos.append(f"{nombre}: orientación dudosa (volumen {vol:.0f} < 0)")
         if p["muscle"]:
             muscles_con_malla[p["muscle"]] += 1
@@ -634,6 +671,12 @@ def comprobar(ruta, ruta_kt=RUTA_MUSCLES_KT):
     sin = [m for m in etiquetas if m not in muscles_con_malla]
     print(f"Músculos de la app con pieza: {len(etiquetas) - len(sin)}/{len(etiquetas)}"
           + (f"; sin pieza: {', '.join(sin)}" if sin else ""))
+    if sin:
+        errores.append(f"músculos de la app sin pieza: {', '.join(sin)}")
+    for m in GENERADOS:
+        ps = [p for p in cab["pieces"] if p["muscle"] == m]
+        if sorted(p["side"] for p in ps) != ["L", "R"] or not all(p["generated"] for p in ps):
+            errores.append(f"{m}: tiene que haber una pieza por lado (L y R) y las dos con generated = true")
     for a in avisos:
         print("AVISO:", a)
     return errores
@@ -678,12 +721,12 @@ def main(argv):
     etiquetas = leer_muscles_kt(ruta_kt)
     piezas = construir(*argv[:3], etiquetas)
     sin = tabla_cobertura(piezas, etiquetas)
-    esperados = {"LATS", "RECTUS_ABDOMINIS"}
-    if len(sin) > 2 or not set(sin) <= esperados:
-        print(f"\nFALTAN músculos sin los esperados ({sorted(esperados)}): {sin}. No se escribe nada.")
+    if sin:
+        print(f"\nFALTAN músculos: {sin}. No se escribe nada.")
         return 2
     escribir(piezas, argv[3])
-    print(f"\nEscrito {argv[3]}")
+    escribir_zonas(piezas, RUTA_ZONAS)
+    print(f"\nEscrito {argv[3]} y {RUTA_ZONAS.name}")
     return 0
 
 

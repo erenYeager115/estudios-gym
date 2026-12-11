@@ -1,0 +1,94 @@
+{
+  "LATS": [
+    {
+      "kind": "origin",
+      "pieceId": "t9_C",
+      "center": [
+        -1.5,
+        -8.5,
+        1124.1
+      ],
+      "radius": 60.0,
+      "labelEs": "Apófisis espinosas de D7 a D12"
+    },
+    {
+      "kind": "origin",
+      "pieceId": "l3_C",
+      "center": [
+        -1.5,
+        -25.3,
+        961.6
+      ],
+      "radius": 60.0,
+      "labelEs": "Apófisis espinosas lumbares y sacro (fascia toracolumbar)"
+    },
+    {
+      "kind": "origin",
+      "pieceId": "hip_bone_R",
+      "center": [
+        -70.4,
+        -37.7,
+        945.2
+      ],
+      "radius": 52.5,
+      "labelEs": "Cresta ilíaca: tercio posterior"
+    },
+    {
+      "kind": "origin",
+      "pieceId": "rib_11_R",
+      "center": [
+        -115.7,
+        -80.3,
+        1034.7
+      ],
+      "radius": 20.2,
+      "labelEs": "Costillas 10.ª a 12.ª"
+    },
+    {
+      "kind": "insertion",
+      "pieceId": "humerus_R",
+      "center": [
+        -169.7,
+        -87.5,
+        1277.8
+      ],
+      "radius": 25.5,
+      "labelEs": "Húmero: surco intertubercular"
+    }
+  ],
+  "RECTUS_ABDOMINIS": [
+    {
+      "kind": "origin",
+      "pieceId": "hip_bone_R",
+      "center": [
+        -16.4,
+        -136.5,
+        812.1
+      ],
+      "radius": 30.0,
+      "labelEs": "Pubis: cresta del pubis y sínfisis"
+    },
+    {
+      "kind": "insertion",
+      "pieceId": "costal_cartilages_R",
+      "center": [
+        -47.9,
+        -215.2,
+        1172.4
+      ],
+      "radius": 35.5,
+      "labelEs": "Cartílagos costales 5.º a 7.º"
+    },
+    {
+      "kind": "insertion",
+      "pieceId": "sternum_C",
+      "center": [
+        -6.7,
+        -211.4,
+        1172.4
+      ],
+      "radius": 12.9,
+      "labelEs": "Esternón: apófisis xifoides"
+    }
+  ]
+}
