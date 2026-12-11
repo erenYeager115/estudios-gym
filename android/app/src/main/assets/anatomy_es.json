@@ -1,0 +1,562 @@
+{
+  "CHEST_UPPER": {
+    "summary": "Parte de arriba del pectoral mayor, la que sale de la clavícula. Se nota en la zona alta del pecho.",
+    "functions": [
+      {
+        "movement": "shoulder-flexion",
+        "title": "Sube el brazo hacia delante",
+        "text": "Lleva el brazo hacia delante y hacia arriba, como al levantarlo frente a ti."
+      },
+      {
+        "movement": "shoulder-horizontal-adduction",
+        "title": "Junta los brazos delante del pecho",
+        "text": "Cierra el brazo hacia el centro del cuerpo con el codo a la altura del hombro, como en unas aperturas."
+      }
+    ],
+    "synergists": [
+      "CHEST_MID",
+      "DELT_FRONT"
+    ],
+    "antagonists": [
+      "DELT_REAR",
+      "TRAPS_MID",
+      "RHOMBOIDS",
+      "LATS",
+      "TERES_MAJOR"
+    ]
+  },
+  "CHEST_MID": {
+    "summary": "Zona central e inferior del pectoral mayor, la que sale del esternón y de las costillas. Forma el grueso del pecho.",
+    "functions": [
+      {
+        "movement": "shoulder-horizontal-adduction",
+        "title": "Junta los brazos delante del pecho",
+        "text": "Cierra el brazo hacia el centro del cuerpo con el codo a la altura del hombro, como en unas aperturas."
+      },
+      {
+        "movement": "shoulder-adduction",
+        "title": "Baja el brazo hacia el cuerpo",
+        "text": "Tira del brazo levantado hacia abajo y hacia el costado, como en un fondo o al cruzar poleas de arriba abajo."
+      },
+      {
+        "movement": "shoulder-internal-rotation",
+        "title": "Gira el brazo hacia dentro",
+        "text": "Hace girar el brazo hacia dentro: con el codo doblado, el antebrazo se acerca a la tripa."
+      }
+    ],
+    "synergists": [
+      "CHEST_UPPER",
+      "DELT_FRONT"
+    ],
+    "antagonists": [
+      "DELT_REAR",
+      "TRAPS_MID",
+      "RHOMBOIDS"
+    ]
+  },
+  "SERRATUS": {
+    "summary": "Músculo en forma de abanico en el costado de las costillas. Mantiene el omóplato pegado a la caja torácica.",
+    "functions": [
+      {
+        "movement": "scapula-protraction",
+        "title": "Lleva el omóplato hacia delante",
+        "text": "Aleja el omóplato de la columna y lo desliza alrededor de las costillas, como al terminar un empuje con los brazos estirados. También ayuda a girar el omóplato hacia arriba cuando subes el brazo."
+      }
+    ],
+    "synergists": [],
+    "antagonists": [
+      "RHOMBOIDS",
+      "TRAPS_MID"
+    ]
+  },
+  "LATS": {
+    "summary": "El músculo ancho de la espalda: va desde la zona lumbar y las costillas hasta el brazo. Se ve a los lados de la espalda.",
+    "functions": [
+      {
+        "movement": "shoulder-extension",
+        "title": "Lleva el brazo hacia atrás",
+        "text": "Tira del brazo desde delante o desde arriba hacia atrás y abajo, como en un remo o al bajar el cuerpo en una dominada."
+      },
+      {
+        "movement": "shoulder-adduction",
+        "title": "Acerca el brazo al cuerpo",
+        "text": "Baja el brazo levantado hacia el costado, como al tirar de una barra hacia el pecho."
+      }
+    ],
+    "synergists": [
+      "TERES_MAJOR",
+      "DELT_REAR",
+      "TRICEPS_BRACHII"
+    ],
+    "antagonists": [
+      "DELT_FRONT",
+      "DELT_SIDE",
+      "CHEST_UPPER"
+    ],
+    "approximateNote": "Forma aproximada: el modelo 3D original no incluye este músculo, así que su forma es una estimación."
+  },
+  "TERES_MAJOR": {
+    "summary": "Músculo pequeño y grueso bajo la axila que une el omóplato con el brazo. Suele trabajar junto al dorsal ancho.",
+    "functions": [
+      {
+        "movement": "shoulder-extension",
+        "title": "Lleva el brazo hacia atrás",
+        "text": "Tira del brazo hacia atrás y abajo, igual que el dorsal ancho, como en un remo."
+      },
+      {
+        "movement": "shoulder-adduction",
+        "title": "Acerca el brazo al cuerpo",
+        "text": "Baja el brazo levantado hacia el costado."
+      },
+      {
+        "movement": "shoulder-internal-rotation",
+        "title": "Gira el brazo hacia dentro",
+        "text": "Hace girar el brazo hacia dentro, con el codo doblado y el antebrazo hacia la tripa."
+      }
+    ],
+    "synergists": [
+      "LATS",
+      "DELT_REAR",
+      "TRICEPS_BRACHII"
+    ],
+    "antagonists": [
+      "DELT_FRONT",
+      "DELT_SIDE",
+      "CHEST_UPPER"
+    ]
+  },
+  "TRAPS_UPPER": {
+    "summary": "Parte alta del trapecio, entre el cuello y el hombro. Es la que se nota al encoger los hombros.",
+    "functions": [
+      {
+        "movement": "scapula-elevation",
+        "title": "Sube los hombros",
+        "text": "Sube el omóplato y el hombro hacia las orejas, como al encoger los hombros o al sostener peso con los brazos caídos."
+      }
+    ],
+    "synergists": [
+      "RHOMBOIDS",
+      "DELT_SIDE"
+    ],
+    "antagonists": [
+      "TRAPS_MID"
+    ]
+  },
+  "TRAPS_MID": {
+    "summary": "Parte central e inferior del trapecio, en la mitad de la espalda. Coloca los omóplatos sobre la espalda.",
+    "functions": [
+      {
+        "movement": "scapula-retraction",
+        "title": "Junta los omóplatos",
+        "text": "Las fibras del medio acercan los omóplatos a la columna, como al terminar un remo."
+      },
+      {
+        "movement": "scapula-depression",
+        "title": "Baja los omóplatos",
+        "text": "Las fibras de abajo bajan el omóplato, el gesto contrario a encoger los hombros."
+      }
+    ],
+    "synergists": [
+      "RHOMBOIDS",
+      "DELT_REAR"
+    ],
+    "antagonists": [
+      "TRAPS_UPPER",
+      "SERRATUS",
+      "CHEST_UPPER",
+      "CHEST_MID"
+    ]
+  },
+  "RHOMBOIDS": {
+    "summary": "Dos músculos finos entre la columna y el omóplato, justo bajo el trapecio. Sujetan el omóplato contra la espalda.",
+    "functions": [
+      {
+        "movement": "scapula-retraction",
+        "title": "Junta los omóplatos",
+        "text": "Tira del omóplato hacia la columna, como al terminar un remo o al juntar las paletillas."
+      },
+      {
+        "movement": "scapula-elevation",
+        "title": "Sube un poco el omóplato",
+        "text": "Ayuda al trapecio superior a subir ligeramente el omóplato."
+      }
+    ],
+    "synergists": [
+      "TRAPS_MID",
+      "TRAPS_UPPER",
+      "DELT_REAR"
+    ],
+    "antagonists": [
+      "SERRATUS",
+      "CHEST_UPPER",
+      "CHEST_MID"
+    ]
+  },
+  "ERECTORS": {
+    "summary": "Grupo de músculos largos que recorren la columna a ambos lados, de la pelvis al cráneo. Mantienen el tronco erguido.",
+    "functions": [
+      {
+        "movement": "trunk-extension",
+        "title": "Endereza el tronco",
+        "text": "Estira la columna hacia atrás y la mantiene recta, como al levantarte tras inclinar el tronco hacia delante."
+      },
+      {
+        "movement": "trunk-lateral-flexion",
+        "title": "Inclina el tronco a un lado",
+        "text": "Si trabaja solo un lado, inclina el tronco hacia ese lado."
+      }
+    ],
+    "synergists": [],
+    "antagonists": [
+      "RECTUS_ABDOMINIS"
+    ]
+  },
+  "DELT_FRONT": {
+    "summary": "Parte delantera del hombro. Se ve al mirar el hombro de frente.",
+    "functions": [
+      {
+        "movement": "shoulder-flexion",
+        "title": "Sube el brazo hacia delante",
+        "text": "Levanta el brazo por delante, como en una elevación frontal."
+      },
+      {
+        "movement": "shoulder-horizontal-adduction",
+        "title": "Cruza el brazo hacia dentro",
+        "text": "Lleva el brazo hacia el centro del pecho con el codo a la altura del hombro, junto al pectoral."
+      }
+    ],
+    "synergists": [
+      "CHEST_UPPER",
+      "CHEST_MID"
+    ],
+    "antagonists": [
+      "DELT_REAR",
+      "LATS",
+      "TERES_MAJOR"
+    ]
+  },
+  "DELT_SIDE": {
+    "summary": "Parte lateral del hombro. Da anchura al hombro visto de frente.",
+    "functions": [
+      {
+        "movement": "shoulder-abduction",
+        "title": "Separa el brazo del cuerpo",
+        "text": "Levanta el brazo hacia un lado, como en una elevación lateral."
+      }
+    ],
+    "synergists": [
+      "ROTATOR_CUFF",
+      "TRAPS_UPPER"
+    ],
+    "antagonists": [
+      "LATS",
+      "TERES_MAJOR"
+    ]
+  },
+  "DELT_REAR": {
+    "summary": "Parte trasera del hombro. Se ve al mirar el hombro desde atrás.",
+    "functions": [
+      {
+        "movement": "shoulder-horizontal-abduction",
+        "title": "Abre el brazo hacia atrás",
+        "text": "Lleva el brazo hacia atrás con el codo a la altura del hombro, como en un pájaro o un face pull."
+      },
+      {
+        "movement": "shoulder-extension",
+        "title": "Lleva el brazo hacia atrás",
+        "text": "Tira del brazo hacia atrás pasando por el costado, como en un remo."
+      }
+    ],
+    "synergists": [
+      "LATS",
+      "TERES_MAJOR",
+      "TRICEPS_BRACHII",
+      "ROTATOR_CUFF",
+      "RHOMBOIDS",
+      "TRAPS_MID"
+    ],
+    "antagonists": [
+      "DELT_FRONT",
+      "CHEST_UPPER",
+      "CHEST_MID"
+    ]
+  },
+  "ROTATOR_CUFF": {
+    "summary": "Cuatro músculos pequeños (supraespinoso, infraespinoso, redondo menor y subescapular) que rodean el hombro. Mantienen la cabeza del húmero en su sitio.",
+    "functions": [
+      {
+        "movement": "shoulder-external-rotation",
+        "title": "Gira el brazo hacia fuera",
+        "text": "El infraespinoso y el redondo menor giran el brazo hacia fuera: con el codo doblado, el antebrazo se aleja de la tripa."
+      },
+      {
+        "movement": "shoulder-internal-rotation",
+        "title": "Gira el brazo hacia dentro",
+        "text": "El subescapular, situado por delante del omóplato, gira el brazo hacia dentro."
+      },
+      {
+        "movement": "shoulder-abduction",
+        "title": "Empieza a separar el brazo",
+        "text": "El supraespinoso inicia el movimiento de separar el brazo del cuerpo, y luego sigue el deltoides lateral."
+      }
+    ],
+    "synergists": [
+      "DELT_SIDE",
+      "DELT_REAR"
+    ],
+    "antagonists": []
+  },
+  "BICEPS_BRACHII": {
+    "summary": "Músculo de la parte delantera del brazo, con dos cabezas. Se marca al doblar el codo.",
+    "functions": [
+      {
+        "movement": "elbow-flexion",
+        "title": "Dobla el codo",
+        "text": "Acerca el antebrazo al brazo, como en un curl. También gira el antebrazo para que la palma quede hacia arriba."
+      }
+    ],
+    "synergists": [
+      "BRACHIALIS"
+    ],
+    "antagonists": [
+      "TRICEPS_BRACHII"
+    ]
+  },
+  "BRACHIALIS": {
+    "summary": "Músculo bajo el bíceps, pegado al hueso del brazo. Apenas se ve, pero empuja al bíceps hacia arriba.",
+    "functions": [
+      {
+        "movement": "elbow-flexion",
+        "title": "Dobla el codo",
+        "text": "Dobla el codo sin importar la posición de la mano: con la palma hacia arriba, hacia abajo o de lado, como en el curl martillo."
+      }
+    ],
+    "synergists": [
+      "BICEPS_BRACHII"
+    ],
+    "antagonists": [
+      "TRICEPS_BRACHII"
+    ]
+  },
+  "TRICEPS_BRACHII": {
+    "summary": "Músculo de la parte de atrás del brazo, con tres cabezas.",
+    "functions": [
+      {
+        "movement": "elbow-extension",
+        "title": "Estira el codo",
+        "text": "Endereza el brazo, como al empujar o en una extensión de tríceps."
+      },
+      {
+        "movement": "shoulder-extension",
+        "title": "Lleva el brazo hacia atrás",
+        "text": "Su cabeza larga nace en el omóplato, así que también ayuda a llevar el brazo hacia atrás."
+      }
+    ],
+    "synergists": [
+      "LATS",
+      "TERES_MAJOR",
+      "DELT_REAR"
+    ],
+    "antagonists": [
+      "BICEPS_BRACHII",
+      "BRACHIALIS"
+    ]
+  },
+  "FOREARM_FLEXORS": {
+    "summary": "Grupo de músculos de la cara interna del antebrazo, el lado de la palma. Doblan la muñeca y cierran los dedos.",
+    "functions": [
+      {
+        "movement": "wrist-flexion",
+        "title": "Dobla la muñeca",
+        "text": "Lleva la palma de la mano hacia el antebrazo, como en un curl de muñeca. También cierran los dedos para agarrar."
+      }
+    ],
+    "synergists": [],
+    "antagonists": [
+      "FOREARM_EXTENSORS"
+    ]
+  },
+  "FOREARM_EXTENSORS": {
+    "summary": "Grupo de músculos de la cara externa del antebrazo, el lado del dorso de la mano. Estiran la muñeca y abren los dedos.",
+    "functions": [
+      {
+        "movement": "wrist-extension",
+        "title": "Estira la muñeca",
+        "text": "Lleva el dorso de la mano hacia el antebrazo. También mantienen la muñeca firme al agarrar una barra."
+      }
+    ],
+    "synergists": [],
+    "antagonists": [
+      "FOREARM_FLEXORS"
+    ]
+  },
+  "RECTUS_ABDOMINIS": {
+    "summary": "Lámina vertical a cada lado del centro del abdomen, desde las costillas hasta el pubis. Forma los cuadros del abdomen.",
+    "functions": [
+      {
+        "movement": "trunk-flexion",
+        "title": "Dobla el tronco hacia delante",
+        "text": "Acerca las costillas a la pelvis, como en un abdominal clásico o un crunch."
+      }
+    ],
+    "synergists": [
+      "OBLIQUES"
+    ],
+    "antagonists": [
+      "ERECTORS"
+    ],
+    "approximateNote": "Forma aproximada: el modelo 3D original no incluye este músculo, así que su forma es una estimación."
+  },
+  "OBLIQUES": {
+    "summary": "Dos capas de músculos en los costados del abdomen, el oblicuo externo y el interno, con fibras en diagonal.",
+    "functions": [
+      {
+        "movement": "trunk-rotation",
+        "title": "Gira el tronco",
+        "text": "Giran el tronco hacia un lado. Trabajan por parejas: el externo de un lado con el interno del lado contrario."
+      },
+      {
+        "movement": "trunk-lateral-flexion",
+        "title": "Inclina el tronco a un lado",
+        "text": "Si actúa un solo lado, inclina el tronco hacia ese lado."
+      },
+      {
+        "movement": "trunk-flexion",
+        "title": "Dobla el tronco hacia delante",
+        "text": "Si actúan los dos lados a la vez, ayudan al recto abdominal a doblar el tronco."
+      }
+    ],
+    "synergists": [
+      "RECTUS_ABDOMINIS"
+    ],
+    "antagonists": []
+  },
+  "GLUTE_MAX": {
+    "summary": "El glúteo más grande, el que da volumen a la parte de atrás de la cadera.",
+    "functions": [
+      {
+        "movement": "hip-extension",
+        "title": "Lleva la pierna hacia atrás",
+        "text": "Estira la cadera y lleva el muslo hacia atrás, como al levantarte de una sentadilla o en un hip thrust."
+      },
+      {
+        "movement": "hip-external-rotation",
+        "title": "Gira el muslo hacia fuera",
+        "text": "Hace girar el muslo para que la rodilla y el pie apunten hacia fuera."
+      }
+    ],
+    "synergists": [
+      "HAMSTRING_MUSCLES",
+      "GLUTE_MED"
+    ],
+    "antagonists": [
+      "QUADRICEPS"
+    ]
+  },
+  "GLUTE_MED": {
+    "summary": "Músculo en forma de abanico en el lado de la cadera, bajo la parte alta del glúteo mayor.",
+    "functions": [
+      {
+        "movement": "hip-abduction",
+        "title": "Separa la pierna hacia el lado",
+        "text": "Lleva la pierna hacia fuera, como en una abducción de cadera. Al apoyarte en una sola pierna, también ayuda a mantener la pelvis nivelada."
+      }
+    ],
+    "synergists": [
+      "GLUTE_MAX"
+    ],
+    "antagonists": [
+      "ADDUCTORS"
+    ]
+  },
+  "QUADRICEPS": {
+    "summary": "Cuatro músculos de la parte delantera del muslo: el recto femoral y los tres vastos.",
+    "functions": [
+      {
+        "movement": "knee-extension",
+        "title": "Estira la rodilla",
+        "text": "Endereza la pierna, como en una extensión de cuádriceps o al levantarte de una sentadilla."
+      },
+      {
+        "movement": "hip-flexion",
+        "title": "Sube el muslo hacia delante",
+        "text": "Solo el recto femoral, uno de los cuatro, cruza también la cadera y ayuda a subir el muslo hacia el pecho."
+      }
+    ],
+    "synergists": [],
+    "antagonists": [
+      "HAMSTRING_MUSCLES",
+      "GLUTE_MAX"
+    ]
+  },
+  "ADDUCTORS": {
+    "summary": "Grupo de músculos de la cara interna del muslo. Van de la pelvis al fémur.",
+    "functions": [
+      {
+        "movement": "hip-adduction",
+        "title": "Junta las piernas",
+        "text": "Lleva el muslo hacia el centro del cuerpo, como en una aducción en máquina o al cerrar las piernas."
+      }
+    ],
+    "synergists": [],
+    "antagonists": [
+      "GLUTE_MED"
+    ]
+  },
+  "HAMSTRING_MUSCLES": {
+    "summary": "Tres músculos de la parte trasera del muslo: bíceps femoral, semitendinoso y semimembranoso.",
+    "functions": [
+      {
+        "movement": "knee-flexion",
+        "title": "Dobla la rodilla",
+        "text": "Lleva el talón hacia el glúteo, como en un curl femoral."
+      },
+      {
+        "movement": "hip-extension",
+        "title": "Lleva la pierna hacia atrás",
+        "text": "Cruzan también la cadera y ayudan al glúteo mayor a llevar el muslo hacia atrás, como en un peso muerto rumano."
+      }
+    ],
+    "synergists": [
+      "GLUTE_MAX",
+      "GASTROCNEMIUS"
+    ],
+    "antagonists": [
+      "QUADRICEPS"
+    ]
+  },
+  "GASTROCNEMIUS": {
+    "summary": "El gemelo: músculo de dos cabezas en la parte alta de la pantorrilla, el que se ve desde fuera. Cruza la rodilla y el tobillo.",
+    "functions": [
+      {
+        "movement": "ankle-plantarflexion",
+        "title": "Se pone de puntillas",
+        "text": "Estira el pie hacia abajo, como al ponerte de puntillas. Trabaja más con la rodilla estirada."
+      },
+      {
+        "movement": "knee-flexion",
+        "title": "Ayuda a doblar la rodilla",
+        "text": "Como cruza la rodilla, también ayuda un poco a doblarla."
+      }
+    ],
+    "synergists": [
+      "SOLEUS",
+      "HAMSTRING_MUSCLES"
+    ],
+    "antagonists": []
+  },
+  "SOLEUS": {
+    "summary": "Músculo plano bajo el gemelo. No cruza la rodilla.",
+    "functions": [
+      {
+        "movement": "ankle-plantarflexion",
+        "title": "Se pone de puntillas",
+        "text": "Estira el pie hacia abajo, igual que el gemelo, y trabaja también con la rodilla doblada, por ejemplo en una elevación de talones sentado."
+      }
+    ],
+    "synergists": [
+      "GASTROCNEMIUS"
+    ],
+    "antagonists": []
+  }
+}
