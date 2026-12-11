@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [StudyEntity::class, SavedEntity::class, MetaEntity::class, DownloadEntity::class],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): CatalogDao
