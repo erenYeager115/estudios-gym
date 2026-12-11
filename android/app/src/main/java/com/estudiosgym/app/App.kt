@@ -9,6 +9,7 @@ import com.estudiosgym.app.data.RoomCatalogStore
 import com.estudiosgym.app.data.SyncEngine
 import com.estudiosgym.app.data.db.AppDatabase
 import com.estudiosgym.app.data.remote.CatalogApi
+import com.estudiosgym.app.data.anatomy.AnatomyRepository
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.progress.Standards
@@ -44,6 +45,9 @@ class App : Application() {
     val standards: Standards by lazy {
         parseStandards(assets.open("rank_standards.json").bufferedReader().use { it.readText() })
     }
+
+    /** El modelo 3D del cuerpo: se lee de los recursos la primera vez que se pide. */
+    val anatomy: AnatomyRepository by lazy { AnatomyRepository(assets) }
 
     private val database: AppDatabase by lazy { AppDatabase.create(this) }
 
