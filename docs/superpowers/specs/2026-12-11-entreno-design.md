@@ -1,6 +1,6 @@
 # Diseño: Entreno (primera entrega de la ampliación)
 
-Fecha: 2026-12-11. Estado: pendiente de aprobación.
+Fecha: 2026-12-11. Estado: aprobado el 2026-12-11.
 
 Lo marcado con **(propuesta)** lo ha decidido el asistente y se puede cambiar. El resto sale de lo pedido o elegido en la conversación. La app actual está descrita en `2026-12-01-app-estudios-gym-design.md`.
 
