@@ -1,5 +1,7 @@
 package com.estudiosgym.app.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -29,6 +31,8 @@ import com.estudiosgym.app.ui.routine.DayScreen
 import com.estudiosgym.app.ui.routine.ExerciseScreen
 import com.estudiosgym.app.ui.routine.RoutineViewModel
 import com.estudiosgym.app.ui.studies.CategoryStudiesScreen
+import com.estudiosgym.app.ui.workout.WorkoutScreen
+import com.estudiosgym.app.ui.workout.WorkoutViewModel
 import com.estudiosgym.app.ui.settings.SettingsScreen
 import com.estudiosgym.app.ui.soon.SoonScreen
 import com.estudiosgym.app.ui.studies.StudiesScreen
@@ -80,8 +84,11 @@ fun AppNav() {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "train", modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
+        // Se marca como consumido para que las pantallas interiores no vuelvan a sumar el margen.
+        val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
+        NavHost(nav, startDestination = "train", modifier = Modifier.padding(bottom).consumeWindowInsets(bottom)) {
             val openSettings = { nav.navigate("settings") { launchSingleTop = true } }
+            val openWorkout: () -> Unit = { nav.navigate("workout") { launchSingleTop = true } }
             composable("train") {
                 TrainScreen(
                     viewModel { TrainViewModel(app.training) },
@@ -89,7 +96,7 @@ fun AppNav() {
                     TrainActions(
                         settings = openSettings,
                         questionnaire = { nav.navigate("questionnaire") { launchSingleTop = true } },
-                        workout = {},
+                        workout = openWorkout,
                         day = { nav.navigate("day/$it") { launchSingleTop = true } },
                         history = {},
                         bodyWeight = {},
@@ -112,7 +119,7 @@ fun AppNav() {
                     app.exercises,
                     onBack = { nav.popBackStack() },
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
-                    onStarted = {},
+                    onStarted = openWorkout,
                 )
             }
             composable("exercise/{id}") { entry ->
@@ -130,6 +137,14 @@ fun AppNav() {
                     entry.arguments?.getString("code").orEmpty(),
                     onBack = { nav.popBackStack() },
                     onOpenStudy = nav::openStudy,
+                )
+            }
+            composable("workout") {
+                WorkoutScreen(
+                    viewModel { WorkoutViewModel(app.training, app::vibrate) },
+                    app.exercises,
+                    onExit = { nav.popBackStack("train", inclusive = false) },
+                    onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                 )
             }
             composable("anatomy") { SoonScreen("Anatomía") }

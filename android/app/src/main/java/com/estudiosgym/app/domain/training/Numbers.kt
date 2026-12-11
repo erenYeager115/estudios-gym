@@ -25,3 +25,16 @@ fun formatKg(value: Double): String {
 
 /** 150 -> "2:30". */
 fun formatClock(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+
+/** «60 kg × 10, 10, 8», «40, 35 s»… Sin las series de calentamiento. */
+fun describeSets(sets: List<SetLog>, measure: Measure): String {
+    val work = sets.filter { !it.warmup }
+    if (work.isEmpty()) return ""
+    val seconds = measure == Measure.SECONDS
+    return when {
+        work.all { it.weightKg == 0.0 } -> work.joinToString { "${it.reps}" } + if (seconds) " s" else " reps"
+        work.distinctBy { it.weightKg }.size == 1 ->
+            "${formatKg(work[0].weightKg)} kg × " + work.joinToString { "${it.reps}" } + if (seconds) " s" else ""
+        else -> work.joinToString(" · ") { "${formatKg(it.weightKg)} kg × ${it.reps}" + if (seconds) " s" else "" }
+    }
+}

@@ -11,6 +11,8 @@ import com.estudiosgym.app.data.db.AppDatabase
 import com.estudiosgym.app.data.remote.CatalogApi
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.TrainingRepository
+import android.os.VibrationEffect
+import android.os.Vibrator
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +41,11 @@ class App : Application() {
     private val database: AppDatabase by lazy { AppDatabase.create(this) }
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Aviso del fin del descanso o del cronómetro. */
+    fun vibrate() {
+        getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(600, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
 
     override fun onCreate() {
         super.onCreate()

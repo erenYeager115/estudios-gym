@@ -31,7 +31,7 @@ import com.estudiosgym.app.domain.training.alternatives
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
 
-/** Elegir un ejercicio: primero las alternativas de [current], debajo todo el catálogo con buscador. */
+/** Elegir un ejercicio: buscador fijo; debajo las alternativas de [current] y todo el catálogo. */
 @Composable
 fun ExercisePickerScreen(
     current: Exercise?,
@@ -50,23 +50,23 @@ fun ExercisePickerScreen(
     }
 
     Scaffold(topBar = { BackTopBar(if (current == null) "Añadir ejercicio" else "Cambiar ejercicio", onBack) }) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
-            if (similar.isNotEmpty() && search.isBlank()) {
-                item { SectionHeader("Alternativas", Modifier.padding(horizontal = 16.dp)) }
-                items(similar, key = { "alt-${it.id}" }) { Option(it, profile, onPick) }
+        Column(Modifier.padding(padding)) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                placeholder = { Text("Buscar ejercicio") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+            )
+            LazyColumn {
+                if (similar.isNotEmpty() && search.isBlank()) {
+                    item { SectionHeader("Alternativas", Modifier.padding(horizontal = 16.dp)) }
+                    items(similar, key = { "alt-${it.id}" }) { Option(it, profile, onPick) }
+                }
+                item { SectionHeader("Todos los ejercicios", Modifier.padding(horizontal = 16.dp)) }
+                items(all, key = { it.id }) { Option(it, profile, onPick) }
             }
-            item { SectionHeader("Todos los ejercicios", Modifier.padding(horizontal = 16.dp)) }
-            item {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    placeholder = { Text("Buscar ejercicio") },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    singleLine = true,
-                )
-            }
-            items(all, key = { it.id }) { Option(it, profile, onPick) }
         }
     }
 }

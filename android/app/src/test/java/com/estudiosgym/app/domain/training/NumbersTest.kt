@@ -27,4 +27,14 @@ class NumbersTest {
         assertEquals("0", formatKg(0.0))
         assertEquals("1,25", formatKg(1.25))
     }
+
+    @Test fun describesSets() {
+        assertEquals("60 kg × 10, 10, 8", describeSets(listOf(SetLog(60.0, 10), SetLog(60.0, 10), SetLog(60.0, 8)), Measure.REPS))
+        assertEquals("60 kg × 10 · 62,5 kg × 8", describeSets(listOf(SetLog(60.0, 10), SetLog(62.5, 8)), Measure.REPS))
+        assertEquals("10, 9 reps", describeSets(listOf(SetLog(0.0, 10), SetLog(0.0, 9)), Measure.REPS))
+        assertEquals("40, 35 s", describeSets(listOf(SetLog(0.0, 40), SetLog(0.0, 35)), Measure.SECONDS))
+        assertEquals("24 kg × 40 s", describeSets(listOf(SetLog(24.0, 40)), Measure.SECONDS))
+        assertEquals("60 kg × 10", describeSets(listOf(SetLog(20.0, 10, warmup = true), SetLog(60.0, 10)), Measure.REPS))
+        assertEquals("", describeSets(emptyList(), Measure.REPS))
+    }
 }
