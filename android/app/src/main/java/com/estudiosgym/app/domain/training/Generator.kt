@@ -1,0 +1,116 @@
+package com.estudiosgym.app.domain.training
+
+import com.estudiosgym.app.data.training.ExerciseCatalog
+
+private enum class DayType(val label: String, val groups: Set<MuscleGroup>) {
+    FULL("Cuerpo completo", TARGET_GROUPS.toSet()),
+    UPPER("Torso", setOf(MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.SHOULDERS, MuscleGroup.BICEPS, MuscleGroup.TRICEPS)),
+    LEGS("Pierna", setOf(MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.CALVES, MuscleGroup.ABS)),
+    PUSH("Empuje", setOf(MuscleGroup.CHEST, MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS)),
+    PULL("Tirón", setOf(MuscleGroup.BACK, MuscleGroup.SHOULDERS, MuscleGroup.BICEPS)),
+}
+
+private fun split(days: Int, level: Level): List<DayType> = when (days) {
+    2 -> List(2) { DayType.FULL }
+    3 -> if (level == Level.BEGINNER) List(3) { DayType.FULL } else listOf(DayType.UPPER, DayType.LEGS, DayType.FULL)
+    4 -> listOf(DayType.UPPER, DayType.LEGS, DayType.UPPER, DayType.LEGS)
+    5 -> listOf(DayType.UPPER, DayType.LEGS, DayType.PUSH, DayType.PULL, DayType.LEGS)
+    else -> listOf(DayType.PUSH, DayType.PULL, DayType.LEGS, DayType.PUSH, DayType.PULL, DayType.LEGS)
+}
+
+private const val MAX_EXERCISES_PER_DAY = 8
+private const val MAX_DIRECT_SETS_PER_DAY = 10
+private const val PRIORITY_WEIGHT = 3.5
+private const val REPEAT_PENALTY = 0.6
+private const val SIMILAR_PENALTY = 0.5
+private const val UNLOADED_PENALTY = 0.4
+private const val STAPLE_BONUS = 1.35
+
+/** Dos ejercicios que hacen prácticamente lo mismo: mismo patrón compuesto o mismo músculo aislado. */
+private fun similar(a: Exercise, b: Exercise): Boolean =
+    if (a.pattern == Pattern.ISOLATION || a.pattern == Pattern.CORE) a.primary.first() == b.primary.first()
+    else a.pattern == b.pattern
+
+/**
+ * Reparte las series por turnos entre los días: cada turno, cada día añade el bloque que más
+ * acerca la semana a su objetivo, sin pasarse del tiempo. Las mismas respuestas dan la misma rutina.
+ */
+fun generateRoutine(profile: UserProfile, catalog: ExerciseCatalog): Routine {
+    val types = split(profile.daysPerWeek, profile.level)
+    val usable = catalog.all.filter { eligible(it, profile) }
+    val targets = weeklyTargets(profile)
+    val deficit = targets.mapValues { it.value.toDouble() }.toMutableMap()
+    val days = types.mapIndexed { i, type -> RoutineDay("Día ${'A' + i} · ${type.label}", emptyList()) }.toMutableList()
+    val open = days.indices.toMutableSet()
+    val used = mutableSetOf<String>()
+
+    fun entry(exercise: Exercise, sets: Int): RoutineExercise {
+        val scheme = repScheme(profile.goal, exercise.compound, exercise.measure)
+        return RoutineExercise(exercise.id, sets, scheme.repMin, scheme.repMax, scheme.restSeconds)
+    }
+
+    fun fits(day: RoutineDay, exercise: Exercise, sets: Int): Boolean {
+        if (day.exercises.size >= MAX_EXERCISES_PER_DAY || day.exercises.any { it.exerciseId == exercise.id }) return false
+        val overloaded = MuscleGroup.entries.any { group ->
+            contribution(exercise, group) == 1.0 && sets + day.exercises.sumOf { e ->
+                if (contribution(catalog.find(e.exerciseId)!!, group) == 1.0) e.sets else 0
+            } > MAX_DIRECT_SETS_PER_DAY
+        }
+        if (overloaded) return false
+        val longer = day.copy(exercises = day.exercises + entry(exercise, sets))
+        return estimateMinutes(longer, catalog) <= profile.minutesPerSession
+    }
+
+    val inGym = profile.gear == Gear.FULL_GYM || profile.gear == Gear.BASIC_GYM
+
+    fun score(exercise: Exercise, sets: Int, index: Int): Double {
+        var value = types[index].groups.sumOf { group ->
+            val useful = minOf(sets * contribution(exercise, group), maxOf(deficit.getValue(group), 0.0))
+            // Pesa más lo que va más atrasado, para que ningún grupo se quede sin nada.
+            val urgency = 0.25 + maxOf(deficit.getValue(group), 0.0) / targets.getValue(group)
+            useful * urgency * (if (group in profile.priorities) PRIORITY_WEIGHT else 1.0)
+        }
+        if (exercise.staple) value *= STAPLE_BONUS
+        if (exercise.id in used) value *= REPEAT_PENALTY
+        repeat(days[index].exercises.count { similar(catalog.find(it.exerciseId)!!, exercise) }) { value *= SIMILAR_PENALTY }
+        // En un gimnasio, mejor con carga: sin ella cuesta progresar.
+        if (inGym && exercise.equipment.isEmpty() && exercise.pattern != Pattern.CORE) value *= UNLOADED_PENALTY
+        return value
+    }
+
+    fun best(index: Int, sets: Int): Exercise? = usable
+        .filter { ex -> ex.primary.any { it.group in types[index].groups } && fits(days[index], ex, sets) }
+        .map { it to score(it, sets, index) }
+        .filter { it.second > 0 }
+        // `sortedWith` es estable: a igualdad queda el orden del catálogo.
+        .sortedWith(compareByDescending<Pair<Exercise, Double>> { it.second }.thenByDescending { it.first.compound })
+        .firstOrNull()?.first
+
+    while (open.isNotEmpty()) {
+        for (index in open.sorted()) {
+            val block = best(index, 3)?.let { it to 3 } ?: best(index, 2)?.let { it to 2 }
+            if (block == null) {
+                open.remove(index)
+                continue
+            }
+            val (exercise, sets) = block
+            days[index] = days[index].copy(exercises = days[index].exercises + entry(exercise, sets))
+            used += exercise.id
+            MuscleGroup.entries.forEach { group ->
+                deficit[group]?.let { deficit[group] = it - sets * contribution(exercise, group) }
+            }
+        }
+    }
+
+    // Primero lo prioritario, después los compuestos y al final el resto.
+    return Routine(days.map { day ->
+        day.copy(exercises = day.exercises.sortedBy { e ->
+            val exercise = catalog.find(e.exerciseId)!!
+            when {
+                profile.priorities.any { contribution(exercise, it) == 1.0 } -> 0
+                exercise.compound -> 1
+                else -> 2
+            }
+        })
+    })
+}

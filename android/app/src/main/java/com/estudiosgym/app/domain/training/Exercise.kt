@@ -37,4 +37,6 @@ data class Exercise(
     /** Id de una variante más difícil. */
     val harder: String? = null,
     val measure: Measure = Measure.REPS,
+    /** Ejercicio básico: el generador lo prefiere a una alternativa parecida. */
+    val staple: Boolean = false,
 )

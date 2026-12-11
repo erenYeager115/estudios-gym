@@ -1,0 +1,63 @@
+package com.estudiosgym.app.domain.training
+
+import kotlin.math.ceil
+import kotlinx.serialization.Serializable
+
+enum class Sex(val label: String) { MALE("Hombre"), FEMALE("Mujer"), UNSPECIFIED("Prefiero no decirlo") }
+
+enum class Goal(val label: String) {
+    MUSCLE("Ganar músculo"), STRENGTH("Ganar fuerza"), FAT_LOSS("Perder grasa"), FITNESS("Ponerme en forma")
+}
+
+enum class Gear(val label: String) {
+    FULL_GYM("Gimnasio completo"),
+    BASIC_GYM("Gimnasio básico (barra, mancuernas, banco, poleas)"),
+    HOME_DUMBBELLS("Mancuernas en casa"),
+    BODYWEIGHT("Solo peso corporal"),
+}
+
+/** Las respuestas del cuestionario. */
+@Serializable
+data class UserProfile(
+    val sex: Sex,
+    val age: Int,
+    val heightCm: Int,
+    val weightKg: Double,
+    val goal: Goal,
+    val targetWeightKg: Double,
+    val level: Level,
+    val daysPerWeek: Int,
+    val minutesPerSession: Int,
+    val gear: Gear,
+    val pullupBar: Boolean,
+    val priorities: Set<MuscleGroup>,
+    val pains: Set<PainZone>,
+)
+
+fun availableEquipment(gear: Gear, pullupBar: Boolean): Set<Equipment> {
+    val bar = if (pullupBar) setOf(Equipment.PULLUP_BAR) else emptySet()
+    return when (gear) {
+        Gear.FULL_GYM -> Equipment.entries.toSet()
+        Gear.BASIC_GYM -> Equipment.entries.toSet() - Equipment.MACHINE
+        Gear.HOME_DUMBBELLS -> setOf(Equipment.DUMBBELL) + bar
+        Gear.BODYWEIGHT -> bar
+    }
+}
+
+private const val MIN_BMI = 18.5
+
+/** Nunca se deja aspirar a un peso por debajo de un IMC sano; a un menor, ni a bajar de peso. */
+fun minTargetWeight(heightCm: Int, currentKg: Double, age: Int): Double {
+    if (age < 18) return currentKg
+    val meters = heightCm / 100.0
+    val healthy = ceil(MIN_BMI * meters * meters * 2) / 2
+    return minOf(healthy, currentKg)
+}
+
+fun targetNotice(goal: Goal, currentKg: Double, targetKg: Double): String? = when {
+    goal == Goal.MUSCLE && targetKg < currentKg - 3 ->
+        "Quieres ganar músculo y a la vez pesar bastante menos: es difícil conseguir las dos cosas."
+    goal == Goal.FAT_LOSS && targetKg > currentKg + 1 ->
+        "Quieres perder grasa, pero tu peso objetivo es mayor que el actual."
+    else -> null
+}
