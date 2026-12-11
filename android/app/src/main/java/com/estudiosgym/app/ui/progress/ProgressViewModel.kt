@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.TrainingLog
 import com.estudiosgym.app.data.training.TrainingRepository
+import com.estudiosgym.app.domain.progress.RankUp
 import com.estudiosgym.app.domain.progress.Rating
 import com.estudiosgym.app.domain.progress.Standards
+import com.estudiosgym.app.domain.progress.rankUps
 import com.estudiosgym.app.domain.progress.rate
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.UserProfile
@@ -37,6 +39,23 @@ fun progressState(log: TrainingLog, standards: Standards, catalog: ExerciseCatal
     // Sin saber la tabla no se puntúa: nunca se supone una.
     val rating = profile?.tableSex()?.let { rate(log.exercises, standards, it, profile.age, today, catalog) }
     return ProgressState(true, log, today, rating)
+}
+
+/**
+ * Lo que se ha subido de rango con el entreno [sessionId], ya guardado en [log]: se compara la
+ * puntuación con él y sin él.
+ */
+fun sessionRankUps(
+    log: TrainingLog,
+    sessionId: Long,
+    standards: Standards,
+    catalog: ExerciseCatalog,
+    today: LocalDate,
+): List<RankUp> {
+    val after = progressState(log, standards, catalog, today).rating ?: return emptyList()
+    val previous = log.copy(exercises = log.exercises.filter { it.sessionId != sessionId })
+    val before = progressState(previous, standards, catalog, today).rating ?: return emptyList()
+    return rankUps(before, after)
 }
 
 class ProgressViewModel(

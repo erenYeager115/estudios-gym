@@ -3,6 +3,7 @@ package com.estudiosgym.app.ui.progress
 import com.estudiosgym.app.data.training.TrainingLog
 import com.estudiosgym.app.domain.progress.LoggedExercise
 import com.estudiosgym.app.domain.progress.Rank
+import com.estudiosgym.app.domain.progress.RankUp
 import com.estudiosgym.app.domain.progress.Tier
 import com.estudiosgym.app.domain.progress.nextThreshold
 import com.estudiosgym.app.domain.progress.parseStandards
@@ -89,12 +90,54 @@ class ProgressStateTest {
         )
     }
 
-    @Test fun strongerThanCountsPeopleOutOfTen() {
+    @Test fun strongerThanCountsPeopleOutOfTenAndOutOfAHundredAtTheTop() {
         assertEquals("Más fuerte que menos de 1 de cada 10 personas que entrenan", strongerThanText(0.0))
         assertEquals("Más fuerte que menos de 1 de cada 10 personas que entrenan", strongerThanText(9.99))
-        assertEquals("Más fuerte que unas 1 de cada 10 personas que entrenan", strongerThanText(10.0))
+        assertEquals("Más fuerte que 1 de cada 10 personas que entrenan", strongerThanText(10.0))
+        assertEquals("Más fuerte que 1 de cada 10 personas que entrenan", strongerThanText(19.99))
+        assertEquals("Más fuerte que unas 2 de cada 10 personas que entrenan", strongerThanText(20.0))
         assertEquals("Más fuerte que unas 6 de cada 10 personas que entrenan", strongerThanText(69.9))
-        assertEquals("Más fuerte que unas 9 de cada 10 personas que entrenan", strongerThanText(99.99))
+        assertEquals("Más fuerte que unas 8 de cada 10 personas que entrenan", strongerThanText(89.99))
+        assertEquals("Más fuerte que unas 90 de cada 100 personas que entrenan", strongerThanText(90.0))
+        assertEquals("Más fuerte que unas 99 de cada 100 personas que entrenan", strongerThanText(99.99))
+    }
+
+    private fun logged(session: Long, weightKg: Double) =
+        LoggedExercise(session, today, "press-banca-barra", Measure.REPS, 80.0, listOf(SetLog(weightKg, 5)))
+
+    private fun ups(profile: UserProfile?, vararg log: LoggedExercise) =
+        sessionRankUps(TrainingLog(log.toList(), emptyList(), profile), 2L, standards, catalog, today)
+
+    @Test fun aSessionThatImprovesALiftGivesTheRankUp() {
+        val now = state(profile(), logged(2, 100.0)).rating!!.exercises.single()
+        assertEquals(listOf(RankUp("press-banca-barra", now.rank)), ups(profile(), logged(1, 60.0), logged(2, 100.0)))
+        assertEquals(1, ups(unspecified.copy(compareAs = Sex.MALE), logged(1, 60.0), logged(2, 100.0)).size)
+    }
+
+    @Test fun aSessionThatDoesNotImproveGivesNone() {
+        assertEquals(emptyList<RankUp>(), ups(profile(), logged(1, 100.0), logged(2, 60.0)))
+    }
+
+    @Test fun aFirstEverMarkGivesNoRankUp() {
+        assertEquals(emptyList<RankUp>(), ups(profile(), logged(2, 100.0)))
+    }
+
+    @Test fun withoutProfileOrTableThereAreNoRankUps() {
+        assertEquals(emptyList<RankUp>(), ups(null, logged(1, 60.0), logged(2, 100.0)))
+        assertEquals(emptyList<RankUp>(), ups(unspecified, logged(1, 60.0), logged(2, 100.0)))
+    }
+
+    @Test fun onlyATableChosenByHandCanBeChanged() {
+        assertNull(chosenTable(null))
+        assertNull(chosenTable(profile()))
+        assertNull(chosenTable(unspecified))
+        assertEquals(Sex.FEMALE, chosenTable(unspecified.copy(compareAs = Sex.FEMALE)))
+        // Si se dice el sexo, manda él y no la elección antigua.
+        assertNull(chosenTable(profile().copy(compareAs = Sex.FEMALE)))
+        assertEquals("Comparando con la tabla de hombres", comparingText(Sex.MALE))
+        assertEquals("Comparando con la tabla de mujeres", comparingText(Sex.FEMALE))
+        assertEquals(Sex.FEMALE, otherTable(Sex.MALE))
+        assertEquals(Sex.MALE, otherTable(Sex.FEMALE))
     }
 
     @Test fun missingTextSaysWhatTheKilosAre() {

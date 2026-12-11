@@ -9,16 +9,14 @@ import com.estudiosgym.app.data.training.SessionSet
 import com.estudiosgym.app.data.training.SessionSummary
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.progress.RankUp
-import com.estudiosgym.app.domain.progress.Rating
 import com.estudiosgym.app.domain.progress.Standards
-import com.estudiosgym.app.domain.progress.rankUps
 import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.HoldTimer
 import com.estudiosgym.app.domain.training.PREP_SECONDS
 import com.estudiosgym.app.domain.training.Performance
 import com.estudiosgym.app.domain.training.RestTimer
 import com.estudiosgym.app.domain.training.UserProfile
-import com.estudiosgym.app.ui.progress.progressState
+import com.estudiosgym.app.ui.progress.sessionRankUps
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -180,26 +178,22 @@ class WorkoutViewModel(
         stopHold()
         viewModelScope.launch {
             // Detrás de cualquier escritura pendiente.
-            writes.withLock {
-                val before = rating()
-                val summary = repository.finishSession(id)
-                // El resumen sale ya; las subidas de rango se añaden cuando estén calculadas.
-                _finished.value = Finished(summary)
-                if (summary == null || before == null) return@withLock
-                val after = rating() ?: return@withLock
-                _finished.value = Finished(summary, rankUps(before, after))
-            }
+            // Primero se guarda: salir mientras se puntúa no puede dejar el entreno abierto.
+            val summary = writes.withLock { repository.finishSession(id) }
+            // El resumen sale ya; las subidas de rango se añaden cuando estén calculadas.
+            _finished.value = Finished(summary)
+            if (summary != null) _finished.value = Finished(summary, newRanks(id))
         }
     }
 
-    /** La puntuación de lo ya guardado. Si algo falla no se avisa de nada: el entreno es lo primero. */
-    private suspend fun rating(): Rating? = try {
+    /** Las subidas de rango del entreno ya guardado. Si algo falla no se avisa de nada. */
+    private suspend fun newRanks(sessionId: Long): List<RankUp> = try {
         val log = repository.trainingLog.first()
-        withContext(Dispatchers.Default) { progressState(log, standards, catalog, LocalDate.now()).rating }
+        withContext(Dispatchers.Default) { sessionRankUps(log, sessionId, standards, catalog, LocalDate.now()) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        null
+        emptyList()
     }
 
     /** La sesión ha desaparecido sin haberla terminado aquí. */

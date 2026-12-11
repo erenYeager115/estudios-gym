@@ -3,6 +3,7 @@ package com.estudiosgym.app.ui.progress
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,15 +38,29 @@ import com.estudiosgym.app.domain.progress.rankFor
 import com.estudiosgym.app.domain.progress.stepStart
 import com.estudiosgym.app.domain.training.LoadType
 import com.estudiosgym.app.domain.training.Sex
+import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.formatKg
+import com.estudiosgym.app.domain.training.tableSex
 
 // ── Textos ───────────────────────────────────────────────────────────────────
 
 fun strongerThanText(percentile: Double): String {
-    val outOfTen = (percentile / 10).toInt()
-    val people = if (outOfTen < 1) "menos de 1" else "unas $outOfTen"
-    return "Más fuerte que $people de cada 10 personas que entrenan"
+    val people = when {
+        percentile < 10 -> "menos de 1 de cada 10"
+        percentile < 20 -> "1 de cada 10"
+        percentile < 90 -> "unas ${(percentile / 10).toInt()} de cada 10"
+        // Arriba se cuenta sobre 100: «9 de cada 10» se quedaría corto.
+        else -> "unas ${percentile.toInt()} de cada 100"
+    }
+    return "Más fuerte que $people personas que entrenan"
 }
+
+/** La tabla elegida a mano, la única que se puede cambiar; null si la marca el sexo o no se ha elegido. */
+fun chosenTable(profile: UserProfile?): Sex? = profile?.takeIf { it.sex == Sex.UNSPECIFIED }?.tableSex()
+
+fun comparingText(table: Sex): String = "Comparando con la tabla de ${if (table == Sex.FEMALE) "mujeres" else "hombres"}"
+
+fun otherTable(table: Sex): Sex = if (table == Sex.FEMALE) Sex.MALE else Sex.FEMALE
 
 fun unrankedTitle(families: Set<Family>): String = "Sin clasificar: te faltan ${FAMILIES_NEEDED - families.size}"
 
@@ -129,6 +144,13 @@ fun RankTab(
             }
             rating != null -> {
                 Overall(rating)
+                chosenTable(state.profile)?.let { table ->
+                    // Con la letra grande el botón baja de línea en vez de estrujar el texto.
+                    FlowRow(horizontalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(comparingText(table), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { onCompareAs(otherTable(table)) }) { Text("Cambiar") }
+                    }
+                }
                 if (rating.exercises.isNotEmpty()) {
                     Text(
                         "Rangos estimados. Los kilos que faltan son de tu 1RM estimado a partir de tus series: " +

@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.data.training.ExerciseCatalog
-import com.estudiosgym.app.domain.progress.Rank
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.estimateMinutes
 import com.estudiosgym.app.domain.training.formatKg
@@ -137,13 +136,13 @@ private fun NoRoutine(onCreate: () -> Unit) {
 }
 
 @Composable
-private fun RankCard(rank: Rank?, onProgress: () -> Unit) {
+private fun RankCard(card: CardRank, onProgress: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onProgress)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            RankEmblem(rank?.tier, Modifier.size(48.dp))
+            RankEmblem(card.rank?.tier, Modifier.size(48.dp))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("Tu rango: ${rank?.label ?: "sin clasificar"}", style = MaterialTheme.typography.titleMedium)
-                if (rank != null) Text("Estimado", style = MaterialTheme.typography.bodySmall)
+                Text(card.title, style = MaterialTheme.typography.titleMedium)
+                if (card.rank != null) Text("Estimado", style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = onProgress, contentPadding = PaddingValues(0.dp)) { Text("Ver progreso") }
             }
         }
