@@ -71,6 +71,8 @@ fun SetRow(
     onRemove: () -> Unit,
     onStartHold: (target: Int) -> Unit,
     onStopHold: () -> Int,
+    /** false al corregir un entreno pasado: sus series ya están hechas. */
+    showDone: Boolean = true,
 ) {
     val timed = measure == Measure.SECONDS
     var weightText by rememberSaveable(set.id) { mutableStateOf(set.weightKg?.let(::formatKg).orEmpty()) }
@@ -166,12 +168,14 @@ fun SetRow(
                 },
             ) { typeReps(it) }
             StepButton(if (timed) "Más segundos, serie $number" else "Más reps, serie $number", true) { stepReps(1) }
-            Checkbox(
-                checked = set.done,
-                onCheckedChange = { store(done = it) },
-                enabled = complete,
-                modifier = Modifier.semantics { contentDescription = "Serie $number hecha" },
-            )
+            if (showDone) {
+                Checkbox(
+                    checked = set.done,
+                    onCheckedChange = { store(done = it) },
+                    enabled = complete,
+                    modifier = Modifier.semantics { contentDescription = "Serie $number hecha" },
+                )
+            }
         }
         if (timed && hold != null) {
             Row(Modifier.padding(start = 36.dp), verticalAlignment = Alignment.CenterVertically) {

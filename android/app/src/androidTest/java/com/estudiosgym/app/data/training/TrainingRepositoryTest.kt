@@ -229,4 +229,20 @@ class TrainingRepositoryTest {
         repo.startSession(0)
         assertEquals(65.0, active().exercises.single().suggestion!!.weightKg!!, 0.0)
     }
+
+    @Test
+    fun removingEverySetOfAFinishedSessionDeletesIt() = runBlocking {
+        train(0, 60.0, 8)
+        val id = repo.history.first().single().id
+        assertEquals(3, repo.historyEntries.first().single().sets)
+        repo.session(id)!!.exercises.single().sets.forEach { repo.removeSet(it.id) }
+        assertTrue(repo.history.first().isEmpty())
+    }
+
+    @Test
+    fun removingEverySetOfTheActiveSessionKeepsIt() = runBlocking {
+        repo.startSession(0)
+        active().exercises.single().sets.forEach { repo.removeSet(it.id) }
+        assertEquals(1, active().exercises.size)
+    }
 }

@@ -75,8 +75,11 @@ fun toProfile(answers: Answers): UserProfile? {
     )
 }
 
-fun answersFrom(profile: UserProfile) = Answers(
-    sex = profile.sex, age = profile.age, heightCm = profile.heightCm, weightKg = profile.weightKg,
+/** Para cambiar respuestas: parte de las guardadas, con el último peso apuntado. */
+fun answersFrom(profile: UserProfile, currentWeightKg: Double? = null) = Answers(
+    sex = profile.sex, age = profile.age, heightCm = profile.heightCm,
+    // La rueda va de medio en medio kilo: el valor tiene que estar en ella.
+    weightKg = (Math.round((currentWeightKg ?: profile.weightKg) * 2) / 2.0).coerceIn(MIN_WEIGHT_KG, MAX_BODY_KG),
     goal = profile.goal, targetWeightKg = profile.targetWeightKg, level = profile.level,
     days = profile.daysPerWeek, minutes = profile.minutesPerSession, gear = profile.gear,
     pullupBar = profile.pullupBar, priorities = profile.priorities, pains = profile.pains,

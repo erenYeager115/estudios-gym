@@ -34,6 +34,7 @@ import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.domain.training.parseWeight
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
+import com.estudiosgym.app.ui.history.ExerciseHistory
 import kotlinx.coroutines.launch
 
 @Composable
@@ -64,6 +65,7 @@ fun ExerciseScreen(
                 IncrementField(id, repository)
             }
             OutlinedButton(onClick = { onStudies(exercise.primary.first().group.studyCategory) }) { Text("Ver estudios") }
+            ExerciseHistory(exercise, repository)
         }
     }
 }

@@ -65,4 +65,11 @@ class QuestionnaireTest {
         assertFalse(again.accepted)
         assertEquals(profile, toProfile(again))
     }
+
+    @Test fun editingUsesTheLatestBodyWeight() {
+        val profile = toProfile(complete)!!
+        assertEquals(77.5, answersFrom(profile, 77.4).weightKg, 0.0)
+        assertEquals(250.0, answersFrom(profile, 300.0).weightKg, 0.0)
+        assertEquals(62.0, answersFrom(profile, null).weightKg, 0.0)
+    }
 }

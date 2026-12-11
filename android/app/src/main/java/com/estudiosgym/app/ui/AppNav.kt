@@ -31,6 +31,11 @@ import com.estudiosgym.app.ui.routine.DayScreen
 import com.estudiosgym.app.ui.routine.ExerciseScreen
 import com.estudiosgym.app.ui.routine.RoutineViewModel
 import com.estudiosgym.app.ui.studies.CategoryStudiesScreen
+import com.estudiosgym.app.ui.history.BodyWeightScreen
+import com.estudiosgym.app.ui.history.HistoryScreen
+import com.estudiosgym.app.ui.history.HistoryViewModel
+import com.estudiosgym.app.ui.history.SessionScreen
+import com.estudiosgym.app.ui.history.SessionViewModel
 import com.estudiosgym.app.ui.workout.WorkoutScreen
 import com.estudiosgym.app.ui.workout.WorkoutViewModel
 import com.estudiosgym.app.ui.settings.SettingsScreen
@@ -98,8 +103,8 @@ fun AppNav() {
                         questionnaire = { nav.navigate("questionnaire") { launchSingleTop = true } },
                         workout = openWorkout,
                         day = { nav.navigate("day/$it") { launchSingleTop = true } },
-                        history = {},
-                        bodyWeight = {},
+                        history = { nav.navigate("history") { launchSingleTop = true } },
+                        bodyWeight = { nav.navigate("bodyweight") { launchSingleTop = true } },
                     ),
                 )
             }
@@ -147,6 +152,24 @@ fun AppNav() {
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                 )
             }
+            composable("history") {
+                HistoryScreen(
+                    viewModel { HistoryViewModel(app.training) },
+                    onBack = { nav.popBackStack() },
+                    onOpen = { nav.navigate("session/$it") { launchSingleTop = true } },
+                )
+            }
+            composable("session/{id}") { entry ->
+                val id = entry.arguments?.getString("id")?.toLongOrNull() ?: 0L
+                SessionScreen(
+                    viewModel { SessionViewModel(id, app.training) },
+                    app.exercises,
+                    // Solo si sigue delante: el aviso de «borrado» puede llegar con otra pantalla encima.
+                    onBack = { nav.popBackStack("session/{id}", inclusive = true) },
+                    onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
+                )
+            }
+            composable("bodyweight") { BodyWeightScreen(app.training, onBack = { nav.popBackStack() }) }
             composable("anatomy") { SoonScreen("Anatomía") }
             composable("technique") { SoonScreen("Técnica") }
             composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }

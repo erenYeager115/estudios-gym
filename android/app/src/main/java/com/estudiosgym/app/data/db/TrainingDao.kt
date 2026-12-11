@@ -38,6 +38,23 @@ interface TrainingDao {
     @Query("SELECT * FROM sessions WHERE endedAt IS NOT NULL ORDER BY startedAt DESC")
     fun history(): Flow<List<SessionEntity>>
 
+    @Query(
+        "SELECT sessions.*, (SELECT COUNT(*) FROM sets JOIN session_exercises e ON sets.sessionExerciseId = e.id " +
+            "WHERE e.sessionId = sessions.id AND sets.doneAt IS NOT NULL AND sets.warmup = 0) AS workingSets " +
+            "FROM sessions WHERE endedAt IS NOT NULL ORDER BY startedAt DESC",
+    )
+    fun historyWithCounts(): Flow<List<SessionWithCount>>
+
+    @Transaction
+    @Query("SELECT * FROM sessions WHERE id = :id")
+    fun sessionFlow(id: Long): Flow<SessionWithExercises?>
+
+    @Query("SELECT endedAt IS NOT NULL FROM sessions WHERE id = :id")
+    suspend fun isFinished(id: Long): Boolean?
+
+    @Query("SELECT COUNT(*) FROM session_exercises WHERE sessionId = :sessionId")
+    suspend fun exerciseCount(sessionId: Long): Int
+
     @Query("SELECT dayIndex FROM sessions WHERE endedAt IS NOT NULL ORDER BY startedAt DESC LIMIT 1")
     suspend fun lastDayIndex(): Int?
 

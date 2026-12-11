@@ -72,6 +72,9 @@ data class SessionExerciseWithSets(
     @Relation(parentColumn = "id", entityColumn = "sessionExerciseId") val sets: List<SetEntity>,
 )
 
+/** Un entreno con el número de series de trabajo hechas. */
+data class SessionWithCount(@Embedded val session: SessionEntity, val workingSets: Int)
+
 data class SessionWithExercises(
     @Embedded val session: SessionEntity,
     @Relation(entity = SessionExerciseEntity::class, parentColumn = "id", entityColumn = "sessionId")

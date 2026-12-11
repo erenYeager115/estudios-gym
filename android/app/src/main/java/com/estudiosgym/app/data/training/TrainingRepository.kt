@@ -59,6 +59,8 @@ class TrainingRepository(
     val routine: Flow<Routine?> = dao.routine().map(::decodeRoutine).flowOn(io)
     val activeSession: Flow<SessionDetail?> = dao.activeSession().map { it?.let { s -> detail(s, suggestions = true) } }.flowOn(io)
     val history: Flow<List<SessionHeader>> = dao.history().map { list -> list.map(::header) }
+    val historyEntries: Flow<List<HistoryEntry>> =
+        dao.historyWithCounts().map { list -> list.map { HistoryEntry(header(it.session), it.workingSets) } }
     val bodyWeights: Flow<List<BodyWeight>> =
         dao.bodyWeights().map { list -> list.map { BodyWeight(it.id, Instant.ofEpochMilli(it.at), it.kg) } }
 
@@ -154,7 +156,15 @@ class TrainingRepository(
         Unit
     }
 
-    suspend fun removeSet(setId: Long) = write { dao.deleteSet(setId) }
+    /** En un entreno ya terminado, quedarse sin series borra el ejercicio y, si no queda ninguno, el entreno. */
+    suspend fun removeSet(setId: Long) = write {
+        val exercise = dao.set(setId)?.let { dao.exercise(it.sessionExerciseId) }
+        dao.deleteSet(setId)
+        if (exercise != null && dao.isFinished(exercise.sessionId) == true && dao.setsOf(exercise.id).isEmpty()) {
+            dao.deleteExercise(exercise.id)
+            if (dao.exerciseCount(exercise.sessionId) == 0) dao.deleteSession(exercise.sessionId)
+        }
+    }
 
     /**
      * Cambia un ejercicio solo en este entreno. Las series ya hechas se quedan con el ejercicio
@@ -242,6 +252,9 @@ class TrainingRepository(
     // ── Historial ────────────────────────────────────────────────────────────
 
     suspend fun session(id: Long): SessionDetail? = withContext(io) { dao.session(id)?.let { detail(it, suggestions = false) } }
+
+    fun sessionUpdates(id: Long): Flow<SessionDetail?> =
+        dao.sessionFlow(id).map { it?.let { s -> detail(s, suggestions = false) } }.flowOn(io)
 
     /** Lo hecho en un ejercicio, lo más reciente primero. Solo con la forma de medirlo actual. */
     suspend fun performances(exerciseId: String, limit: Int = -1): List<Performance> = withContext(io) {

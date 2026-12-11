@@ -48,9 +48,10 @@ class QuestionnaireViewModel(
         viewModelScope.launch {
             val saved = repository.profile.first()
             val routine = repository.routine.first()
+            val weight = repository.bodyWeights.first().firstOrNull()?.kg
             _state.update {
                 it.copy(
-                    answers = if (saved != null && it.index == 0) answersFrom(saved) else it.answers,
+                    answers = if (saved != null && it.index == 0) answersFrom(saved, weight) else it.answers,
                     replacesRoutine = routine != null,
                 )
             }

@@ -14,6 +14,8 @@ data class SessionHeader(
     val bodyWeightKg: Double?,
 )
 
+data class HistoryEntry(val header: SessionHeader, val sets: Int)
+
 data class SessionSet(val id: Long, val weightKg: Double?, val reps: Int, val warmup: Boolean, val done: Boolean)
 
 data class SessionExercise(

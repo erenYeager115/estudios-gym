@@ -32,4 +32,16 @@ class StatsTest {
         assertFalse(isRecord(Measure.SECONDS, LoadType.BODYWEIGHT, listOf(SetLog(0.0, 45)), holds))
         assertTrue(isRecord(Measure.SECONDS, LoadType.BODYWEIGHT, listOf(SetLog(15.0, 5)), holds))
     }
+
+    @Test fun bestMarksDependOnTheKindOfExercise() {
+        val sets = listOf(SetLog(100.0, 1, warmup = true), SetLog(60.0, 10), SetLog(70.0, 3))
+        val barbell = bestMarks(Measure.REPS, LoadType.BARBELL, sets)
+        assertEquals(70.0, barbell.weightKg!!, 0.0)
+        assertEquals(80.0, barbell.oneRmKg!!, 0.01)
+        assertEquals(null, barbell.seconds)
+        assertEquals(BestMarks(60.0, null, null), bestMarks(Measure.REPS, LoadType.ASSISTED, sets))
+        assertEquals(BestMarks(null, null, 45), bestMarks(Measure.SECONDS, LoadType.BODYWEIGHT, listOf(SetLog(0.0, 45))))
+        assertEquals(BestMarks(null, null, null), bestMarks(Measure.REPS, LoadType.BODYWEIGHT, listOf(SetLog(0.0, 20))))
+        assertEquals(BestMarks(null, null, null), bestMarks(Measure.REPS, LoadType.BARBELL, emptyList()))
+    }
 }

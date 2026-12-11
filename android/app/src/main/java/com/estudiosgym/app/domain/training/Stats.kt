@@ -28,3 +28,21 @@ fun isRecord(measure: Measure, load: LoadType, now: List<SetLog>, before: List<S
         best(current) > best(past) + 1e-9
     }
 }
+
+/** Las mejores marcas de un ejercicio. En los de ayuda, `weightKg` es la menor ayuda usada. */
+data class BestMarks(val weightKg: Double?, val oneRmKg: Double?, val seconds: Int?)
+
+fun bestMarks(measure: Measure, load: LoadType, sets: List<SetLog>): BestMarks {
+    val work = sets.filter { !it.warmup }
+    val weighted = work.filter { it.weightKg > 0 }
+    return when {
+        measure == Measure.SECONDS -> BestMarks(weighted.maxOfOrNull { it.weightKg }, null, work.maxOfOrNull { it.reps })
+        load == LoadType.ASSISTED -> BestMarks(work.minOfOrNull { it.weightKg }, null, null)
+        else -> BestMarks(
+            weighted.maxOfOrNull { it.weightKg },
+            // Con peso corporal el 1RM no dice nada: falta el peso del cuerpo.
+            if (load == LoadType.BODYWEIGHT) null else weighted.mapNotNull { estimatedOneRm(it.weightKg, it.reps) }.maxOrNull(),
+            null,
+        )
+    }
+}
