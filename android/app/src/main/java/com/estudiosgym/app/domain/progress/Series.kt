@@ -69,10 +69,11 @@ data class Week(val start: LocalDate, val sessions: Int, val volumeKg: Double)
 
 /**
  * Entrenos y volumen de cada semana, desde la del primer entreno del periodo hasta la de hoy,
- * sin saltarse las vacías.
+ * sin saltarse las vacías. Si el periodo empieza a mitad de semana, esa semana entra entera.
  */
 fun weeklyTotals(log: List<LoggedExercise>, since: LocalDate?, today: LocalDate, catalog: ExerciseCatalog): List<Week> {
-    val byWeek = log.filter { it.isSince(since) }.groupBy { monday(it.date) }
+    val from = since?.let(::monday)
+    val byWeek = log.filter { it.isSince(from) }.groupBy { monday(it.date) }
     val first = byWeek.keys.minOrNull() ?: return emptyList()
     val last = monday(today)
     return generateSequence(first) { it.plusWeeks(1) }

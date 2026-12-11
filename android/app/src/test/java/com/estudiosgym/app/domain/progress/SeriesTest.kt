@@ -143,6 +143,17 @@ class SeriesTest {
         assertEquals(monday, weeklyTotals(log, monday, today, catalog).first().start)
     }
 
+    @Test fun theFirstWeekOfThePeriodIsWhole() {
+        val monday = LocalDate.of(2026, 11, 30)
+        val log = listOf(
+            entry("press-banca-barra", SetLog(50.0, 8), date = monday.minusDays(1)),
+            entry("press-banca-barra", SetLog(50.0, 2), date = monday),
+            entry("press-banca-barra", SetLog(50.0, 4), date = monday.plusDays(3)),
+        )
+        // El periodo empieza un miércoles: su primera semana cuenta desde el lunes.
+        assertEquals(Week(monday, 2, 300.0), weeklyTotals(log, monday.plusDays(2), today, catalog).first())
+    }
+
     @Test fun noWorkoutsNoWeeks() {
         assertTrue(weeklyTotals(emptyList(), null, today, catalog).isEmpty())
         val old = listOf(entry("press-banca-barra", SetLog(50.0, 5), date = ago(100)))
