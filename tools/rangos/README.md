@@ -6,7 +6,7 @@ calcula percentiles de sentadilla, press banca y peso muerto por sexo, edad y pe
 ## De dónde salen los datos
 
 `openipf-latest.zip` (federaciones IPF, unos 66 MB), del proyecto OpenPowerlifting:
-https://data.openpowerlifting.org (https://www.openpowerlifting.org).
+https://openpowerlifting.gitlab.io/opl-csv/files/openipf-latest.zip (https://www.openpowerlifting.org).
 
 Los datos son de **dominio público**; la app cita la fuente como atribución.
 El zip y el CSV no se guardan en el repositorio.
