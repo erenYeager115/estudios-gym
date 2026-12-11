@@ -1,0 +1,174 @@
+package com.estudiosgym.app.domain.progress
+
+import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.MuscleGroup
+import com.estudiosgym.app.domain.training.SetLog
+import com.estudiosgym.app.domain.training.estimatedOneRm
+import com.estudiosgym.app.domain.training.realCatalog
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SeriesTest {
+
+    private val catalog = realCatalog()
+
+    /** Un viernes: su semana empieza el lunes 7. */
+    private val today = LocalDate.of(2026, 12, 11)
+
+    private fun ago(days: Long) = today.minusDays(days)
+
+    private fun entry(
+        id: String,
+        vararg sets: SetLog,
+        date: LocalDate = today,
+        session: Long = date.toEpochDay(),
+        body: Double = 80.0,
+        measure: Measure = catalog.find(id)?.measure ?: Measure.REPS,
+    ) = LoggedExercise(session, date, id, measure, body, sets.toList())
+
+    private fun series(id: String, vararg log: LoggedExercise, since: LocalDate? = null) =
+        exerciseSeries(catalog.find(id)!!, log.toList(), since)
+
+    @Test fun periodsStartThatManyMonthsAgo() {
+        assertEquals(LocalDate.of(2026, 9, 11), Period.THREE.since(today))
+        assertEquals(LocalDate.of(2026, 6, 11), Period.SIX.since(today))
+        assertNull(Period.ALL.since(today))
+    }
+
+    @Test fun oneRmPerDayTakesTheBestSet() {
+        val id = "press-banca-barra"
+        val result = series(
+            id,
+            entry(id, SetLog(60.0, 10), SetLog(80.0, 3), SetLog(200.0, 1, warmup = true), date = ago(2)),
+            // Otro entreno el mismo día, más flojo.
+            entry(id, SetLog(70.0, 6), date = ago(2), session = 99),
+            entry(id, SetLog(90.0, 1), date = ago(9)),
+            // Ni otro ejercicio ni otra forma de medir.
+            entry("sentadilla-barra", SetLog(150.0, 5), date = ago(5)),
+            entry(id, SetLog(300.0, 1), date = ago(4), measure = Measure.SECONDS),
+        )
+        assertEquals(SeriesKind.ONE_RM, result.kind)
+        assertEquals(
+            listOf(Point(ago(9), estimatedOneRm(90.0, 1)!!), Point(ago(2), estimatedOneRm(80.0, 3)!!)),
+            result.points,
+        )
+    }
+
+    @Test fun theSeriesStartsWithThePeriod() {
+        val id = "press-banca-barra"
+        val result = series(
+            id,
+            entry(id, SetLog(60.0, 5), date = ago(11)),
+            entry(id, SetLog(62.5, 5), date = ago(10)),
+            entry(id, SetLog(65.0, 5), date = ago(1)),
+            since = ago(10),
+        )
+        assertEquals(listOf(ago(10), ago(1)), result.points.map { it.date })
+    }
+
+    @Test fun timedAssistedAndBodyweightUseTheirOwnMeasure() {
+        val plank = series("plancha", entry("plancha", SetLog(0.0, 30), SetLog(0.0, 45), SetLog(0.0, 90, warmup = true)))
+        assertEquals(SeriesKind.SECONDS, plank.kind)
+        assertEquals(listOf(Point(today, 45.0)), plank.points)
+
+        val assisted = series(
+            "dominada-asistida",
+            entry("dominada-asistida", SetLog(30.0, 8), SetLog(20.0, 5), SetLog(5.0, 3, warmup = true)),
+        )
+        assertEquals(SeriesKind.ASSISTANCE, assisted.kind)
+        assertEquals(listOf(Point(today, 20.0)), assisted.points)
+
+        // Dominadas: cuerpo más lastre, y las series largas cuentan como 12, igual que al puntuar.
+        val pullups = series("dominada-pronacion", entry("dominada-pronacion", SetLog(10.0, 5), SetLog(0.0, 20)))
+        assertEquals(SeriesKind.TOTAL_ONE_RM, pullups.kind)
+        assertEquals(listOf(Point(today, bodyweightOneRm(80.0, SetLog(0.0, 20))!!)), pullups.points)
+        assertEquals(112.0, pullups.points.single().value, 1e-9)
+
+        val pushups = series("flexiones", entry("flexiones", SetLog(0.0, 15), SetLog(0.0, 22)))
+        assertEquals(SeriesKind.REPS, pushups.kind)
+        assertEquals(listOf(Point(today, 22.0)), pushups.points)
+    }
+
+    @Test fun daysWithoutAnEstimateHaveNoPoint() {
+        val id = "press-banca-barra"
+        val result = series(
+            id,
+            entry(id, SetLog(40.0, 15), SetLog(40.0, 15), date = ago(3)),
+            entry(id, SetLog(60.0, 5, warmup = true), date = ago(2)),
+            entry(id, SetLog(60.0, 5), date = ago(1)),
+        )
+        assertEquals(listOf(ago(1)), result.points.map { it.date })
+        assertTrue(series(id, entry(id, SetLog(40.0, 15))).points.isEmpty())
+    }
+
+    @Test fun weeksIncludeTheEmptyOnes() {
+        val log = listOf(
+            entry("press-banca-barra", SetLog(60.0, 10), SetLog(20.0, 10, warmup = true), date = today.minusWeeks(3)),
+            // Mismo entreno: el de mancuernas cuenta las dos, el retirado como barra y el de tiempo nada.
+            entry("press-banca-mancuernas", SetLog(20.0, 10)),
+            entry("ejercicio-que-ya-no-esta", SetLog(30.0, 10)),
+            entry("plancha", SetLog(10.0, 60)),
+        )
+        assertEquals(
+            listOf(
+                Week(LocalDate.of(2026, 11, 16), 1, 600.0),
+                Week(LocalDate.of(2026, 11, 23), 0, 0.0),
+                Week(LocalDate.of(2026, 11, 30), 0, 0.0),
+                Week(LocalDate.of(2026, 12, 7), 1, 700.0),
+            ),
+            weeklyTotals(log, null, today, catalog),
+        )
+    }
+
+    @Test fun weeksRunFromMondayToSundayAndReachToday() {
+        val sunday = LocalDate.of(2026, 11, 29)
+        val monday = LocalDate.of(2026, 11, 30)
+        val log = listOf(
+            entry("press-banca-barra", SetLog(50.0, 2), date = sunday),
+            entry("press-banca-barra", SetLog(50.0, 4), date = monday),
+            entry("press-banca-barra", SetLog(50.0, 6), date = monday, session = 99),
+        )
+        assertEquals(
+            listOf(
+                Week(LocalDate.of(2026, 11, 23), 1, 100.0),
+                Week(monday, 2, 500.0),
+                Week(LocalDate.of(2026, 12, 7), 0, 0.0),
+            ),
+            weeklyTotals(log, null, today, catalog),
+        )
+        // El periodo empieza en la semana del primer entreno que entra en él.
+        assertEquals(monday, weeklyTotals(log, monday, today, catalog).first().start)
+    }
+
+    @Test fun noWorkoutsNoWeeks() {
+        assertTrue(weeklyTotals(emptyList(), null, today, catalog).isEmpty())
+        val old = listOf(entry("press-banca-barra", SetLog(50.0, 5), date = ago(100)))
+        assertTrue(weeklyTotals(old, ago(90), today, catalog).isEmpty())
+    }
+
+    @Test fun lastSevenDaysCountsSecondaryAsHalf() {
+        val three = Array(3) { SetLog(60.0, 8) }
+        val log = listOf(
+            entry("press-banca-barra", *three, SetLog(20.0, 10, warmup = true), date = ago(6)),
+            entry("press-banca-barra", *three, date = ago(7)),
+            entry("ejercicio-que-ya-no-esta", *three),
+        )
+        val sets = setsLast7Days(log, today, catalog)
+        assertEquals(3.0, sets.getValue(MuscleGroup.CHEST), 0.0)
+        assertEquals(1.5, sets.getValue(MuscleGroup.TRICEPS), 0.0)
+        assertEquals(0.0, sets.getValue(MuscleGroup.BACK), 0.0)
+        // El deltoides anterior no suma series a los hombros.
+        assertEquals(0.0, sets.getValue(MuscleGroup.SHOULDERS), 0.0)
+    }
+
+    @Test fun workLevels() {
+        assertEquals(WorkLevel.NONE, workLevel(0.0, 12))
+        assertEquals(WorkLevel.LOW, workLevel(5.0, 12))
+        assertEquals(WorkLevel.ALMOST, workLevel(6.0, 12))
+        assertEquals(WorkLevel.ALMOST, workLevel(11.5, 12))
+        assertEquals(WorkLevel.DONE, workLevel(12.0, 12))
+    }
+}

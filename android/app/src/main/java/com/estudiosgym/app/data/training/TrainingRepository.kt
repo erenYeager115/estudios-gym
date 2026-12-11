@@ -12,6 +12,7 @@ import com.estudiosgym.app.data.db.SessionExerciseEntity
 import com.estudiosgym.app.data.db.SessionExerciseWithSets
 import com.estudiosgym.app.data.db.SessionWithExercises
 import com.estudiosgym.app.data.db.SetEntity
+import com.estudiosgym.app.domain.progress.LoggedExercise
 import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.Goal
 import com.estudiosgym.app.domain.training.LoadType
@@ -23,6 +24,7 @@ import com.estudiosgym.app.domain.training.Performance
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.SetLog
+import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.Suggestion
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.isRecord
@@ -37,6 +39,8 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -44,6 +48,7 @@ import kotlinx.serialization.json.Json
 
 private const val DEFAULT_INCREMENT = 2.5
 private const val HISTORY_FOR_SUGGESTION = 20
+private const val DEFAULT_BODY_KG = 70.0
 val BODY_WEIGHT_RANGE = 20.0..300.0
 
 /** Lo que se saca del historial para un ejercicio del entreno en curso. */
@@ -75,16 +80,28 @@ class TrainingRepository(
         dao.historyWithCounts().map { list -> list.map { HistoryEntry(header(it.session), it.workingSets) } }
     val bodyWeights: Flow<List<BodyWeight>> =
         dao.bodyWeights().map { list -> list.map { BodyWeight(it.id, Instant.ofEpochMilli(it.at), it.kg) } }
+    /** Las series hechas de los entrenos terminados. Apuntar series del entreno en curso no lo cambia. */
+    val trainingLog: Flow<TrainingLog> = combine(dao.finishedSessions(), bodyWeights, profile) { sessions, weights, profile ->
+        TrainingLog(sessions.flatMap { logged(it, weights, profile?.weightKg) }, weights, profile)
+    }.distinctUntilChanged().flowOn(io)
 
     // ── Perfil y rutina ──────────────────────────────────────────────────────
 
     suspend fun saveProfileAndRoutine(profile: UserProfile, routine: Routine) = write {
         require(!routine.isEmpty) { "la rutina no tiene ejercicios" }
-        dao.setProfile(ProfileEntity(1, json.encodeToString(profile)))
+        // El cuestionario no pregunta la tabla de comparación: se conserva la ya elegida.
+        val compareAs = profile.compareAs ?: decodeProfile(dao.profileJson())?.compareAs
+        dao.setProfile(ProfileEntity(1, json.encodeToString(profile.copy(compareAs = compareAs))))
         dao.setRoutine(RoutineEntity(1, json.encodeToString(routine)))
         if (dao.bodyWeightList().firstOrNull()?.kg != profile.weightKg) {
             dao.insertBodyWeight(BodyWeightEntity(at = clock.millis(), kg = profile.weightKg))
         }
+    }
+
+    suspend fun setCompareAs(sex: Sex) = write {
+        require(sex == Sex.MALE || sex == Sex.FEMALE) { "hay que elegir una tabla" }
+        decodeProfile(dao.profileJson())?.let { dao.setProfile(ProfileEntity(1, json.encodeToString(it.copy(compareAs = sex)))) }
+        Unit
     }
 
     suspend fun saveRoutine(routine: Routine) = write { dao.setRoutine(RoutineEntity(1, json.encodeToString(routine))) }
@@ -425,6 +442,23 @@ class TrainingRepository(
         val weights = past.flatMap { it.sets }.filter { !it.warmup }.map { it.weightKg }
         val best = if (exercise.load == LoadType.ASSISTED) weights.minOrNull() else weights.maxOrNull()
         return FromHistory(suggestion, best, step)
+    }
+
+    private fun logged(row: SessionWithExercises, weights: List<BodyWeight>, profileKg: Double?): List<LoggedExercise> {
+        val session = row.session
+        val startedAt = Instant.ofEpochMilli(session.startedAt)
+        val date = startedAt.atZone(zone).toLocalDate()
+        // El peso del entreno; si no, el apuntado más cercano en fecha; si no, el del perfil.
+        val bodyKg = session.bodyWeightKg
+            ?: weights.minByOrNull { Duration.between(it.at, startedAt).abs() }?.kg
+            ?: profileKg
+            ?: DEFAULT_BODY_KG
+        return row.exercises.sortedBy { it.exercise.position }.mapNotNull { (exercise, sets) ->
+            val done = sets.filter { it.doneAt != null }.sortedBy { it.position }.map(::log)
+            if (done.isEmpty()) null else {
+                LoggedExercise(session.id, date, exercise.exerciseId, Measure.valueOf(exercise.measure), bodyKg, done)
+            }
+        }
     }
 
     private fun header(session: SessionEntity) = SessionHeader(

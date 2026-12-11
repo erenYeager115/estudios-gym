@@ -32,7 +32,12 @@ data class UserProfile(
     val pullupBar: Boolean,
     val priorities: Set<MuscleGroup>,
     val pains: Set<PainZone>,
+    /** Con qué tabla comparar las marcas si no se ha querido decir el sexo. */
+    val compareAs: Sex? = null,
 )
+
+/** El sexo de la tabla de comparación, o null si no se sabe: nunca se supone. */
+fun UserProfile.tableSex(): Sex? = listOfNotNull(sex, compareAs).firstOrNull { it != Sex.UNSPECIFIED }
 
 fun availableEquipment(gear: Gear, pullupBar: Boolean): Set<Equipment> {
     val bar = if (pullupBar) setOf(Equipment.PULLUP_BAR) else emptySet()

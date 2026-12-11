@@ -1,8 +1,10 @@
 package com.estudiosgym.app.data.training
 
+import com.estudiosgym.app.domain.progress.LoggedExercise
 import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.Suggestion
+import com.estudiosgym.app.domain.training.UserProfile
 import java.time.Instant
 
 data class SessionHeader(
@@ -41,3 +43,9 @@ data class SessionDetail(val header: SessionHeader, val exercises: List<SessionE
 data class SessionSummary(val minutes: Int, val sets: Int, val volumeKg: Double, val recordExerciseIds: List<String>)
 
 data class BodyWeight(val id: Long, val at: Instant, val kg: Double)
+
+/**
+ * Lo que necesita la pantalla de progreso. [exercises] va del entreno más antiguo al más reciente
+ * y [bodyWeights], como en el resto de la app, del más reciente al más antiguo.
+ */
+data class TrainingLog(val exercises: List<LoggedExercise>, val bodyWeights: List<BodyWeight>, val profile: UserProfile?)

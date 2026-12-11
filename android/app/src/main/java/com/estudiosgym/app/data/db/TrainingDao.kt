@@ -69,6 +69,10 @@ interface TrainingDao {
     @Query("SELECT * FROM sessions ORDER BY startedAt")
     suspend fun allSessions(): List<SessionWithExercises>
 
+    @Transaction
+    @Query("SELECT * FROM sessions WHERE endedAt IS NOT NULL ORDER BY startedAt, id")
+    fun finishedSessions(): Flow<List<SessionWithExercises>>
+
     /** Sesiones terminadas que incluyen el ejercicio, la más reciente primero. `limit` -1: todas. */
     @Transaction
     @Query(

@@ -17,6 +17,16 @@ class ProfileTest {
         assertNull(targetNotice(Goal.STRENGTH, 80.0, 60.0))
     }
 
+    @Test fun theComparisonTableIsNeverGuessed() {
+        val man = profile()
+        val unsaid = man.copy(sex = Sex.UNSPECIFIED)
+        assertEquals(Sex.MALE, man.tableSex())
+        assertEquals(Sex.MALE, man.copy(compareAs = Sex.FEMALE).tableSex())
+        assertEquals(Sex.FEMALE, unsaid.copy(compareAs = Sex.FEMALE).tableSex())
+        assertNull(unsaid.tableSex())
+        assertNull(unsaid.copy(compareAs = Sex.UNSPECIFIED).tableSex())
+    }
+
     @Test fun equipmentDependsOnGear() {
         assertEquals(Equipment.entries.toSet(), availableEquipment(Gear.FULL_GYM, false))
         assertEquals(setOf(Equipment.DUMBBELL), availableEquipment(Gear.HOME_DUMBBELLS, false))

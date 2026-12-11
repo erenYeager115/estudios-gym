@@ -9,14 +9,17 @@ import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.Gear
 import com.estudiosgym.app.domain.training.Goal
 import com.estudiosgym.app.domain.training.Level
+import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
+import com.estudiosgym.app.domain.training.SetLog
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.UserProfile
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
@@ -313,6 +316,89 @@ class TrainingRepositoryTest {
         repo.startSession(0)
         val backup = (decodeBackup(repo.export()) as BackupResult.Ok).backup
         assertTrue(backup.sessions.isEmpty())
+    }
+
+    @Test
+    fun trainingLogOnlyHasDoneSetsOfFinishedSessions() = runBlocking {
+        train(0, 60.0, 8)
+        val first = repo.history.first().single().id
+        // Una serie desmarcada después, un calentamiento y un entreno sin terminar.
+        val sets = repo.session(first)!!.exercises.single().sets
+        repo.updateSet(sets[0].id, 20.0, 10, true, true)
+        repo.updateSet(sets[2].id, 60.0, 8, false, false)
+        repo.startSession(1)
+        repo.updateSet(active().exercises.single().sets[0].id, 100.0, 5, false, true)
+
+        val log = repo.trainingLog.first()
+        val entry = log.exercises.single()
+        assertEquals(first, entry.sessionId)
+        assertEquals(LocalDate.of(2026, 12, 1), entry.date)
+        assertEquals("press-banca-barra", entry.exerciseId)
+        assertEquals(Measure.REPS, entry.measure)
+        assertEquals(75.0, entry.bodyWeightKg, 0.0)
+        assertEquals(listOf(SetLog(20.0, 10, true), SetLog(60.0, 8, false)), entry.sets)
+        assertEquals(listOf(75.0), log.bodyWeights.map { it.kg })
+        assertEquals(profile, log.profile)
+    }
+
+    @Test
+    fun trainingLogGoesByDateAndFillsInTheBodyWeight() = runBlocking {
+        fun session(day: String, bodyKg: Double?) = BackupSession(
+            "${day}T10:00:00Z", "${day}T11:00:00Z", 0, "Día A", bodyKg,
+            listOf(
+                BackupExercise("press-banca-barra", Measure.REPS, 6, 10, 1, 150, null, false, listOf(BackupSet(60.0, 8, false))),
+                BackupExercise("no-existe", Measure.REPS, 6, 10, 1, 150, null, false, listOf(BackupSet(10.0, 8, false))),
+            ),
+        )
+        val backup = Backup(
+            exportedAt = "2026-12-01T10:00:00Z", profile = profile, routine = routine,
+            sessions = listOf(session("2026-11-18", null), session("2026-11-03", null), session("2026-11-25", 90.0)),
+            bodyWeights = listOf(BackupWeight("2026-11-01T08:00:00Z", 80.0), BackupWeight("2026-11-20T08:00:00Z", 82.0)),
+            increments = emptyMap(), savedStudies = emptyList(),
+        )
+
+        repo.import(backup)
+        val log = repo.trainingLog.first().exercises
+        assertEquals(listOf(3, 3, 18, 18, 25, 25), log.map { it.date.dayOfMonth })
+        assertEquals(listOf("press-banca-barra", "no-existe"), log.take(2).map { it.exerciseId })
+        assertEquals(listOf(80.0, 80.0, 82.0, 82.0, 90.0, 90.0), log.map { it.bodyWeightKg })
+
+        repo.import(backup.copy(bodyWeights = emptyList()))
+        assertEquals(75.0, repo.trainingLog.first().exercises.first().bodyWeightKg, 0.0)
+        repo.import(backup.copy(bodyWeights = emptyList(), profile = null))
+        assertEquals(70.0, repo.trainingLog.first().exercises.first().bodyWeightKg, 0.0)
+    }
+
+    @Test
+    fun compareAsSurvivesAnsweringAgain() = runBlocking {
+        val unsaid = profile.copy(sex = Sex.UNSPECIFIED)
+        repo.saveProfileAndRoutine(unsaid, routine)
+        repo.setCompareAs(Sex.FEMALE)
+        assertEquals(unsaid.copy(compareAs = Sex.FEMALE), repo.profile.first())
+        repo.saveProfileAndRoutine(unsaid.copy(age = 31), routine)
+        assertEquals(unsaid.copy(age = 31, compareAs = Sex.FEMALE), repo.profile.first())
+        repo.saveProfileAndRoutine(unsaid.copy(compareAs = Sex.MALE), routine)
+        assertEquals(Sex.MALE, repo.profile.first()!!.compareAs)
+
+        try {
+            repo.setCompareAs(Sex.UNSPECIFIED)
+            fail("debía fallar")
+        } catch (expected: IllegalArgumentException) {
+        }
+        assertEquals(Sex.MALE, repo.profile.first()!!.compareAs)
+
+        repo.clearTraining()
+        repo.setCompareAs(Sex.FEMALE)
+        assertNull(repo.profile.first())
+    }
+
+    @Test
+    fun compareAsTravelsInTheBackup() = runBlocking {
+        repo.setCompareAs(Sex.FEMALE)
+        val text = repo.export()
+        repo.clearTraining()
+        repo.import((decodeBackup(text) as BackupResult.Ok).backup)
+        assertEquals(Sex.FEMALE, repo.profile.first()!!.compareAs)
     }
 
     @Test

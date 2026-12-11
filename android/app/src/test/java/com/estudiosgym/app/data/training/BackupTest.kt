@@ -1,7 +1,9 @@
 package com.estudiosgym.app.data.training
 
 import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.Sex
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +25,17 @@ class BackupTest {
 
     @Test fun writtenBackupReadsBack() {
         assertEquals(BackupResult.Ok(backup()), decodeBackup(encodeBackup(backup())))
+    }
+
+    /** El perfil tal como se exportaba antes de poder elegir la tabla de comparación. */
+    @Test fun backupWithoutCompareAsStillReads() {
+        val old = """{"sex":"UNSPECIFIED","age":30,"heightCm":175,"weightKg":75.0,"goal":"MUSCLE","targetWeightKg":75.0,""" +
+            """"level":"INTERMEDIATE","daysPerWeek":3,"minutesPerSession":60,"gear":"FULL_GYM","pullupBar":false,""" +
+            """"priorities":[],"pains":[]}"""
+        val text = encodeBackup(backup()).replace("\"profile\":null", "\"profile\":$old")
+        val read = (decodeBackup(text) as BackupResult.Ok).backup.profile!!
+        assertEquals(Sex.UNSPECIFIED, read.sex)
+        assertNull(read.compareAs)
     }
 
     @Test fun randomJsonIsNotABackup() = listOf("{}", "[1,2]", "\"hola\"", "null", """{"app":"otra","format":1}""",
