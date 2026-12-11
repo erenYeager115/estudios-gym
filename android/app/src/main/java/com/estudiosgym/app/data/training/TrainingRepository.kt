@@ -6,6 +6,7 @@ import com.estudiosgym.app.data.db.BodyWeightEntity
 import com.estudiosgym.app.data.db.IncrementEntity
 import com.estudiosgym.app.data.db.ProfileEntity
 import com.estudiosgym.app.data.db.RoutineEntity
+import com.estudiosgym.app.data.db.SavedEntity
 import com.estudiosgym.app.data.db.SessionEntity
 import com.estudiosgym.app.data.db.SessionExerciseEntity
 import com.estudiosgym.app.data.db.SessionExerciseWithSets
@@ -289,6 +290,94 @@ class TrainingRepository(
     }
 
     suspend fun deleteBodyWeight(id: Long) = write { dao.deleteBodyWeight(id) }
+
+    // ── Copia de seguridad ───────────────────────────────────────────────────
+
+    /** Todo lo del usuario, en texto. El entreno en curso no entra. */
+    suspend fun export(): String = write {
+        encodeBackup(
+            Backup(
+                exportedAt = clock.instant().toString(),
+                profile = decodeProfile(dao.profileJson()),
+                routine = decodeRoutine(dao.routineJson()),
+                sessions = dao.allSessions().mapNotNull(::backupSession),
+                bodyWeights = dao.bodyWeightList().map { BackupWeight(Instant.ofEpochMilli(it.at).toString(), it.kg) },
+                increments = dao.increments().associate { it.exerciseId to it.kg },
+                savedStudies = db.dao().savedIdList(),
+            ),
+        )
+    }
+
+    /** Sustituye todos los datos del usuario; si algo falla, no cambia nada. */
+    suspend fun import(backup: Backup) = write {
+        deleteTraining()
+        backup.profile?.let { dao.setProfile(ProfileEntity(1, json.encodeToString(it))) }
+        backup.routine?.let { dao.setRoutine(RoutineEntity(1, json.encodeToString(it))) }
+        backup.sessions.forEach { insertSession(it) }
+        backup.bodyWeights.forEach { dao.insertBodyWeight(BodyWeightEntity(at = millis(it.at), kg = it.kg)) }
+        backup.increments.forEach { (id, kg) -> dao.setIncrement(IncrementEntity(id, kg)) }
+        db.dao().deleteAllSaved()
+        // La lista viene de la más reciente a la más antigua: se conserva ese orden.
+        val now = clock.millis()
+        backup.savedStudies.forEachIndexed { i, id -> db.dao().insertSaved(SavedEntity(id, now - i)) }
+    }
+
+    /** Borra los datos de entreno. Los estudios guardados no se tocan. */
+    suspend fun clearTraining() = write { deleteTraining() }
+
+    private suspend fun deleteTraining() {
+        dao.deleteSessions()
+        dao.deleteProfile()
+        dao.deleteRoutine()
+        dao.deleteBodyWeights()
+        dao.deleteIncrements()
+    }
+
+    private fun millis(text: String) = Instant.parse(text).toEpochMilli()
+
+    private fun backupSession(row: SessionWithExercises): BackupSession? {
+        val session = row.session
+        val endedAt = session.endedAt ?: return null
+        return BackupSession(
+            Instant.ofEpochMilli(session.startedAt).toString(), Instant.ofEpochMilli(endedAt).toString(),
+            session.dayIndex, session.dayName, session.bodyWeightKg,
+            row.exercises.sortedBy { it.exercise.position }.map { (e, sets) ->
+                BackupExercise(
+                    e.exerciseId, Measure.valueOf(e.measure), e.repMin, e.repMax, e.plannedSets, e.restSeconds,
+                    e.effort?.let(Effort::valueOf), e.skipped,
+                    sets.filter { it.doneAt != null }.sortedBy { it.position }
+                        .map { BackupSet(it.weightKg ?: 0.0, it.reps, it.warmup) },
+                )
+            },
+        )
+    }
+
+    private suspend fun insertSession(session: BackupSession) {
+        val endedAt = millis(session.endedAt)
+        val sessionId = dao.insertSession(
+            SessionEntity(
+                startedAt = millis(session.startedAt), endedAt = endedAt, dayIndex = session.dayIndex,
+                dayName = session.dayName, bodyWeightKg = session.bodyWeightKg,
+            ),
+        )
+        session.exercises.forEachIndexed { position, e ->
+            val exerciseRow = dao.insertExercise(
+                SessionExerciseEntity(
+                    sessionId = sessionId, exerciseId = e.exerciseId, position = position, measure = e.measure.name,
+                    repMin = e.repMin, repMax = e.repMax, plannedSets = e.plannedSets, restSeconds = e.restSeconds,
+                    effort = e.effort?.name, skipped = e.skipped,
+                ),
+            )
+            e.sets.forEachIndexed { i, set ->
+                dao.insertSet(
+                    SetEntity(
+                        sessionExerciseId = exerciseRow, position = i, weightKg = set.weightKg, reps = set.reps,
+                        warmup = set.warmup, doneAt = endedAt,
+                    ),
+                )
+            }
+        }
+    }
 
     // ── Interno ──────────────────────────────────────────────────────────────
 

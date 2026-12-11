@@ -30,6 +30,9 @@ interface CatalogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSaved(saved: SavedEntity)
 
+    @Query("DELETE FROM saved")
+    suspend fun deleteAllSaved()
+
     @Query("DELETE FROM saved WHERE id = :id")
     suspend fun deleteSaved(id: String)
 

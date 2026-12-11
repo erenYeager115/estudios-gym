@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.data.CatalogRepository
 import com.estudiosgym.app.data.SyncResult
 import com.estudiosgym.app.data.SyncUiState
+import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.ScoreBand
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
@@ -56,7 +57,7 @@ private val DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(repository: CatalogRepository, onBack: () -> Unit) {
+fun SettingsScreen(repository: CatalogRepository, training: TrainingRepository, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val generatedAt by repository.generatedAt.collectAsStateWithLifecycle()
@@ -92,6 +93,8 @@ fun SettingsScreen(repository: CatalogRepository, onBack: () -> Unit) {
                 }
             }) { Text("Borrar PDF descargados") }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+            MyData(training)
 
             SectionHeader("Cómo se calcula la nota")
             ScoreExplanation()

@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.estudiosgym.app.data.db.AppDatabase
+import com.estudiosgym.app.data.db.SavedEntity
 import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.Gear
 import com.estudiosgym.app.domain.training.Goal
@@ -244,5 +245,56 @@ class TrainingRepositoryTest {
         repo.startSession(0)
         active().exercises.single().sets.forEach { repo.removeSet(it.id) }
         assertEquals(1, active().exercises.size)
+    }
+
+    @Test
+    fun exportClearImportRestoresEverything() = runBlocking {
+        db.dao().insertSaved(SavedEntity("estudio-1", 1))
+        repo.setIncrement("press-banca-barra", 5.0)
+        train(0, 60.0, 10)
+        repo.addBodyWeight(76.5)
+        val text = repo.export()
+        val before = repo.history.first()
+        val sets = repo.performances("press-banca-barra")
+
+        repo.clearTraining()
+        assertTrue(repo.history.first().isEmpty())
+        assertNull(repo.routine.first())
+        db.dao().deleteSaved("estudio-1")
+
+        repo.import((decodeBackup(text) as BackupResult.Ok).backup)
+        assertEquals(profile, repo.profile.first())
+        assertEquals(routine, repo.routine.first())
+        assertEquals(before.map { it.copy(id = 0) }, repo.history.first().map { it.copy(id = 0) })
+        assertEquals(sets, repo.performances("press-banca-barra"))
+        assertEquals(listOf(76.5, 75.0), repo.bodyWeights.first().map { it.kg })
+        assertEquals(5.0, repo.increment("press-banca-barra"), 0.0)
+        assertEquals(listOf("estudio-1"), db.dao().savedIdList())
+    }
+
+    @Test
+    fun importKeepsUnknownExerciseIds() = runBlocking {
+        repo.saveRoutine(Routine(listOf(RoutineDay("X", listOf(RoutineExercise("no-existe", 2, 8, 12, 60))))))
+        train(0, 10.0, 8)
+        repo.import((decodeBackup(repo.export()) as BackupResult.Ok).backup)
+        val id = repo.history.first().single().id
+        assertEquals("no-existe", repo.session(id)!!.exercises.single().exerciseId)
+    }
+
+    @Test
+    fun activeSessionIsNotExported() = runBlocking {
+        repo.startSession(0)
+        val backup = (decodeBackup(repo.export()) as BackupResult.Ok).backup
+        assertTrue(backup.sessions.isEmpty())
+    }
+
+    @Test
+    fun clearTrainingKeepsSavedStudies() = runBlocking {
+        db.dao().insertSaved(SavedEntity("estudio-1", 1))
+        train(0, 60.0, 8)
+        repo.clearTraining()
+        assertEquals(listOf("estudio-1"), db.dao().savedIdList())
+        assertTrue(repo.bodyWeights.first().isEmpty())
+        assertNull(repo.profile.first())
     }
 }

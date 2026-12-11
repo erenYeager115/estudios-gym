@@ -174,7 +174,7 @@ fun AppNav() {
             composable("technique") { SoonScreen("Técnica") }
             composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }
             composable("social") { SoonScreen("Social") }
-            composable("settings") { SettingsScreen(app.repository, onBack = { nav.popBackStack() }) }
+            composable("settings") { SettingsScreen(app.repository, app.training, onBack = { nav.popBackStack() }) }
             composable("study/{id}") { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
                 StudyScreen(
