@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
@@ -30,11 +31,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.data.training.ExerciseCatalog
+import com.estudiosgym.app.domain.progress.Rank
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.estimateMinutes
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.components.SectionTopBar
+import com.estudiosgym.app.ui.progress.RankEmblem
 
 /** Todo lo que se puede abrir desde la pantalla de Entreno. */
 data class TrainActions(
@@ -44,6 +47,7 @@ data class TrainActions(
     val day: (Int) -> Unit,
     val history: () -> Unit,
     val bodyWeight: () -> Unit,
+    val progress: () -> Unit,
 )
 
 @Composable
@@ -54,13 +58,9 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
     Scaffold(topBar = { SectionTopBar("Entreno", actions.settings) }) { padding ->
         val routine = state.routine
         if (!state.loaded) return@Scaffold
-        if (routine == null && state.activeSessionId == null) {
-            Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Todavía no tienes rutina.")
-                    Button(onClick = actions.questionnaire) { Text("Crear mi rutina") }
-                }
-            }
+        val withoutRoutine = routine == null && state.activeSessionId == null
+        if (withoutRoutine && !state.hasHistory) {
+            Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) { NoRoutine(actions.questionnaire) }
             return@Scaffold
         }
         LazyColumn(
@@ -68,6 +68,10 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Con historial pero sin rutina (datos importados) se ve el progreso y se ofrece crearla.
+            if (withoutRoutine) {
+                item { Box(Modifier.fillMaxWidth(), Alignment.Center) { NoRoutine(actions.questionnaire) } }
+            }
             val active = state.activeSessionId
             if (active != null) {
                 item {
@@ -84,6 +88,9 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
                         }
                     }
                 }
+            }
+            if (routine != null || state.hasHistory) {
+                item { RankCard(state.rank, actions.progress) }
             }
             if (routine != null) {
                 item { SectionHeader("Tu rutina") }
@@ -104,7 +111,9 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
                     }
                 }
             }
-            item { TextButton(onClick = actions.questionnaire) { Text("Cambiar mis respuestas") } }
+            if (!withoutRoutine) {
+                item { TextButton(onClick = actions.questionnaire) { Text("Cambiar mis respuestas") } }
+            }
         }
     }
 
@@ -116,6 +125,28 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
             confirmButton = { TextButton(onClick = { discarding = null; viewModel.discard(id) }) { Text("Descartar") } },
             dismissButton = { TextButton(onClick = { discarding = null }) { Text("Cancelar") } },
         )
+    }
+}
+
+@Composable
+private fun NoRoutine(onCreate: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Todavía no tienes rutina.")
+        Button(onClick = onCreate) { Text("Crear mi rutina") }
+    }
+}
+
+@Composable
+private fun RankCard(rank: Rank?, onProgress: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onProgress)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            RankEmblem(rank?.tier, Modifier.size(48.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("Tu rango: ${rank?.label ?: "sin clasificar"}", style = MaterialTheme.typography.titleMedium)
+                if (rank != null) Text("Estimado", style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onProgress, contentPadding = PaddingValues(0.dp)) { Text("Ver progreso") }
+            }
+        }
     }
 }
 

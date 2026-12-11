@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -15,15 +17,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.SessionSummary
+import com.estudiosgym.app.domain.progress.RankUp
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.ui.components.BackTopBar
 
 @Composable
-fun SummaryScreen(summary: SessionSummary?, catalog: ExerciseCatalog, onDone: () -> Unit) {
+fun SummaryScreen(summary: SessionSummary?, rankUps: List<RankUp>, catalog: ExerciseCatalog, onDone: () -> Unit) {
     BackHandler(onBack = onDone)
     Scaffold(topBar = { BackTopBar("Resumen", onDone) }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().padding(16.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (summary == null) {
@@ -39,6 +42,14 @@ fun SummaryScreen(summary: SessionSummary?, catalog: ExerciseCatalog, onDone: ()
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+                rankUps.forEach {
+                    Text(
+                        "${catalog.name(it.exerciseId)}: subes a ${it.rank.label}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (rankUps.isNotEmpty()) Text("Los rangos son una estimación.", style = MaterialTheme.typography.bodySmall)
             }
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Listo") }
         }

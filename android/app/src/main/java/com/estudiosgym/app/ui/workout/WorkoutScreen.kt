@@ -85,7 +85,7 @@ fun WorkoutScreen(
     val finished by viewModel.finished.collectAsStateWithLifecycle()
 
     finished?.let {
-        SummaryScreen(it.summary, catalog, onExit)
+        SummaryScreen(it.summary, it.rankUps, catalog, onExit)
         return
     }
     LaunchedEffect(state.loaded, state.session == null) {

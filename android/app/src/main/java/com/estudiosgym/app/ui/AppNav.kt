@@ -46,6 +46,8 @@ import com.estudiosgym.app.ui.train.TrainScreen
 import com.estudiosgym.app.ui.train.TrainViewModel
 import com.estudiosgym.app.ui.profile.QuestionnaireScreen
 import com.estudiosgym.app.ui.profile.QuestionnaireViewModel
+import com.estudiosgym.app.ui.progress.ProgressScreen
+import com.estudiosgym.app.ui.progress.ProgressViewModel
 import com.estudiosgym.app.ui.study.StudyScreen
 import com.estudiosgym.app.ui.study.StudyViewModel
 
@@ -96,7 +98,7 @@ fun AppNav() {
             val openWorkout: () -> Unit = { nav.navigate("workout") { launchSingleTop = true } }
             composable("train") {
                 TrainScreen(
-                    viewModel { TrainViewModel(app.training) },
+                    viewModel { TrainViewModel(app.training, app.standards, app.exercises) },
                     app.exercises,
                     TrainActions(
                         settings = openSettings,
@@ -105,6 +107,7 @@ fun AppNav() {
                         day = { nav.navigate("day/$it") { launchSingleTop = true } },
                         history = { nav.navigate("history") { launchSingleTop = true } },
                         bodyWeight = { nav.navigate("bodyweight") { launchSingleTop = true } },
+                        progress = { nav.navigate("progress") { launchSingleTop = true } },
                     ),
                 )
             }
@@ -146,7 +149,7 @@ fun AppNav() {
             }
             composable("workout") {
                 WorkoutScreen(
-                    viewModel { WorkoutViewModel(app.training, app::vibrate) },
+                    viewModel { WorkoutViewModel(app.training, app.standards, app.exercises, app::vibrate) },
                     app.exercises,
                     onExit = { nav.popBackStack("train", inclusive = false) },
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
@@ -170,6 +173,16 @@ fun AppNav() {
                 )
             }
             composable("bodyweight") { BodyWeightScreen(app.training, onBack = { nav.popBackStack() }) }
+            composable("progress") {
+                ProgressScreen(
+                    viewModel { ProgressViewModel(app.training, app.standards, app.exercises) },
+                    app.exercises,
+                    onBack = { nav.popBackStack() },
+                    onQuestionnaire = { nav.navigate("questionnaire") { launchSingleTop = true } },
+                    onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
+                    onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
+                )
+            }
             composable("anatomy") { SoonScreen("Anatomía") }
             composable("technique") { SoonScreen("Técnica") }
             composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }

@@ -11,6 +11,8 @@ import com.estudiosgym.app.data.db.AppDatabase
 import com.estudiosgym.app.data.remote.CatalogApi
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.TrainingRepository
+import com.estudiosgym.app.domain.progress.Standards
+import com.estudiosgym.app.domain.progress.parseStandards
 import android.os.VibrationEffect
 import android.os.Vibrator
 import java.util.concurrent.TimeUnit
@@ -37,6 +39,11 @@ class App : Application() {
     val exercises: ExerciseCatalog by lazy { ExerciseCatalog.fromAssets(this) }
     lateinit var training: TrainingRepository
         private set
+
+    /** La tabla con la que se comparan las marcas, que también va dentro de la app. */
+    val standards: Standards by lazy {
+        parseStandards(assets.open("rank_standards.json").bufferedReader().use { it.readText() })
+    }
 
     private val database: AppDatabase by lazy { AppDatabase.create(this) }
 
