@@ -1,0 +1,72 @@
+# Estado del proyecto y cómo continuarlo
+
+Escrito el 2026-12-11 para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
+
+## 1. Qué se quiere (palabras del usuario, resumidas)
+
+Convertir la app «Estudios Gym» en una **app de gimnasio completa**:
+
+1. Cuestionario cerrado (sin texto libre) que configura una **rutina** (experiencia, objetivo, días, tiempo, peso objetivo, peso, músculos a desarrollar…). → hecho (fase 1).
+2. **Anatomía:** cuerpo humano sin piel, solo músculos, que **gira** (frente y espalda), con **todos los músculos tocables** y sus **inserciones**. Al tocar uno: pantalla con el músculo solo, **animación** de qué hace (p. ej. las dos funciones del dorsal), músculos con los que interactúa, y ejercicios recomendados. → **fase 3, en construcción**.
+3. **Gestión de la rutina y registro** de pesos/repeticiones, **gráficas**, un sistema de **rangos tipo League of Legends** según lo rara que es tu marca en el mundo, y **mapa del cuerpo por músculos con colores**. → hecho (fases 1 y 2).
+4. **Análisis de la técnica por vídeo** (el usuario sube un vídeo, la app evalúa y da consejos), como otras apps. → **fase 4, sin diseñar**.
+5. Sección **Social**: solo reservada, sin desarrollar.
+6. El usuario acepta sugerencias; quiere que se le pida opinión.
+
+Decisiones del usuario: se **publicará en Google Play**; **gratis y sin costes de funcionamiento** (todo en el móvil); la app **sugiere pesos y repeticiones**; **catálogo de ejercicios propio**; incluye **ejercicios por tiempo**; los cambios estéticos al final.
+
+La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios · Social**. «Estudios» es la antigua app de estudios científicos. «Técnica» y «Social» muestran «Próximamente».
+
+## 2. Fases y estado
+
+| Fase | Contenido | Estado | Rama |
+|---|---|---|---|
+| 1 | Barra inferior, catálogo, cuestionario, rutina, registro del entreno | Hecha y revisada (v2.0) | `feat/entreno` |
+| 2 | Rangos, mapa del cuerpo, gráficas, v2.1 | Hecha y revisada | `feat/progreso` (sale de `feat/entreno`) |
+| 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **En construcción** (tareas 1 y 2 de 12 hechas, la 3 en curso) | `feat/anatomia` (sale de `feat/progreso`) |
+| 4 | Análisis de técnica por vídeo en el móvil | Sin diseñar | — |
+| Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
+
+**Ramas (a 2026-12-11):** `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las tareas 1 y 2 están guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque).
+
+## 3. Dónde está cada cosa
+
+- **Diseños:** `docs/superpowers/specs/` — `2026-12-11-entreno-design.md` (fase 1), `…-progreso-design.md` (fase 2), `…-anatomia-design.md` (fase 3).
+- **Planes:** `docs/superpowers/plans/` — uno por fase. El de la fase 3 es `2026-12-11-anatomia.md` (12 tareas, con formato del archivo binario, restricciones y «Review Focus»).
+- **Historial de decisiones:** `docs/historial-sdd/{entreno,progreso,anatomia}.md`: cada línea `Ruling:` es una decisión tomada por Claude por su cuenta (con su coste si estaba mal) y cada `Minor` es un detalle aplazado. El de `anatomia.md` es una **copia**; la viva está en `.superpowers/sdd/2026-12-11-anatomia/progress.md` (no versionada, puede perderse). Si trabajas en la fase 3, mantén ambas al día o vuelve a copiarla.
+- **Catálogo de ejercicios:** `docs/catalogo-ejercicios.md` y `android/app/src/main/assets/exercises.json`.
+- **Herramientas de datos:** `tools/rangos/` (tabla de fuerza desde OpenPowerlifting), `tools/cuerpo/` (figura plana del cuerpo), `tools/anatomia/` (modelo 3D desde BodyParts3D), `tools/emulador/ui.py` (manejar el emulador).
+- **Código de la app:** `android/app/src/main/java/com/estudiosgym/app/` — `domain/` (lógica pura: `training`, `progress`, `anatomy`), `data/`, `ui/`. Navegación en `ui/AppNav.kt`; cableado manual en `App.kt` (sin librería de inyección).
+- **Informes de cada tarea de la fase 3** (briefs, informes, diffs de revisión): `.superpowers/sdd/2026-12-11-anatomia/` (no versionado).
+
+## 4. Fase 3 (anatomía 3D): lo que hay que saber
+
+Lee el diseño y el plan. Resumen de decisiones: cuerpo 3D real con **dibujador propio de OpenGL ES 3.0** (sin librerías); modelo **BodyParts3D** (licencia CC BY 4.0: la atribución «BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International» más «Modificado: mallas simplificadas y dos músculos añadidos por el autor de la app» debe verse en Ajustes › Fuentes y licencias y en la pantalla de Anatomía); el modelo es de un hombre; **faltan en BodyParts3D el dorsal ancho y el recto abdominal**, así que los **genera** `tools/anatomia/faltantes.py` (aproximados, etiquetados «forma aproximada»); animaciones esquemáticas (esqueleto articulado y músculo deformado entre origen e inserción); presupuesto: `anatomy.bin` ≤ 12 MB (hoy 3,8 MB), ≤ 350 000 triángulos a la vez (hoy 347 137), cada pieza ≤ 65 535 vértices; APK de release crece < 15 MB sobre la v2.1 (14 173 520 bytes).
+
+**Hecho:** T1 (convertidor y `anatomy.bin`), T2 (dorsal y recto generados, con una ronda de arreglos). Correcciones al plan ya aplicadas: el vértice mide 10 bytes (`vertexStride` en la cabecera); piezas generadas ≤ 4 500 triángulos.
+**En curso:** T3 (leer el modelo en Kotlin: `domain/anatomy/AnatomyModel.kt`, `Visibility.kt`, `data/anatomy/AnatomyRepository.kt`). Si en `git log` aparece un commit «lectura del modelo 3D», falta pasarle el revisor; si no, hay que mirar `git status` y re-lanzar la tarea.
+**Siguiente:** T4 (cámara, identificadores, dibujador), T5 (pantalla Anatomía), T6 (textos de los 27 músculos), T7 (orígenes e inserciones), T8 (ficha del músculo), T9–T11 (esqueleto articulado, deformación, «Qué hace»), T12 (versión 2.2). Después: revisión final de toda la rama con `opus`, una sola tanda de arreglos, pruebas en el emulador y APK de release.
+
+**Cómo ejecutar una tarea (patrón usado hasta ahora):**
+1. `bash <skill>/scripts/task-brief <plan> N` crea `.superpowers/sdd/…/task-N-brief.md`; el contexto común está en `context.md` de esa carpeta (extraído del plan: restricciones globales y formato binario).
+2. Subagente implementador (`sonnet`; `opus` para la geometría difícil) con el brief, el contexto, las reglas de seguridad de arriba y el archivo de informe `task-N-report.md`.
+3. `bash <skill>/scripts/review-package <plan> BASE HEAD` y un revisor (`sonnet`) con brief, informe y diff. Si hay hallazgos críticos o importantes: ronda de arreglos con el mismo implementador (máx. 5 rondas) y una re-revisión acotada. Los menores se anotan en el historial.
+4. Línea `Task N: complete (commits a..b, …)` en el historial.
+`<skill>` es `~/.claude/plugins/cache/claude-plugins-official/superpowers/<versión>/skills/subagent-driven-development`. Si esa extensión no está, haz lo mismo a mano.
+
+## 5. Entorno (Windows)
+
+- Android SDK en `%LOCALAPPDATA%\Android\Sdk`; emulador: `emulator.exe -avd Medium_Phone_API_37.0` (1080×2400). **Móvil real conectado: no tocar.** `adb -s emulator-5554 …` siempre.
+- `tools/emulador/ui.py` (necesita `ANDROID_SERIAL=emulator-5554` y `PYTHONIOENCODING=utf-8`): pasos `show`, `"Texto"`, `back`, `type:abc`, `sleep:2`, `clear`, `shot`.
+- Python de las herramientas de la fase 3: entorno virtual con `numpy` y `Pillow` (`tools/anatomia/requirements.txt`); siempre `python -I`. El que se usó vive en la carpeta temporal de la sesión anterior y **puede no existir**: recréalo con `python -m venv .venv` (ya está en `.gitignore`).
+- **Datos descargados** (no versionados, en una carpeta temporal que puede desaparecer): `isa_BP3D_4.0_obj_99.zip` (136 MB), `isa_element_parts.txt` e `isa_parts_list_e.txt` de `https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/`; y `openipf-latest.zip` (66 MB) de `https://openpowerlifting.gitlab.io/opl-csv/files/openipf-latest.zip`. Solo hacen falta si hay que **regenerar** `anatomy.bin` o `rank_standards.json`; los resultados ya están versionados. Volver a descargarlos requiere permiso del usuario.
+- Los subagentes `fable` fallan por créditos. En esta sesión hubo un límite de uso de 5 horas: el trabajo de los subagentes queda guardado y se puede reanudar con `SendMessage` al mismo agente.
+
+## 6. Cosas pendientes que conviene recordarle al usuario
+
+- **Decidió** suavizar sentadilla y peso muerto en los rangos (multiplicadores 0,84 y 0,85 en `tools/rangos/generar.py`); hecho y guardado en `feat/progreso`.
+- Tiene que **leer los textos de anatomía** (los escribe Claude en la tarea 6) antes de publicar, y **probar en su móvil** que el 3D va fluido (el emulador solo comprueba que no se cuelga).
+- Quiere **cambios estéticos** que aún no ha descrito.
+- La **prueba de actualizar de la 2.0 a la 2.1** conservando los datos no se llegó a ver en el emulador; la revisión del código no ve riesgo (Room sigue en versión 2, sin migración).
+- Detalles menores aplazados de las fases 1 y 2 (ver `docs/historial-sdd/entreno.md` y `progreso.md`), entre ellos: pulsar «atrás» justo al terminar un entreno puede dejarlo abierto (envolver el guardado en `NonCancellable`); si falla el cálculo del rango la tarjeta dice «sin clasificar»; ejercicios retirados aparecen en «Por ejercicio» sin gráfica; la edad del perfil no avanza sola; los grises de «Sin datos», Hierro y Plata se parecen; «Faltan N entrenos» ignora el historial fuera del periodo.
+- Fases 4 y Google Play: sin diseñar; empezar por la fase 4 con la habilidad de diseño (`superpowers:brainstorming`) y preguntar al usuario.
