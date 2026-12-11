@@ -15,9 +15,18 @@ class MuscleInfoTest {
     private val json = File("src/main/assets/anatomy_es.json").readText()
     private val info = parseMuscleInfo(json)
 
-    @Test fun movementIdsAreTheTwentyEightOfTheContract() {
-        assertEquals(28, MOVEMENT_IDS.size)
-        assertTrue("shoulder-extension" in MOVEMENT_IDS && "ankle-plantarflexion" in MOVEMENT_IDS)
+    @Test fun movementIdsAreExactlyTheTwentyEightOfTheContract() {
+        val expected = listOf(
+            "shoulder-flexion", "shoulder-extension", "shoulder-abduction", "shoulder-adduction",
+            "shoulder-internal-rotation", "shoulder-external-rotation", "shoulder-horizontal-adduction",
+            "shoulder-horizontal-abduction", "scapula-retraction", "scapula-protraction", "scapula-elevation",
+            "scapula-depression", "elbow-flexion", "elbow-extension", "wrist-flexion", "wrist-extension",
+            "trunk-flexion", "trunk-extension", "trunk-lateral-flexion", "trunk-rotation", "hip-flexion",
+            "hip-extension", "hip-abduction", "hip-adduction", "hip-external-rotation", "knee-flexion",
+            "knee-extension", "ankle-plantarflexion",
+        )
+        assertEquals(28, expected.size)
+        assertEquals(expected.toSet(), MOVEMENT_IDS)
     }
 
     @Test fun realFileHasAllTwentySevenMuscles() {
@@ -94,7 +103,9 @@ class MuscleInfoTest {
     }
 
     @Test fun unknownMuscleOrMovementIsRejected() {
-        assertFormatError { parseMuscleInfo(json.replaceFirst("\"LATS\"", "\"NO_EXISTE\"")) }
+        // Clave de nivel superior desconocida (no la mención de LATS como antagonista de otro músculo).
+        assertTrue(json.contains("\"LATS\": {"))
+        assertFormatError("«NO_EXISTE» no es un músculo") { parseMuscleInfo(json.replaceFirst("\"LATS\": {", "\"NO_EXISTE\": {")) }
         assertFormatError { parseMuscleInfo(json.replaceFirst("\"shoulder-extension\"", "\"no-existe\"")) }
         assertFormatError { parseMuscleInfo(json.replaceFirst("\"synergists\": [", "\"synergists\": [\"NO_EXISTE\", ")) }
     }
@@ -107,12 +118,13 @@ class MuscleInfoTest {
         assertFormatError { parseMuscleInfo(json.replaceFirst("\"synergists\": [", "\"synergists\": [\"CHEST_UPPER\", ")) }
     }
 
-    private fun assertFormatError(block: () -> Unit) {
+    /** Comprueba que falla con [AnatomyFormatException] y, si se da, que el mensaje contiene [reason]. */
+    private fun assertFormatError(reason: String? = null, block: () -> Unit) {
         try {
             block()
             fail("debía lanzar AnatomyFormatException")
-        } catch (_: AnatomyFormatException) {
-            // lo esperado
+        } catch (e: AnatomyFormatException) {
+            if (reason != null) assertTrue("mensaje: ${e.message}", e.message.orEmpty().contains(reason))
         }
     }
 }

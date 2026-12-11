@@ -75,7 +75,7 @@
       {
         "movement": "shoulder-extension",
         "title": "Lleva el brazo hacia atrás",
-        "text": "Tira del brazo desde delante o desde arriba hacia atrás y abajo, como en un remo o al bajar el cuerpo en una dominada."
+        "text": "Tira del brazo desde delante o desde arriba hacia atrás y abajo, como en un remo o al subir el cuerpo en una dominada."
       },
       {
         "movement": "shoulder-adduction",
@@ -323,7 +323,7 @@
     ]
   },
   "BRACHIALIS": {
-    "summary": "Músculo bajo el bíceps, pegado al hueso del brazo. Apenas se ve, pero empuja al bíceps hacia arriba.",
+    "summary": "Músculo bajo el bíceps, pegado al hueso del brazo. Se ve un poco a un lado del bíceps.",
     "functions": [
       {
         "movement": "elbow-flexion",
@@ -459,7 +459,7 @@
       {
         "movement": "hip-abduction",
         "title": "Separa la pierna hacia el lado",
-        "text": "Lleva la pierna hacia fuera, como en una abducción de cadera. Al apoyarte en una sola pierna, también ayuda a mantener la pelvis nivelada."
+        "text": "Lleva la pierna hacia fuera, como al separar la pierna hacia un lado, de pie o tumbado de costado. Al apoyarte en una sola pierna, también ayuda a mantener la pelvis nivelada."
       }
     ],
     "synergists": [
@@ -495,7 +495,7 @@
       {
         "movement": "hip-adduction",
         "title": "Junta las piernas",
-        "text": "Lleva el muslo hacia el centro del cuerpo, como en una aducción en máquina o al cerrar las piernas."
+        "text": "Lleva el muslo hacia el centro del cuerpo, como al cerrar las piernas o al apretar un balón entre las rodillas."
       }
     ],
     "synergists": [],
@@ -514,7 +514,7 @@
       {
         "movement": "hip-extension",
         "title": "Lleva la pierna hacia atrás",
-        "text": "Cruzan también la cadera y ayudan al glúteo mayor a llevar el muslo hacia atrás, como en un peso muerto rumano."
+        "text": "Casi todos cruzan también la cadera y ayudan al glúteo mayor a llevar el muslo hacia atrás, como en un peso muerto rumano."
       }
     ],
     "synergists": [
@@ -530,7 +530,7 @@
     "functions": [
       {
         "movement": "ankle-plantarflexion",
-        "title": "Se pone de puntillas",
+        "title": "Te pone de puntillas",
         "text": "Estira el pie hacia abajo, como al ponerte de puntillas. Trabaja más con la rodilla estirada."
       },
       {
@@ -550,7 +550,7 @@
     "functions": [
       {
         "movement": "ankle-plantarflexion",
-        "title": "Se pone de puntillas",
+        "title": "Eleva el talón",
         "text": "Estira el pie hacia abajo, igual que el gemelo, y trabaja también con la rodilla doblada, por ejemplo en una elevación de talones sentado."
       }
     ],
