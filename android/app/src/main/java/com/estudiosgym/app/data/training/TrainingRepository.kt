@@ -33,6 +33,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,11 @@ private const val DEFAULT_INCREMENT = 2.5
 private const val HISTORY_FOR_SUGGESTION = 20
 val BODY_WEIGHT_RANGE = 20.0..300.0
 
+/** Lo que se saca del historial para un ejercicio del entreno en curso. */
+private data class FromHistory(val suggestion: Suggestion?, val previousBestKg: Double?, val increment: Double)
+
+private data class HistoryKey(val exerciseId: String, val repMin: Int, val repMax: Int, val sets: Int)
+
 /** Punto único de acceso a los datos de entreno del usuario. */
 class TrainingRepository(
     private val db: AppDatabase,
@@ -56,9 +62,14 @@ class TrainingRepository(
     private val dao = db.training()
     private val json = Json { ignoreUnknownKeys = true }
 
+    // Apuntar series no cambia lo que dice el historial: se calcula una vez por ejercicio.
+    private val computed = ConcurrentHashMap<HistoryKey, FromHistory>()
+
     val profile: Flow<UserProfile?> = dao.profile().map(::decodeProfile).flowOn(io)
     val routine: Flow<Routine?> = dao.routine().map(::decodeRoutine).flowOn(io)
     val activeSession: Flow<SessionDetail?> = dao.activeSession().map { it?.let { s -> detail(s, suggestions = true) } }.flowOn(io)
+    /** Para saber si hay un entreno en curso sin cargarlo entero. */
+    val activeHeader: Flow<SessionHeader?> = dao.activeHeader().map { it?.let(::header) }
     val history: Flow<List<SessionHeader>> = dao.history().map { list -> list.map(::header) }
     val historyEntries: Flow<List<HistoryEntry>> =
         dao.historyWithCounts().map { list -> list.map { HistoryEntry(header(it.session), it.workingSets) } }
@@ -96,6 +107,8 @@ class TrainingRepository(
 
     suspend fun startSession(dayIndex: Int): Long = write {
         dao.activeSessionId()?.let { return@write it }
+        // La sugerencia depende de la fecha: cada entreno la calcula de nuevo.
+        computed.clear()
         val day = requireNotNull(decodeRoutine(dao.routineJson())?.days?.getOrNull(dayIndex)) { "no hay ese día" }
         require(day.exercises.isNotEmpty()) { "el día no tiene ejercicios" }
         val sessionId = dao.insertSession(
@@ -121,7 +134,7 @@ class TrainingRepository(
     }
 
     private suspend fun insertPlannedSets(exerciseRowId: Long, entry: RoutineExercise, count: Int, firstPosition: Int) {
-        val suggestion = suggestionFor(entry.exerciseId, entry.repMin, entry.repMax, entry.sets)
+        val suggestion = fromHistory(entry.exerciseId, entry.repMin, entry.repMax, entry.sets).suggestion
         repeat(count) { i ->
             dao.insertSet(
                 SetEntity(
@@ -135,7 +148,8 @@ class TrainingRepository(
 
     suspend fun updateSet(setId: Long, weightKg: Double?, reps: Int, warmup: Boolean, done: Boolean) = write {
         val set = dao.set(setId) ?: return@write
-        val measure = dao.exercise(set.sessionExerciseId)?.measure
+        val exercise = dao.exercise(set.sessionExerciseId)
+        val measure = exercise?.measure
         val maxReps = if (measure == Measure.SECONDS.name) MAX_SECONDS else MAX_REPS
         require(weightKg == null || weightKg in 0.0..MAX_WEIGHT_KG) { "peso fuera de rango" }
         require(reps in 0..maxReps) { "repeticiones fuera de rango" }
@@ -143,6 +157,7 @@ class TrainingRepository(
         dao.updateSet(
             set.copy(weightKg = weightKg, reps = reps, warmup = warmup, doneAt = if (done) set.doneAt ?: clock.millis() else null),
         )
+        if (exercise != null && dao.isFinished(exercise.sessionId) == true) computed.clear()
     }
 
     suspend fun addSet(sessionExerciseId: Long) = write {
@@ -161,9 +176,12 @@ class TrainingRepository(
     suspend fun removeSet(setId: Long) = write {
         val exercise = dao.set(setId)?.let { dao.exercise(it.sessionExerciseId) }
         dao.deleteSet(setId)
-        if (exercise != null && dao.isFinished(exercise.sessionId) == true && dao.setsOf(exercise.id).isEmpty()) {
-            dao.deleteExercise(exercise.id)
-            if (dao.exerciseCount(exercise.sessionId) == 0) dao.deleteSession(exercise.sessionId)
+        if (exercise != null && dao.isFinished(exercise.sessionId) == true) {
+            computed.clear()
+            if (dao.setsOf(exercise.id).isEmpty()) {
+                dao.deleteExercise(exercise.id)
+                if (dao.exerciseCount(exercise.sessionId) == 0) dao.deleteSession(exercise.sessionId)
+            }
         }
     }
 
@@ -236,6 +254,7 @@ class TrainingRepository(
         }
         val now = clock.millis()
         dao.endSession(id, now)
+        computed.clear()
 
         val working = done.sumOf { (_, sets) -> sets.count { !it.warmup } }
         val volume = done.sumOf { (row, sets) ->
@@ -248,7 +267,10 @@ class TrainingRepository(
 
     suspend fun discardSession(id: Long) = write { dao.deleteSession(id) }
 
-    suspend fun deleteSession(id: Long) = write { dao.deleteSession(id) }
+    suspend fun deleteSession(id: Long) = write {
+        dao.deleteSession(id)
+        computed.clear()
+    }
 
     // ── Historial ────────────────────────────────────────────────────────────
 
@@ -282,6 +304,7 @@ class TrainingRepository(
     suspend fun setIncrement(exerciseId: String, kg: Double) = write {
         require(kg > 0 && kg <= 100) { "incremento fuera de rango" }
         dao.setIncrement(IncrementEntity(exerciseId, kg))
+        computed.clear()
     }
 
     suspend fun addBodyWeight(kg: Double) = write {
@@ -325,7 +348,9 @@ class TrainingRepository(
     /** Borra los datos de entreno. Los estudios guardados no se tocan. */
     suspend fun clearTraining() = write { deleteTraining() }
 
+    /** También lo usa la importación, antes de meter los datos nuevos. */
     private suspend fun deleteTraining() {
+        computed.clear()
         dao.deleteSessions()
         dao.deleteProfile()
         dao.deleteRoutine()
@@ -389,12 +414,17 @@ class TrainingRepository(
     private fun decodeRoutine(text: String?): Routine? =
         text?.let { runCatching { json.decodeFromString<Routine>(it) }.getOrNull() }
 
-    private suspend fun suggestionFor(exerciseId: String, repMin: Int, repMax: Int, sets: Int): Suggestion? {
-        val exercise = catalog.find(exerciseId) ?: return null
-        return suggest(
-            exercise, increment(exerciseId), performances(exerciseId, HISTORY_FOR_SUGGESTION), repMin, repMax, sets,
+    private suspend fun fromHistory(exerciseId: String, repMin: Int, repMax: Int, sets: Int): FromHistory {
+        val step = increment(exerciseId)
+        val exercise = catalog.find(exerciseId) ?: return FromHistory(null, null, step)
+        val past = performances(exerciseId, HISTORY_FOR_SUGGESTION)
+        val suggestion = suggest(
+            exercise, step, past, repMin, repMax, sets,
             clock.instant().atZone(zone).toLocalDate(), exercise.harder?.let(catalog::find)?.name,
         )
+        val weights = past.flatMap { it.sets }.filter { !it.warmup }.map { it.weightKg }
+        val best = if (exercise.load == LoadType.ASSISTED) weights.minOrNull() else weights.maxOrNull()
+        return FromHistory(suggestion, best, step)
     }
 
     private fun header(session: SessionEntity) = SessionHeader(
@@ -409,11 +439,15 @@ class TrainingRepository(
 
     private suspend fun exercise(row: SessionExerciseWithSets, suggestions: Boolean): SessionExercise {
         val e = row.exercise
+        val past = if (!suggestions) null else {
+            val key = HistoryKey(e.exerciseId, e.repMin, e.repMax, e.plannedSets)
+            computed[key] ?: fromHistory(e.exerciseId, e.repMin, e.repMax, e.plannedSets).also { computed[key] = it }
+        }
         return SessionExercise(
             e.id, e.exerciseId, Measure.valueOf(e.measure), e.repMin, e.repMax, e.plannedSets, e.restSeconds,
-            e.effort?.let(Effort::valueOf), e.skipped,
-            if (suggestions) suggestionFor(e.exerciseId, e.repMin, e.repMax, e.plannedSets) else null,
+            e.effort?.let(Effort::valueOf), e.skipped, past?.suggestion,
             row.sets.sortedBy { it.position }.map { SessionSet(it.id, it.weightKg, it.reps, it.warmup, it.doneAt != null) },
+            past?.previousBestKg, past?.increment ?: 0.0,
         )
     }
 

@@ -74,7 +74,10 @@ fun RoutinePreview(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 targetNotice(profile.goal, profile.weightKg, profile.targetWeightKg)?.let { Text(it) }
-                if (profile.pains.isNotEmpty()) Text("Con molestias conviene consultar a un profesional.")
+                if (profile.pains.isNotEmpty()) Text(
+                    "Se han quitado los ejercicios que más cargan esas zonas, pero otros también las usan: " +
+                        "si algo duele, para. Con molestias conviene consultar a un profesional.",
+                )
                 preview.warnings.forEach { Text(warningText(it), style = MaterialTheme.typography.bodySmall) }
                 Text("Series, repeticiones y descansos son orientativos.", style = MaterialTheme.typography.bodySmall)
             }

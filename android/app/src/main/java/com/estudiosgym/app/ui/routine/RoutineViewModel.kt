@@ -23,7 +23,7 @@ data class RoutineState(
 class RoutineViewModel(private val repository: TrainingRepository) : ViewModel() {
 
     val state: StateFlow<RoutineState> =
-        combine(repository.routine, repository.profile, repository.activeSession) { routine, profile, active ->
+        combine(repository.routine, repository.profile, repository.activeHeader) { routine, profile, active ->
             RoutineState(routine, profile, active != null)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RoutineState())
 

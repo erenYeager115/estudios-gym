@@ -22,14 +22,14 @@ data class TrainState(
 class TrainViewModel(private val repository: TrainingRepository) : ViewModel() {
 
     val state: StateFlow<TrainState> = combine(
-        repository.routine, repository.history, repository.activeSession, repository.bodyWeights,
+        repository.routine, repository.history, repository.activeHeader, repository.bodyWeights,
     ) { routine, _, active, weights ->
         TrainState(
             loaded = true,
             routine = routine,
             nextDay = repository.nextDayIndex(),
-            activeSessionId = active?.header?.id,
-            activeDayName = active?.header?.dayName,
+            activeSessionId = active?.id,
+            activeDayName = active?.dayName,
             bodyWeightKg = weights.firstOrNull()?.kg,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrainState())

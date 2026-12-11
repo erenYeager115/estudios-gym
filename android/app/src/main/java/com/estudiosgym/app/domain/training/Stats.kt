@@ -46,3 +46,22 @@ fun bestMarks(measure: Measure, load: LoadType, sets: List<SetLog>): BestMarks {
         )
     }
 }
+
+private const val IMPLAUSIBLE_JUMP = 1.5
+
+/**
+ * El peso apuntado hoy que probablemente esté mal escrito, o null.
+ * Se compara con lo mejor hecho antes o, la primera vez, con la mediana de hoy.
+ * En los ejercicios con ayuda lo arriesgado es apuntar de menos.
+ */
+fun mistypedWeight(sets: List<SetLog>, previousBestKg: Double?, increment: Double, assisted: Boolean): Double? {
+    val weights = sets.filter { !it.warmup }.map { it.weightKg }.sorted()
+    if (weights.isEmpty()) return null
+    val reference = previousBestKg ?: weights[if (assisted) weights.size / 2 else (weights.size - 1) / 2]
+    if (reference <= 0) return null
+    val extreme = if (assisted) weights.first() else weights.last()
+    val jump = if (assisted) reference - extreme else extreme - reference
+    val far = if (assisted) extreme < reference / IMPLAUSIBLE_JUMP else extreme > reference * IMPLAUSIBLE_JUMP
+    // Con pesos pequeños la proporción engaña: tienen que ser además más de dos escalones.
+    return extreme.takeIf { far && jump > 2 * increment }
+}

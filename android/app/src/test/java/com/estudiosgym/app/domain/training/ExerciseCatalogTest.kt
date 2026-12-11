@@ -35,6 +35,16 @@ class ExerciseCatalogTest {
         assertEquals(it.id, 3, it.cues.count(String::isNotBlank))
     }
 
+    @Test fun everyLoadedPressStressesTheShoulder() = catalog.all
+        .filter { it.pattern == Pattern.HORIZONTAL_PUSH || it.pattern == Pattern.VERTICAL_PUSH }
+        .filter { it.load != LoadType.BODYWEIGHT }
+        .forEach { assertTrue(it.id, PainZone.SHOULDER in it.stresses) }
+
+    @Test fun carriesAndAssistedPullUpsSayWhatTheyLoad() {
+        assertTrue(catalog.find("paseo-granjero")!!.stresses.containsAll(listOf(PainZone.WRIST, PainZone.LOWER_BACK)))
+        assertTrue(catalog.find("dominada-asistida")!!.stresses.containsAll(listOf(PainZone.SHOULDER, PainZone.ELBOW)))
+    }
+
     @Test fun incrementIsPositive() = catalog.all.forEach { assertTrue(it.id, it.increment > 0) }
 
     @Test fun harderPointsToAnExistingExercise() = catalog.all.mapNotNull { it.harder }.forEach {

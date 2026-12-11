@@ -173,5 +173,5 @@ class WorkoutViewModel(
     }
 
     /** La sesión ha desaparecido sin haberla terminado aquí. */
-    suspend fun gone(): Boolean = !finishing && repository.activeSession.first() == null
+    suspend fun gone(): Boolean = !finishing && repository.activeHeader.first() == null
 }

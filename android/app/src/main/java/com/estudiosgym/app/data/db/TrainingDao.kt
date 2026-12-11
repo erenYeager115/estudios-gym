@@ -35,6 +35,9 @@ interface TrainingDao {
     @Query("SELECT id FROM sessions WHERE endedAt IS NULL ORDER BY id DESC LIMIT 1")
     suspend fun activeSessionId(): Long?
 
+    @Query("SELECT * FROM sessions WHERE endedAt IS NULL ORDER BY id DESC LIMIT 1")
+    fun activeHeader(): Flow<SessionEntity?>
+
     @Query("SELECT * FROM sessions WHERE endedAt IS NOT NULL ORDER BY startedAt DESC")
     fun history(): Flow<List<SessionEntity>>
 

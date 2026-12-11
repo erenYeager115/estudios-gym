@@ -31,6 +31,9 @@ data class SessionExercise(
     /** Solo en el entreno en curso. */
     val suggestion: Suggestion?,
     val sets: List<SessionSet>,
+    /** Solo en el entreno en curso: el mayor peso (la menor ayuda) de entrenos anteriores y el escalón de peso. */
+    val previousBestKg: Double? = null,
+    val increment: Double = 0.0,
 )
 
 data class SessionDetail(val header: SessionHeader, val exercises: List<SessionExercise>)

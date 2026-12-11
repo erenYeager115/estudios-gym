@@ -6,6 +6,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StatsTest {
+    private fun sets(vararg weights: Double) = weights.map { SetLog(it, 8) }
+
+    @Test fun flagsAWeightFarAboveWhatWasEverLifted() {
+        assertEquals(225.0, mistypedWeight(sets(22.5, 225.0, 22.5), 22.5, 2.0, false))
+        assertEquals(225.0, mistypedWeight(sets(225.0, 225.0), 22.5, 2.0, false))
+        assertEquals(null, mistypedWeight(sets(24.0, 24.0), 22.5, 2.0, false))
+        // Con pesos pequeños, doblar puede ser un solo escalón.
+        assertEquals(null, mistypedWeight(sets(4.0), 2.0, 2.0, false))
+        assertEquals(null, mistypedWeight(listOf(SetLog(225.0, 8, warmup = true)), 22.5, 2.0, false))
+        assertEquals(null, mistypedWeight(sets(20.0), 0.0, 2.5, false))
+    }
+
+    @Test fun theFirstTimeComparesWithTheOtherSetsOfTheDay() {
+        assertEquals(225.0, mistypedWeight(sets(22.5, 225.0, 22.5), null, 2.0, false))
+        assertEquals(225.0, mistypedWeight(sets(22.5, 225.0), null, 2.0, false))
+        assertEquals(null, mistypedWeight(sets(40.0, 50.0, 60.0), null, 2.5, false))
+    }
+
+    @Test fun withAssistanceTheRiskIsTypingTooLittle() {
+        assertEquals(4.0, mistypedWeight(sets(4.0), 40.0, 5.0, true))
+        assertEquals(4.0, mistypedWeight(sets(40.0, 4.0), null, 5.0, true))
+        assertEquals(null, mistypedWeight(sets(60.0), 40.0, 5.0, true))
+    }
+
     @Test fun epleyOnlyUpToTwelveReps() {
         assertEquals(133.33, estimatedOneRm(100.0, 10)!!, 0.01)
         assertEquals(null, estimatedOneRm(100.0, 13))

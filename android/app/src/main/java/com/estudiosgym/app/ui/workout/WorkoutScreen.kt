@@ -43,10 +43,12 @@ import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.domain.training.LoadType
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.Performance
+import com.estudiosgym.app.domain.training.SetLog
 import com.estudiosgym.app.domain.training.describeSets
 import com.estudiosgym.app.domain.training.effortLabel
 import com.estudiosgym.app.domain.training.formatClock
 import com.estudiosgym.app.domain.training.formatKg
+import com.estudiosgym.app.domain.training.mistypedWeight
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.routine.ExercisePickerScreen
 import java.time.Instant
@@ -54,6 +56,23 @@ import kotlinx.coroutines.delay
 
 /** Qué hacer después de preguntar por el esfuerzo. */
 private const val FINISH = -1
+
+private data class OddWeight(val index: Int, val exercise: SessionExercise, val weightKg: Double, val assisted: Boolean)
+
+private fun oddWeights(exercises: List<SessionExercise>, catalog: ExerciseCatalog): List<OddWeight> =
+    exercises.mapIndexedNotNull { index, e ->
+        val assisted = catalog.find(e.exerciseId)?.load == LoadType.ASSISTED
+        val done = e.sets.filter { it.done }.map { SetLog(it.weightKg ?: 0.0, it.reps, it.warmup) }
+        mistypedWeight(done, e.previousBestKg, e.increment, assisted)?.let { OddWeight(index, e, it, assisted) }
+    }
+
+private fun describe(odd: OddWeight, catalog: ExerciseCatalog): String {
+    val unit = if (odd.assisted) " kg de ayuda" else " kg"
+    val before = odd.exercise.previousBestKg?.let {
+        " (hasta ahora, como ${if (odd.assisted) "poco" else "mucho"} ${formatKg(it)}$unit)"
+    }.orEmpty()
+    return "${catalog.name(odd.exercise.exerciseId)}: ${formatKg(odd.weightKg)}$unit$before"
+}
 
 @Composable
 fun WorkoutScreen(
@@ -84,6 +103,7 @@ fun WorkoutScreen(
     var picking by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
     var confirmingFinish by rememberSaveable { mutableStateOf(false) }
+    var checkingWeights by rememberSaveable { mutableStateOf(false) }
 
     if (picking) {
         ExercisePickerScreen(catalog.find(exercise.exerciseId), catalog, state.profile, onBack = { picking = false }) {
@@ -103,9 +123,16 @@ fun WorkoutScreen(
         if (unanswered) asking = target else proceed(target)
     }
 
-    fun requestFinish() {
+    fun finishAfterWeights() {
         val pending = session.exercises.any { e -> !e.skipped && e.sets.any { !it.done } }
         if (pending && session.exercises.any { e -> e.sets.any { it.done } }) confirmingFinish = true else leave(FINISH)
+    }
+
+    val odd = oddWeights(session.exercises, catalog)
+
+    /** Un peso mal escrito se propondría la próxima vez: se pregunta antes de guardarlo. */
+    fun requestFinish() {
+        if (odd.isEmpty()) finishAfterWeights() else checkingWeights = true
     }
 
     Scaffold(topBar = { BackTopBar(session.header.dayName, onExit) }) { padding ->
@@ -147,6 +174,17 @@ fun WorkoutScreen(
             onDismiss = { asking = null },
         )
     }
+    if (checkingWeights && odd.isNotEmpty()) AlertDialog(
+        onDismissRequest = { checkingWeights = false },
+        title = { Text("¿Están bien estos pesos?") },
+        text = { Text(odd.joinToString("\n") { describe(it, catalog) }) },
+        confirmButton = {
+            TextButton(onClick = { checkingWeights = false; finishAfterWeights() }) { Text("Están bien") }
+        },
+        dismissButton = {
+            TextButton(onClick = { checkingWeights = false; viewModel.goTo(odd.first().index) }) { Text("Corregir") }
+        },
+    )
     if (confirmingFinish) AlertDialog(
         onDismissRequest = { confirmingFinish = false },
         title = { Text("Terminar entreno") },

@@ -25,6 +25,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -100,6 +101,32 @@ class TrainingRepositoryTest {
         assertNull(repo.finishSession(id))
         assertTrue(repo.history.first().isEmpty())
         assertNull(repo.activeSession.first())
+    }
+
+    @Test
+    fun activeSessionKnowsTheBestWeightLiftedBefore() = runBlocking {
+        train(0, 60.0, 10)
+        repo.startSession(0)
+        assertEquals(60.0, active().exercises.single().previousBestKg!!, 0.0)
+    }
+
+    @Test
+    fun loggingASetDoesNotRecalculateTheSuggestion() = runBlocking {
+        train(0, 60.0, 10)
+        repo.startSession(0)
+        val before = active().exercises.single()
+        repo.updateSet(before.sets[0].id, 62.5, 6, false, true)
+        assertSame(before.suggestion, active().exercises.single().suggestion)
+    }
+
+    @Test
+    fun correctingAPastWorkoutChangesTheSuggestion() = runBlocking {
+        train(0, 60.0, 10)
+        val past = repo.history.first().single().id
+        repo.startSession(0)
+        assertEquals(62.5, active().exercises.single().suggestion!!.weightKg!!, 0.0)
+        repo.session(past)!!.exercises.single().sets.forEach { repo.updateSet(it.id, 40.0, 10, false, true) }
+        assertEquals(42.5, active().exercises.single().suggestion!!.weightKg!!, 0.0)
     }
 
     @Test
