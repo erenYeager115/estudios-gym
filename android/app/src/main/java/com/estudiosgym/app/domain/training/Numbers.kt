@@ -22,3 +22,6 @@ fun formatKg(value: Double): String {
     val rounded = BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP)
     return if (rounded.signum() == 0) "0" else rounded.stripTrailingZeros().toPlainString().replace('.', ',')
 }
+
+/** 150 -> "2:30". */
+fun formatClock(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"

@@ -25,6 +25,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.estudiosgym.app.App
+import com.estudiosgym.app.ui.routine.DayScreen
+import com.estudiosgym.app.ui.routine.ExerciseScreen
+import com.estudiosgym.app.ui.routine.RoutineViewModel
+import com.estudiosgym.app.ui.studies.CategoryStudiesScreen
 import com.estudiosgym.app.ui.settings.SettingsScreen
 import com.estudiosgym.app.ui.soon.SoonScreen
 import com.estudiosgym.app.ui.studies.StudiesScreen
@@ -86,7 +90,7 @@ fun AppNav() {
                         settings = openSettings,
                         questionnaire = { nav.navigate("questionnaire") { launchSingleTop = true } },
                         workout = {},
-                        day = {},
+                        day = { nav.navigate("day/$it") { launchSingleTop = true } },
                         history = {},
                         bodyWeight = {},
                     ),
@@ -98,6 +102,34 @@ fun AppNav() {
                     app.exercises,
                     onSaved = { nav.popBackStack("train", inclusive = false) },
                     onExit = { nav.popBackStack() },
+                )
+            }
+            composable("day/{index}") { entry ->
+                val index = entry.arguments?.getString("index")?.toIntOrNull() ?: 0
+                DayScreen(
+                    viewModel { RoutineViewModel(app.training) },
+                    index,
+                    app.exercises,
+                    onBack = { nav.popBackStack() },
+                    onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
+                    onStarted = {},
+                )
+            }
+            composable("exercise/{id}") { entry ->
+                ExerciseScreen(
+                    entry.arguments?.getString("id").orEmpty(),
+                    app.exercises,
+                    app.training,
+                    onBack = { nav.popBackStack() },
+                    onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
+                )
+            }
+            composable("category/{code}") { entry ->
+                CategoryStudiesScreen(
+                    app.repository,
+                    entry.arguments?.getString("code").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                    onOpenStudy = nav::openStudy,
                 )
             }
             composable("anatomy") { SoonScreen("Anatomía") }

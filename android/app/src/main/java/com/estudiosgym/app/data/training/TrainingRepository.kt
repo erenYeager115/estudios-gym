@@ -75,6 +75,12 @@ class TrainingRepository(
 
     suspend fun saveRoutine(routine: Routine) = write { dao.setRoutine(RoutineEntity(1, json.encodeToString(routine))) }
 
+    /** Cambia la rutina guardada en una sola operación, sin pisar un cambio anterior. */
+    suspend fun editRoutine(change: (Routine) -> Routine) = write {
+        decodeRoutine(dao.routineJson())?.let { dao.setRoutine(RoutineEntity(1, json.encodeToString(change(it)))) }
+        Unit
+    }
+
     /** El día que sigue al último entrenado, saltando los que no tienen ejercicios. */
     suspend fun nextDayIndex(): Int = withContext(io) {
         val days = decodeRoutine(dao.routineJson())?.days.orEmpty()
