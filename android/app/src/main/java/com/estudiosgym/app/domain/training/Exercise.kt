@@ -1,0 +1,40 @@
+package com.estudiosgym.app.domain.training
+
+import kotlinx.serialization.Serializable
+
+enum class Equipment { BARBELL, DUMBBELL, BENCH, RACK, CABLE, MACHINE, PULLUP_BAR, DIP_BARS }
+
+enum class Level(val label: String) {
+    BEGINNER("Principiante"), INTERMEDIATE("Intermedio"), ADVANCED("Avanzado")
+}
+
+enum class PainZone(val label: String) {
+    SHOULDER("hombro"), ELBOW("codo"), WRIST("muñeca"), LOWER_BACK("zona lumbar"), HIP("cadera"), KNEE("rodilla")
+}
+
+enum class Pattern { SQUAT, HINGE, LUNGE, HORIZONTAL_PUSH, VERTICAL_PUSH, HORIZONTAL_PULL, VERTICAL_PULL, ISOLATION, CORE }
+
+enum class LoadType { BARBELL, DUMBBELL_PAIR, DUMBBELL_SINGLE, MACHINE, CABLE, BODYWEIGHT, ASSISTED }
+
+enum class Measure { REPS, SECONDS }
+
+@Serializable
+data class Exercise(
+    val id: String,
+    val name: String,
+    val primary: List<Muscle>,
+    val secondary: List<Muscle> = emptyList(),
+    val pattern: Pattern,
+    val equipment: List<Equipment> = emptyList(),
+    val level: Level,
+    val compound: Boolean,
+    val stresses: List<PainZone> = emptyList(),
+    val load: LoadType,
+    val increment: Double,
+    val cues: List<String>,
+    /** Peso corporal al que se puede añadir lastre. */
+    val loadable: Boolean = false,
+    /** Id de una variante más difícil. */
+    val harder: String? = null,
+    val measure: Measure = Measure.REPS,
+)
