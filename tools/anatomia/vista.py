@@ -1,17 +1,20 @@
 """Dibuja anatomy.bin en un PNG de prueba (sin OpenGL: salpicado de puntos con z-buffer).
 
-Uso:  python -I vista.py <anatomy.bin> <salida.png> [--view VISTA] [--muscle NOMBRE]
+Uso:  python -I vista.py <anatomy.bin> <salida.png> [--view VISTA] [--muscle NOMBRE] [--zones]
                          [--zoom ZMIN,ZMAX[,CENTRO]] [--hide PREFIJO,PREFIJO...]
 
 VISTA: front, back, left, right, back_right, back_left, front_right, front_left.
 `--muscle` resalta las piezas de ese `Muscle` (p. ej. QUADRICEPS) y apaga el resto; el nombre tiene
-que estar en el binario. `--zoom` encuadra solo esa franja de alturas (mm), con CENTRO (mm, en
+que estar en el binario. `--zones` (necesita `--muscle`) pinta las zonas de `anatomy_zones.json` (junto
+al .bin; origen en verde, inserción en naranja) sobre el músculo y sobre los huesos (y no dibuja los demás músculos), en los dos lados
+(el izquierdo con las zonas reflejadas como hará la app: x cambiada de signo y `_R` por `_L`). `--zoom` encuadra solo esa franja de alturas (mm), con CENTRO (mm, en
 horizontal según la vista) en medio de la imagen si se da. `--hide` no dibuja las piezas cuyo id
 empieza por alguno de los prefijos (p. ej. `--hide humerus,triceps,delt`).
 Solo se pintan los triángulos que miran a la cámara: una pieza con los triángulos al revés
 se ve hueca, así que sirve también para comprobar la orientación.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -31,6 +34,7 @@ VISTAS = {
     "front_right": (_R2, _R2), "front_left": (-_R2, _R2),
 }
 HUESO, MUSCULO, OTRO, RESALTE, APAGADO = (232, 222, 200), (196, 52, 48), (150, 110, 105), (255, 190, 40), (205, 205, 205)
+ZONA_ORIGEN, ZONA_INSERCION = (30, 170, 60), (255, 120, 0)  # --zones: origen verde, inserción naranja
 GENERADO = (215, 95, 40)  # músculos generados (dorsal ancho y recto abdominal), en otro tono
 
 
@@ -40,7 +44,7 @@ def ejes(vista):
     return np.cross(prof, [0, 0, 1.0]), prof
 
 
-def salpicar(pos, tri, color, img, zb, derecha, prof, rng, escala, centro):
+def salpicar(pos, tri, color, img, zb, derecha, prof, rng, escala, centro, zonas=()):
     """Reparte puntos por los triángulos que miran a la cámara y los pinta con z-buffer."""
     p = pos[tri]
     n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
@@ -59,23 +63,48 @@ def salpicar(pos, tri, color, img, zb, derecha, prof, rng, escala, centro):
     r1[f], r2[f] = 1 - r1[f], 1 - r2[f]
     q = p[idx, 0] + (p[idx, 1] - p[idx, 0]) * r1[:, None] + (p[idx, 2] - p[idx, 0]) * r2[:, None]
     nn = n[idx]
+    col = np.tile(np.array(color, np.float64), (len(q), 1))
+    for c, r, color_zona in zonas:  # zonas: (centro, radio, color) que caen sobre esta pieza
+        col[np.linalg.norm(q - c, axis=1) <= r] = color_zona
     sx = (centro[0] + (q @ derecha) * escala).astype(int)
     sy = (centro[1] - q[:, 2] * escala).astype(int)
     prof_q = q @ prof
     sombra = np.clip(-(nn @ prof) * 0.6 + nn[:, 2] * 0.3 + 0.2, 0.15, 1.0)
     dentro = (sx >= 0) & (sx < ANCHO - 1) & (sy >= 0) & (sy < ALTO - 1)
-    sx, sy, prof_q, sombra = sx[dentro], sy[dentro], prof_q[dentro], sombra[dentro]
+    sx, sy, prof_q, sombra, col = sx[dentro], sy[dentro], prof_q[dentro], sombra[dentro], col[dentro]
     orden = np.argsort(-prof_q)  # los lejanos primero; los cercanos pisan
-    sx, sy, prof_q, sombra = sx[orden], sy[orden], prof_q[orden], sombra[orden]
+    sx, sy, prof_q, sombra, col = sx[orden], sy[orden], prof_q[orden], sombra[orden], col[orden]
     for dx in (0, 1):
         for dy in (0, 1):
             x2, y2 = sx + dx, sy + dy
             cerca = prof_q < zb[y2, x2]
             zb[y2[cerca], x2[cerca]] = prof_q[cerca]
-            img[y2[cerca], x2[cerca]] = (np.array(color)[None, :] * sombra[cerca, None]).astype(np.uint8)
+            img[y2[cerca], x2[cerca]] = (col[cerca] * sombra[cerca, None]).astype(np.uint8)
 
 
-def dibujar(ruta_bin, ruta_png, vista="front", muscle=None, zoom=None, ocultar=()):
+def zonas_por_pieza(ruta_bin, muscle):
+    """{id de pieza: [(centro, radio, color)]} con las zonas del músculo en los dos lados. Cada zona
+    cae sobre su músculo (misma zona en el hueso se pinta en el hueso) y sobre su hueso."""
+    ruta = Path(ruta_bin).with_name("anatomy_zones.json")
+    todas = json.loads(ruta.read_text(encoding="utf-8"))
+    if muscle not in todas:
+        raise SystemExit(f"{ruta}: no hay zonas de {muscle}")
+    salida = {}
+    cab = leer_bin(ruta_bin)[0]
+    piezas_musculo = {p["side"]: p["id"] for p in cab["pieces"] if p["muscle"] == muscle}
+    for z in todas[muscle]:
+        color = ZONA_ORIGEN if z["kind"] == "ORIGIN" else ZONA_INSERCION
+        c = np.array(z["center"], np.float64)
+        for lado in ("R", "L"):
+            cc = c if lado == "R" else c * np.array([-1.0, 1.0, 1.0])  # reflejo: x con signo cambiado
+            hueso = z["pieceId"] if lado == "R" else (z["pieceId"][:-2] + "_L" if z["pieceId"].endswith("_R") else z["pieceId"])
+            for pid in (hueso, piezas_musculo.get(lado)):
+                if pid:
+                    salida.setdefault(pid, []).append((cc, z["radius"], color))
+    return salida
+
+
+def dibujar(ruta_bin, ruta_png, vista="front", muscle=None, zoom=None, ocultar=(), zonas=False):
     cab, zona_v, zona_i, _, _ = leer_bin(ruta_bin)
     if muscle and not any(p["muscle"] == muscle for p in cab["pieces"]):
         nombres = sorted({p["muscle"] for p in cab["pieces"] if p["muscle"]})
@@ -91,10 +120,13 @@ def dibujar(ruta_bin, ruta_png, vista="front", muscle=None, zoom=None, ocultar=(
     img = np.full((ALTO, ANCHO, 3), 255, np.uint8)
     zb = np.full((ALTO, ANCHO), 1e9, np.float32)
     rng = np.random.default_rng(1)
+    por_pieza = zonas_por_pieza(ruta_bin, muscle) if zonas else {}
     # huesos primero, pero comparten z-buffer con los músculos: se tapan entre sí
     for p in sorted(cab["pieces"], key=lambda p: p["kind"] != "bone"):
         if any(p["id"].startswith(o) for o in ocultar):
             continue
+        if zonas and p["kind"] == "muscle" and p["muscle"] != muscle:
+            continue  # con --zones solo se ve el músculo elegido y los huesos
         if zoom and (p["max"][2] < z0 - 50 or p["min"][2] > z1 + 50):
             continue
         pos, _, tri = decodificar(p, zona_v, zona_i, stride)
@@ -106,12 +138,15 @@ def dibujar(ruta_bin, ruta_png, vista="front", muscle=None, zoom=None, ocultar=(
             color = GENERADO
         else:
             color = MUSCULO if p["muscle"] else OTRO
-        salpicar(pos, tri, color, img, zb, derecha, prof, rng, escala, centro)
+        salpicar(pos, tri, color, img, zb, derecha, prof, rng, escala, centro, por_pieza.get(p["id"], ()))
     Image.fromarray(img).save(ruta_png)
 
 
 def main(argv):
-    vista, muscle, zoom, ocultar = "front", None, None, ()
+    vista, muscle, zoom, ocultar, zonas = "front", None, None, (), False
+    if "--zones" in argv:
+        argv.remove("--zones")
+        zonas = True
     for opcion in ("--view", "--muscle", "--zoom", "--hide"):
         if opcion in argv:
             i = argv.index(opcion)
@@ -131,7 +166,9 @@ def main(argv):
                 ocultar = tuple(x for x in valor.split(",") if x)
     if len(argv) != 2 or vista not in VISTAS:
         raise SystemExit(__doc__)
-    dibujar(argv[0], argv[1], vista, muscle, zoom, ocultar)
+    if zonas and not muscle:
+        raise SystemExit("--zones necesita --muscle")
+    dibujar(argv[0], argv[1], vista, muscle, zoom, ocultar, zonas)
     print(f"{argv[1]} ({vista}{', ' + muscle if muscle else ''})")
 
 
