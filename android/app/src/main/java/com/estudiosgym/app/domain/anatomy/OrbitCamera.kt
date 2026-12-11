@@ -60,7 +60,8 @@ class OrbitCamera(
     fun frame(min: Vec3, max: Vec3, aspect: Float = 0.5f) {
         val ratio = if (aspect.isFinite() && aspect > 0.05f) aspect else 0.5f
         val center = Vec3((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2)
-        val basis = basis()
+        computeBasis()
+        val basis = basisScratch
         val tanY = tan(FOV_Y / 2) * FIT_MARGIN
         val tanX = tanY * ratio
         var needed = minDistance
@@ -93,23 +94,28 @@ class OrbitCamera(
     @Synchronized
     fun matrices(aspect: Float, view: FloatArray, viewProjection: FloatArray) {
         require(view.size >= 16 && viewProjection.size >= 16)
-        val b = basis()
-        val e = eye()
-        // Filas: derecha, arriba y −adelante; la traslación lleva el ojo al origen.
-        val right = floatArrayOf(b[0], b[1], b[2])
-        val up = floatArrayOf(b[3], b[4], b[5])
-        val back = floatArrayOf(-b[6], -b[7], -b[8])
-        val rows = arrayOf(right, up, back)
+        computeBasis()
+        computeEye()
+        val b = basisScratch
+        // Filas: derecha, arriba y −adelante; la traslación lleva el ojo al origen. Sin arreglos temporales:
+        // esto corre en cada cuadro mientras el dedo arrastra.
         for (row in 0..2) {
-            for (col in 0..2) view[col * 4 + row] = rows[row][col]
-            view[12 + row] = -(rows[row][0] * e.x + rows[row][1] * e.y + rows[row][2] * e.z)
+            val sign = if (row == 2) -1f else 1f
+            val x = sign * b[row * 3]
+            val y = sign * b[row * 3 + 1]
+            val z = sign * b[row * 3 + 2]
+            view[row] = x
+            view[4 + row] = y
+            view[8 + row] = z
+            view[12 + row] = -(x * eyeX + y * eyeY + z * eyeZ)
         }
         view[3] = 0f; view[7] = 0f; view[11] = 0f; view[15] = 1f
 
         val near = max(10f, distance * 0.05f)
         val far = distance + FAR_MARGIN
         val f = 1f / tan(FOV_Y / 2)
-        val p = FloatArray(16)
+        val p = projectionScratch
+        p.fill(0f)
         p[0] = f / aspect
         p[5] = f
         p[10] = (far + near) / (near - far)
@@ -124,7 +130,8 @@ class OrbitCamera(
     }
 
     /** Proyección · vista (16 floats, columna a columna). */
-    fun viewProjection(aspect: Float, out: FloatArray) = matrices(aspect, FloatArray(16), out)
+    @Synchronized
+    fun viewProjection(aspect: Float, out: FloatArray) = matrices(aspect, viewScratch, out)
 
     /** Estado completo, para guardarlo al girar la pantalla (ver [restore]). */
     @Synchronized
@@ -148,17 +155,23 @@ class OrbitCamera(
         isFramed = values[12] != 0f
     }
 
-    private fun eye(): Vec3 {
+    // Reutilizados en cada llamada (todos los métodos que los usan son @Synchronized).
+    private val basisScratch = FloatArray(9)
+    private val projectionScratch = FloatArray(16)
+    private val viewScratch = FloatArray(16)
+    private var eyeX = 0f
+    private var eyeY = 0f
+    private var eyeZ = 0f
+
+    private fun computeEye() {
         val cp = cos(pitch)
-        return Vec3(
-            target.x + distance * sin(yaw) * cp,
-            target.y - distance * cos(yaw) * cp,
-            target.z + distance * sin(pitch),
-        )
+        eyeX = target.x + distance * sin(yaw) * cp
+        eyeY = target.y - distance * cos(yaw) * cp
+        eyeZ = target.z + distance * sin(pitch)
     }
 
-    /** Derecha, arriba y adelante (9 números, unitarios) de la cámara. */
-    private fun basis(): FloatArray {
+    /** Deja en `basisScratch` derecha, arriba y adelante (9 números, unitarios) de la cámara. */
+    private fun computeBasis() {
         val cp = cos(pitch)
         val fx = -sin(yaw) * cp
         val fy = cos(yaw) * cp
@@ -170,10 +183,10 @@ class OrbitCamera(
         rx /= rl
         ry /= rl
         // arriba = derecha × adelante
-        val ux = ry * fz
-        val uy = -rx * fz
-        val uz = rx * fy - ry * fx
-        return floatArrayOf(rx, ry, 0f, ux, uy, uz, fx, fy, fz)
+        val b = basisScratch
+        b[0] = rx; b[1] = ry; b[2] = 0f
+        b[3] = ry * fz; b[4] = -rx * fz; b[5] = rx * fy - ry * fx
+        b[6] = fx; b[7] = fy; b[8] = fz
     }
 
     private fun wrapAngle(a: Float): Float {

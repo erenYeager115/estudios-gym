@@ -38,7 +38,7 @@ internal class AnatomyRenderer(
     /** Color de fondo RGB (0 a 1); la vista lo toma del tema para que el cuerpo parezca sobre la pantalla. */
     @Volatile var background: FloatArray = floatArrayOf(1f, 1f, 1f)
 
-    private val baseColors = Array(model.pieces.size) { PieceColors.base(model.pieces[it]) }
+    private val colors = PieceColorCache(model.pieces)
     private val createdAt = SystemClock.elapsedRealtime()
     private var firstFrameLogged = false
 
@@ -64,6 +64,9 @@ internal class AnatomyRenderer(
     private val view = FloatArray(16)
     private val viewProjection = FloatArray(16)
     private val normalMat = FloatArray(9)
+    private val pickWindow = FloatArray(16)
+    private val pickMvp = FloatArray(16)
+    private val pickPixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         // El contexto anterior (si lo hubo) ya no existe: todos los identificadores valen de nuevo desde cero.
@@ -115,6 +118,15 @@ internal class AnatomyRenderer(
     }
 
     /**
+     * El contexto de OpenGL va a perderse (la vista pasa a segundo plano o se destruye): a partir de aquí
+     * ni el dibujo ni la elección hacen llamadas GL hasta el siguiente `onSurfaceCreated`. Se pide desde
+     * el hilo de OpenGL, antes de pausar la vista.
+     */
+    fun onContextLost() {
+        ready = false
+    }
+
+    /**
      * Pase de identificadores: pinta cada pieza visible de un color plano `índice + 1` en un FBO de 1×1
      * con la matriz desplazada para que ocupe solo el píxel tocado, y lee ese único píxel.
      * `x` e `y` son píxeles de la vista, con el origen arriba a la izquierda. Devuelve `null` si cae en el fondo.
@@ -126,13 +138,13 @@ internal class AnatomyRenderer(
         camera.matrices(width.toFloat() / height, view, viewProjection)
         val ndcX = 2f * (x + 0.5f) / width - 1f
         val ndcY = 1f - 2f * (y + 0.5f) / height
-        val window = FloatArray(16)
+        val window = pickWindow
         Matrix.setIdentityM(window, 0)
         window[0] = width.toFloat()
         window[5] = height.toFloat()
         window[12] = -ndcX * width
         window[13] = -ndcY * height
-        val mvp = FloatArray(16)
+        val mvp = pickMvp
         Matrix.multiplyMM(mvp, 0, window, 0, viewProjection, 0)
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, pickFbo)
@@ -141,7 +153,7 @@ internal class AnatomyRenderer(
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         GLES30.glUseProgram(program)
         drawPieces(mvp, flat = true)
-        val pixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+        val pixel = pickPixel
         GLES30.glReadPixels(0, 0, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixel)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, width, height)
@@ -163,7 +175,9 @@ internal class AnatomyRenderer(
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
         GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
         val stride = model.vertexStride
-        for (piece in model.pieces) {
+        val pieces = model.pieces
+        for (i in 0 until pieces.size) { // por índice: un iterador asignaría memoria en cada cuadro
+            val piece = pieces[i]
             val style = styles.getOrNull(piece.index) ?: PieceStyle.NORMAL
             if (style == PieceStyle.HIDDEN || piece.indexCount == 0) continue
 
@@ -175,7 +189,7 @@ internal class AnatomyRenderer(
                     uColor, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f,
                 )
             } else {
-                val c = PieceColors.styled(piece, style, baseColors[piece.index])
+                val c = colors.color(piece, style)
                 GLES30.glUniform3f(uColor, c[0], c[1], c[2])
             }
             // Posición: int16 ×3 normalizados al inicio del vértice; normal: int8 ×3 normalizados a los 6 bytes.
@@ -190,10 +204,13 @@ internal class AnatomyRenderer(
         GLES30.glGenBuffers(2, buffers, 0)
         vbo = buffers[0]
         ibo = buffers[1]
+        // `duplicate().clear()`: así la subida no depende de la posición del búfer del modelo.
+        val vertices = model.vertexData.duplicate().apply { clear() }
+        val indices = model.indexData.duplicate().apply { clear() }
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
-        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, model.vertexData.capacity(), model.vertexData, GLES30.GL_STATIC_DRAW)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertices.capacity(), vertices, GLES30.GL_STATIC_DRAW)
         GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
-        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, model.indexData.capacity(), model.indexData, GLES30.GL_STATIC_DRAW)
+        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, indices.capacity(), indices, GLES30.GL_STATIC_DRAW)
         val error = GLES30.glGetError()
         check(error == GLES30.GL_NO_ERROR) { "la GPU no pudo guardar el modelo (error $error)" }
     }

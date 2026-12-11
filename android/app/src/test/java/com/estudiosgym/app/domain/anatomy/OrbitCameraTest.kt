@@ -171,4 +171,24 @@ class OrbitCameraTest {
         a.reset()
         assertEquals(a.distance, b.distance, 0f)
     }
+
+    /** Bytes asignados por este hilo hasta ahora (solo HotSpot, que es lo que corre las pruebas). */
+    private fun allocatedBytes(): Long {
+        val bean = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        @Suppress("DEPRECATION")
+        return bean.getThreadAllocatedBytes(Thread.currentThread().id)
+    }
+
+    @Test fun matricesDoesNotAllocateOnceWarm() {
+        val camera = OrbitCamera()
+        camera.frame(boxMin, boxMax, 0.5f)
+        val view = FloatArray(16)
+        val vp = FloatArray(16)
+        repeat(20_000) { camera.matrices(0.5f, view, vp); camera.viewProjection(0.5f, vp) }
+        val before = allocatedBytes()
+        repeat(2_000) { camera.matrices(0.5f, view, vp); camera.viewProjection(0.5f, vp) }
+        val used = allocatedBytes() - before
+        // Cuatro mil llamadas por cuadro de arrastre no pueden dejar basura: se admite solo el ruido de medir.
+        assertTrue("se asignaron $used bytes en 4000 llamadas", used < 2_000)
+    }
 }

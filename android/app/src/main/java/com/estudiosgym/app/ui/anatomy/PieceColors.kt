@@ -41,3 +41,19 @@ internal object PieceColors {
 
     private fun mix(a: FloatArray, b: FloatArray, t: Float) = FloatArray(3) { a[it] + (b[it] - a[it]) * t }
 }
+
+/**
+ * Color final de cada pieza y estilo, calculado una sola vez y guardado: `color` devuelve siempre la
+ * misma instancia, así que el bucle de dibujo no asigna memoria (se llama por pieza y por cuadro).
+ * Solo se usa desde el hilo de OpenGL.
+ */
+internal class PieceColorCache(private val pieces: List<Piece>) {
+    private val base = Array(pieces.size) { PieceColors.base(pieces[it]) }
+    private val styled = Array(PieceStyle.entries.size) { arrayOfNulls<FloatArray>(pieces.size) }
+
+    /** No se debe modificar el arreglo devuelto: es compartido. */
+    fun color(piece: Piece, style: PieceStyle): FloatArray {
+        val slot = styled[style.ordinal]
+        return slot[piece.index] ?: PieceColors.styled(piece, style, base[piece.index]).also { slot[piece.index] = it }
+    }
+}

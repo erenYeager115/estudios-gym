@@ -67,14 +67,14 @@ fun AnatomyView(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> glView.view.onResume()
-                Lifecycle.Event.ON_PAUSE -> glView.view.onPause()
+                Lifecycle.Event.ON_PAUSE -> glView.pauseSafely()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            glView.view.onPause()
+            glView.pauseSafely()
         }
     }
 
@@ -91,7 +91,13 @@ fun AnatomyView(
 
 private fun Color.toRgb() = floatArrayOf(red, green, blue)
 
-private class GlView(val view: GLSurfaceView, val renderer: AnatomyRenderer)
+private class GlView(val view: GLSurfaceView, val renderer: AnatomyRenderer) {
+    /** Avisa al dibujador antes de pausar: los eventos en cola se ejecutan antes de que el hilo suelte el contexto. */
+    fun pauseSafely() {
+        view.queueEvent { renderer.onContextLost() }
+        view.onPause()
+    }
+}
 
 @SuppressLint("ClickableViewAccessibility")
 private fun createGlView(
