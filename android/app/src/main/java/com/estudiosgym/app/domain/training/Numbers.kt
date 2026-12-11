@@ -1,0 +1,24 @@
+package com.estudiosgym.app.domain.training
+
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+private val DECIMAL = Regex("""\d{1,3}(\.\d{1,2})?""")
+private val INTEGER = Regex("""\d{1,3}""")
+
+const val MAX_WEIGHT_KG = 500.0
+const val MAX_REPS = 100
+const val MAX_SECONDS = 600
+
+fun parseWeight(text: String): Double? = text.trim().replace(',', '.')
+    .takeIf(DECIMAL::matches)?.toDouble()?.takeIf { it <= MAX_WEIGHT_KG }
+
+fun parseReps(text: String): Int? = text.trim().takeIf(INTEGER::matches)?.toInt()?.takeIf { it <= MAX_REPS }
+
+fun parseSeconds(text: String): Int? = text.trim().takeIf(INTEGER::matches)?.toInt()?.takeIf { it <= MAX_SECONDS }
+
+/** 62.5 -> "62,5"; 60.0 -> "60". */
+fun formatKg(value: Double): String {
+    val rounded = BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP)
+    return if (rounded.signum() == 0) "0" else rounded.stripTrailingZeros().toPlainString().replace('.', ',')
+}
