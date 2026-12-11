@@ -12,9 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.ui.components.BackTopBar
@@ -33,6 +33,8 @@ fun ProgressScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableIntStateOf(0) }
+    // Guarda lo elegido en cada pestaña (y por dónde iba) mientras se mira otra.
+    val sections = rememberSaveableStateHolder()
 
     Scaffold(topBar = { BackTopBar("Progreso", onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -42,10 +44,12 @@ fun ProgressScreen(
                 }
             }
             if (!state.loaded) return@Column
-            when (section) {
-                0 -> RankTab(state, catalog, viewModel::compareAs, onQuestionnaire, onExercise)
-                1 -> BodyTab(state, catalog, onStudies)
-                else -> Text("Próximamente", Modifier.padding(16.dp))
+            sections.SaveableStateProvider(section) {
+                when (section) {
+                    0 -> RankTab(state, catalog, viewModel::compareAs, onQuestionnaire, onExercise)
+                    1 -> BodyTab(state, catalog, onStudies)
+                    else -> ChartsTab(state, catalog, onExercise)
+                }
             }
         }
     }

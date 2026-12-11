@@ -27,7 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.data.training.ExerciseCatalog
+import com.estudiosgym.app.data.training.TrainingLog
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.training.LoadType
 import com.estudiosgym.app.domain.training.formatKg
@@ -35,6 +37,7 @@ import com.estudiosgym.app.domain.training.parseWeight
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.history.ExerciseHistory
+import com.estudiosgym.app.ui.progress.ExerciseChart
 import kotlinx.coroutines.launch
 
 @Composable
@@ -46,6 +49,8 @@ fun ExerciseScreen(
     onStudies: (String) -> Unit,
 ) {
     val exercise = catalog.find(id)
+    // El historial solo se lee mientras la ficha está a la vista.
+    val log by repository.trainingLog.collectAsStateWithLifecycle(initialValue = null as TrainingLog?)
     Scaffold(topBar = { BackTopBar(catalog.name(id), onBack) }) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -65,6 +70,7 @@ fun ExerciseScreen(
                 IncrementField(id, repository)
             }
             OutlinedButton(onClick = { onStudies(exercise.primary.first().group.studyCategory) }) { Text("Ver estudios") }
+            log?.let { ExerciseChart(exercise, it.exercises) }
             ExerciseHistory(exercise, repository)
         }
     }

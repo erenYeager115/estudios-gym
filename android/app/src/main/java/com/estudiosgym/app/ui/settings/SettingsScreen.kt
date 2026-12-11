@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -54,6 +55,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+private const val BODY_LICENSE = "licenses/react-native-body-highlighter.txt"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,6 +100,9 @@ fun SettingsScreen(repository: CatalogRepository, training: TrainingRepository, 
 
             SectionHeader("Cómo se calcula la nota")
             ScoreExplanation()
+
+            SectionHeader("Fuentes y licencias")
+            Sources()
         }
     }
 
@@ -145,6 +150,28 @@ private suspend fun deleteDownloads(context: Context, repository: CatalogReposit
     }
     repository.clearDownloads()
     return deleted
+}
+
+@Composable
+private fun Sources() {
+    val assets = LocalContext.current.assets
+    val bodyLicense by produceState("") {
+        value = withContext(Dispatchers.IO) {
+            val text = assets.open(BODY_LICENSE).bufferedReader().use { it.readText() }
+            // Sin los saltos de línea del fichero, que en el móvil parten las frases.
+            text.lines().joinToString("\n") { it.trim() }.trim()
+                .split("\n\n").joinToString("\n\n") { it.replace('\n', ' ') }
+        }
+    }
+    Text(
+        "Rangos de fuerza: calculados con datos de competición del proyecto OpenPowerlifting " +
+            "(openpowerlifting.org), de dominio público, ajustados a gente que entrena.",
+    )
+    Text(
+        "Figura del cuerpo: dibujos de react-native-body-highlighter " +
+            "(github.com/HichamELBSI/react-native-body-highlighter), con licencia MIT:",
+    )
+    Text(bodyLicense, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
