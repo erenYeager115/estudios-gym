@@ -111,7 +111,7 @@ internal class AnatomyRenderer(
         var uploaded: AnimatedScene? = null
     }
     private var dynamic: DynamicMuscle? = null
-    private var failedAnimation: AnimatedScene? = null
+    private val failedAnimation = AnimationFailureMemo()
     private var boneSegments: Array<String?> = emptyArray()
     private var boneSegmentsRig: Rig? = null
     private val identity = Mat4.identity().m
@@ -119,7 +119,7 @@ internal class AnatomyRenderer(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         // El contexto anterior (si lo hubo) ya no existe: todos los identificadores valen de nuevo desde cero.
         program = 0; vbo = 0; ibo = 0; pickFbo = 0; pickColor = 0; pickDepth = 0
-        dynamic = null; failedAnimation = null // el VBO dinámico murió con el contexto; se rehace en el primer cuadro
+        dynamic = null; failedAnimation.clear() // el VBO dinámico murió con el contexto; se rehace en el primer cuadro
         ready = false
         Log.i(TAG, "contexto nuevo: se sube el modelo (${model.pieces.size} piezas)")
         try {
@@ -158,11 +158,12 @@ internal class AnatomyRenderer(
         val bg = background
         GLES30.glClearColor(bg[0], bg[1], bg[2], 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        val current = scene // una sola lectura por cuadro: la vista puede escribirla desde el hilo principal en cualquier momento
         if (!ready || width == 0 || height == 0) return
 
         GLES30.glUseProgram(program)
         camera.matrices(width.toFloat() / height, view, viewProjection)
-        drawPieces(viewProjection, flat = false, prepareAnimation())
+        drawPieces(current, viewProjection, flat = false, prepareAnimation(current))
 
         if (!firstFrameLogged) {
             firstFrameLogged = true
@@ -191,7 +192,8 @@ internal class AnatomyRenderer(
         if (!ensurePickTarget()) return null
 
         camera.matrices(width.toFloat() / height, view, viewProjection)
-        val animation = prepareAnimation()
+        val current = scene // una sola lectura por elección (ver onDrawFrame)
+        val animation = prepareAnimation(current)
         val ndcX = 2f * (x + 0.5f) / width - 1f
         val ndcY = 1f - 2f * (y + 0.5f) / height
         val window = pickWindow
@@ -208,7 +210,7 @@ internal class AnatomyRenderer(
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         GLES30.glUseProgram(program)
-        drawPieces(mvp, flat = true, animation)
+        drawPieces(current, mvp, flat = true, animation)
         val pixel = pickPixel
         GLES30.glReadPixels(0, 0, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixel)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -224,8 +226,7 @@ internal class AnatomyRenderer(
      * (ya preparada, ver [prepareAnimation]) solo van los huesos de la derecha y el centro con la matriz de su segmento y
      * las piezas deformadas del protagonista.
      */
-    private fun drawPieces(mvp: FloatArray, flat: Boolean, animation: DynamicMuscle?) {
-        val current = scene
+    private fun drawPieces(current: SceneState, mvp: FloatArray, flat: Boolean, animation: DynamicMuscle?) {
         val styles = current.styles
         val transforms = current.animation?.transforms
         val bones = boneSegments
@@ -309,10 +310,10 @@ internal class AnatomyRenderer(
      * `AnimatedScene` deforma y sube el resultado. Devuelve `null` si no hay animación o no se pudo preparar
      * (entonces se dibuja el cuerpo en reposo y el fallo queda en el registro, una sola vez).
      */
-    private fun prepareAnimation(): DynamicMuscle? {
-        val animation = scene.animation
+    private fun prepareAnimation(state: SceneState): DynamicMuscle? {
+        val animation = state.animation
         val rig = rig
-        if (animation == null || rig == null || !ready || animation === failedAnimation) {
+        if (animation == null || rig == null || !ready || failedAnimation.matches(animation.protagonist, rig)) {
             if (animation == null || rig == null) releaseAnimation(deleteBuffer = true)
             return null
         }
@@ -347,7 +348,7 @@ internal class AnatomyRenderer(
             return current
         } catch (e: Exception) {
             Log.e(TAG, "no se pudo preparar la animación de ${animation.protagonist}: ${e.message}")
-            failedAnimation = animation
+            failedAnimation.remember(animation.protagonist, rig) // por (músculo, esqueleto): una escena nueva por cuadro no repite el intento
             releaseAnimation(deleteBuffer = true)
             return null
         }

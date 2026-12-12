@@ -118,18 +118,49 @@ class PoseTest {
         assertVec(v(0f, 21f, 0f), t.getValue("B").transformPoint(v(0f, 0f, -21f)))
     }
 
-    @Test fun sphericalJointAppliesFlexThenAbdThenRotAboutFixedAxes() {
+    @Test fun sphericalJointChainsFlexOutermostAndRotInnermost() {
+        // L = Rflex · Rabd · Rrot: a los puntos se les aplica primero rot, luego abd y por último flex.
         val rig = spherical()
         fun at(vararg angles: JointAngle, p: Vec3) = segmentTransforms(rig, angles.toList()).getValue("S").transformPoint(p)
         val flex = JointAngle("s", "flex", 90f)
         val abd = JointAngle("s", "abd", 90f)
         val rot = JointAngle("s", "rot", 90f)
-        // flex y luego abd: (1,0,0) →flex(x)→ (1,0,0) →abd(y)→ (0,0,−1). En el orden contrario saldría (0,1,0).
-        assertVec(v(0f, 0f, -1f), at(flex, abd, p = v(1f, 0f, 0f)))
-        // El orden de la lista no importa: manda el orden fijo flex, abd, rot.
-        assertVec(v(0f, 0f, -1f), at(abd, flex, p = v(1f, 0f, 0f)))
-        // Con los tres: (1,1,0) →flex→ (1,0,1) →abd→ (1,0,−1) →rot(z)→ (0,1,−1).
-        assertVec(v(0f, 1f, -1f), at(rot, abd, flex, p = v(1f, 1f, 0f)))
+        // abd(y) de (1,0,0) → (0,0,−1); flex(x) de (0,0,−1) → (0,1,0). En el orden contrario saldría (0,0,−1).
+        assertVec(v(0f, 1f, 0f), at(flex, abd, p = v(1f, 0f, 0f)))
+        // El orden de la lista no importa: el orden aplicado es siempre flex, abd, rot.
+        assertVec(v(0f, 1f, 0f), at(abd, flex, p = v(1f, 0f, 0f)))
+        // Con los tres: (1,1,0) →rot(z)→ (−1,1,0) →abd(y)→ (0,1,1) →flex(x)→ (0,−1,1).
+        assertVec(v(0f, -1f, 1f), at(rot, abd, flex, p = v(1f, 1f, 0f)))
+        assertVec(v(0f, -1f, 1f), at(flex, rot, abd, p = v(1f, 1f, 0f)))
+    }
+
+    @Test fun realShoulderFlexion90PlusAbduction90GivesAHandComputedPoint() {
+        // Valores calculados a mano (Rodrigues) con el centro y los ejes del JSON, fuera del código:
+        // punto 200 mm bajo el centro; abd +90° alrededor de y: (0,0,−200) → (−200,0,0);
+        // flex +90° alrededor de f = (−0,9859; 0; 0,1675): d·cos + (f×d)·sen + f(f·d)(1−cos) con d = (−200,0,0)
+        //   = (0, −33,5, 0) + 197,18·f = (−194,40; −33,50; 33,03).
+        val c = rig.joint("shoulder").center
+        val p = Vec3(c.x, c.y, c.z - 200f)
+        val expected = Vec3(c.x - 194.40f, c.y - 33.50f, c.z + 33.03f)
+        val angles = listOf(JointAngle("shoulder", "flex", 90f), JointAngle("shoulder", "abd", 90f))
+        assertVec(expected, segmentTransforms(rig, angles).getValue("ARM").transformPoint(p), tol = 0.1f)
+        assertVec(expected, segmentTransforms(rig, angles.reversed()).getValue("ARM").transformPoint(p), tol = 0.1f)
+    }
+
+    @Test fun rotIsAxialAboutTheRaisedBoneAfterFlexion() {
+        val rig = spherical()
+        val flexOnly = segmentTransforms(rig, listOf(JointAngle("s", "flex", 90f))).getValue("S")
+        val both = segmentTransforms(rig, listOf(JointAngle("s", "flex", 90f), JointAngle("s", "rot", 45f))).getValue("S")
+        // El hueso en reposo cuelga a lo largo de −z; tras flex 90° apunta a +y.
+        val onAxis = v(0f, 0f, -5f)
+        assertVec(v(0f, 5f, 0f), flexOnly.transformPoint(onAxis))
+        assertVec(v(0f, 5f, 0f), both.transformPoint(onAxis)) // un punto sobre el eje del hueso levantado no se mueve con rot
+        // Un punto a su lado (1,0,0) gira 45° alrededor de ese eje: queda a 1 mm del eje, en (cos45°, 0, cos45°).
+        val beside = v(1f, 0f, 0f)
+        assertVec(v(1f, 0f, 0f), flexOnly.transformPoint(beside))
+        val q = both.transformPoint(beside)
+        assertVec(v(0.70711f, 0f, 0.70711f), q)
+        assertEquals(1f, kotlin.math.sqrt(q.x * q.x + q.z * q.z), 1e-4f) // sigue a 1 mm del eje (y)
     }
 
     @Test fun repeatedAnglesOfTheSameAxisAreAdded() {

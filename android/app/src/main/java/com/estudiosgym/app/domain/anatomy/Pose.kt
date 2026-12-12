@@ -105,19 +105,21 @@ class Mat4(val m: FloatArray) {
 }
 
 /**
- * Orden fijo en que se aplican los ejes de una articulación, sea cual sea el orden de la lista de ángulos:
- * `flex`, `abd` y `rot` en las esféricas (hombro, cadera, lumbar) y `elev` y `retr` en la escápula.
+ * Orden fijo de los ejes de una articulación, sea cual sea el orden de la lista de ángulos: `flex`, `abd` y
+ * `rot` en las esféricas (hombro, cadera, lumbar) y `elev` y `retr` en la escápula.
  */
 private val AXIS_ORDER = listOf("flex", "elev", "abd", "retr", "rot")
 
 /**
  * Transformación de cada segmento respecto al reposo (identidad con todos los ángulos a 0), para los ángulos
  * dados. Los hijos siguen al padre: `T_hijo = T_padre · L_hijo`, con `L_hijo` el giro de su propia articulación.
- * Los ejes están fijos respecto al padre, en coordenadas del reposo, y los giros de una misma articulación se
- * aplican a los puntos **en el orden `flex`, `abd`, `rot`** (primero flex, luego abd y por último rot, todos
- * alrededor de sus ejes fijos: `L = Rrot · Rabd · Rflex`; en la escápula `elev` y luego `retr`).
- * Varios ángulos del mismo eje se suman; un ángulo no finito cuenta como 0. Una articulación o un eje que el
- * esqueleto no tiene es un `IllegalArgumentException`.
+ * Los ejes del rig están dados en el reposo, respecto al padre. En una articulación esférica los giros se
+ * **encadenan** en el orden anatómico estándar: `L = Rflex · Rabd · Rrot` (a un punto se le aplica primero `rot`,
+ * luego `abd` y al final `flex`; en la escápula `L = Relev · Rretr`). Así `rot` es siempre la rotación axial sobre
+ * el eje real del hueso (con el brazo ya levantado un punto sobre el hueso no se mueve con `rot`) y `abd` gira
+ * alrededor del eje que `flex` ya ha movido: la abducción/aducción horizontal del hombro es **flex 90° con abd
+ * variable**. Los giros de un solo eje no dependen del orden. Varios ángulos del mismo eje se suman; un ángulo no
+ * finito cuenta como 0. Una articulación o un eje que el esqueleto no tiene es un `IllegalArgumentException`.
  */
 fun segmentTransforms(rig: Rig, angles: List<JointAngle>): Map<String, Mat4> {
     val sums = HashMap<String, Float>()
@@ -142,7 +144,7 @@ fun segmentTransforms(rig: Rig, angles: List<JointAngle>): Map<String, Mat4> {
             val deg = sums["${joint.id}/$axisName"] ?: continue
             if (deg == 0f) continue
             val turn = Mat4.rotationAbout(axis, deg, joint.center)
-            local = if (local == null) turn else turn * local
+            local = if (local == null) turn else local * turn // el eje siguiente queda más dentro
         }
         val parentTransform = result.getValue(parent)
         result[id] = if (local == null) parentTransform else parentTransform * local
