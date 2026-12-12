@@ -315,6 +315,7 @@ internal class AnatomyRenderer(
         val rig = rig
         if (animation == null || rig == null || !ready || failedAnimation.matches(animation.protagonist, rig)) {
             if (animation == null || rig == null) releaseAnimation(deleteBuffer = true)
+            if (animation == null) failedAnimation.clear() // sin animación se olvida el fallo: una animación posterior del mismo músculo lo reintenta
             return null
         }
         try {

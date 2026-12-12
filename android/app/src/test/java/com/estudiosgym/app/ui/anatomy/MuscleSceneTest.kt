@@ -203,4 +203,54 @@ class MuscleSceneTest {
             assertTrue("$muscle caja sin volumen", max.x > min.x && max.y > min.y && max.z > min.z)
         }
     }
+
+    // --- Encuadre de las animaciones y tarjetas vivas ---
+
+    private val realModel by lazy { parseAnatomy(File("src/main/assets/anatomy.bin").readBytes()) }
+    private val realRig by lazy { com.estudiosgym.app.domain.anatomy.parseRig(File("src/main/assets/anatomy_rig.json").readText()) }
+    private val realZones by lazy { parseZones(File("src/main/assets/anatomy_zones.json").readText()) }
+
+    @Test fun movementFrameBoxContainsTheMuscleAndTheJointsThatTravel() {
+        val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("elbow-flexion")
+        val box = movementFrameBox(realModel, realRig, Muscle.BICEPS_BRACHII, m, realZones.getValue(Muscle.BICEPS_BRACHII))!!
+        val sheet = sheetFrameBox(realModel, Muscle.BICEPS_BRACHII, realZones.getValue(Muscle.BICEPS_BRACHII))!!
+        // Contiene la caja de la ficha...
+        assertTrue(box.first.x <= sheet.first.x && box.first.y <= sheet.first.y && box.first.z <= sheet.first.z)
+        assertTrue(box.second.x >= sheet.second.x && box.second.y >= sheet.second.y && box.second.z >= sheet.second.z)
+        // ...y la muñeca, tanto colgando (t = 0) como con el codo flexionado (t = 1), que la lleva hacia delante.
+        val wrist = realRig.joint("wrist").center
+        for (t in listOf(0f, 1f)) {
+            val p = com.estudiosgym.app.domain.anatomy.segmentTransforms(realRig, com.estudiosgym.app.domain.anatomy.anglesAt(m, t))
+                .getValue("FOREARM").transformPoint(wrist)
+            assertTrue("t=$t: $p fuera de ${box.first}..${box.second}",
+                p.x in box.first.x..box.second.x && p.y in box.first.y..box.second.y && p.z in box.first.z..box.second.z)
+        }
+    }
+
+    @Test fun movementFrameBoxKeepsTheForwardLimbOfAHipFlexionInView() {
+        val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("hip-flexion")
+        val box = movementFrameBox(realModel, realRig, Muscle.QUADRICEPS, m, realZones.getValue(Muscle.QUADRICEPS))!!
+        val sheet = sheetFrameBox(realModel, Muscle.QUADRICEPS, realZones.getValue(Muscle.QUADRICEPS))!!
+        // Con la cadera a 90° la rodilla va hacia delante (y más negativa): el encuadre se ensancha por ese lado.
+        assertTrue("${box.first.y} vs ${sheet.first.y}", box.first.y < sheet.first.y - 50f)
+    }
+
+    @Test fun frameBoxIsNullForAMuscleWithoutPieces() {
+        val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("elbow-flexion")
+        assertEquals(null, movementFrameBox(tiny, realRig, Muscle.QUADRICEPS, m, emptyList()))
+    }
+
+    @Test fun liveCardsAreTheOnesMostlyInView() {
+        // Tres tarjetas de 400 px en una zona visible de 0 a 700: la primera entera, la segunda en un 75 % y la tercera fuera.
+        val items = listOf(Triple(0, 0, 400), Triple(1, 400, 400), Triple(2, 800, 400))
+        assertEquals(setOf(0, 1), liveCardIndexes(items, 0, 700))
+        // Desplazada: la primera casi fuera (20 % visible), la segunda entera y la tercera al 50 %.
+        assertEquals(setOf(1, 2), liveCardIndexes(listOf(Triple(0, -320, 400), Triple(1, 80, 400), Triple(2, 480, 400)), 0, 680))
+        // Ninguna llega al 40 %: se queda la que más se ve.
+        assertEquals(setOf(1), liveCardIndexes(listOf(Triple(0, -300, 400), Triple(1, 500, 400)), 0, 620)) // 25 % y 30 %... 
+        assertEquals(emptySet<Int>(), liveCardIndexes(emptyList(), 0, 700))
+        assertEquals(emptySet<Int>(), liveCardIndexes(listOf(Triple(0, 900, 400)), 0, 700))
+        // Como mucho dos aunque se vean tres enteras.
+        assertEquals(2, liveCardIndexes(listOf(Triple(0, 0, 100), Triple(1, 100, 100), Triple(2, 200, 100)), 0, 300).size)
+    }
 }

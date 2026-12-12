@@ -84,7 +84,7 @@ class MuscleScreenTest {
                 waitFor("leyenda de ${muscle.label}") { texts -> "Origen" in texts && "Inserción" in texts }
 
                 clickTab(MuscleTab.DOES.label)
-                waitFor("animación pendiente (${muscle.label})") { ANIMATION_SOON in it }
+                waitFor("aviso de animación sin 3D (${muscle.label})") { ANIMATION_UNAVAILABLE in it }
 
                 clickTab(MuscleTab.WORKS_WITH.label)
                 waitFor("sinergistas y antagonistas (${muscle.label})") { "Sinergistas" in it && "Antagonistas" in it }

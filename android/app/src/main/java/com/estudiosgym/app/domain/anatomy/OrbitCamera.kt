@@ -109,6 +109,20 @@ class OrbitCamera(
         target = homeTarget
     }
 
+    /**
+     * Cambia la orientación inicial (la de [reset] y la del encuadre) y la actual, mientras todavía no se haya
+     * encuadrado ([isFramed] falso); después no hace nada. Así quien crea la cámara antes de conocer el modelo puede
+     * decidir más tarde hacia dónde mira (de frente o de espalda).
+     */
+    @Synchronized
+    fun setHomeOrientation(yaw: Float, pitch: Float = this.pitch) {
+        if (isFramed || !yaw.isFinite() || !pitch.isFinite()) return
+        this.yaw = wrapAngle(yaw)
+        this.pitch = pitch.coerceIn(-MAX_PITCH, MAX_PITCH)
+        homeYaw = this.yaw
+        homePitch = this.pitch
+    }
+
     /** `view` (16 floats) y `viewProjection` (16 floats), columna a columna, calculadas a la vez con el mismo estado. */
     @Synchronized
     fun matrices(aspect: Float, view: FloatArray, viewProjection: FloatArray) {

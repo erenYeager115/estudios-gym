@@ -1,12 +1,16 @@
 package com.estudiosgym.app.ui.anatomy
 
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.Movement
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.Rig
 import com.estudiosgym.app.domain.anatomy.Side
 import com.estudiosgym.app.domain.anatomy.Vec3
+import com.estudiosgym.app.domain.anatomy.anglesAt
+import com.estudiosgym.app.domain.anatomy.segmentTransforms
 import com.estudiosgym.app.domain.training.Muscle
 
 /** Las cuatro pestañas de la ficha de un músculo. */
@@ -70,3 +74,46 @@ fun widenBox(box: Pair<Vec3, Vec3>, margin: Float): Pair<Vec3, Vec3> {
     val dz = (max.z - min.z) * margin
     return Vec3(min.x - dx, min.y - dy, min.z - dz) to Vec3(max.x + dx, max.y + dy, max.z + dz)
 }
+
+/**
+ * Caja que encuadra la animación de `movement`: la de [sheetFrameBox] más el centro de cada articulación de
+ * `movement.reach` en `t = 0` y en `t = 1` (la parte del cuerpo que se aleja con el movimiento), ampliada un poco.
+ * `null` si el músculo no tiene piezas en el lado derecho o el centro. Una articulación que el esqueleto no tiene se ignora.
+ */
+fun movementFrameBox(model: AnatomyModel, rig: Rig, muscle: Muscle, movement: Movement, zones: List<MuscleZone>): Pair<Vec3, Vec3>? {
+    val base = sheetFrameBox(model, muscle, zones) ?: return null
+    var min = base.first
+    var max = base.second
+    val segments = rig.segmentIds.map { rig.segment(it) }
+    for (t in listOf(0f, 1f)) {
+        val transforms = segmentTransforms(rig, anglesAt(movement, t))
+        for (jointId in movement.reach) {
+            if (jointId !in rig.jointIds) continue
+            // El centro de una articulación lo lleva el padre del segmento que ella mueve.
+            val carrier = segments.firstOrNull { it.joint == jointId }?.parent ?: continue
+            val p = transforms.getValue(carrier).transformPoint(rig.joint(jointId).center)
+            min = Vec3(minOf(min.x, p.x), minOf(min.y, p.y), minOf(min.z, p.z))
+            max = Vec3(maxOf(max.x, p.x), maxOf(max.y, p.y), maxOf(max.z, p.z))
+        }
+    }
+    return widenBox(min to max, 0.08f)
+}
+
+/**
+ * Qué tarjetas de «Qué hace» tienen que tener 3D vivo: las que se ven al menos en [MIN_VISIBLE_FRACTION] de su alto
+ * dentro de la zona visible (`viewportStart`..`viewportEnd`, en píxeles de la lista), como mucho [MAX_LIVE_CARDS] (las que
+ * más se ven); si ninguna llega, la que más se ve. `items` son (índice, desplazamiento, alto) de las tarjetas compuestas.
+ */
+fun liveCardIndexes(items: List<Triple<Int, Int, Int>>, viewportStart: Int, viewportEnd: Int): Set<Int> {
+    val visible = items.mapNotNull { (index, offset, size) ->
+        if (size <= 0) return@mapNotNull null
+        val shown = minOf(offset + size, viewportEnd) - maxOf(offset, viewportStart)
+        if (shown <= 0) null else index to shown.toFloat() / size
+    }.sortedByDescending { it.second }
+    if (visible.isEmpty()) return emptySet()
+    val enough = visible.filter { it.second >= MIN_VISIBLE_FRACTION }.take(MAX_LIVE_CARDS)
+    return (enough.ifEmpty { listOf(visible.first()) }).map { it.first }.toSet()
+}
+
+const val MIN_VISIBLE_FRACTION = 0.4f
+const val MAX_LIVE_CARDS = 2

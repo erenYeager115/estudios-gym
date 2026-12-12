@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyFormatException
@@ -65,9 +64,6 @@ import com.estudiosgym.app.ui.components.BackTopBar
 
 /** Texto al pie de todas las fichas. */
 const val EDUCATIONAL_NOTE = "Información educativa, no es consejo médico"
-
-/** Aviso de la pestaña «Qué hace» hasta que lleguen las animaciones. */
-const val ANIMATION_SOON = "La animación llega en la próxima actualización"
 
 /** Lo que lee TalkBack al llegar al músculo en 3D. */
 private const val MUSCLE_DESCRIPTION = "Músculo en 3D sobre los huesos. Gira con un dedo, acerca con dos, doble toque para volver a la vista inicial."
@@ -106,6 +102,9 @@ fun MuscleScreen(
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     val tab = MuscleTab.entries[tabIndex.coerceIn(0, MuscleTab.entries.size - 1)]
 
+    // La cámara vive aquí (no en `Muscle3D`) para que girar el músculo se conserve al visitar «Qué hace», donde el 3D de arriba no está.
+    val camera = rememberSaveable(muscle, saver = CameraSaver) { OrbitCamera() }
+
     val exercises = remember(muscle) { exercisesForMuscle(app.exercises, muscle) }
     val info: MuscleInfo? = infoResult?.getOrNull()?.get(muscle)
     val zones: List<MuscleZone> = zonesResult?.getOrNull()?.get(muscle).orEmpty()
@@ -122,6 +121,15 @@ fun MuscleScreen(
     // Se espera a tener también zonas y textos: así el encuadre (que cuenta las zonas) no cambia con la vista ya creada.
     val loading3d = no3d == null && (model == null || infoResult == null || zonesResult == null)
 
+    // «Qué hace» tiene un 3D por tarjeta: el de arriba se quita en esa pestaña (así no hay dos vistas de OpenGL a la vez).
+    val doesState: DoesState = when {
+        no3d != null -> DoesState.Unavailable(no3d)
+        rigResult?.isFailure == true -> DoesState.Unavailable("No se pudo cargar el esqueleto: ${rigResult?.exceptionOrNull()?.message ?: "error desconocido"}.")
+        loading3d || rigResult == null -> DoesState.Loading
+        else -> DoesState.Ready(model!!.getOrThrow(), rigResult!!.getOrThrow(), zones)
+    }
+    val showTop3d = tab != MuscleTab.DOES
+
     Scaffold(topBar = { BackTopBar(muscle.label, onBack) }) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
             val header = @Composable { Header(muscle, info) }
@@ -133,6 +141,7 @@ fun MuscleScreen(
                         else -> Muscle3D(
                             model = model!!.getOrThrow(),
                             muscle = muscle,
+                            camera = camera,
                             tab = tab,
                             info = info ?: EMPTY_INFO,
                             zones = zones,
@@ -146,14 +155,19 @@ fun MuscleScreen(
             val tabs = @Composable {
                 PaneTabs(tab) { tabIndex = it.ordinal }
             }
+            val wide = maxWidth > maxHeight
             val content = @Composable { modifier: Modifier ->
                 Column(modifier) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        when (tab) {
-                            MuscleTab.MUSCLE -> MuscleTabContent(info, infoResult, zones, zonesResult)
-                            MuscleTab.DOES -> DoesTabContent(info, infoResult)
-                            MuscleTab.WORKS_WITH -> WorksWithTabContent(info, infoResult, onMuscle)
-                            MuscleTab.EXERCISES -> ExercisesTabContent(muscle, exercises, onExercise)
+                    if (tab == MuscleTab.DOES && info != null) {
+                        DoesTab(muscle, info, doesState, wide, { unavailable = it }, Modifier.weight(1f).fillMaxWidth())
+                    } else {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            when (tab) {
+                                MuscleTab.MUSCLE -> MuscleTabContent(info, infoResult, zones, zonesResult)
+                                MuscleTab.DOES -> InfoProblem(infoResult)
+                                MuscleTab.WORKS_WITH -> WorksWithTabContent(info, infoResult, onMuscle)
+                                MuscleTab.EXERCISES -> ExercisesTabContent(muscle, exercises, onExercise)
+                            }
                         }
                     }
                     Text(
@@ -165,12 +179,12 @@ fun MuscleScreen(
                 }
             }
 
-            if (maxWidth > maxHeight) {
+            if (wide) {
                 // Horizontal: el 3D a un lado y cabecera, pestañas y texto al otro.
                 Row(Modifier.fillMaxSize()) {
-                    view3d(Modifier.weight(1f).fillMaxSize().padding(start = 12.dp, bottom = 8.dp))
+                    if (showTop3d) view3d(Modifier.weight(1f).fillMaxSize().padding(start = 12.dp, bottom = 8.dp))
                     Column(Modifier.weight(1f).fillMaxSize()) {
-                        header()
+                        if (showTop3d) header() // en «Qué hace» la pantalla horizontal es baja: sin cabecera caben más tarjetas
                         tabs()
                         content(Modifier.weight(1f))
                     }
@@ -179,7 +193,7 @@ fun MuscleScreen(
                 Column(Modifier.fillMaxSize()) {
                     header()
                     // Sin 3D el aviso ocupa solo lo que mide y el texto gana el resto del alto.
-                    view3d((if (no3d != null) Modifier else Modifier.weight(0.9f)).fillMaxWidth().padding(horizontal = 12.dp))
+                    if (showTop3d) view3d((if (no3d != null) Modifier else Modifier.weight(0.9f)).fillMaxWidth().padding(horizontal = 12.dp))
                     tabs()
                     content(Modifier.weight(1f))
                 }
@@ -221,6 +235,7 @@ private fun PaneTabs(selected: MuscleTab, onSelect: (MuscleTab) -> Unit) {
 private fun Muscle3D(
     model: AnatomyModel,
     muscle: Muscle,
+    camera: OrbitCamera,
     tab: MuscleTab,
     info: MuscleInfo,
     zones: List<MuscleZone>,
@@ -239,7 +254,8 @@ private fun Muscle3D(
         }
     }
     // Un dorsal o un glúteo se ven desde la espalda: la vista inicial (y el doble toque) miran hacia donde está el músculo.
-    val camera = rememberSaveable(muscle, saver = CameraSaver) { OrbitCamera(yaw = facingYaw(model, muscle)) }
+    // (Hasta que se encuadra por primera vez; después la cámara conserva lo que hizo el usuario.)
+    remember(camera, model, muscle) { camera.setHomeOrientation(facingYaw(model, muscle)) }
     val box = remember(model, muscle, zones, animation != null) {
         // Con pose el músculo se mueve fuera de su caja de reposo: se deja más aire alrededor.
         sheetFrameBox(model, muscle, zones)?.let { if (animation != null) widenBox(it, 0.6f) else it }
@@ -349,31 +365,6 @@ private fun MuscleTabContent(
                         Text(zone.labelEs, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-            }
-        }
-    }
-}
-
-// --- Pestaña Qué hace ---
-
-@Composable
-private fun DoesTabContent(info: MuscleInfo?, infoResult: Result<Map<Muscle, MuscleInfo>>?) {
-    if (info == null) {
-        InfoProblem(infoResult)
-        return
-    }
-    // Arriba del todo: con tres funciones largas, abajo quedaría fuera de la pantalla.
-    Text(
-        ANIMATION_SOON,
-        style = MaterialTheme.typography.bodySmall,
-        fontStyle = FontStyle.Italic,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    info.functions.forEach { function ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(function.title, style = MaterialTheme.typography.titleSmall)
-                Text(function.text, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

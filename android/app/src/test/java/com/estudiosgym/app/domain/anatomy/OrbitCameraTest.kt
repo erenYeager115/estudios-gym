@@ -210,6 +210,27 @@ class OrbitCameraTest {
         assertEquals(a.distance, b.distance, 0f)
     }
 
+    @Test fun setHomeOrientationChangesTheViewResetGoesBackToUntilFramed() {
+        val camera = OrbitCamera()
+        camera.setHomeOrientation(Math.PI.toFloat(), 0.4f)
+        assertEquals(Math.PI.toFloat(), camera.yaw, 1e-5f)
+        camera.frame(boxMin, boxMax, 0.5f)
+        camera.rotate(1f, 0.1f)
+        camera.reset()
+        assertEquals(Math.PI.toFloat(), camera.yaw, 1e-5f)
+        assertEquals(0.4f, camera.pitch, 1e-5f)
+    }
+
+    @Test fun setHomeOrientationDoesNothingOnceFramedOrWithNonFiniteValues() {
+        val camera = OrbitCamera()
+        camera.setHomeOrientation(Float.NaN, 0.4f)
+        assertEquals(0f, camera.yaw, 0f)
+        camera.frame(boxMin, boxMax, 0.5f)
+        camera.setHomeOrientation(2f, 0.7f)
+        assertEquals(0f, camera.yaw, 0f)
+        assertEquals(0.1f, camera.pitch, 1e-6f)
+    }
+
     /** Bytes asignados por este hilo hasta ahora (solo HotSpot, que es lo que corre las pruebas). */
     private fun allocatedBytes(): Long {
         val bean = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
