@@ -249,9 +249,9 @@
    "axisTo": [-217.0, -75.8, 1022.1]
   },
   "TRICEPS_BRACHII": {
-   "originSegment": "ARM",
+   "originSegment": "SCAPULA",
    "insertionSegment": "FOREARM",
-   "axisFrom": [-201.9, -55.2, 1148.4],
+   "axisFrom": [-141.0, -54.5, 1285.5],
    "axisTo": [-209.8, -48.0, 1042.3]
   },
   "FOREARM_FLEXORS": {
@@ -291,9 +291,9 @@
    "axisTo": [-135.4, -63.1, 804.4]
   },
   "QUADRICEPS": {
-   "originSegment": "THIGH",
+   "originSegment": "PELVIS",
    "insertionSegment": "SHANK",
-   "axisFrom": [-108.3, -89.2, 579.6],
+   "axisFrom": [-104.4, -100.5, 848.5],
    "axisTo": [-86.5, -108.6, 367.1]
   },
   "ADDUCTORS": {
@@ -303,9 +303,9 @@
    "axisTo": [-85.9, -88.6, 590.2]
   },
   "HAMSTRING_MUSCLES": {
-   "originSegment": "THIGH",
+   "originSegment": "PELVIS",
    "insertionSegment": "SHANK",
-   "axisFrom": [-81.7, -72.4, 453.1],
+   "axisFrom": [-51.1, -47.9, 754.5],
    "axisTo": [-81.9, -73.5, 338.7]
   },
   "GASTROCNEMIUS": {

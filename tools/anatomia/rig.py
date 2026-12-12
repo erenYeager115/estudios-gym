@@ -1,7 +1,7 @@
 """Esqueleto articulado: centros y ejes de las articulaciones, segmento de cada hueso y de cada músculo.
 Escribe `anatomy_rig.json`, que usan las animaciones de la ficha (tareas 10 y 11).
 
-Uso:  python -I rig.py [anatomy.bin] [anatomy_zones.json] [anatomy_rig.json] [--muscles Muscles.kt]
+Uso:  python -I rig.py [anatomy.bin] [anatomy_zones.json] [anatomy_rig.json] [--muscles Muscles.kt] [--info anatomy_es.json]
 
 Sin argumentos usa los archivos de `android/app/src/main/assets/`. Solo mira los huesos del lado derecho
 (`R`) y del centro (`C`): el lado izquierdo se obtiene en la app reflejando (x con signo cambiado y `_R` ->
@@ -59,6 +59,19 @@ zona **más grande** (mayor `radius`; a igualdad, la primera de la lista, que si
 segmento). Si origen e inserción caen en el mismo segmento se elige la zona más grande del otro tipo
 que esté en otro segmento (si la hay) y se avisa.
 
+**Excepción documentada (`ORIGEN_PROXIMAL`)**: la regla de la zona más grande pierde la articulación
+proximal de tres músculos de dos articulaciones cuyo origen grande está en el hueso del propio miembro
+(las zonas anchas saturan a 40 mm). Para que sus movimientos tengan pivote se fuerza el segmento de
+origen: `TRICEPS_BRACHII` -> `SCAPULA` (cabeza larga, escápula), `QUADRICEPS` -> `PELVIS` (recto femoral,
+espina ilíaca anteroinferior) y `HAMSTRING_MUSCLES` -> `PELVIS` (tuberosidad isquiática); `axisFrom` es la
+media de las zonas de origen de ese segmento. No es una regla global («el origen más proximal»): rompería
+`FOREARM_FLEXORS` y `FOREARM_EXTENSORS`, que solo mueven la muñeca (origen en el antebrazo).
+
+**Pivote de cada movimiento**: `validar` lee las funciones de cada músculo de `anatomy_es.json` y, con la
+tabla `MOVIMIENTO_A_ARTICULACION`, exige que el subárbol del segmento que mueve la articulación contenga
+**exactamente uno** de los dos segmentos (origen o inserción); si contiene los dos o ninguno el músculo no
+se podría deformar en ese movimiento y el script falla.
+
 Falla (código 1, sin escribir) si: algún hueso R o C no tiene segmento o la tabla nombra uno que no existe;
 un eje no es unitario o el par que debe ser perpendicular no lo es (a ≤ 3°); un centro queda fuera de
 sitio (a más de 40 mm del hueso que lo debe tocar o entre articulaciones a una distancia imposible); algún
@@ -84,6 +97,7 @@ TOLERANCIA_UNITARIO = 1e-3     # | |eje| − 1 | máximo tras redondear
 TOLERANCIA_PERPENDICULAR = 0.05  # |cos| máximo entre ejes que deben ser perpendiculares (~3°)
 MAX_CORRECCION_BISAGRA = 25.0  # grados que se puede apartar el eje de bisagra del medido
 SEMILLA = 0                    # RANSAC reproducible
+RUTA_INFO = ASSETS / "anatomy_es.json"
 
 # Segmentos y su jerarquía, tal como los define la tarea (el orden manda el orden del JSON).
 SEGMENTOS = [
@@ -117,6 +131,25 @@ HUESO_A_SEGMENTO = {
     "scapula": "SCAPULA", "clavicle": "SCAPULA", "humerus": "ARM", "radius": "FOREARM", "ulna": "FOREARM",
     "hand_bones": "HAND", "femur": "THIGH", "tibia": "SHANK", "fibula": "SHANK", "patella": "SHANK",
     "foot_bones": "FOOT",
+}
+
+
+# Segmento de origen forzado (ver la cabecera): el origen grande de estos músculos está en el miembro y
+# les quitaría la articulación proximal que sus movimientos necesitan.
+ORIGEN_PROXIMAL = {"TRICEPS_BRACHII": "SCAPULA", "QUADRICEPS": "PELVIS", "HAMSTRING_MUSCLES": "PELVIS"}
+
+# Articulación que mueve cada id de `MOVEMENT_IDS` (el segmento de esa articulación y sus descendientes
+# son lo que se mueve).
+MOVIMIENTO_A_ARTICULACION = {
+    **{m: "shoulder" for m in (
+        "shoulder-flexion", "shoulder-extension", "shoulder-abduction", "shoulder-adduction",
+        "shoulder-internal-rotation", "shoulder-external-rotation", "shoulder-horizontal-adduction",
+        "shoulder-horizontal-abduction")},
+    **{m: "scapula" for m in ("scapula-retraction", "scapula-protraction", "scapula-elevation", "scapula-depression")},
+    "elbow-flexion": "elbow", "elbow-extension": "elbow", "wrist-flexion": "wrist", "wrist-extension": "wrist",
+    **{m: "lumbar" for m in ("trunk-flexion", "trunk-extension", "trunk-lateral-flexion", "trunk-rotation")},
+    **{m: "hip" for m in ("hip-flexion", "hip-extension", "hip-abduction", "hip-adduction", "hip-external-rotation")},
+    "knee-flexion": "knee", "knee-extension": "knee", "ankle-plantarflexion": "ankle",
 }
 
 
@@ -331,6 +364,10 @@ def calcular_musculos(zonas_por_musculo, avisos):
         if not origenes or not inserciones:
             raise ErrorRig(f"{muscle}: le falta origen o inserción en anatomy_zones.json")
         seg_o = segmento_de(zona_mas_grande(origenes)["pieceId"])
+        if muscle in ORIGEN_PROXIMAL:
+            seg_o = ORIGEN_PROXIMAL[muscle]
+            if not any(segmento_de(z["pieceId"]) == seg_o for z in origenes):
+                raise ErrorRig(f"{muscle}: no hay zona de origen en {seg_o} (ORIGEN_PROXIMAL)")
         seg_i = segmento_de(zona_mas_grande(inserciones)["pieceId"])
         if seg_o == seg_i:
             otras = [z for z in inserciones if segmento_de(z["pieceId"]) != seg_o]
@@ -426,7 +463,20 @@ LIMITES_DISTANCIA = {  # (desde, hasta, mínimo, máximo) mm entre centros conse
 }
 
 
-def validar(rig, huesos, zonas_por_musculo, muscles):
+def subarbol(rig, raiz):
+    """Ids del segmento `raiz` y de todos sus descendientes."""
+    dentro = {raiz}
+    cambio = True
+    while cambio:
+        cambio = False
+        for s in rig["segments"]:
+            if s["parent"] in dentro and s["id"] not in dentro:
+                dentro.add(s["id"])
+                cambio = True
+    return dentro
+
+
+def validar(rig, huesos, zonas_por_musculo, muscles, movimientos=None):
     """Lista de errores (vacía si todo está bien)."""
     e = []
     ids = [s["id"] for s in rig["segments"]]
@@ -504,6 +554,22 @@ def validar(rig, huesos, zonas_por_musculo, muscles):
                 e.append(f"{m}: {campo} no es un punto válido")
         if float(np.linalg.norm(np.array(d["axisFrom"]) - np.array(d["axisTo"]))) < 20:
             e.append(f"{m}: axisFrom y axisTo a menos de 20 mm")
+    # pivote de cada movimiento de cada músculo
+    for m, movs in (movimientos or {}).items():
+        d = rig["muscles"].get(m)
+        if d is None:
+            continue
+        for mov in movs:
+            art = MOVIMIENTO_A_ARTICULACION.get(mov)
+            if art is None:
+                e.append(f"{m}: el movimiento {mov} no está en MOVIMIENTO_A_ARTICULACION")
+                continue
+            raiz = next(s["id"] for s in rig["segments"] if s.get("joint") == art)
+            sub = subarbol(rig, raiz)
+            dentro = (d["originSegment"] in sub) + (d["insertionSegment"] in sub)
+            if dentro != 1:
+                e.append(f"{m}: {mov} sin pivote (articulación {art}; origen {d['originSegment']}, inserción "
+                         f"{d['insertionSegment']}; el subárbol {sorted(sub)} contiene {dentro} de los dos)")
     # direcciones
     for desc, despl, minimo, ok in comprobar_direcciones(rig):
         if not ok:
@@ -559,7 +625,13 @@ def resumen(rig, notas, avisos):
         print(f"AVISO: {a}")
 
 
-def calcular(ruta_bin, ruta_zonas, ruta_muscles=RUTA_MUSCLES_KT):
+def cargar_movimientos(ruta_info):
+    """{músculo: [ids de movimiento]} de `anatomy_es.json`."""
+    info = json.loads(Path(ruta_info).read_text(encoding="utf-8"))
+    return {m: [f["movement"] for f in v.get("functions", [])] for m, v in info.items()}
+
+
+def calcular(ruta_bin, ruta_zonas, ruta_muscles=RUTA_MUSCLES_KT, ruta_info=RUTA_INFO):
     """(rig, notas, avisos, huesos). Lanza ErrorRig si algo no cuadra."""
     huesos = cargar_huesos(ruta_bin)
     muscles = list(leer_muscles_kt(ruta_muscles))
@@ -567,7 +639,7 @@ def calcular(ruta_bin, ruta_zonas, ruta_muscles=RUTA_MUSCLES_KT):
     if list(zonas) != muscles:
         raise ErrorRig(f"{ruta_zonas}: los músculos no coinciden con el enum Muscle ({len(zonas)} frente a {len(muscles)})")
     rig, notas, avisos = construir(huesos, zonas)
-    errores = validar(rig, huesos, zonas, muscles)
+    errores = validar(rig, huesos, zonas, muscles, cargar_movimientos(ruta_info))
     if errores:
         raise ErrorRig("validación fallida:\n  " + "\n  ".join(errores))
     return rig, notas, avisos
@@ -583,14 +655,21 @@ def main(argv):
             raise SystemExit(__doc__)
         ruta_muscles = argv[i + 1]
         del argv[i:i + 2]
+    ruta_info = RUTA_INFO
+    if "--info" in argv:
+        i = argv.index("--info")
+        if i + 1 >= len(argv):
+            raise SystemExit(__doc__)
+        ruta_info = argv[i + 1]
+        del argv[i:i + 2]
     if len(argv) > 3:
         raise SystemExit(__doc__)
     ruta_bin = argv[0] if argv else ASSETS / "anatomy.bin"
     ruta_zonas = argv[1] if len(argv) > 1 else ASSETS / "anatomy_zones.json"
     ruta_json = argv[2] if len(argv) > 2 else ASSETS / "anatomy_rig.json"
     try:
-        rig, notas, avisos = calcular(ruta_bin, ruta_zonas, ruta_muscles)
-    except ErrorRig as e:
+        rig, notas, avisos = calcular(ruta_bin, ruta_zonas, ruta_muscles, ruta_info)
+    except (ErrorRig, OSError, ValueError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
     escribir(rig, ruta_json)

@@ -102,10 +102,10 @@ el músculo y los huesos, en los dos lados, sin dibujar los demás músculos.
 ## Esqueleto articulado (`rig.py`)
 
 ```
-python -I rig.py [anatomy.bin] [anatomy_zones.json] [anatomy_rig.json] [--muscles Muscles.kt]
+python -I rig.py [anatomy.bin] [anatomy_zones.json] [anatomy_rig.json] [--muscles Muscles.kt] [--info anatomy_es.json]
 ```
 
-Sin argumentos lee `anatomy.bin` y `anatomy_zones.json` y escribe `anatomy_rig.json` en `android/app/src/main/assets/`
+Sin argumentos lee `anatomy.bin`, `anatomy_zones.json` y `anatomy_es.json` y escribe `anatomy_rig.json` en `android/app/src/main/assets/`
 (hay que haber pasado antes `convertir.py` y `zonas.py`). Solo mira los huesos `R` y `C`; la app refleja al
 lado izquierdo como con las zonas. Imprime la tabla de articulaciones (centro, ejes, de dónde sale cada
 centro), los huesos de cada segmento, los 27 músculos con segmento de origen -> inserción y `axisFrom` ->
@@ -130,7 +130,15 @@ centro), los huesos de cada segmento, los 27 músculos con segmento de origen ->
   grande y de su zona de inserción más grande (mayor `radius`; a igualdad, la primera de la lista).
 - Falla (código 1, sin escribir) si un hueso queda sin segmento, un eje no es unitario o no es perpendicular
   donde debe (a ≤ 3°), un centro queda lejos de su hueso, un músculo no tiene origen e inserción en segmentos
-  válidos o falla una prueba de dirección. Salida determinista.
+  válidos, un movimiento de `anatomy_es.json` de algún músculo no tiene pivote (el subárbol del segmento de la
+  articulación debe contener exactamente uno de origen/inserción) o falla una prueba de dirección. Salida
+  determinista. Un archivo de entrada ausente o ilegible da `ERROR:` y código 1.
+- **Excepción `ORIGEN_PROXIMAL`**: `TRICEPS_BRACHII` (origen `SCAPULA`), `QUADRICEPS` y `HAMSTRING_MUSCLES` (origen
+  `PELVIS`) fuerzan el segmento de origen, porque su zona grande está en el miembro y no tendrían pivote en
+  `shoulder-extension`, `hip-flexion` y `hip-extension`.
+- **Aproximaciones**: la rótula va en `SHANK` y gira entera con la tibia. No hay eje de abducción/aducción
+  horizontal del hombro: la tarea 11 lo compone (abd 90° y luego flex). Los ejes `flex` y `rot` del hombro están
+  inclinados ~10° respecto a x y z porque el brazo del modelo cuelga abducido.
 
 ## Comprobar
 
