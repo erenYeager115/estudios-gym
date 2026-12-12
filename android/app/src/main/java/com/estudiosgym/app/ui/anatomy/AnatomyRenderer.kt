@@ -6,13 +6,19 @@ import android.opengl.Matrix
 import android.os.SystemClock
 import android.util.Log
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.AnimatedScene
+import com.estudiosgym.app.domain.anatomy.DeformedMuscle
 import com.estudiosgym.app.domain.anatomy.MAX_PAINTED_ZONES
+import com.estudiosgym.app.domain.anatomy.Mat4
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.Piece
+import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PickIds
 import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.Rig
 import com.estudiosgym.app.domain.anatomy.SceneState
+import com.estudiosgym.app.domain.anatomy.Side
 import com.estudiosgym.app.domain.anatomy.zoneMasks
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -34,7 +40,15 @@ import javax.microedition.khronos.opengles.GL10
  * [MAX_PAINTED_ZONES]) viajan como una matriz de uniformes que se prepara solo cuando cambian y se sube
  * sin asignar memoria; cada pieza lleva su máscara de zonas.
  *
- * Todo lo público salvo [scene] y [background] se llama desde el hilo de OpenGL.
+ * Animación: si `scene.animation` existe (y hay [rig]) solo se dibujan los huesos del lado derecho y del centro,
+ * cada uno con la matriz de su segmento (uniforme `uModel`), y las piezas del lado derecho y del centro del músculo
+ * protagonista, que se deforman en la CPU con `DeformedMuscle` y se suben con `glBufferSubData` a un VBO dinámico
+ * (flotantes, posiciones y luego normales de cada pieza; los índices son los del IBO del modelo). La deformación
+ * se rehace solo cuando llega otra instancia de `AnimatedScene` (girar la cámara no la repite). Sin animación el
+ * dibujo es el de siempre. La elección al tocar sigue funcionando en modo animado: pinta las mismas piezas con
+ * las mismas matrices. El bucle de dibujo no reserva memoria (matrices y tablas ya hechas, búsquedas por clave).
+ *
+ * Todo lo público salvo [scene], [rig] y [background] se llama desde el hilo de OpenGL.
  */
 internal class AnatomyRenderer(
     private val model: AnatomyModel,
@@ -43,6 +57,9 @@ internal class AnatomyRenderer(
 ) : GLSurfaceView.Renderer {
 
     @Volatile var scene: SceneState = SceneState(Array(model.pieces.size) { PieceStyle.NORMAL })
+
+    /** El esqueleto, para dibujar `scene.animation`; mientras sea `null` la animación se ignora. */
+    @Volatile var rig: Rig? = null
 
     /** Color de fondo RGB (0 a 1); la vista lo toma del tema para que el cuerpo parezca sobre la pantalla. */
     @Volatile var background: FloatArray = floatArrayOf(1f, 1f, 1f)
@@ -63,6 +80,8 @@ internal class AnatomyRenderer(
     private var uZone = -1
     private var uZoneColor = -1
     private var uZoneMask = -1
+    private var uModel = -1
+    private var uQuant = -1
     private var width = 0
     private var height = 0
     private var ready = false
@@ -87,9 +106,20 @@ internal class AnatomyRenderer(
     private val zoneColors = FloatArray(MAX_PAINTED_ZONES * 3)
     private var paintsZones = false
 
+    // Animación: el músculo deformado y su VBO dinámico, y el segmento de cada hueso (por índice de pieza).
+    private class DynamicMuscle(val deformed: DeformedMuscle, val rig: Rig, val vbo: Int) {
+        var uploaded: AnimatedScene? = null
+    }
+    private var dynamic: DynamicMuscle? = null
+    private var failedAnimation: AnimatedScene? = null
+    private var boneSegments: Array<String?> = emptyArray()
+    private var boneSegmentsRig: Rig? = null
+    private val identity = Mat4.identity().m
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         // El contexto anterior (si lo hubo) ya no existe: todos los identificadores valen de nuevo desde cero.
         program = 0; vbo = 0; ibo = 0; pickFbo = 0; pickColor = 0; pickDepth = 0
+        dynamic = null; failedAnimation = null // el VBO dinámico murió con el contexto; se rehace en el primer cuadro
         ready = false
         Log.i(TAG, "contexto nuevo: se sube el modelo (${model.pieces.size} piezas)")
         try {
@@ -103,6 +133,8 @@ internal class AnatomyRenderer(
             uZone = GLES30.glGetUniformLocation(program, "uZone")
             uZoneColor = GLES30.glGetUniformLocation(program, "uZoneColor")
             uZoneMask = GLES30.glGetUniformLocation(program, "uZoneMask")
+            uModel = GLES30.glGetUniformLocation(program, "uModel")
+            uQuant = GLES30.glGetUniformLocation(program, "uQuant")
             upload()
             GLES30.glDisable(GLES30.GL_DITHER) // con dither los colores planos del pase de elección no serían exactos
             GLES30.glEnable(GLES30.GL_DEPTH_TEST)
@@ -130,7 +162,7 @@ internal class AnatomyRenderer(
 
         GLES30.glUseProgram(program)
         camera.matrices(width.toFloat() / height, view, viewProjection)
-        drawPieces(viewProjection, flat = false)
+        drawPieces(viewProjection, flat = false, prepareAnimation())
 
         if (!firstFrameLogged) {
             firstFrameLogged = true
@@ -145,6 +177,7 @@ internal class AnatomyRenderer(
      * el hilo de OpenGL, antes de pausar la vista.
      */
     fun onContextLost() {
+        releaseAnimation(deleteBuffer = ready)
         ready = false
     }
 
@@ -158,6 +191,7 @@ internal class AnatomyRenderer(
         if (!ensurePickTarget()) return null
 
         camera.matrices(width.toFloat() / height, view, viewProjection)
+        val animation = prepareAnimation()
         val ndcX = 2f * (x + 0.5f) / width - 1f
         val ndcY = 1f - 2f * (y + 0.5f) / height
         val window = pickWindow
@@ -174,7 +208,7 @@ internal class AnatomyRenderer(
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         GLES30.glUseProgram(program)
-        drawPieces(mvp, flat = true)
+        drawPieces(mvp, flat = true, animation)
         val pixel = pickPixel
         GLES30.glReadPixels(0, 0, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixel)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -185,10 +219,16 @@ internal class AnatomyRenderer(
         return PickIds.decode(rgb)?.let { model.pieces.getOrNull(it) }
     }
 
-    /** Pinta todas las piezas no ocultas; `flat` usa el color de identificador en vez de color y luz. */
-    private fun drawPieces(mvp: FloatArray, flat: Boolean) {
+    /**
+     * Pinta todas las piezas no ocultas; `flat` usa el color de identificador en vez de color y luz. Con `animation`
+     * (ya preparada, ver [prepareAnimation]) solo van los huesos de la derecha y el centro con la matriz de su segmento y
+     * las piezas deformadas del protagonista.
+     */
+    private fun drawPieces(mvp: FloatArray, flat: Boolean, animation: DynamicMuscle?) {
         val current = scene
         val styles = current.styles
+        val transforms = current.animation?.transforms
+        val bones = boneSegments
         prepareZones(current.zones)
         val paint = paintsZones && !flat
         GLES30.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
@@ -196,6 +236,7 @@ internal class AnatomyRenderer(
         for (col in 0..2) for (row in 0..2) normalMat[col * 3 + row] = view[col * 4 + row]
         GLES30.glUniformMatrix3fv(uNormal, 1, false, normalMat, 0)
         GLES30.glUniform1i(uFlat, if (flat) 1 else 0)
+        GLES30.glUniformMatrix4fv(uModel, 1, false, identity, 0)
         if (paint) {
             GLES30.glUniform4fv(uZone, MAX_PAINTED_ZONES, zoneCenters, 0)
             GLES30.glUniform3fv(uZoneColor, MAX_PAINTED_ZONES, zoneColors, 0)
@@ -203,12 +244,27 @@ internal class AnatomyRenderer(
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
         GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
+        var dynamicBound = false
         val stride = model.vertexStride
         val pieces = model.pieces
         for (i in 0 until pieces.size) { // por índice: un iterador asignaría memoria en cada cuadro
             val piece = pieces[i]
             val style = styles.getOrNull(piece.index) ?: PieceStyle.NORMAL
             if (style == PieceStyle.HIDDEN || piece.indexCount == 0) continue
+
+            var slot = -1
+            if (animation != null) {
+                if (piece.side == Side.LEFT) continue
+                if (piece.kind == PieceKind.BONE) {
+                    val segment = bones[piece.index]
+                    val matrix = if (segment != null && transforms != null) transforms[segment] else null
+                    GLES30.glUniformMatrix4fv(uModel, 1, false, if (matrix != null) matrix.m else identity, 0)
+                } else {
+                    slot = animation.deformed.slotOf(piece.index)
+                    if (slot < 0) continue
+                    GLES30.glUniformMatrix4fv(uModel, 1, false, identity, 0)
+                }
+            }
 
             GLES30.glUniform3f(uMin, piece.min.x, piece.min.y, piece.min.z)
             GLES30.glUniform3f(uSize, piece.max.x - piece.min.x, piece.max.y - piece.min.y, piece.max.z - piece.min.z)
@@ -222,11 +278,86 @@ internal class AnatomyRenderer(
                 val c = colors.color(piece, style)
                 GLES30.glUniform3f(uColor, c[0], c[1], c[2])
             }
-            // Posición: int16 ×3 normalizados al inicio del vértice; normal: int8 ×3 normalizados a los 6 bytes.
-            GLES30.glVertexAttribPointer(0, 3, GLES30.GL_SHORT, true, stride, piece.vertexOffset)
-            GLES30.glVertexAttribPointer(1, 3, GLES30.GL_BYTE, true, stride, piece.vertexOffset + 6)
+            if (slot >= 0) {
+                // Pieza deformada: flotantes en el VBO dinámico (posiciones y, tras ellas, normales de la pieza).
+                val deformed = animation!!.deformed
+                if (!dynamicBound) {
+                    GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, animation.vbo)
+                    dynamicBound = true
+                }
+                GLES30.glUniform1i(uQuant, 0)
+                GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 12, deformed.positionOffset(slot) * 4)
+                GLES30.glVertexAttribPointer(1, 3, GLES30.GL_FLOAT, false, 12, deformed.normalOffset(slot) * 4)
+            } else {
+                if (dynamicBound) {
+                    GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+                    dynamicBound = false
+                }
+                GLES30.glUniform1i(uQuant, 1)
+                // Posición: int16 ×3 normalizados al inicio del vértice; normal: int8 ×3 normalizados a los 6 bytes.
+                GLES30.glVertexAttribPointer(0, 3, GLES30.GL_SHORT, true, stride, piece.vertexOffset)
+                GLES30.glVertexAttribPointer(1, 3, GLES30.GL_BYTE, true, stride, piece.vertexOffset + 6)
+            }
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, piece.indexCount, GLES30.GL_UNSIGNED_SHORT, piece.indexOffset)
         }
+        if (dynamicBound) GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+    }
+
+    /**
+     * Si la escena trae una animación (y hay esqueleto) deja listo el músculo protagonista: la primera vez crea
+     * `DeformedMuscle` (lee los vértices del reposo una vez) y el VBO dinámico, y cada vez que llega otra
+     * `AnimatedScene` deforma y sube el resultado. Devuelve `null` si no hay animación o no se pudo preparar
+     * (entonces se dibuja el cuerpo en reposo y el fallo queda en el registro, una sola vez).
+     */
+    private fun prepareAnimation(): DynamicMuscle? {
+        val animation = scene.animation
+        val rig = rig
+        if (animation == null || rig == null || !ready || animation === failedAnimation) {
+            if (animation == null || rig == null) releaseAnimation(deleteBuffer = true)
+            return null
+        }
+        try {
+            var current = dynamic
+            if (current == null || current.deformed.muscle != animation.protagonist || current.rig !== rig) {
+                releaseAnimation(deleteBuffer = true)
+                val deformed = DeformedMuscle(model, rig, animation.protagonist)
+                val ids = IntArray(1)
+                GLES30.glGenBuffers(1, ids, 0)
+                GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, ids[0])
+                GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, maxOf(deformed.floatCount, 1) * 4, null, GLES30.GL_DYNAMIC_DRAW)
+                current = DynamicMuscle(deformed, rig, ids[0])
+                dynamic = current
+            }
+            if (boneSegmentsRig !== rig) {
+                boneSegments = Array(model.pieces.size) { i ->
+                    val piece = model.pieces[i]
+                    if (piece.kind == PieceKind.BONE) rig.segmentOfBone(piece.id) else null
+                }
+                boneSegmentsRig = rig
+            }
+            if (current.uploaded !== animation) {
+                current.deformed.update(animation.transforms)
+                GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, current.vbo)
+                if (current.deformed.floatCount > 0) {
+                    GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, current.deformed.floatCount * 4, current.deformed.buffer)
+                }
+                GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+                current.uploaded = animation
+            }
+            return current
+        } catch (e: Exception) {
+            Log.e(TAG, "no se pudo preparar la animación de ${animation.protagonist}: ${e.message}")
+            failedAnimation = animation
+            releaseAnimation(deleteBuffer = true)
+            return null
+        }
+    }
+
+    /** Suelta el VBO dinámico y la memoria del músculo deformado (al acabar la animación, cambiar de músculo o perder el contexto). */
+    private fun releaseAnimation(deleteBuffer: Boolean) {
+        val current = dynamic ?: return
+        dynamic = null
+        if (deleteBuffer && current.vbo != 0) GLES30.glDeleteBuffers(1, intArrayOf(current.vbo), 0)
     }
 
     /** Deja listas las matrices de zonas y la máscara de cada pieza; no hace nada si la lista es la misma de antes. */
@@ -332,17 +463,20 @@ internal class AnatomyRenderer(
         const val VERTEX_SHADER = """#version 300 es
 uniform mat4 uMvp;
 uniform mat3 uNormalMat;
+uniform mat4 uModel;
 uniform vec3 uMin;
 uniform vec3 uSize;
+uniform int uQuant;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 out vec3 vNormal;
 out vec3 vPos;
 void main() {
-    vec3 p = uMin + (aPos * 32767.0 + 32768.0) / 65535.0 * uSize;
-    vPos = p;
-    vNormal = uNormalMat * aNormal;
-    gl_Position = uMvp * vec4(p, 1.0);
+    // uQuant = 1: vértice cuantizado del modelo; 0: ya en milímetros (músculo deformado en la CPU).
+    vec3 p = (uQuant == 1) ? uMin + (aPos * 32767.0 + 32768.0) / 65535.0 * uSize : aPos;
+    vPos = p; // el reposo: las zonas teñidas siguen al hueso
+    vNormal = uNormalMat * (mat3(uModel) * aNormal);
+    gl_Position = uMvp * (uModel * vec4(p, 1.0));
 }
 """
 

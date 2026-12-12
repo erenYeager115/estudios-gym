@@ -23,9 +23,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.estudiosgym.app.BuildConfig
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
+import com.estudiosgym.app.domain.anatomy.JointAngle
 import com.estudiosgym.app.domain.anatomy.Piece
+import com.estudiosgym.app.domain.anatomy.Rig
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.Vec3
+import com.estudiosgym.app.domain.training.Muscle
 import java.io.File
 
 /** Lo que lee TalkBack al llegar al cuerpo en 3D. */
@@ -45,6 +48,8 @@ private const val RADIANS_PER_PIXEL = 0.005f
  * `redraw` es un contador: al cambiar (p. ej. durante una animación de la cámara hecha desde fuera) se pide un cuadro nuevo.
  * Se encuadra la caja `frameMin`..`frameMax` (por omisión el cuerpo entero) con la proporción real de la
  * vista, también al girar la pantalla; el doble toque vuelve a ese encuadre.
+ * `rig` es el esqueleto articulado: con él, una `scene` con `animation` se dibuja posada (solo huesos y músculo
+ * protagonista); sin él la animación se ignora y se ve el cuerpo en reposo.
  */
 @Composable
 fun AnatomyView(
@@ -56,6 +61,7 @@ fun AnatomyView(
     frameMin: Vec3 = model.min,
     frameMax: Vec3 = model.max,
     description: String = BODY_DESCRIPTION,
+    rig: Rig? = null,
     onPick: ((Piece?) -> Unit)? = null,
     onUnavailable: (String) -> Unit,
 ) {
@@ -101,6 +107,7 @@ fun AnatomyView(
         update = {
             @Suppress("UNUSED_EXPRESSION") redraw
             glView.renderer.scene = scene
+            glView.renderer.rig = rig
             glView.renderer.background = surface.toRgb()
             glView.view.requestRender()
         },
@@ -224,4 +231,33 @@ internal object AnatomyDebug {
 
     /** `true` si hay que tratar el modelo como dañado. */
     fun forcedBadModel(context: Context): Boolean = flag(context, "debug_anatomy_bad_model")
+
+    /**
+     * Pose fija para ver la deformación en la ficha de un músculo sin la interfaz de animaciones. Un archivo de
+     * texto `debug_anatomy_pose` en la carpeta privada con el músculo (nombre de `Muscle`) y, detrás, ternas
+     * `articulación eje grados` (cualquier espacio o salto de línea las separa; el decimal puede ser punto o coma):
+     * `QUADRICEPS knee flex 90 hip flex 60`. Se aplica solo a la ficha de ese músculo. Con
+     * `adb -s emulator-5554 shell run-as com.estudiosgym.app sh -c "echo 'BICEPS_BRACHII elbow flex 90' > files/debug_anatomy_pose"`
+     * se activa y con `rm files/debug_anatomy_pose` se quita. En la versión de release no existe: `BuildConfig.DEBUG`
+     * es falso y ni se mira el archivo.
+     */
+    fun pose(context: Context, muscle: Muscle): List<JointAngle>? {
+        if (!BuildConfig.DEBUG) return null
+        val file = File(context.filesDir, "debug_anatomy_pose")
+        if (!file.exists()) return null
+        val parsed = parsePose(file.readText()) ?: return null
+        return if (parsed.first == muscle) parsed.second else null
+    }
+
+    /** Lee el texto de `debug_anatomy_pose`; `null` si no tiene el formato (músculo conocido y ternas completas con grados numéricos). */
+    fun parsePose(text: String): Pair<Muscle, List<JointAngle>>? {
+        val words = text.trim().split(Regex("\\s+"))
+        val muscle = Muscle.entries.firstOrNull { it.name == words.firstOrNull() } ?: return null
+        val rest = words.drop(1)
+        if (rest.isEmpty() || rest.size % 3 != 0) return null
+        val angles = rest.chunked(3).map { (joint, axis, deg) ->
+            JointAngle(joint, axis, deg.replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() } ?: return null)
+        }
+        return muscle to angles
+    }
 }

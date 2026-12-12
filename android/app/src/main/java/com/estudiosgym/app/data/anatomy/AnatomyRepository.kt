@@ -4,8 +4,10 @@ import android.content.res.AssetManager
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
+import com.estudiosgym.app.domain.anatomy.Rig
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import com.estudiosgym.app.domain.anatomy.parseMuscleInfo
+import com.estudiosgym.app.domain.anatomy.parseRig
 import com.estudiosgym.app.domain.anatomy.parseZones
 import com.estudiosgym.app.domain.training.Muscle
 import kotlinx.coroutines.CancellationException
@@ -16,7 +18,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Lee de los recursos el modelo 3D (`anatomy.bin`), los textos (`anatomy_es.json`) y las zonas de unión
- * (`anatomy_zones.json`), cada uno **una sola vez** y en el hilo de entrada/salida, y guarda el resultado
+ * (`anatomy_zones.json`) y el esqueleto articulado (`anatomy_rig.json`), cada uno **una sola vez** y en el hilo de entrada/salida, y guarda el resultado
  * (también si falló) mientras viva la app. Un archivo roto no estropea a los otros: la lista de músculos
  * y las fichas siguen funcionando sin el 3D, y el 3D sin los textos.
  */
@@ -46,6 +48,7 @@ class AnatomyRepository(private val assets: AssetManager) {
     private val model = Cached { parseAnatomy(assets.open("anatomy.bin").use { it.readBytes() }) }
     private val info = Cached { parseMuscleInfo(text("anatomy_es.json")) }
     private val zones = Cached { parseZones(text("anatomy_zones.json")) }
+    private val rig = Cached { parseRig(text("anatomy_rig.json")) }
 
     suspend fun model(): Result<AnatomyModel> = model.get()
 
@@ -54,4 +57,7 @@ class AnatomyRepository(private val assets: AssetManager) {
 
     /** Zonas de origen e inserción (lado derecho y centro) de cada músculo. */
     suspend fun zones(): Result<Map<Muscle, List<MuscleZone>>> = zones.get()
+
+    /** El esqueleto articulado para las poses; si falla, el cuerpo y las fichas siguen igual (solo faltan las animaciones). */
+    suspend fun rig(): Result<Rig> = rig.get()
 }

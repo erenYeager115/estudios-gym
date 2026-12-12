@@ -61,3 +61,12 @@ fun sheetFrameBox(model: AnatomyModel, muscle: Muscle, zones: List<MuscleZone>):
     }
     return Vec3(minX, minY, minZ) to Vec3(maxX, maxY, maxZ)
 }
+
+/** La caja ampliada por cada lado una fracción `margin` de su tamaño (para que quepa el músculo en movimiento). */
+fun widenBox(box: Pair<Vec3, Vec3>, margin: Float): Pair<Vec3, Vec3> {
+    val (min, max) = box
+    val dx = (max.x - min.x) * margin
+    val dy = (max.y - min.y) * margin
+    val dz = (max.z - min.z) * margin
+    return Vec3(min.x - dx, min.y - dy, min.z - dz) to Vec3(max.x + dx, max.y + dy, max.z + dz)
+}

@@ -50,12 +50,15 @@ import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyFormatException
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.AnimatedScene
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
+import com.estudiosgym.app.domain.anatomy.Rig
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.ZoneKind
 import com.estudiosgym.app.domain.anatomy.exercisesForMuscle
+import com.estudiosgym.app.domain.anatomy.segmentTransforms
 import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.components.BackTopBar
@@ -93,6 +96,8 @@ fun MuscleScreen(
     val context = LocalContext.current
     val infoResult by produceState<Result<Map<Muscle, MuscleInfo>>?>(null, app) { value = app.anatomy.muscleInfo() }
     val zonesResult by produceState<Result<Map<Muscle, List<MuscleZone>>>?>(null, app) { value = app.anatomy.zones() }
+    // El esqueleto es independiente: si falla (o tarda) el músculo se ve en reposo igual que antes.
+    val rigResult by produceState<Result<Rig>?>(null, app) { value = app.anatomy.rig() }
     // El modelo (lo más pesado) solo se lee si hay que dibujarlo.
     val modelResult by produceState<Result<AnatomyModel>?>(null, app, render3d) {
         value = if (render3d) app.anatomy.model() else null
@@ -131,6 +136,7 @@ fun MuscleScreen(
                             tab = tab,
                             info = info ?: EMPTY_INFO,
                             zones = zones,
+                            rig = rigResult?.getOrNull(),
                             approximate = info?.approximateNote != null,
                             onUnavailable = { unavailable = it },
                         )
@@ -218,16 +224,30 @@ private fun Muscle3D(
     tab: MuscleTab,
     info: MuscleInfo,
     zones: List<MuscleZone>,
+    rig: Rig?,
     approximate: Boolean,
     onUnavailable: (String) -> Unit,
 ) {
+    val context = LocalContext.current
+    // Solo en depuración: una pose fija desde un archivo (ver `AnatomyDebug.pose`). En release es siempre `null`.
+    val animation = remember(rig, muscle) {
+        val angles = AnatomyDebug.pose(context, muscle)
+        if (rig == null || angles == null) null else try {
+            AnimatedScene(segmentTransforms(rig, angles), muscle)
+        } catch (_: IllegalArgumentException) {
+            null // articulación o eje que el esqueleto no tiene: se ve en reposo
+        }
+    }
     // Un dorsal o un glúteo se ven desde la espalda: la vista inicial (y el doble toque) miran hacia donde está el músculo.
     val camera = rememberSaveable(muscle, saver = CameraSaver) { OrbitCamera(yaw = facingYaw(model, muscle)) }
-    val box = remember(model, muscle, zones) { sheetFrameBox(model, muscle, zones) }
+    val box = remember(model, muscle, zones, animation != null) {
+        // Con pose el músculo se mueve fuera de su caja de reposo: se deja más aire alrededor.
+        sheetFrameBox(model, muscle, zones)?.let { if (animation != null) widenBox(it, 0.6f) else it }
+    }
     // Las zonas solo se ven en la pestaña «Músculo», donde está la leyenda. La lista es siempre la misma instancia.
     val shownZones = if (tab == MuscleTab.MUSCLE) zones else emptyList()
-    val scene = remember(model, muscle, tab, info, shownZones) {
-        SceneState(muscleSheetStyles(model, muscle, tab, info), shownZones)
+    val scene = remember(model, muscle, tab, info, shownZones, animation) {
+        SceneState(muscleSheetStyles(model, muscle, tab, info), shownZones, animation)
     }
     Box(Modifier.fillMaxSize()) {
         AnatomyView(
@@ -238,6 +258,7 @@ private fun Muscle3D(
             frameMin = box?.first ?: model.min,
             frameMax = box?.second ?: model.max,
             description = MUSCLE_DESCRIPTION,
+            rig = rig,
             onUnavailable = onUnavailable,
         )
         if (approximate) {
