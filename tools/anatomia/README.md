@@ -99,6 +99,39 @@ inserción, si un hueso de la tabla no toca al músculo o si falta alguno de los
 `vista.py <bin> <png> --muscle QUADRICEPS --zones` pinta esas zonas (origen verde, inserción naranja) sobre
 el músculo y los huesos, en los dos lados, sin dibujar los demás músculos.
 
+## Esqueleto articulado (`rig.py`)
+
+```
+python -I rig.py [anatomy.bin] [anatomy_zones.json] [anatomy_rig.json] [--muscles Muscles.kt]
+```
+
+Sin argumentos lee `anatomy.bin` y `anatomy_zones.json` y escribe `anatomy_rig.json` en `android/app/src/main/assets/`
+(hay que haber pasado antes `convertir.py` y `zonas.py`). Solo mira los huesos `R` y `C`; la app refleja al
+lado izquierdo como con las zonas. Imprime la tabla de articulaciones (centro, ejes, de dónde sale cada
+centro), los huesos de cada segmento, los 27 músculos con segmento de origen -> inserción y `axisFrom` ->
+`axisTo`, y las pruebas de dirección.
+
+- **Formato**: `segments` (`PELVIS` > `TORSO` > `SCAPULA` > `ARM` > `FOREARM` > `HAND`; `PELVIS` > `THIGH` > `SHANK`
+  > `FOOT`, con su `joint`), `joints` (`lumbar`, `scapula`, `shoulder`, `elbow`, `wrist`, `hip`, `knee`,
+  `ankle`: `center` y `axes` unitarios en coordenadas del modelo, del lado derecho salvo `lumbar`),
+  `boneSegments` (huesos R y C -> segmento; para el lado izquierdo se refleja el id) y `muscles`
+  (`originSegment`, `insertionSegment`, `axisFrom`, `axisTo`; los dos puntos son la media de los centros de
+  las zonas de ese segmento, del lado derecho).
+- **Signos**: un ángulo positivo sobre un eje (regla de la mano derecha) es el nombre del eje: flexión (tobillo:
+  plantar), abducción, rotación externa (hombro y cadera), elevación, retracción; en el tronco `abd` es flexión
+  lateral a la derecha y `rot` giro a la izquierda. Los ejes son fijos respecto al segmento padre, en la pose
+  del modelo. El script lo comprueba aplicando Rodrigues a puntos de prueba (17 pruebas) y falla si una no
+  se cumple; el texto de la cabecera de `rig.py` explica cada signo.
+- **Centros**: esfera ajustada (RANSAC con semilla fija) a la cabeza del húmero y del fémur; punto medio de los
+  epicóndilos en codo y rodilla, de los maléolos en el tobillo; muñeca entre el final de radio y cúbito y el
+  carpo; lumbar en el cuerpo de L3; escápula en la articulación esternoclavicular.
+- **Segmentos**: esqueleto axial hasta L3 (incluida) en `TORSO`; L4, L5, sacro y cadera en `PELVIS`; clavícula y
+  escápula en `SCAPULA`; rótula, tibia y peroné en `SHANK`. Un músculo toma el segmento de su zona de origen más
+  grande y de su zona de inserción más grande (mayor `radius`; a igualdad, la primera de la lista).
+- Falla (código 1, sin escribir) si un hueso queda sin segmento, un eje no es unitario o no es perpendicular
+  donde debe (a ≤ 3°), un centro queda lejos de su hueso, un músculo no tiene origen e inserción en segmentos
+  válidos o falla una prueba de dirección. Salida determinista.
+
 ## Comprobar
 
 ```

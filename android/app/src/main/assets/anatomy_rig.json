@@ -1,0 +1,324 @@
+{
+ "segments": [
+  {
+   "id": "PELVIS",
+   "parent": null
+  },
+  {
+   "id": "TORSO",
+   "parent": "PELVIS",
+   "joint": "lumbar"
+  },
+  {
+   "id": "SCAPULA",
+   "parent": "TORSO",
+   "joint": "scapula"
+  },
+  {
+   "id": "ARM",
+   "parent": "SCAPULA",
+   "joint": "shoulder"
+  },
+  {
+   "id": "FOREARM",
+   "parent": "ARM",
+   "joint": "elbow"
+  },
+  {
+   "id": "HAND",
+   "parent": "FOREARM",
+   "joint": "wrist"
+  },
+  {
+   "id": "THIGH",
+   "parent": "PELVIS",
+   "joint": "hip"
+  },
+  {
+   "id": "SHANK",
+   "parent": "THIGH",
+   "joint": "knee"
+  },
+  {
+   "id": "FOOT",
+   "parent": "SHANK",
+   "joint": "ankle"
+  }
+ ],
+ "joints": {
+  "lumbar": {
+   "center": [-1.1, -93.9, 990.8],
+   "axes": {
+    "flex": [1.0, 0.0, 0.0],
+    "abd": [0.0, -1.0, 0.0],
+    "rot": [0.0, 0.0, 1.0]
+   }
+  },
+  "scapula": {
+   "center": [-15.3, -134.0, 1322.5],
+   "axes": {
+    "elev": [0.469, 0.8832, 0.0],
+    "retr": [0.0, 0.0, -1.0]
+   }
+  },
+  "shoulder": {
+   "center": [-164.4, -76.1, 1313.3],
+   "axes": {
+    "flex": [-0.9859, 0.0, 0.1675],
+    "abd": [0.0, 1.0, 0.0],
+    "rot": [-0.1675, 0.0, -0.9859]
+   }
+  },
+  "elbow": {
+   "center": [-209.4, -66.5, 1049.0],
+   "axes": {
+    "flex": [-0.9845, 0.0435, 0.1697]
+   }
+  },
+  "wrist": {
+   "center": [-253.6, -118.8, 805.4],
+   "axes": {
+    "flex": [-0.9867, 0.0284, 0.16]
+   }
+  },
+  "hip": {
+   "center": [-87.0, -78.7, 811.3],
+   "axes": {
+    "flex": [-0.9993, 0.0, -0.0365],
+    "abd": [0.0, 1.0, 0.0],
+    "rot": [0.0365, 0.0, -0.9993]
+   }
+  },
+  "knee": {
+   "center": [-71.8, -74.9, 395.5],
+   "axes": {
+    "flex": [1.0, 0.0027, -0.0069]
+   }
+  },
+  "ankle": {
+   "center": [-74.6, -71.4, -1.7],
+   "axes": {
+    "flex": [0.9226, -0.2985, 0.2445]
+   }
+  }
+ },
+ "boneSegments": {
+  "skull_C": "TORSO",
+  "mandible_C": "TORSO",
+  "atlas_C": "TORSO",
+  "axis_C": "TORSO",
+  "c3_C": "TORSO",
+  "c4_C": "TORSO",
+  "c5_C": "TORSO",
+  "c6_C": "TORSO",
+  "c7_C": "TORSO",
+  "t1_C": "TORSO",
+  "t2_C": "TORSO",
+  "t3_C": "TORSO",
+  "t4_C": "TORSO",
+  "t5_C": "TORSO",
+  "t6_C": "TORSO",
+  "t7_C": "TORSO",
+  "t8_C": "TORSO",
+  "t9_C": "TORSO",
+  "t10_C": "TORSO",
+  "t11_C": "TORSO",
+  "t12_C": "TORSO",
+  "l1_C": "TORSO",
+  "l2_C": "TORSO",
+  "l3_C": "TORSO",
+  "l4_C": "PELVIS",
+  "l5_C": "PELVIS",
+  "sacrum_C": "PELVIS",
+  "sternum_C": "TORSO",
+  "rib_1_R": "TORSO",
+  "rib_2_R": "TORSO",
+  "rib_3_R": "TORSO",
+  "rib_4_R": "TORSO",
+  "rib_5_R": "TORSO",
+  "rib_6_R": "TORSO",
+  "rib_7_R": "TORSO",
+  "rib_8_R": "TORSO",
+  "rib_9_R": "TORSO",
+  "rib_10_R": "TORSO",
+  "rib_11_R": "TORSO",
+  "rib_12_R": "TORSO",
+  "costal_cartilages_R": "TORSO",
+  "clavicle_R": "SCAPULA",
+  "scapula_R": "SCAPULA",
+  "humerus_R": "ARM",
+  "radius_R": "FOREARM",
+  "ulna_R": "FOREARM",
+  "hand_bones_R": "HAND",
+  "hip_bone_R": "PELVIS",
+  "femur_R": "THIGH",
+  "patella_R": "SHANK",
+  "tibia_R": "SHANK",
+  "fibula_R": "SHANK",
+  "foot_bones_R": "FOOT"
+ },
+ "muscles": {
+  "CHEST_UPPER": {
+   "originSegment": "SCAPULA",
+   "insertionSegment": "ARM",
+   "axisFrom": [-58.6, -132.0, 1326.7],
+   "axisTo": [-182.2, -89.0, 1257.3]
+  },
+  "CHEST_MID": {
+   "originSegment": "TORSO",
+   "insertionSegment": "ARM",
+   "axisFrom": [-34.0, -192.6, 1224.7],
+   "axisTo": [-176.2, -87.8, 1263.2]
+  },
+  "SERRATUS": {
+   "originSegment": "TORSO",
+   "insertionSegment": "SCAPULA",
+   "axisFrom": [-121.6, -38.6, 1196.7],
+   "axisTo": [-89.9, -20.7, 1261.9]
+  },
+  "LATS": {
+   "originSegment": "TORSO",
+   "insertionSegment": "ARM",
+   "axisFrom": [-39.6, -38.0, 1040.1],
+   "axisTo": [-169.7, -87.5, 1277.8]
+  },
+  "TERES_MAJOR": {
+   "originSegment": "SCAPULA",
+   "insertionSegment": "ARM",
+   "axisFrom": [-94.8, -3.1, 1196.3],
+   "axisTo": [-167.1, -78.7, 1271.9]
+  },
+  "TRAPS_UPPER": {
+   "originSegment": "TORSO",
+   "insertionSegment": "SCAPULA",
+   "axisFrom": [-10.1, -26.1, 1461.6],
+   "axisTo": [-114.7, -61.6, 1350.2]
+  },
+  "TRAPS_MID": {
+   "originSegment": "TORSO",
+   "insertionSegment": "SCAPULA",
+   "axisFrom": [0.3, -0.9, 1259.1],
+   "axisTo": [-118.6, -25.5, 1329.1]
+  },
+  "RHOMBOIDS": {
+   "originSegment": "TORSO",
+   "insertionSegment": "SCAPULA",
+   "axisFrom": [-3.1, -17.8, 1358.6],
+   "axisTo": [-62.7, -4.4, 1252.5]
+  },
+  "ERECTORS": {
+   "originSegment": "PELVIS",
+   "insertionSegment": "TORSO",
+   "axisFrom": [-27.7, -24.5, 919.3],
+   "axisTo": [-63.2, -9.1, 1210.3]
+  },
+  "DELT_FRONT": {
+   "originSegment": "SCAPULA",
+   "insertionSegment": "ARM",
+   "axisFrom": [-131.5, -80.3, 1352.5],
+   "axisTo": [-199.3, -87.7, 1226.1]
+  },
+  "DELT_SIDE": {
+   "originSegment": "SCAPULA",
+   "insertionSegment": "ARM",
+   "axisFrom": [-161.1, -64.8, 1342.7],
+   "axisTo": [-200.0, -79.2, 1217.0]
+  },
+  "DELT_REAR": {
+   "originSegment": "SCAPULA",
+   "insertionSegment": "ARM",
+   "axisFrom": [-120.6, -22.1, 1315.7],
+   "axisTo": [-205.0, -69.5, 1200.2]
+  },
+  "ROTATOR_CUFF": {
+   "originSegment": "SCAPULA",
+   "insertionSegment": "ARM",
+   "axisFrom": [-114.8, -37.8, 1275.6],
+   "axisTo": [-182.8, -88.3, 1317.6]
+  },
+  "BICEPS_BRACHII": {
+   "originSegment": "SCAPULA",
+   "insertionSegment": "FOREARM",
+   "axisFrom": [-138.4, -99.1, 1323.8],
+   "axisTo": [-223.3, -86.4, 1012.5]
+  },
+  "BRACHIALIS": {
+   "originSegment": "ARM",
+   "insertionSegment": "FOREARM",
+   "axisFrom": [-201.4, -75.7, 1112.9],
+   "axisTo": [-217.0, -75.8, 1022.1]
+  },
+  "TRICEPS_BRACHII": {
+   "originSegment": "ARM",
+   "insertionSegment": "FOREARM",
+   "axisFrom": [-201.9, -55.2, 1148.4],
+   "axisTo": [-209.8, -48.0, 1042.3]
+  },
+  "FOREARM_FLEXORS": {
+   "originSegment": "FOREARM",
+   "insertionSegment": "HAND",
+   "axisFrom": [-222.6, -91.5, 916.3],
+   "axisTo": [-262.4, -142.4, 740.8]
+  },
+  "FOREARM_EXTENSORS": {
+   "originSegment": "FOREARM",
+   "insertionSegment": "HAND",
+   "axisFrom": [-229.1, -82.9, 914.9],
+   "axisTo": [-262.5, -120.6, 750.4]
+  },
+  "RECTUS_ABDOMINIS": {
+   "originSegment": "PELVIS",
+   "insertionSegment": "TORSO",
+   "axisFrom": [-16.4, -136.5, 812.1],
+   "axisTo": [-27.3, -213.3, 1172.4]
+  },
+  "OBLIQUES": {
+   "originSegment": "TORSO",
+   "insertionSegment": "PELVIS",
+   "axisFrom": [-132.8, -112.1, 1101.6],
+   "axisTo": [-126.2, -93.4, 946.2]
+  },
+  "GLUTE_MAX": {
+   "originSegment": "PELVIS",
+   "insertionSegment": "THIGH",
+   "axisFrom": [-36.3, -12.3, 863.0],
+   "axisTo": [-123.8, -59.7, 733.3]
+  },
+  "GLUTE_MED": {
+   "originSegment": "PELVIS",
+   "insertionSegment": "THIGH",
+   "axisFrom": [-88.8, -64.7, 900.2],
+   "axisTo": [-135.4, -63.1, 804.4]
+  },
+  "QUADRICEPS": {
+   "originSegment": "THIGH",
+   "insertionSegment": "SHANK",
+   "axisFrom": [-108.3, -89.2, 579.6],
+   "axisTo": [-86.5, -108.6, 367.1]
+  },
+  "ADDUCTORS": {
+   "originSegment": "PELVIS",
+   "insertionSegment": "THIGH",
+   "axisFrom": [-23.6, -106.7, 775.8],
+   "axisTo": [-85.9, -88.6, 590.2]
+  },
+  "HAMSTRING_MUSCLES": {
+   "originSegment": "THIGH",
+   "insertionSegment": "SHANK",
+   "axisFrom": [-81.7, -72.4, 453.1],
+   "axisTo": [-81.9, -73.5, 338.7]
+  },
+  "GASTROCNEMIUS": {
+   "originSegment": "THIGH",
+   "insertionSegment": "FOOT",
+   "axisFrom": [-67.6, -64.2, 407.0],
+   "axisTo": [-60.6, -26.0, -46.8]
+  },
+  "SOLEUS": {
+   "originSegment": "SHANK",
+   "insertionSegment": "FOOT",
+   "axisFrom": [-96.0, -61.5, 315.2],
+   "axisTo": [-60.6, -26.0, -46.8]
+  }
+ }
+}
