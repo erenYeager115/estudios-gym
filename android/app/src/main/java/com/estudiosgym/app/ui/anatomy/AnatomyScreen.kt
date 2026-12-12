@@ -66,7 +66,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Guarda la cámara al girar la pantalla para que el cuerpo siga como el usuario lo dejó. */
-private val CameraSaver = Saver<OrbitCamera, FloatArray>(
+internal val CameraSaver = Saver<OrbitCamera, FloatArray>(
     save = { it.snapshot() },
     restore = { OrbitCamera().also { camera -> camera.restore(it) } },
 )

@@ -142,6 +142,7 @@ fun AppNav() {
                     app.training,
                     onBack = { nav.popBackStack() },
                     onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
+                    onMuscle = { nav.navigate("anatomy/${it.name}") },
                 )
             }
             composable("category/{code}") { entry ->
@@ -200,7 +201,14 @@ fun AppNav() {
                     // Nombre desconocido (un enlace viejo, por ejemplo): se vuelve atrás sin cerrar la app.
                     LaunchedEffect(Unit) { nav.popBackStack() }
                 } else {
-                    MuscleScreen(muscle, onBack = { nav.popBackStack() })
+                    MuscleScreen(
+                        muscle,
+                        app,
+                        onBack = { nav.popBackStack() },
+                        // Sin launchSingleTop: de una ficha se puede ir a la de otro músculo (misma ruta, otro argumento).
+                        onMuscle = { nav.navigate("anatomy/${it.name}") },
+                        onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
+                    )
                 }
             }
             composable("technique") { SoonScreen("Técnica") }

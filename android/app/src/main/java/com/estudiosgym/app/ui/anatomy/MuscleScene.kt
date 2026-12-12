@@ -1,0 +1,63 @@
+package com.estudiosgym.app.ui.anatomy
+
+import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.MuscleInfo
+import com.estudiosgym.app.domain.anatomy.MuscleZone
+import com.estudiosgym.app.domain.anatomy.PieceKind
+import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.Side
+import com.estudiosgym.app.domain.anatomy.Vec3
+import com.estudiosgym.app.domain.training.Muscle
+
+/** Las cuatro pestañas de la ficha de un músculo. */
+enum class MuscleTab(val label: String) {
+    MUSCLE("Músculo"),
+    DOES("Qué hace"),
+    WORKS_WITH("Trabaja con"),
+    EXERCISES("Ejercicios"),
+}
+
+/**
+ * Estilo de cada pieza (en el orden de `model.pieces`) para la ficha de [muscle]. Solo se ve el lado
+ * derecho y el centro: el músculo (`SELECTED`) sobre los huesos de ese lado y los centrales (`DIMMED`);
+ * en «Trabaja con» los sinergistas van `SYNERGIST` y los antagonistas `ANTAGONIST`. El resto de músculos
+ * (también los que la app no lista) y todo el lado izquierdo son `HIDDEN`. Si un músculo sale en las
+ * dos listas manda sinergista; el propio músculo nunca cambia de estilo.
+ */
+fun muscleSheetStyles(model: AnatomyModel, muscle: Muscle, tab: MuscleTab, info: MuscleInfo): Array<PieceStyle> {
+    val relatives = tab == MuscleTab.WORKS_WITH
+    return Array(model.pieces.size) { i ->
+        val piece = model.pieces[i]
+        when {
+            piece.side == Side.LEFT -> PieceStyle.HIDDEN
+            piece.kind == PieceKind.BONE -> PieceStyle.DIMMED
+            piece.muscle == muscle -> PieceStyle.SELECTED
+            relatives && piece.muscle != null && piece.muscle in info.synergists -> PieceStyle.SYNERGIST
+            relatives && piece.muscle != null && piece.muscle in info.antagonists -> PieceStyle.ANTAGONIST
+            else -> PieceStyle.HIDDEN
+        }
+    }
+}
+
+/**
+ * Caja (mínimo, máximo) que encuadra la ficha: las piezas del lado derecho y del centro del músculo,
+ * ampliada para que quepan también las esferas de sus zonas (el tendón de Aquiles, por ejemplo, acaba
+ * en el talón, lejos del músculo). `null` si el músculo no tiene piezas en ese lado.
+ */
+fun sheetFrameBox(model: AnatomyModel, muscle: Muscle, zones: List<MuscleZone>): Pair<Vec3, Vec3>? {
+    val own = model.piecesOf(muscle).filter { it.side != Side.LEFT }
+    if (own.isEmpty()) return null
+    var minX = Float.MAX_VALUE; var minY = Float.MAX_VALUE; var minZ = Float.MAX_VALUE
+    var maxX = -Float.MAX_VALUE; var maxY = -Float.MAX_VALUE; var maxZ = -Float.MAX_VALUE
+    for (piece in own) {
+        minX = minOf(minX, piece.min.x); minY = minOf(minY, piece.min.y); minZ = minOf(minZ, piece.min.z)
+        maxX = maxOf(maxX, piece.max.x); maxY = maxOf(maxY, piece.max.y); maxZ = maxOf(maxZ, piece.max.z)
+    }
+    for (zone in zones) {
+        val c = zone.center
+        val r = zone.radius
+        minX = minOf(minX, c.x - r); minY = minOf(minY, c.y - r); minZ = minOf(minZ, c.z - r)
+        maxX = maxOf(maxX, c.x + r); maxY = maxOf(maxY, c.y + r); maxZ = maxOf(maxZ, c.z + r)
+    }
+    return Vec3(minX, minY, minZ) to Vec3(maxX, maxY, maxZ)
+}

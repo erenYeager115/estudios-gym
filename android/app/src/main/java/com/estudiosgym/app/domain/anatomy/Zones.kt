@@ -14,7 +14,37 @@ enum class ZoneKind { ORIGIN, INSERTION }
  * Si el tendón no está modelado la zona puede quedar a más de `radius` del músculo; entonces solo
  * sirve para la lista, no para pintar.
  */
-data class MuscleZone(val kind: ZoneKind, val pieceId: String, val center: Vec3, val radius: Float, val labelEs: String)
+data class MuscleZone(val kind: ZoneKind, val pieceId: String, val center: Vec3, val radius: Float, val labelEs: String) {
+
+    /** La misma zona en el lado izquierdo: `x` con signo cambiado y `_R` por `_L` (`_C` se queda). */
+    fun mirrored(): MuscleZone = copy(
+        center = Vec3(-center.x, center.y, center.z),
+        pieceId = when {
+            pieceId.endsWith("_R") -> pieceId.dropLast(2) + "_L"
+            pieceId.endsWith("_L") -> pieceId.dropLast(2) + "_R"
+            else -> pieceId
+        },
+    )
+}
+
+/** Cuántas zonas como mucho pinta el dibujador a la vez (tamaño de la matriz de uniformes). */
+const val MAX_PAINTED_ZONES = 6
+
+/**
+ * Qué zonas pinta cada pieza: máscara de bits por índice de pieza, con el bit `i` puesto si la zona `i`
+ * (de las primeras [MAX_PAINTED_ZONES]) es de esa pieza. Una zona solo tiñe el hueso al que pertenece
+ * (`pieceId`), no los huesos vecinos que caigan dentro de su radio.
+ */
+fun zoneMasks(pieces: List<Piece>, zones: List<MuscleZone>): IntArray {
+    val byId = HashMap<String, Int>(pieces.size * 2)
+    for (piece in pieces) byId[piece.id] = piece.index
+    val masks = IntArray(pieces.size)
+    for (i in 0 until minOf(zones.size, MAX_PAINTED_ZONES)) {
+        val index = byId[zones[i].pieceId] ?: continue
+        masks[index] = masks[index] or (1 shl i)
+    }
+    return masks
+}
 
 @Serializable
 private class ZoneDto(

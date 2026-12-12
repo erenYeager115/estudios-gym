@@ -6,11 +6,14 @@ import android.opengl.Matrix
 import android.os.SystemClock
 import android.util.Log
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.MAX_PAINTED_ZONES
+import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PickIds
 import com.estudiosgym.app.domain.anatomy.PieceStyle
 import com.estudiosgym.app.domain.anatomy.SceneState
+import com.estudiosgym.app.domain.anatomy.zoneMasks
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.microedition.khronos.egl.EGLConfig
@@ -24,6 +27,12 @@ import javax.microedition.khronos.opengles.GL10
  *
  * Sin `glDrawElementsBaseVertex` (es de ES 3.2): por pieza se fijan los punteros de atributos con su
  * desplazamiento en el VBO y se pinta con el desplazamiento de sus índices.
+ *
+ * Zonas de origen e inserción: el fragmento tiñe (verde / naranja, con borde suave en el último cuarto del
+ * radio) la superficie de la pieza de hueso de cada zona que quede a menos de su radio del centro. Una zona
+ * solo tiñe su propia pieza (`MuscleZone.pieceId`), no los huesos vecinos. Las zonas (hasta
+ * [MAX_PAINTED_ZONES]) viajan como una matriz de uniformes que se prepara solo cuando cambian y se sube
+ * sin asignar memoria; cada pieza lleva su máscara de zonas.
  *
  * Todo lo público salvo [scene] y [background] se llama desde el hilo de OpenGL.
  */
@@ -51,6 +60,9 @@ internal class AnatomyRenderer(
     private var uSize = -1
     private var uColor = -1
     private var uFlat = -1
+    private var uZone = -1
+    private var uZoneColor = -1
+    private var uZoneMask = -1
     private var width = 0
     private var height = 0
     private var ready = false
@@ -68,6 +80,13 @@ internal class AnatomyRenderer(
     private val pickMvp = FloatArray(16)
     private val pickPixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
 
+    // Zonas preparadas para la GPU: se recalculan solo cuando la lista de la escena es otra (por identidad).
+    private var preparedZones: List<MuscleZone>? = null
+    private var pieceZoneMasks = IntArray(0)
+    private val zoneCenters = FloatArray(MAX_PAINTED_ZONES * 4) // xyz del centro en mm y radio
+    private val zoneColors = FloatArray(MAX_PAINTED_ZONES * 3)
+    private var paintsZones = false
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         // El contexto anterior (si lo hubo) ya no existe: todos los identificadores valen de nuevo desde cero.
         program = 0; vbo = 0; ibo = 0; pickFbo = 0; pickColor = 0; pickDepth = 0
@@ -81,6 +100,9 @@ internal class AnatomyRenderer(
             uSize = GLES30.glGetUniformLocation(program, "uSize")
             uColor = GLES30.glGetUniformLocation(program, "uColor")
             uFlat = GLES30.glGetUniformLocation(program, "uFlat")
+            uZone = GLES30.glGetUniformLocation(program, "uZone")
+            uZoneColor = GLES30.glGetUniformLocation(program, "uZoneColor")
+            uZoneMask = GLES30.glGetUniformLocation(program, "uZoneMask")
             upload()
             GLES30.glDisable(GLES30.GL_DITHER) // con dither los colores planos del pase de elección no serían exactos
             GLES30.glEnable(GLES30.GL_DEPTH_TEST)
@@ -165,12 +187,19 @@ internal class AnatomyRenderer(
 
     /** Pinta todas las piezas no ocultas; `flat` usa el color de identificador en vez de color y luz. */
     private fun drawPieces(mvp: FloatArray, flat: Boolean) {
-        val styles = scene.styles
+        val current = scene
+        val styles = current.styles
+        prepareZones(current.zones)
+        val paint = paintsZones && !flat
         GLES30.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
         // La vista solo gira, así que su parte 3×3 sirve para las normales.
         for (col in 0..2) for (row in 0..2) normalMat[col * 3 + row] = view[col * 4 + row]
         GLES30.glUniformMatrix3fv(uNormal, 1, false, normalMat, 0)
         GLES30.glUniform1i(uFlat, if (flat) 1 else 0)
+        if (paint) {
+            GLES30.glUniform4fv(uZone, MAX_PAINTED_ZONES, zoneCenters, 0)
+            GLES30.glUniform3fv(uZoneColor, MAX_PAINTED_ZONES, zoneColors, 0)
+        }
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
         GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
@@ -183,6 +212,7 @@ internal class AnatomyRenderer(
 
             GLES30.glUniform3f(uMin, piece.min.x, piece.min.y, piece.min.z)
             GLES30.glUniform3f(uSize, piece.max.x - piece.min.x, piece.max.y - piece.min.y, piece.max.z - piece.min.z)
+            GLES30.glUniform1i(uZoneMask, if (paint) pieceZoneMasks[piece.index] else 0)
             if (flat) {
                 val id = PickIds.encode(piece.index)
                 GLES30.glUniform3f(
@@ -197,6 +227,28 @@ internal class AnatomyRenderer(
             GLES30.glVertexAttribPointer(1, 3, GLES30.GL_BYTE, true, stride, piece.vertexOffset + 6)
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, piece.indexCount, GLES30.GL_UNSIGNED_SHORT, piece.indexOffset)
         }
+    }
+
+    /** Deja listas las matrices de zonas y la máscara de cada pieza; no hace nada si la lista es la misma de antes. */
+    private fun prepareZones(zones: List<MuscleZone>) {
+        if (zones === preparedZones) return
+        preparedZones = zones
+        pieceZoneMasks = zoneMasks(model.pieces, zones)
+        zoneCenters.fill(0f)
+        zoneColors.fill(0f)
+        val count = minOf(zones.size, MAX_PAINTED_ZONES)
+        for (i in 0 until count) {
+            val zone = zones[i]
+            zoneCenters[i * 4] = zone.center.x
+            zoneCenters[i * 4 + 1] = zone.center.y
+            zoneCenters[i * 4 + 2] = zone.center.z
+            zoneCenters[i * 4 + 3] = zone.radius
+            val color = ZoneColors.of(zone.kind)
+            zoneColors[i * 3] = color[0]
+            zoneColors[i * 3 + 1] = color[1]
+            zoneColors[i * 3 + 2] = color[2]
+        }
+        paintsZones = count > 0
     }
 
     private fun upload() {
@@ -285,8 +337,10 @@ uniform vec3 uSize;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 out vec3 vNormal;
+out vec3 vPos;
 void main() {
     vec3 p = uMin + (aPos * 32767.0 + 32768.0) / 65535.0 * uSize;
+    vPos = p;
     vNormal = uNormalMat * aNormal;
     gl_Position = uMvp * vec4(p, 1.0);
 }
@@ -297,16 +351,29 @@ void main() {
 precision highp float;
 uniform vec3 uColor;
 uniform int uFlat;
+uniform vec4 uZone[$MAX_PAINTED_ZONES];
+uniform vec3 uZoneColor[$MAX_PAINTED_ZONES];
+uniform int uZoneMask;
 in vec3 vNormal;
+in vec3 vPos;
 out vec4 outColor;
 void main() {
     if (uFlat == 1) {
         outColor = vec4(uColor, 1.0);
         return;
     }
+    vec3 base = uColor;
+    if (uZoneMask != 0) {
+        for (int i = 0; i < $MAX_PAINTED_ZONES; i++) {
+            if (((uZoneMask >> i) & 1) == 0) continue;
+            float radius = uZone[i].w;
+            float t = 1.0 - smoothstep(radius * 0.75, radius, distance(vPos, uZone[i].xyz));
+            base = mix(base, uZoneColor[i], t);
+        }
+    }
     vec3 light = normalize(vec3(-0.35, 0.55, 0.80));
     float d = dot(normalize(vNormal), light) * 0.5 + 0.5;
-    outColor = vec4(uColor * (0.40 + 0.70 * d * d), 1.0);
+    outColor = vec4(base * (0.40 + 0.70 * d * d), 1.0);
 }
 """
     }

@@ -3,6 +3,7 @@ package com.estudiosgym.app.ui.anatomy
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.ZoneKind
 
 /**
  * Colores de las piezas (RGB de 0 a 1), iguales con tema claro u oscuro. Hueso marfil; músculo rojizo
@@ -11,9 +12,9 @@ import com.estudiosgym.app.domain.anatomy.PieceStyle
 internal object PieceColors {
     private val BONE = floatArrayOf(0.93f, 0.89f, 0.78f)
     private val MUSCLE = floatArrayOf(0.74f, 0.27f, 0.25f)
-    private val SELECTED = floatArrayOf(1.00f, 0.60f, 0.00f)
-    private val SYNERGIST = floatArrayOf(0.26f, 0.52f, 0.96f)
-    private val ANTAGONIST = floatArrayOf(0.62f, 0.36f, 0.84f)
+    val SELECTED = floatArrayOf(1.00f, 0.60f, 0.00f)
+    val SYNERGIST = floatArrayOf(0.26f, 0.52f, 0.96f)
+    val ANTAGONIST = floatArrayOf(0.62f, 0.36f, 0.84f)
     private val LAYER_SHADE = floatArrayOf(1.00f, 0.82f, 0.66f)
 
     /** Color de la pieza sin estilo: depende del tipo, la capa y si la app conoce el músculo. */
@@ -40,6 +41,15 @@ internal object PieceColors {
     }
 
     private fun mix(a: FloatArray, b: FloatArray, t: Float) = FloatArray(3) { a[it] + (b[it] - a[it]) * t }
+}
+
+/** Colores fijos de las zonas de unión sobre el hueso (los mismos en el dibujo y en la leyenda). */
+internal object ZoneColors {
+    val ORIGIN = floatArrayOf(0.10f, 0.72f, 0.28f)
+    val INSERTION = floatArrayOf(0.96f, 0.36f, 0.04f)
+
+    /** No se debe modificar el arreglo devuelto. */
+    fun of(kind: ZoneKind): FloatArray = if (kind == ZoneKind.ORIGIN) ORIGIN else INSERTION
 }
 
 /**

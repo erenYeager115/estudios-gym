@@ -113,4 +113,52 @@ class ZonesTest {
         assertRejected(zoneJson(label = " "))
         assertRejected(zoneJson().replace("scapula_R", ""))
     }
+
+    // --- Lado izquierdo y piezas que pinta cada zona ---
+
+    @Test fun mirroredZoneFlipsXAndSide() {
+        val zone = MuscleZone(ZoneKind.ORIGIN, "scapula_R", Vec3(-138.4f, -99.1f, 1323.8f), 27.2f, "Escápula")
+        val left = zone.mirrored()
+        assertEquals("scapula_L", left.pieceId)
+        assertEquals(Vec3(138.4f, -99.1f, 1323.8f), left.center)
+        assertEquals(zone.radius, left.radius, 0f)
+        assertEquals(zone.kind, left.kind)
+        assertEquals(zone.labelEs, left.labelEs)
+    }
+
+    @Test fun mirroredZoneKeepsCentralPieces() {
+        val zone = MuscleZone(ZoneKind.ORIGIN, "t9_C", Vec3(-1.5f, -8.5f, 1124.1f), 60f, "Apófisis")
+        val left = zone.mirrored()
+        assertEquals("t9_C", left.pieceId)
+        assertEquals(1.5f, left.center.x, 0f)
+    }
+
+    @Test fun mirroringTwiceGivesTheOriginal() {
+        for ((_, list) in zones) for (zone in list) assertEquals(zone, zone.mirrored().mirrored())
+    }
+
+    @Test fun zoneMasksMarkOnlyThePieceOfEachZone() {
+        val list = listOf(
+            MuscleZone(ZoneKind.ORIGIN, "scapula_R", Vec3(0f, 0f, 0f), 10f, "a"),
+            MuscleZone(ZoneKind.INSERTION, "humerus_R", Vec3(0f, 0f, 0f), 10f, "b"),
+            MuscleZone(ZoneKind.INSERTION, "humerus_R", Vec3(1f, 0f, 0f), 10f, "c"),
+        )
+        val masks = zoneMasks(model.pieces, list)
+        assertEquals(model.pieces.size, masks.size)
+        assertEquals(0b001, masks[model.byId("scapula_R")!!.index])
+        assertEquals(0b110, masks[model.byId("humerus_R")!!.index])
+        assertEquals(0, masks[model.byId("humerus_L")!!.index])
+        assertEquals(2, masks.count { it != 0 })
+    }
+
+    @Test fun zoneMasksIgnoreZonesBeyondTheLimitAndUnknownPieces() {
+        val list = List(MAX_PAINTED_ZONES + 2) { MuscleZone(ZoneKind.ORIGIN, "femur_R", Vec3(0f, 0f, 0f), 5f, "z$it") } +
+            MuscleZone(ZoneKind.ORIGIN, "no_existe", Vec3(0f, 0f, 0f), 5f, "x")
+        val mask = zoneMasks(model.pieces, list)[model.byId("femur_R")!!.index]
+        assertEquals((1 shl MAX_PAINTED_ZONES) - 1, mask)
+    }
+
+    @Test fun everyRealMuscleFitsInThePaintedZoneLimit() {
+        for ((muscle, list) in zones) assertTrue("$muscle: ${list.size} zonas", list.size <= MAX_PAINTED_ZONES)
+    }
 }

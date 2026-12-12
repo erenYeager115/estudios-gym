@@ -1,0 +1,206 @@
+package com.estudiosgym.app.ui.anatomy
+
+import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.MuscleInfo
+import com.estudiosgym.app.domain.anatomy.MuscleZone
+import com.estudiosgym.app.domain.anatomy.Piece
+import com.estudiosgym.app.domain.anatomy.PieceKind
+import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.Side
+import com.estudiosgym.app.domain.anatomy.Vec3
+import com.estudiosgym.app.domain.anatomy.ZoneKind
+import com.estudiosgym.app.domain.anatomy.parseAnatomy
+import com.estudiosgym.app.domain.anatomy.parseMuscleInfo
+import com.estudiosgym.app.domain.anatomy.parseZones
+import com.estudiosgym.app.domain.training.Muscle
+import java.io.File
+import java.nio.ByteBuffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MuscleSceneTest {
+
+    private fun piece(
+        index: Int, id: String, kind: PieceKind, muscle: Muscle?, side: Side,
+        min: Vec3 = Vec3(0f, 0f, 0f), max: Vec3 = Vec3(1f, 1f, 1f),
+    ) = Piece(index, id, "Pieza $id", kind, muscle, side, 0, false, min, max, 0, 0, 0, 0)
+
+    private val pieces = listOf(
+        piece(0, "biceps_brachii_L", PieceKind.MUSCLE, Muscle.BICEPS_BRACHII, Side.LEFT),
+        piece(1, "biceps_brachii_R", PieceKind.MUSCLE, Muscle.BICEPS_BRACHII, Side.RIGHT, Vec3(-10f, 0f, 5f), Vec3(-2f, 4f, 20f)),
+        piece(2, "serratus_anterior_R", PieceKind.MUSCLE, Muscle.SERRATUS, Side.RIGHT),
+        piece(3, "brachialis_R", PieceKind.MUSCLE, Muscle.BRACHIALIS, Side.RIGHT),
+        piece(4, "brachialis_L", PieceKind.MUSCLE, Muscle.BRACHIALIS, Side.LEFT),
+        piece(5, "pectoralis_minor_R", PieceKind.MUSCLE, null, Side.RIGHT),
+        piece(6, "triceps_brachii_R", PieceKind.MUSCLE, Muscle.TRICEPS_BRACHII, Side.RIGHT),
+        piece(7, "skull_C", PieceKind.BONE, null, Side.CENTER),
+        piece(8, "humerus_R", PieceKind.BONE, null, Side.RIGHT),
+        piece(9, "humerus_L", PieceKind.BONE, null, Side.LEFT),
+        // Un músculo central (como el recto abdominal en algunos modelos): sus piezas `C` también cuentan.
+        piece(10, "deltoid_C", PieceKind.MUSCLE, Muscle.DELT_FRONT, Side.CENTER),
+    )
+    private val tiny = AnatomyModel(
+        pieces, Vec3(0f, 0f, 0f), Vec3(1f, 1f, 1f), ByteBuffer.allocate(0), ByteBuffer.allocate(0), 10,
+    )
+
+    private fun info(synergists: List<Muscle> = emptyList(), antagonists: List<Muscle> = emptyList()) =
+        MuscleInfo("Resumen", emptyList(), synergists, antagonists, null)
+
+    private fun styles(
+        muscle: Muscle, tab: MuscleTab, info: MuscleInfo = info(),
+    ) = muscleSheetStyles(tiny, muscle, tab, info).toList()
+
+    // --- Músculo y Qué hace ---
+
+    @Test fun muscleTabSelectsTheMuscleAndDimsBones() {
+        val s = styles(Muscle.BICEPS_BRACHII, MuscleTab.MUSCLE)
+        assertEquals(PieceStyle.SELECTED, s[1])
+        assertEquals(PieceStyle.DIMMED, s[7]) // hueso central
+        assertEquals(PieceStyle.DIMMED, s[8]) // hueso del lado derecho
+    }
+
+    @Test fun leftSideIsHiddenEvenForTheSelectedMuscleAndBones() {
+        val s = styles(Muscle.BICEPS_BRACHII, MuscleTab.MUSCLE)
+        assertEquals(PieceStyle.HIDDEN, s[0])
+        assertEquals(PieceStyle.HIDDEN, s[4])
+        assertEquals(PieceStyle.HIDDEN, s[9])
+    }
+
+    @Test fun otherMusclesAndUnlistedMusclesAreHiddenInTheMuscleTab() {
+        val s = styles(Muscle.BICEPS_BRACHII, MuscleTab.MUSCLE, info(synergists = listOf(Muscle.BRACHIALIS)))
+        for (i in listOf(2, 3, 5, 6, 10)) assertEquals("pieza $i", PieceStyle.HIDDEN, s[i])
+    }
+
+    @Test fun centralPiecesOfTheMuscleAreSelected() {
+        assertEquals(PieceStyle.SELECTED, styles(Muscle.DELT_FRONT, MuscleTab.MUSCLE)[10])
+    }
+
+    @Test fun doesAndExercisesLookLikeMuscle() {
+        val base = styles(Muscle.BICEPS_BRACHII, MuscleTab.MUSCLE, info(listOf(Muscle.BRACHIALIS), listOf(Muscle.TRICEPS_BRACHII)))
+        for (tab in listOf(MuscleTab.DOES, MuscleTab.EXERCISES)) {
+            assertEquals(tab.name, base, styles(Muscle.BICEPS_BRACHII, tab, info(listOf(Muscle.BRACHIALIS), listOf(Muscle.TRICEPS_BRACHII))))
+        }
+    }
+
+    // --- Trabaja con ---
+
+    @Test fun worksWithColoursSynergistsAndAntagonists() {
+        val s = styles(Muscle.BICEPS_BRACHII, MuscleTab.WORKS_WITH, info(listOf(Muscle.BRACHIALIS), listOf(Muscle.TRICEPS_BRACHII)))
+        assertEquals(PieceStyle.SELECTED, s[1])
+        assertEquals(PieceStyle.SYNERGIST, s[3])
+        assertEquals(PieceStyle.ANTAGONIST, s[6])
+        assertEquals(PieceStyle.DIMMED, s[8])
+        assertEquals(PieceStyle.DIMMED, s[7])
+    }
+
+    @Test fun worksWithHidesTheLeftSideAndUnrelatedMuscles() {
+        val s = styles(Muscle.BICEPS_BRACHII, MuscleTab.WORKS_WITH, info(listOf(Muscle.BRACHIALIS), listOf(Muscle.TRICEPS_BRACHII)))
+        assertEquals(PieceStyle.HIDDEN, s[0])
+        assertEquals(PieceStyle.HIDDEN, s[4]) // sinergista del lado izquierdo
+        assertEquals(PieceStyle.HIDDEN, s[2]) // serrato: no está relacionado
+        assertEquals(PieceStyle.HIDDEN, s[5]) // músculo no listado
+        assertEquals(PieceStyle.HIDDEN, s[9])
+    }
+
+    @Test fun emptyListsAreFine() {
+        val s = styles(Muscle.SERRATUS, MuscleTab.WORKS_WITH, info())
+        assertEquals(PieceStyle.SELECTED, s[2])
+        assertEquals(1, s.count { it == PieceStyle.SELECTED })
+        assertTrue(s.none { it == PieceStyle.SYNERGIST || it == PieceStyle.ANTAGONIST })
+    }
+
+    @Test fun aMuscleListedTwiceKeepsTheSynergistStyleAndNeverOverridesItself() {
+        val s = styles(
+            Muscle.BICEPS_BRACHII, MuscleTab.WORKS_WITH,
+            info(listOf(Muscle.BRACHIALIS, Muscle.BICEPS_BRACHII), listOf(Muscle.BRACHIALIS)),
+        )
+        assertEquals(PieceStyle.SELECTED, s[1])
+        assertEquals(PieceStyle.SYNERGIST, s[3])
+    }
+
+    @Test fun oneStylePerPiece() {
+        assertEquals(pieces.size, muscleSheetStyles(tiny, Muscle.BICEPS_BRACHII, MuscleTab.MUSCLE, info()).size)
+    }
+
+    // --- Encuadre ---
+
+    @Test fun frameBoxIsTheRightAndCentreBoxOfTheMuscle() {
+        val (min, max) = sheetFrameBox(tiny, Muscle.BICEPS_BRACHII, emptyList())!!
+        assertEquals(Vec3(-10f, 0f, 5f), min) // solo la pieza R; la L (0..1) se ignora
+        assertEquals(Vec3(-2f, 4f, 20f), max)
+    }
+
+    @Test fun frameBoxGrowsToIncludeZonesFarFromTheMuscle() {
+        val far = MuscleZone(ZoneKind.INSERTION, "humerus_R", Vec3(-5f, 2f, -40f), 12f, "Lejos")
+        val (min, max) = sheetFrameBox(tiny, Muscle.BICEPS_BRACHII, listOf(far))!!
+        assertEquals(-52f, min.z, 0.001f)
+        assertEquals(20f, max.z, 0.001f)
+        assertEquals(-17f, min.x, 0.001f) // el centro menos el radio
+    }
+
+    @Test fun frameBoxIsNullWhenThereAreNoPiecesOnTheRight() {
+        assertEquals(null, sheetFrameBox(tiny, Muscle.QUADRICEPS, emptyList()))
+    }
+
+    // --- Con el modelo real ---
+
+    private val real = parseAnatomy(File("src/main/assets/anatomy.bin").readBytes())
+    private val infos = parseMuscleInfo(File("src/main/assets/anatomy_es.json").readText(Charsets.UTF_8))
+    private val zones = parseZones(File("src/main/assets/anatomy_zones.json").readText(Charsets.UTF_8))
+
+    @Test fun everyMuscleHasASelectedPieceOnTheRightOrCentreInEveryTab() {
+        for (muscle in Muscle.entries) for (tab in MuscleTab.entries) {
+            val s = muscleSheetStyles(real, muscle, tab, infos.getValue(muscle))
+            val selected = real.pieces.filter { s[it.index] == PieceStyle.SELECTED }
+            assertTrue("$muscle $tab sin pieza resaltada", selected.isNotEmpty())
+            assertTrue("$muscle $tab resalta algo que no es suyo", selected.all { it.muscle == muscle })
+            assertTrue("$muscle $tab resalta el lado izquierdo", selected.none { it.side == Side.LEFT })
+        }
+    }
+
+    @Test fun realSheetNeverShowsTheLeftSideOrMusclesOutsideTheMuscleAndItsRelatives() {
+        for (muscle in Muscle.entries) for (tab in MuscleTab.entries) {
+            val info = infos.getValue(muscle)
+            val s = muscleSheetStyles(real, muscle, tab, info)
+            val allowed = if (tab == MuscleTab.WORKS_WITH) setOf(muscle) + info.synergists + info.antagonists else setOf(muscle)
+            for (p in real.pieces) {
+                if (s[p.index] == PieceStyle.HIDDEN) continue
+                assertTrue("$muscle $tab muestra ${p.id} del lado izquierdo", p.side != Side.LEFT)
+                if (p.kind == PieceKind.MUSCLE) assertTrue("$muscle $tab muestra ${p.id}", p.muscle in allowed)
+                else assertEquals("${p.id}", PieceStyle.DIMMED, s[p.index])
+            }
+        }
+    }
+
+    @Test fun realSheetColoursEverySynergistAndAntagonistThatHasARightOrCentrePiece() {
+        for (muscle in Muscle.entries) {
+            val info = infos.getValue(muscle)
+            val s = muscleSheetStyles(real, muscle, MuscleTab.WORKS_WITH, info)
+            for (other in info.synergists) {
+                val has = real.piecesOf(other).any { it.side != Side.LEFT }
+                assertEquals("$muscle sinergista $other", has, real.piecesOf(other).any { s[it.index] == PieceStyle.SYNERGIST })
+            }
+            for (other in info.antagonists) {
+                val has = real.piecesOf(other).any { it.side != Side.LEFT }
+                assertEquals("$muscle antagonista $other", has, real.piecesOf(other).any { s[it.index] == PieceStyle.ANTAGONIST })
+            }
+        }
+    }
+
+    @Test fun realFrameBoxContainsTheMuscleAndEveryZoneSphere() {
+        for (muscle in Muscle.entries) {
+            val list = zones[muscle].orEmpty()
+            val (min, max) = sheetFrameBox(real, muscle, list)!!
+            for (p in real.piecesOf(muscle).filter { it.side != Side.LEFT }) {
+                assertTrue("$muscle ${p.id}", p.min.x >= min.x && p.min.y >= min.y && p.min.z >= min.z)
+                assertTrue("$muscle ${p.id}", p.max.x <= max.x && p.max.y <= max.y && p.max.z <= max.z)
+            }
+            for (z in list) {
+                assertTrue("$muscle ${z.labelEs}", z.center.x - z.radius >= min.x - 0.01f && z.center.x + z.radius <= max.x + 0.01f)
+                assertTrue("$muscle ${z.labelEs}", z.center.z - z.radius >= min.z - 0.01f && z.center.z + z.radius <= max.z + 0.01f)
+            }
+            assertTrue("$muscle caja sin volumen", max.x > min.x && max.y > min.y && max.z > min.z)
+        }
+    }
+}

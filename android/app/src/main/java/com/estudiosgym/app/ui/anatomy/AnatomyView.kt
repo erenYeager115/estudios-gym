@@ -25,6 +25,7 @@ import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.SceneState
+import com.estudiosgym.app.domain.anatomy.Vec3
 import java.io.File
 
 /** Lo que lee TalkBack al llegar al cuerpo en 3D. */
@@ -36,12 +37,14 @@ private const val RADIANS_PER_PIXEL = 0.005f
 /**
  * El cuerpo en 3D: un `GLSurfaceView` (ES 3.0, solo dibuja cuando algo cambia) con arrastre para girar,
  * pellizco para acercar, doble toque para volver a la vista inicial y un toque para elegir una pieza
- * (`onPick(null)` si se toca el fondo). Si el móvil no admite OpenGL ES 3.0 o falla, avisa con
+ * (`onPick(null)` si se toca el fondo; con `onPick = null` los toques sueltos no hacen nada, como en la ficha de
+ * un músculo). Si el móvil no admite OpenGL ES 3.0 o falla, avisa con
  * `onUnavailable(motivo)` y no dibuja nada.
  *
  * `scene` y `camera` pueden cambiar entre recomposiciones; el modelo es el mismo mientras viva la vista.
  * `redraw` es un contador: al cambiar (p. ej. durante una animación de la cámara hecha desde fuera) se pide un cuadro nuevo.
- * El cuerpo se encuadra con la proporción real de la vista, también al girar la pantalla.
+ * Se encuadra la caja `frameMin`..`frameMax` (por omisión el cuerpo entero) con la proporción real de la
+ * vista, también al girar la pantalla; el doble toque vuelve a ese encuadre.
  */
 @Composable
 fun AnatomyView(
@@ -50,7 +53,10 @@ fun AnatomyView(
     camera: OrbitCamera,
     modifier: Modifier = Modifier,
     redraw: Int = 0,
-    onPick: (Piece?) -> Unit,
+    frameMin: Vec3 = model.min,
+    frameMax: Vec3 = model.max,
+    description: String = BODY_DESCRIPTION,
+    onPick: ((Piece?) -> Unit)? = null,
     onUnavailable: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -64,10 +70,12 @@ fun AnatomyView(
     }
 
     val surface = MaterialTheme.colorScheme.surface
-    val glView = remember(model, camera) {
+    val pickable = onPick != null
+    val glView = remember(model, camera, frameMin, frameMax, pickable, description) {
         // Encuadra una sola vez: al girar la pantalla la cámara guardada conserva la vista del usuario.
-        if (!camera.isFramed) camera.frame(model.min, model.max)
-        createGlView(context, model, camera, probe.depthBits, { currentOnPick(it) }, { currentOnUnavailable(it) })
+        if (!camera.isFramed) camera.frame(frameMin, frameMax)
+        val pick: ((Piece?) -> Unit)? = if (pickable) { piece -> currentOnPick?.invoke(piece) } else null
+        createGlView(context, model, camera, frameMin, frameMax, description, probe.depthBits, pick, { currentOnUnavailable(it) })
     }
 
     // Al pasar a segundo plano el contexto de OpenGL se pierde; al volver el dibujador lo rehace desde el modelo.
@@ -114,14 +122,17 @@ private fun createGlView(
     context: Context,
     model: AnatomyModel,
     camera: OrbitCamera,
+    frameMin: Vec3,
+    frameMax: Vec3,
+    description: String,
     depthBits: Int,
-    onPick: (Piece?) -> Unit,
+    onPick: ((Piece?) -> Unit)?,
     onUnavailable: (String) -> Unit,
 ): GlView {
     val view = GLSurfaceView(context)
     // TalkBack no puede girar el cuerpo con gestos: la descripción manda a la lista de músculos.
     // (Va en la vista, no en la semántica de Compose, porque así sí la ve el servicio de accesibilidad.)
-    view.contentDescription = BODY_DESCRIPTION
+    view.contentDescription = description
     var reported = false
     val renderer = AnatomyRenderer(model, camera) { reason ->
         // Llega desde el hilo de OpenGL; el aviso se da una sola vez y en el hilo principal.
@@ -141,7 +152,7 @@ private fun createGlView(
             val aspect = w.toFloat() / h
             if (aspect != framedAspect) {
                 framedAspect = aspect
-                camera.refit(model.min, model.max, aspect)
+                camera.refit(frameMin, frameMax, aspect)
                 (v as GLSurfaceView).requestRender()
             }
         }
@@ -170,6 +181,7 @@ private fun createGlView(
 
         // Se espera a que no llegue un segundo toque: así el doble toque (reiniciar la vista) no cambia la selección.
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            if (onPick == null) return true
             val x = e.x.toInt()
             val y = e.y.toInt()
             // El pase de identificadores corre en el hilo de OpenGL; el resultado vuelve al principal.

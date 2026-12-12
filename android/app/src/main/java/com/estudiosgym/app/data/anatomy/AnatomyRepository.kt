@@ -2,30 +2,56 @@ package com.estudiosgym.app.data.anatomy
 
 import android.content.res.AssetManager
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.MuscleInfo
+import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
+import com.estudiosgym.app.domain.anatomy.parseMuscleInfo
+import com.estudiosgym.app.domain.anatomy.parseZones
+import com.estudiosgym.app.domain.training.Muscle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Lee `assets/anatomy.bin` una sola vez y guarda el resultado (también si falló) mientras viva la app. */
+/**
+ * Lee de los recursos el modelo 3D (`anatomy.bin`), los textos (`anatomy_es.json`) y las zonas de unión
+ * (`anatomy_zones.json`), cada uno **una sola vez** y en el hilo de entrada/salida, y guarda el resultado
+ * (también si falló) mientras viva la app. Un archivo roto no estropea a los otros: la lista de músculos
+ * y las fichas siguen funcionando sin el 3D, y el 3D sin los textos.
+ */
 class AnatomyRepository(private val assets: AssetManager) {
 
-    private val lock = Mutex()
-    private var loaded: Result<AnatomyModel>? = null
+    private class Cached<T>(private val read: () -> T) {
+        private val lock = Mutex()
+        private var loaded: Result<T>? = null
 
-    suspend fun model(): Result<AnatomyModel> = lock.withLock {
-        loaded ?: withContext(Dispatchers.IO) {
-            try {
-                Result.success(parseAnatomy(assets.open("anatomy.bin").use { it.readBytes() }))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Result.failure(e)
-            } catch (e: OutOfMemoryError) {
-                Result.failure(e)
-            }
-        }.also { loaded = it }
+        suspend fun get(): Result<T> = lock.withLock {
+            loaded ?: withContext(Dispatchers.IO) {
+                try {
+                    Result.success(read())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                } catch (e: OutOfMemoryError) {
+                    Result.failure(e)
+                }
+            }.also { loaded = it }
+        }
     }
+
+    private fun text(name: String) = assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+    private val model = Cached { parseAnatomy(assets.open("anatomy.bin").use { it.readBytes() }) }
+    private val info = Cached { parseMuscleInfo(text("anatomy_es.json")) }
+    private val zones = Cached { parseZones(text("anatomy_zones.json")) }
+
+    suspend fun model(): Result<AnatomyModel> = model.get()
+
+    /** Los textos de los 27 músculos; fallo si el JSON está roto o incompleto. */
+    suspend fun muscleInfo(): Result<Map<Muscle, MuscleInfo>> = info.get()
+
+    /** Zonas de origen e inserción (lado derecho y centro) de cada músculo. */
+    suspend fun zones(): Result<Map<Muscle, List<MuscleZone>>> = zones.get()
 }

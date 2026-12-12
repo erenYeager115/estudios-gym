@@ -32,6 +32,7 @@ import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.TrainingLog
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.training.LoadType
+import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.domain.training.parseWeight
 import com.estudiosgym.app.ui.components.BackTopBar
@@ -47,6 +48,7 @@ fun ExerciseScreen(
     repository: TrainingRepository,
     onBack: () -> Unit,
     onStudies: (String) -> Unit,
+    onMuscle: (Muscle) -> Unit,
 ) {
     val exercise = catalog.find(id)
     // El historial solo se lee mientras la ficha está a la vista.
@@ -65,11 +67,17 @@ fun ExerciseScreen(
             SectionHeader("Músculos")
             Text("Principales: " + exercise.primary.joinToString { it.label })
             if (exercise.secondary.isNotEmpty()) Text("Secundarios: " + exercise.secondary.joinToString { it.label })
+            // La ficha de cada músculo principal (el 3D, qué hace y con qué trabaja).
+            exercise.primary.forEach { muscle ->
+                OutlinedButton(onClick = { onMuscle(muscle) }) { Text("Ver ${muscle.label} en anatomía") }
+            }
             if (exercise.load != LoadType.BODYWEIGHT || exercise.loadable) {
                 SectionHeader("Incremento de peso")
                 IncrementField(id, repository)
             }
-            OutlinedButton(onClick = { onStudies(exercise.primary.first().group.studyCategory) }) { Text("Ver estudios") }
+            exercise.primary.firstOrNull()?.let { main ->
+                OutlinedButton(onClick = { onStudies(main.group.studyCategory) }) { Text("Ver estudios") }
+            }
             log?.let { ExerciseChart(exercise, it.exercises) }
             ExerciseHistory(exercise, repository)
         }
