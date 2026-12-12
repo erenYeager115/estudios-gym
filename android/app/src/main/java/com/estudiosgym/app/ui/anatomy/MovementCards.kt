@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
@@ -52,8 +53,8 @@ import com.estudiosgym.app.domain.anatomy.segmentTransforms
 import com.estudiosgym.app.domain.training.Muscle
 import kotlin.math.PI
 
-/** Aviso de la pestaña «Qué hace» cuando no hay 3D: las tarjetas siguen con su texto. */
-const val ANIMATION_UNAVAILABLE = "Sin 3D no se puede mostrar la animación."
+/** Aviso de la pestaña «Qué hace» cuando no se puede dibujar (con el motivo debajo): las tarjetas siguen con su texto. */
+const val ANIMATION_UNAVAILABLE = "No se puede mostrar la animación."
 
 /** Alto de la animación dentro de cada tarjeta (en horizontal la pantalla es baja: la animación va al lado del texto). */
 private val ANIMATION_HEIGHT = 240.dp
@@ -127,7 +128,10 @@ internal fun DoesTab(
     ) {
         if (state is DoesState.Unavailable) {
             item(key = "unavailable") {
-                Text(ANIMATION_UNAVAILABLE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(ANIMATION_UNAVAILABLE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(state.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         itemsIndexed(info.functions, key = { _, f -> f.movement }) { index, function ->
@@ -178,18 +182,18 @@ private fun MovementCard(
         }
     }
 
-    Card(Modifier.fillMaxWidth().semantics { contentDescription = "${muscle.label}: ${function.title}" }) {
+    Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${muscle.label}: ${function.title}" }) {
         if (wide && hasAnimation) {
             Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 animationArea(Modifier.weight(1f).height(ANIMATION_HEIGHT_WIDE))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(function.title, style = MaterialTheme.typography.titleSmall)
+                    Text(function.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                     texts()
                 }
             }
         } else {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(function.title, style = MaterialTheme.typography.titleSmall)
+                Text(function.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 if (hasAnimation) animationArea(Modifier.fillMaxWidth().height(ANIMATION_HEIGHT))
                 texts()
             }
@@ -260,6 +264,7 @@ private fun AnimatedMovementView(
         frameMax = box?.second ?: model.max,
         description = description,
         rig = rig,
+        interactive = false, // las tarjetas solo animan: el arrastre desplaza la lista
         onUnavailable = onUnavailable,
     )
 }

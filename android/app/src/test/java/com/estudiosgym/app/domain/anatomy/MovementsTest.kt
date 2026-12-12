@@ -11,9 +11,12 @@ import org.junit.Test
 /** Pruebas de [MOVEMENTS] y [anglesAt]: contrato, direcciones sobre el esqueleto real y deformación de los 27 músculos. */
 class MovementsTest {
 
-    private val model = parseAnatomy(File("src/main/assets/anatomy.bin").readBytes())
-    private val rig = parseRig(File("src/main/assets/anatomy_rig.json").readText())
-    private val info = parseMuscleInfo(File("src/main/assets/anatomy_es.json").readText())
+    // Compartidos entre pruebas (parsear el modelo es lo más lento).
+    private companion object {
+        val model by lazy { parseAnatomy(File("src/main/assets/anatomy.bin").readBytes()) }
+        val rig by lazy { parseRig(File("src/main/assets/anatomy_rig.json").readText()) }
+        val info by lazy { parseMuscleInfo(File("src/main/assets/anatomy_es.json").readText()) }
+    }
 
     private fun mid(id: String) = MOVEMENTS.getValue(id)
 
@@ -105,15 +108,33 @@ class MovementsTest {
         assertTrue(loopT(-0.3f) in 0f..1f)
     }
 
-    @Test fun narrowedTableMatchesTheRealRanges() {
+    /** Lo que se mueve el giro principal del movimiento. */
+    private fun usedExtent(m: Movement) = m.move.maxOf { Math.abs(it.toDeg - it.fromDeg) }
+
+    @Test fun everyMovementHasABookRange() {
+        assertEquals(MOVEMENT_IDS, BOOK_RANGE_DEG.keys)
+        assertTrue(BOOK_RANGE_DEG.values.all { it > 0f })
+    }
+
+    @Test fun everyNarrowedEntryIsCompleteAndMatchesTheRealRange() {
         val ids = NARROWED.map { it.movement }
-        assertEquals(ids.size, ids.toSet().size)
+        assertEquals("movimiento repetido", ids.size, ids.toSet().size)
         for (n in NARROWED) {
             val m = MOVEMENTS.getValue(n.movement)
-            fun fmt(v: Float) = if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()
-            val r = m.move.single()
-            assertTrue("${n.movement}: «${n.used}» no menciona ${fmt(r.fromDeg)} ni ${fmt(r.toDeg)}", n.used.contains(fmt(r.toDeg)) && n.used.contains(fmt(r.fromDeg)))
-            assertTrue(n.reason.isNotBlank() && n.limitedBy.isNotBlank() && n.measured.isNotBlank())
+            assertEquals("${n.movement}: rango de libro", BOOK_RANGE_DEG.getValue(n.movement), n.bookDeg, 1e-4f)
+            assertEquals("${n.movement}: rango usado", usedExtent(m), n.usedDeg, 1e-4f)
+            assertTrue("${n.movement}: el rango usado no es menor que el de libro", n.usedDeg < n.bookDeg)
+            assertTrue("${n.movement}: sin músculo limitante", n.limitedBy.isNotBlank())
+            assertTrue("${n.movement}: sin razón medida (×)", n.measured.contains('×') && n.measured.any { it.isDigit() })
+            assertTrue("${n.movement}: sin motivo", n.reason.isNotBlank())
+        }
+    }
+
+    @Test fun everyMovementBelowSixtyPercentOfTheBookIsInTheNarrowedTable() {
+        val listed = NARROWED.map { it.movement }.toSet()
+        for (m in MOVEMENTS.values) {
+            val ratio = usedExtent(m) / BOOK_RANGE_DEG.getValue(m.id)
+            if (ratio < NARROWED_BELOW_FRACTION) assertTrue("${m.id} está al ${(ratio * 100).toInt()} % del libro y falta en NARROWED", m.id in listed)
         }
     }
 

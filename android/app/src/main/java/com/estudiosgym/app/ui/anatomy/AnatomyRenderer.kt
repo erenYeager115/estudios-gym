@@ -1,5 +1,6 @@
 package com.estudiosgym.app.ui.anatomy
 
+import android.opengl.EGL14
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
@@ -178,7 +179,18 @@ internal class AnatomyRenderer(
      * el hilo de OpenGL, antes de pausar la vista.
      */
     fun onContextLost() {
-        releaseAnimation(deleteBuffer = ready)
+        // Se borra todo lo que este dibujador creó (modelo, VBO dinámico, programa, FBO de elección): si el contexto
+        // sigue siendo el actual, así la memoria de la GPU y del controlador se libera ya y no cuando se destruya el contexto.
+        val current = EGL14.eglGetCurrentContext() != EGL14.EGL_NO_CONTEXT
+        releaseAnimation(deleteBuffer = current)
+        if (current) {
+            if (vbo != 0 || ibo != 0) GLES30.glDeleteBuffers(2, intArrayOf(vbo, ibo), 0)
+            if (program != 0) GLES30.glDeleteProgram(program)
+            if (pickFbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(pickFbo), 0)
+            if (pickColor != 0 || pickDepth != 0) GLES30.glDeleteRenderbuffers(2, intArrayOf(pickColor, pickDepth), 0)
+        }
+        program = 0; vbo = 0; ibo = 0; pickFbo = 0; pickColor = 0; pickDepth = 0
+        dynamic = null
         ready = false
     }
 

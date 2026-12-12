@@ -10,7 +10,7 @@
       {
         "movement": "shoulder-horizontal-adduction",
         "title": "Junta los brazos delante del pecho",
-        "text": "Cierra el brazo hacia el centro del cuerpo con el codo a la altura del hombro, como en unas aperturas."
+        "text": "Lleva el brazo desde el lado hacia delante, cruzando hacia el centro del cuerpo, como en unas aperturas."
       }
     ],
     "synergists": [
@@ -31,7 +31,7 @@
       {
         "movement": "shoulder-horizontal-adduction",
         "title": "Junta los brazos delante del pecho",
-        "text": "Cierra el brazo hacia el centro del cuerpo con el codo a la altura del hombro, como en unas aperturas."
+        "text": "Lleva el brazo desde el lado hacia delante, cruzando hacia el centro del cuerpo, como en unas aperturas."
       },
       {
         "movement": "shoulder-adduction",
@@ -222,7 +222,7 @@
       {
         "movement": "shoulder-horizontal-adduction",
         "title": "Cruza el brazo hacia dentro",
-        "text": "Lleva el brazo hacia el centro del pecho con el codo a la altura del hombro, junto al pectoral."
+        "text": "Lleva el brazo desde el lado hacia el centro del pecho, junto al pectoral."
       }
     ],
     "synergists": [
@@ -442,7 +442,7 @@
       {
         "movement": "hip-external-rotation",
         "title": "Gira el muslo hacia fuera",
-        "text": "Hace girar el muslo para que la rodilla y el pie apunten hacia fuera."
+        "text": "Hace girar el muslo sobre su eje para que la rodilla y la punta del pie miren hacia fuera. En la animación, con la rodilla doblada hacia atrás, el pie se desplaza hacia dentro."
       }
     ],
     "synergists": [
@@ -480,7 +480,7 @@
       {
         "movement": "hip-flexion",
         "title": "Sube el muslo hacia delante",
-        "text": "Solo el recto femoral, uno de los cuatro, cruza también la cadera y ayuda a subir el muslo hacia el pecho."
+        "text": "Solo el recto femoral, uno de los cuatro, cruza también la cadera y ayuda a subir el muslo hacia delante."
       }
     ],
     "synergists": [],

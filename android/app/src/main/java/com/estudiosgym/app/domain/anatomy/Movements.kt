@@ -57,49 +57,76 @@ fun loopT(elapsedSeconds: Float): Float {
 }
 
 /**
- * Un rango de un movimiento más corto que el de un libro (o que el que pedía la tarea) porque con el rango entero un
- * músculo se deformaba de forma absurda (una arista fuera de 0,2–3 veces su longitud). Es documentación comprobada por
- * `MovementsTest` (que el rango usado es el de `MOVEMENTS`); los rangos son por movimiento y valen para todos los músculos que lo listan.
+ * Cuánto se mueve el giro principal de cada movimiento en un libro (goniometría típica, en grados), para saber cuánto
+ * se ha recortado. Para flexión y abducción del hombro, flexión de codo, de cadera y de rodilla son las cifras que pedía
+ * la tarea (150, 150, 140, 100, 130; un libro de goniometría diría 180 en el hombro, así que el recorte real es mayor).
+ * Para la escápula no hay cifra de libro en grados de este esqueleto: se usa la del dibujo esquemático.
+ */
+val BOOK_RANGE_DEG: Map<String, Float> = mapOf(
+    "shoulder-flexion" to 150f, "shoulder-extension" to 60f, "shoulder-abduction" to 150f, "shoulder-adduction" to 90f,
+    "shoulder-internal-rotation" to 70f, "shoulder-external-rotation" to 90f,
+    "shoulder-horizontal-adduction" to 130f, "shoulder-horizontal-abduction" to 45f,
+    "scapula-retraction" to 20f, "scapula-protraction" to 20f, "scapula-elevation" to 15f, "scapula-depression" to 15f,
+    "elbow-flexion" to 140f, "elbow-extension" to 140f, "wrist-flexion" to 80f, "wrist-extension" to 70f,
+    "trunk-flexion" to 80f, "trunk-extension" to 30f, "trunk-lateral-flexion" to 35f, "trunk-rotation" to 45f,
+    "hip-flexion" to 100f, "hip-extension" to 30f, "hip-abduction" to 45f, "hip-adduction" to 30f, "hip-external-rotation" to 45f,
+    "knee-flexion" to 130f, "knee-extension" to 130f, "ankle-plantarflexion" to 50f,
+)
+
+/** Fracción del rango de libro por debajo de la cual un movimiento tiene que estar en [NARROWED]. */
+const val NARROWED_BELOW_FRACTION = 0.6f
+
+/**
+ * Un rango de un movimiento más corto que el de un libro porque con el rango entero un músculo se deformaba de forma
+ * absurda (una arista fuera de 0,2–3 veces su longitud). `bookDeg` y `usedDeg` son lo que se mueve el giro principal
+ * ([BOOK_RANGE_DEG] y `|toDeg − fromDeg|` de `MOVEMENTS`); `measured` lleva las razones medidas con el rango de libro
+ * y con el usado. Es documentación comprobada por `MovementsTest` (los números coinciden con los reales y todo movimiento
+ * por debajo del 60 % del libro figura aquí). Los rangos son por movimiento y valen para todos los músculos que lo listan.
  */
 class NarrowedRange(
     val movement: String,
-    val requested: String,
-    val used: String,
+    val bookDeg: Float,
+    val usedDeg: Float,
     val limitedBy: String,
     val measured: String,
     val reason: String,
 )
 
-/** Los movimientos con el rango recortado, con el caso que lo obligó y lo medido con el rango pedido (arista deformada / original). */
+/** Los movimientos con el rango recortado, con el caso que lo obligó y lo medido (arista deformada / original). */
 val NARROWED: List<NarrowedRange> = listOf(
     NarrowedRange(
-        "shoulder-flexion", "0 → 150°", "0 → 75°", "DELT_FRONT (y pectoral superior)", "×0,03 con 150° (×0,24 con 75°)",
+        "shoulder-flexion", 150f, 75f, "DELT_FRONT (y pectoral superior)", "×0,03 con 150° (×0,24 con 75°)",
         "La mezcla lineal del deltoides anterior aplasta las aristas en cuanto el húmero pasa de ~80°.",
     ),
     NarrowedRange(
-        "shoulder-abduction", "0 → 150°", "0 → 80°", "DELT_SIDE (y manguito rotador)", "×0,04 con 150° (×0,22 con 80°)",
+        "shoulder-abduction", 150f, 80f, "DELT_SIDE (y manguito rotador)", "×0,04 con 150° (×0,22 con 80°)",
         "Igual que la flexión: el deltoides lateral se aplasta por encima de ~85°.",
     ),
     NarrowedRange(
-        "shoulder-adduction", "90° → 0", "80° → 0", "CHEST_MID", "×3,17 con 90° (×2,98 con 80°)",
+        "shoulder-adduction", 90f, 80f, "CHEST_MID", "×3,17 con 90° (×2,98 con 80°)",
         "El pectoral medio se estira por encima de tres veces con más de ~85° de abducción de partida.",
     ),
     NarrowedRange(
-        "shoulder-horizontal-adduction", "brazo a 90° de flexión, abd 90° → 0", "brazo a 35° de flexión, abd 70° → 0",
-        "CHEST_MID (y deltoides anterior)", "×0,08–×3,68 con flexión 90° (×0,30–×2,92 con 35°)",
-        "El pectoral medio no pasa con más de ~40° de flexión sostenida y el deltoides anterior no pasa con 90°: el brazo no queda horizontal.",
+        "shoulder-horizontal-adduction", 130f, 70f, "CHEST_MID (y deltoides anterior)",
+        "×0,08–×3,68 con el brazo a 90° de flexión (×0,30–×2,92 con 35° y abd 70° → 0)",
+        "El pectoral medio no pasa con más de ~40° de flexión sostenida y el deltoides anterior no pasa con 90°: se sostienen " +
+            "35° en vez de 90° y el brazo no queda horizontal (de ~75° a ~40° de elevación). Limitación conocida.",
     ),
     NarrowedRange(
-        "elbow-flexion", "0 → 140°", "0 → 90°", "BICEPS_BRACHII (y braquial)", "×0,05 con 140° (×0,24 con 90°)",
+        "elbow-flexion", 140f, 90f, "BICEPS_BRACHII (y braquial)", "×0,05 con 140° (×0,24 con 90°)",
         "El vientre del bíceps se pliega sobre sí mismo con más de ~90°. La extensión del codo (solo el tríceps) conserva 140° → 0.",
     ),
     NarrowedRange(
-        "hip-flexion", "0 → 100°", "0 → 90°", "QUADRICEPS", "×0,16 con 100° (×0,23 con 90°)",
+        "hip-flexion", 100f, 90f, "QUADRICEPS", "×0,16 con 100° (×0,23 con 90°)",
         "El cuádriceps se pliega en la ingle por encima de ~95°.",
     ),
     NarrowedRange(
-        "knee-flexion", "0 → 130°", "0 → 75°", "GASTROCNEMIUS (e isquiotibiales)", "×0,05 con 130° (×0,27 con 75°)",
+        "knee-flexion", 130f, 75f, "GASTROCNEMIUS (e isquiotibiales)", "×0,05 con 130° (×0,27 con 75°)",
         "El gemelo (y los isquios, ×0,02 con 120°) se pliegan detrás de la rodilla. La extensión de la rodilla (solo el cuádriceps) conserva 130° → 0.",
+    ),
+    NarrowedRange(
+        "trunk-flexion", 80f, 40f, "OBLIQUES (recto abdominal: ×0,15 con 80°)", "OBLIQUES ×0,04 con 50° y con 80° (×0,22 con 40°)",
+        "Los oblicuos se pliegan con más de ~45° de flexión de tronco. El tope de 40° lo puso la puerta, no el gusto.",
     ),
 )
 

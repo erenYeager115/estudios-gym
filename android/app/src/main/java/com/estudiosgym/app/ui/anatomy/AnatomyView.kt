@@ -48,6 +48,8 @@ private const val RADIANS_PER_PIXEL = 0.005f
  * `redraw` es un contador: al cambiar (p. ej. durante una animación de la cámara hecha desde fuera) se pide un cuadro nuevo.
  * Se encuadra la caja `frameMin`..`frameMax` (por omisión el cuerpo entero) con la proporción real de la
  * vista, también al girar la pantalla; el doble toque vuelve a ese encuadre.
+ * `interactive = false` (las tarjetas de «Qué hace», dentro de una lista que se desplaza) no instala ningún gesto: los
+ * toques y arrastres pasan a la lista en vez de girar o acercar el cuerpo.
  * `rig` es el esqueleto articulado: con él, una `scene` con `animation` se dibuja posada (solo huesos y músculo
  * protagonista); sin él la animación se ignora y se ve el cuerpo en reposo.
  */
@@ -62,6 +64,7 @@ fun AnatomyView(
     frameMax: Vec3 = model.max,
     description: String = BODY_DESCRIPTION,
     rig: Rig? = null,
+    interactive: Boolean = true,
     onPick: ((Piece?) -> Unit)? = null,
     onUnavailable: (String) -> Unit,
 ) {
@@ -77,11 +80,11 @@ fun AnatomyView(
 
     val surface = MaterialTheme.colorScheme.surface
     val pickable = onPick != null
-    val glView = remember(model, camera, frameMin, frameMax, pickable, description) {
+    val glView = remember(model, camera, frameMin, frameMax, pickable, description, interactive) {
         // Encuadra una sola vez: al girar la pantalla la cámara guardada conserva la vista del usuario.
         if (!camera.isFramed) camera.frame(frameMin, frameMax)
         val pick: ((Piece?) -> Unit)? = if (pickable) { piece -> currentOnPick?.invoke(piece) } else null
-        createGlView(context, model, camera, frameMin, frameMax, description, probe.depthBits, pick, { currentOnUnavailable(it) })
+        createGlView(context, model, camera, frameMin, frameMax, description, probe.depthBits, interactive, pick, { currentOnUnavailable(it) })
     }
 
     // Al pasar a segundo plano el contexto de OpenGL se pierde; al volver el dibujador lo rehace desde el modelo.
@@ -133,6 +136,7 @@ private fun createGlView(
     frameMax: Vec3,
     description: String,
     depthBits: Int,
+    interactive: Boolean,
     onPick: ((Piece?) -> Unit)?,
     onUnavailable: (String) -> Unit,
 ): GlView {
@@ -168,6 +172,8 @@ private fun createGlView(
     view.setEGLConfigChooser(8, 8, 8, 0, depthBits, 0)
     view.setRenderer(renderer)
     view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+
+    if (!interactive) return GlView(view, renderer) // sin listener, la vista no se queda con los toques
 
     val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
