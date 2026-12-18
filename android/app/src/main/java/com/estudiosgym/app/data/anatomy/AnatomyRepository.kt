@@ -24,31 +24,12 @@ import kotlinx.coroutines.withContext
  */
 class AnatomyRepository(private val assets: AssetManager) {
 
-    private class Cached<T>(private val read: () -> T) {
-        private val lock = Mutex()
-        private var loaded: Result<T>? = null
-
-        suspend fun get(): Result<T> = lock.withLock {
-            loaded ?: withContext(Dispatchers.IO) {
-                try {
-                    Result.success(read())
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Result.failure(e)
-                } catch (e: OutOfMemoryError) {
-                    Result.failure(e)
-                }
-            }.also { loaded = it }
-        }
-    }
-
     private fun text(name: String) = assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
 
-    private val model = Cached { parseAnatomy(assets.open("anatomy.bin").use { it.readBytes() }) }
-    private val info = Cached { parseMuscleInfo(text("anatomy_es.json")) }
-    private val zones = Cached { parseZones(text("anatomy_zones.json")) }
-    private val rig = Cached { parseRig(text("anatomy_rig.json")) }
+    private val model = AnatomyCached { parseAnatomy(assets.open("anatomy.bin").use { it.readBytes() }) }
+    private val info = AnatomyCached { parseMuscleInfo(text("anatomy_es.json")) }
+    private val zones = AnatomyCached { parseZones(text("anatomy_zones.json")) }
+    private val rig = AnatomyCached { parseRig(text("anatomy_rig.json")) }
 
     suspend fun model(): Result<AnatomyModel> = model.get()
 
@@ -60,4 +41,28 @@ class AnatomyRepository(private val assets: AssetManager) {
 
     /** El esqueleto articulado para las poses; si falla, el cuerpo y las fichas siguen igual (solo faltan las animaciones). */
     suspend fun rig(): Result<Rig> = rig.get()
+}
+
+/**
+ * Lee un recurso una sola vez y guarda el resultado, también si falló. Excepción: si falta memoria
+ * (`OutOfMemoryError`) el fallo se devuelve pero **no se guarda**, para que la siguiente vez que se abra se reintente
+ * en vez de quedarse sin 3D hasta cerrar la app.
+ */
+internal class AnatomyCached<T>(private val read: () -> T) {
+    private val lock = Mutex()
+    private var loaded: Result<T>? = null
+
+    suspend fun get(): Result<T> = lock.withLock {
+        loaded ?: withContext(Dispatchers.IO) {
+            try {
+                Result.success(read())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            } catch (e: OutOfMemoryError) {
+                return@withContext Result.failure<T>(e) // sin guardar
+            }
+        }.also { if (it.exceptionOrNull() !is OutOfMemoryError) loaded = it }
+    }
 }

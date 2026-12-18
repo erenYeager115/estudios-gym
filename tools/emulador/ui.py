@@ -6,7 +6,7 @@
 import os, sys
 if not os.environ.get("ANDROID_SERIAL", "").startswith("emulator-"):
     sys.exit("Define ANDROID_SERIAL=emulator-5554: no se toca ningún dispositivo real.")
-import os, re, subprocess, sys, time
+import re, subprocess, time
 ADB = os.path.join(os.environ["LOCALAPPDATA"], "Android", "Sdk", "platform-tools", "adb.exe")
 def adb(*a):
     return subprocess.run([ADB, *a], capture_output=True, timeout=60).stdout.decode("utf-8", "replace")

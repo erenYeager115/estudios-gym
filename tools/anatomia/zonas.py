@@ -104,7 +104,7 @@ ORIGEN_INSERCION = {
         origen("Sacro: cara posterior y cresta sacra", "sacrum_C"),
         origen("Cresta ilíaca: parte posterior", "hip_bone_R"),
         origen("Vértebras lumbares: apófisis espinosas", *LUMBARES),
-        insercion("Costillas: ángulos costales", *COSTILLAS),
+        insercion("Costillas (ángulos) y vértebras, hasta el cráneo", *COSTILLAS),
     ],
     "DELT_FRONT": [
         origen("Clavícula: tercio lateral", "clavicle_R", tramo=("x", 0.0, 0.5)),
@@ -152,7 +152,7 @@ ORIGEN_INSERCION = {
     "GLUTE_MAX": [
         origen("Sacro y cóccix: cara posterior", "sacrum_C"),
         origen("Ilion: cara glútea posterior a la línea glútea posterior", "hip_bone_R"),
-        insercion("Fémur: tuberosidad glútea", "femur_R"),
+        insercion("Fémur: tuberosidad glútea y tracto iliotibial", "femur_R"),
     ],
     "GLUTE_MED": [
         origen("Ilion: cara glútea entre las líneas glúteas anterior y posterior", "hip_bone_R"),
@@ -165,7 +165,7 @@ ORIGEN_INSERCION = {
         insercion("Tibia: tuberosidad tibial (por el tendón rotuliano)", "tibia_R"),
     ],
     "ADDUCTORS": [
-        origen("Pubis e isquion: rama inferior del pubis", "hip_bone_R"),
+        origen("Pubis e isquion: cuerpo y rama inferior del pubis, rama del isquion y tuberosidad isquiática", "hip_bone_R"),
         insercion("Fémur: línea áspera (labio medial)", "femur_R"),
         insercion("Tibia: cara medial proximal (grácil, pata de ganso)", "tibia_R"),
     ],
@@ -180,7 +180,7 @@ ORIGEN_INSERCION = {
         insercion("Calcáneo: tuberosidad posterior (tendón de Aquiles)", "foot_bones_R", tendon=("y", 1)),
     ],
     "SOLEUS": [
-        origen("Tibia: línea del sóleo y tercio superior de la cara posterior", "tibia_R", tramo=("z", 0.5, 1.0)),
+        origen("Tibia: línea del sóleo y tercio medio del borde medial", "tibia_R", tramo=("z", 0.5, 1.0)),
         origen("Peroné: cabeza y cuarto superior de la diáfisis", "fibula_R", tramo=("z", 0.5, 1.0)),
         insercion("Calcáneo: tuberosidad posterior (tendón de Aquiles)", "foot_bones_R", tendon=("y", 1)),
     ],

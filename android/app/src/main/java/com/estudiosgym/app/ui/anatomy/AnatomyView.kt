@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -72,7 +73,7 @@ fun AnatomyView(
     val probe = remember { Gles3Probe.check(context) }
     val currentOnPick by rememberUpdatedState(onPick)
     val currentOnUnavailable by rememberUpdatedState(onUnavailable)
-    val unavailableReason = probe.reason ?: AnatomyDebug.forcedUnavailable(context)
+    val unavailableReason = remember(probe) { probe.reason ?: AnatomyDebug.forcedUnavailable(context) }
     if (unavailableReason != null) {
         LaunchedEffect(unavailableReason) { currentOnUnavailable(unavailableReason) }
         return
@@ -104,17 +105,21 @@ fun AnatomyView(
         }
     }
 
-    AndroidView(
-        factory = { glView.view },
-        modifier = modifier,
-        update = {
-            @Suppress("UNUSED_EXPRESSION") redraw
-            glView.renderer.scene = scene
-            glView.renderer.rig = rig
-            glView.renderer.background = surface.toRgb()
-            glView.view.requestRender()
-        },
-    )
+    // Con `key` con las mismas claves que el `remember`: si cambia alguna, `AndroidView` vuelve a llamar a `factory`
+    // y se pega la vista nueva (si no, quedaría la vieja pausada y el 3D congelado).
+    key(model, camera, frameMin, frameMax, pickable, description, interactive) {
+        AndroidView(
+            factory = { glView.view },
+            modifier = modifier,
+            update = {
+                @Suppress("UNUSED_EXPRESSION") redraw
+                glView.renderer.scene = scene
+                glView.renderer.rig = rig
+                glView.renderer.background = surface.toRgb()
+                glView.view.requestRender()
+            },
+        )
+    }
 }
 
 private fun Color.toRgb() = floatArrayOf(red, green, blue)
@@ -139,15 +144,17 @@ private fun createGlView(
     // (Va en la vista, no en la semántica de Compose, porque así sí la ve el servicio de accesibilidad.)
     view.contentDescription = description
     var reported = false
-    val renderer = AnatomyRenderer(model, camera) { reason ->
-        // Llega desde el hilo de OpenGL; el aviso se da una sola vez y en el hilo principal.
+    // Llega desde el hilo de OpenGL; el aviso se da una sola vez y en el hilo principal.
+    val report = { reason: String ->
         view.post {
             if (!reported) {
                 reported = true
                 onUnavailable("No se pudo dibujar el cuerpo en 3D: $reason")
             }
         }
+        Unit
     }
+    val renderer = AnatomyRenderer(model, camera) { reason -> report(reason) }
     // Encuadra con la proporción real en cuanto se conoce el tamaño y cada vez que cambia.
     var framedAspect = 0f
     view.addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
@@ -163,7 +170,8 @@ private fun createGlView(
         }
     }
     view.setEGLContextClientVersion(3)
-    view.setEGLConfigChooser(8, 8, 8, 0, depthBits, 0)
+    // Selector propio que nunca lanza (el de serie cierra la app si no hay una config de ventana con alfa 0).
+    view.setEGLConfigChooser(SafeConfigChooser(depthBits) { report("no hay una configuración gráfica adecuada.") })
     // El dibujador borra sus recursos de OpenGL justo antes de que se destruya cada contexto (al pausar y al salir la vista).
     view.setEGLContextFactory(CleanupContextFactory(renderer::onContextLost))
     view.setRenderer(renderer)

@@ -25,7 +25,13 @@ import javax.microedition.khronos.egl.EGLSurface
 internal class CleanupContextFactory(private val beforeDestroy: () -> Unit) : GLSurfaceView.EGLContextFactory {
     @Volatile private var config: EGLConfig? = null
 
-    override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig): EGLContext {
+    /**
+     * Límite conocido: si `eglCreateContext` devuelve `EGL_NO_CONTEXT` (p. ej. `EGL_BAD_ALLOC` con poca memoria) o no hay
+     * configuración, `GLSurfaceView` lanza una excepción en su hilo de OpenGL y no hay forma limpia de evitarlo con esta
+     * vista (habría que pasar a `TextureView` con un hilo EGL propio). La sonda `Gles3Probe` lo hace improbable.
+     */
+    override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig?): EGLContext {
+        if (config == null) return EGL10.EGL_NO_CONTEXT
         this.config = config
         return egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 3, EGL10.EGL_NONE))
     }

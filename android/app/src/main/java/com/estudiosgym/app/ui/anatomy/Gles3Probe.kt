@@ -31,6 +31,20 @@ internal object Gles3Probe {
         }
     }
 
+    /** Hay una configuración de ventana ES 3.0 con RGB 8/8/8 y esa profundidad (el alfa da igual: 0 u 8). */
+    private fun hasWindowConfig(display: android.opengl.EGLDisplay, depth: Int): Boolean {
+        val configs = arrayOfNulls<EGLConfig>(1)
+        val count = IntArray(1)
+        val attributes = intArrayOf(
+            EGL14.EGL_RENDERABLE_TYPE, 0x0040,
+            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
+            EGL14.EGL_DEPTH_SIZE, depth,
+            EGL14.EGL_NONE,
+        )
+        return EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) && count[0] > 0
+    }
+
     private fun probeEgl(): Result {
         val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         val versions = IntArray(2)
@@ -63,8 +77,10 @@ internal object Gles3Probe {
                     return Result("No se pudo activar el contexto OpenGL.", 0)
                 }
                 val glVersion = GLES30.glGetString(GLES30.GL_VERSION).orEmpty()
-                return if (glVersion.startsWith("OpenGL ES 3")) Result(null, depth)
-                else Result("Este móvil no admite OpenGL ES 3.0.", 0)
+                if (!glVersion.startsWith("OpenGL ES 3")) return Result("Este móvil no admite OpenGL ES 3.0.", 0)
+                // La vista dibuja en una ventana, no en un pbuffer: debe haber también una config de ventana equivalente.
+                if (!hasWindowConfig(display, depth)) return Result("Este móvil no tiene una configuración gráfica para dibujar en pantalla.", 0)
+                return Result(null, depth)
             }
             return Result("Este móvil no admite OpenGL ES 3.0.", 0)
         } finally {

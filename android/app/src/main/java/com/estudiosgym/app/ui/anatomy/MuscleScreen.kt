@@ -31,6 +31,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -110,8 +111,9 @@ fun MuscleScreen(
     val zones: List<MuscleZone> = zonesResult?.getOrNull()?.get(muscle).orEmpty()
 
     // Estado del 3D: qué mostrar en su sitio.
+    val forcedBadModel = remember(context) { AnatomyDebug.forcedBadModel(context) }
     val model = modelResult?.let {
-        if (AnatomyDebug.forcedBadModel(context)) Result.failure(AnatomyFormatException("modelo dañado simulado (solo en depuración)")) else it
+        if (forcedBadModel) Result.failure(AnatomyFormatException("modelo dañado simulado (solo en depuración)")) else it
     }
     val no3d: String? = when {
         !render3d -> "El 3D está desactivado en esta pantalla."
@@ -161,11 +163,11 @@ fun MuscleScreen(
                     if (tab == MuscleTab.DOES && info != null) {
                         DoesTab(muscle, info, doesState, wide, { unavailable = it }, Modifier.weight(1f).fillMaxWidth())
                     } else {
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f).verticalScroll(key(tab) { rememberScrollState() }).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             when (tab) {
                                 MuscleTab.MUSCLE -> MuscleTabContent(info, infoResult, zones, zonesResult)
                                 MuscleTab.DOES -> InfoProblem(infoResult)
-                                MuscleTab.WORKS_WITH -> WorksWithTabContent(info, infoResult, onMuscle)
+                                MuscleTab.WORKS_WITH -> WorksWithTabContent(info, infoResult, no3d == null, onMuscle)
                                 MuscleTab.EXERCISES -> ExercisesTabContent(muscle, exercises, onExercise)
                             }
                         }
@@ -374,14 +376,16 @@ private fun MuscleTabContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorksWithTabContent(info: MuscleInfo?, infoResult: Result<Map<Muscle, MuscleInfo>>?, onMuscle: (Muscle) -> Unit) {
+private fun WorksWithTabContent(info: MuscleInfo?, infoResult: Result<Map<Muscle, MuscleInfo>>?, has3d: Boolean, onMuscle: (Muscle) -> Unit) {
     if (info == null) {
         InfoProblem(infoResult)
         return
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Dot(PieceColors.SELECTED.toColor())
-        Text("Este músculo, en el cuerpo de arriba", style = MaterialTheme.typography.bodySmall)
+    if (has3d) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Dot(PieceColors.SELECTED.toColor())
+            Text("Este músculo, en el cuerpo en 3D", style = MaterialTheme.typography.bodySmall)
+        }
     }
     val groups = listOf(
         Triple("Sinergistas", "Le ayudan a hacer el movimiento.", info.synergists to PieceColors.SYNERGIST),
@@ -411,7 +415,7 @@ private fun WorksWithTabContent(info: MuscleInfo?, infoResult: Result<Map<Muscle
 @Composable
 private fun ExercisesTabContent(muscle: Muscle, exercises: List<Exercise>, onExercise: (String) -> Unit) {
     if (exercises.isEmpty()) {
-        Text("Todavía no hay ejercicios del catálogo que trabajen ${muscle.label.lowercase()}.", style = MaterialTheme.typography.bodyMedium)
+        Text("Todavía no hay ejercicios del catálogo que trabajen este músculo.", style = MaterialTheme.typography.bodyMedium)
         return
     }
     Column {

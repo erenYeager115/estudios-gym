@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -88,8 +89,9 @@ fun AnatomyScreen(viewModel: AnatomyViewModel, onOpenMuscle: (Muscle) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var unavailable by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val forcedBadModel = remember(context) { AnatomyDebug.forcedBadModel(context) }
     val result = loaded?.let {
-        if (AnatomyDebug.forcedBadModel(context)) Result.failure(AnatomyFormatException("modelo dañado simulado (solo en depuración)")) else it
+        if (forcedBadModel) Result.failure(AnatomyFormatException("modelo dañado simulado (solo en depuración)")) else it
     }
     val failure = when {
         result == null -> null
@@ -305,7 +307,7 @@ private fun SelectionCard(model: AnatomyModel, state: AnatomyUiState, onOpenMusc
             detail = "Gira con un dedo, acerca con dos. Doble toque: vista inicial."
         }
     }
-    Card(Modifier.fillMaxWidth().height(CARD_HEIGHT)) {
+    Card(Modifier.fillMaxWidth().heightIn(min = CARD_HEIGHT)) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

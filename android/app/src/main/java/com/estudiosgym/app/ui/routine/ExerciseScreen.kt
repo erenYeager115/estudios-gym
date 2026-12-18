@@ -69,7 +69,7 @@ fun ExerciseScreen(
             if (exercise.secondary.isNotEmpty()) Text("Secundarios: " + exercise.secondary.joinToString { it.label })
             // La ficha de cada músculo principal (el 3D, qué hace y con qué trabaja).
             exercise.primary.forEach { muscle ->
-                OutlinedButton(onClick = { onMuscle(muscle) }) { Text("Ver ${muscle.label} en anatomía") }
+                OutlinedButton(onClick = { onMuscle(muscle) }) { Text("Ver en anatomía: ${muscle.label}") }
             }
             if (exercise.load != LoadType.BODYWEIGHT || exercise.loadable) {
                 SectionHeader("Incremento de peso")

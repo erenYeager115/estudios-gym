@@ -478,7 +478,7 @@ def zonas(bones, muscles):
         _zona("origin", "t9_C", org[:6], "Apófisis espinosas de D7 a D12"),
         _zona("origin", "l3_C", org[6:12], "Apófisis espinosas lumbares y sacro (fascia toracolumbar)"),
         _zona("origin", "hip_bone_R", ref["cresta"], "Cresta ilíaca: tercio posterior"),
-        _zona("origin", "rib_11_R", ref["costillas"], "Costillas 10.ª y 11.ª"),
+        _zona("origin", "rib_11_R", ref["costillas"], "Costillas 10.ª a 12.ª"),
         _zona("insertion", "humerus_R", ref["insercion"], "Húmero: surco intertubercular"),
     ]
     # recto: borde de abajo (cara profunda) y borde de arriba, partido en xifoides y cartílagos
