@@ -3,6 +3,7 @@ package com.estudiosgym.app.domain.technique.analyzers
 import com.estudiosgym.app.domain.technique.Body
 import com.estudiosgym.app.domain.technique.BodyPart
 import com.estudiosgym.app.domain.technique.BodyUnit
+import com.estudiosgym.app.domain.technique.CameraView
 import com.estudiosgym.app.domain.technique.ExerciseAnalyzer
 import com.estudiosgym.app.domain.technique.Finding
 import com.estudiosgym.app.domain.technique.Rep
@@ -62,7 +63,11 @@ object BarbellRowAnalyzer : ExerciseAnalyzer {
 
             // Torso demasiado erguido: la media de la serie baja de 35°; se marcan las repeticiones por debajo.
             val repMean = if (lean.coverage(range) < MIN_COVERAGE) null else lean.meanOver(range)
-            if (seriesMean == null || repMean == null) {
+            if (body.view == CameraView.OBLIQUE) {
+                // En vista de tres cuartos la inclinación hacia la cámara se proyecta casi vertical
+                // (remo del fixture row-1: 16° de «más erguido» que el umbral sin estarlo): no se mide.
+                seen = false
+            } else if (seriesMean == null || repMean == null) {
                 seen = false
             } else if (seriesMean < TOO_UPRIGHT_DEGREES && repMean < TOO_UPRIGHT_DEGREES) {
                 fault(TOO_UPRIGHT, 1, rep.turnIndex, TOO_UPRIGHT_DEGREES - repMean)

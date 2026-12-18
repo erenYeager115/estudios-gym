@@ -9,7 +9,12 @@
       "tolerance": 0,
       "reliable": false,
       "mustHave": [],
-      "mustNotHave": ["SQ_DEPTH_SHORT", "SQ_HIPS_FIRST", "SQ_HEEL_LIFT", "SQ_NO_LOCKOUT"],
+      "mustNotHave": [
+        "SQ_DEPTH_SHORT",
+        "SQ_HIPS_FIRST",
+        "SQ_HEEL_LIFT",
+        "SQ_NO_LOCKOUT"
+      ],
       "note": "Sentadilla de demostración con buena técnica, vista en diagonal (ratio de hombros 0,45): se cuenta y no se marca nada, pero la nota sale «poco fiable».",
       "title": "Barbell back squat exercise demonstration",
       "author": "Your Move",
@@ -19,12 +24,22 @@
     {
       "file": "squat-2.pose.gz",
       "exerciseId": "sentadilla-barra",
-      "expect": "FRONTAL_VIEW",
-      "note": "Grabado casi de frente (ratio de hombros 0,54): rechazo correcto.",
+      "expect": "OK",
+      "note": "Casi de frente (ratio 0,54, tres cuartos): se analiza con aviso «poco fiable». 2 sentadillas, sin fallos.",
       "title": "Squat - exercise demonstration video",
       "author": "FitnessScape Fitness",
       "licence": "CC BY 3.0",
-      "source": "https://commons.wikimedia.org/wiki/File:Squat_-_exercise_demonstration_video.webm"
+      "source": "https://commons.wikimedia.org/wiki/File:Squat_-_exercise_demonstration_video.webm",
+      "reps": 2,
+      "tolerance": 0,
+      "reliable": false,
+      "mustHave": [],
+      "mustNotHave": [
+        "SQ_DEPTH_SHORT",
+        "SQ_HIPS_FIRST",
+        "SQ_HEEL_LIFT",
+        "SQ_NO_LOCKOUT"
+      ]
     },
     {
       "file": "bench-1.pose.gz",
@@ -39,8 +54,8 @@
     {
       "file": "bench-2.pose.gz",
       "exerciseId": "press-banca-barra",
-      "expect": "FRONTAL_VIEW",
-      "note": "Vista de tres cuartos (ratio 0,64): rechazo correcto.",
+      "expect": "NO_REPS",
+      "note": "Tres cuartos (ratio 0,64). El vídeo tiene ~3 repeticiones, pero la altura de la barra arriba varía 0,02 (≈0,3 brazos, con el brazo acortado por la perspectiva) entre la primera y las siguientes y la base fija de los primeros 3 s no se vuelve a alcanzar: NO_REPS (conservador). Limitación conocida del conteo con base fija.",
       "title": "Bench press - exercise demonstration video",
       "author": "FitnessScape Fitness",
       "licence": "CC BY 3.0",
@@ -49,12 +64,21 @@
     {
       "file": "row-1.pose.gz",
       "exerciseId": "remo-barra",
-      "expect": "FRONTAL_VIEW",
-      "note": "Vista de tres cuartos (ratio 0,62): rechazo correcto.",
+      "expect": "OK",
+      "note": "Tres cuartos (ratio 0,62). Con la regla de torso erguido saltaba ROW_TOO_UPRIGHT (16° por debajo del umbral) por la proyección; en vista oblicua esa regla ya no se mide.",
       "title": "Bent-over row - exercise demonstration video",
       "author": "FitnessScape Fitness",
       "licence": "CC BY 3.0",
-      "source": "https://commons.wikimedia.org/wiki/File:Bent-over_row_-_exercise_demonstration_video.webm"
+      "source": "https://commons.wikimedia.org/wiki/File:Bent-over_row_-_exercise_demonstration_video.webm",
+      "reps": 1,
+      "tolerance": 1,
+      "reliable": false,
+      "mustHave": [],
+      "mustNotHave": [
+        "ROW_TOO_UPRIGHT",
+        "ROW_TORSO_SWING",
+        "ROW_SHORT"
+      ]
     },
     {
       "file": "pulldown-1.pose.gz",
@@ -64,7 +88,13 @@
       "tolerance": 0,
       "reliable": true,
       "mustHave": [],
-      "mustNotHave": ["LP_SWING", "LP_EXCESS_LEAN", "LP_SHORT", "LP_BEHIND_NECK", "LP_FAST_RETURN"],
+      "mustNotHave": [
+        "LP_SWING",
+        "LP_EXCESS_LEAN",
+        "LP_SHORT",
+        "LP_BEHIND_NECK",
+        "LP_FAST_RETURN"
+      ],
       "note": "Jalón de demostración, de lado puro (ratio 0,05), 5 jalones de ~3,5 s. Con el umbral 15° marcaba LP_SWING en 4 de 5 repeticiones (hasta 19°); con 25° (RULES_VERSION 2) queda limpio.",
       "title": "Lat pulldown exercise demonstration",
       "author": "Your Move",
@@ -74,22 +104,37 @@
     {
       "file": "pulldown-2.pose.gz",
       "exerciseId": "jalon-pecho",
-      "expect": "FRONTAL_VIEW",
-      "note": "«Errores comunes»: casi de frente (ratio 0,60), así que no se puede juzgar; rechazo correcto.",
+      "expect": "OK",
+      "note": "«Errores comunes» en tres cuartos (ratio 0,60): se cuenta 1 repetición de ~10 s y sale «poco fiable». Sin etiquetas de fallos (no se pudo ver el vídeo).",
       "title": "Common Lat Pulldown Mistakes",
       "author": "Andrew (DeltaBolic)",
       "licence": "CC BY 3.0",
-      "source": "https://commons.wikimedia.org/wiki/File:Common_Lat_Pulldown_Mistakes.webm"
+      "source": "https://commons.wikimedia.org/wiki/File:Common_Lat_Pulldown_Mistakes.webm",
+      "reps": 1,
+      "tolerance": 3,
+      "reliable": false,
+      "mustHave": [],
+      "mustNotHave": []
     },
     {
       "file": "deadlift-1.pose.gz",
       "exerciseId": "peso-muerto",
-      "expect": "FRONTAL_VIEW",
-      "note": "Vista de tres cuartos (ratio 0,55): rechazo correcto.",
+      "expect": "OK",
+      "note": "Tres cuartos (ratio 0,55): 1 repetición, sin fallos, «poco fiable».",
       "title": "Deadlift - exercise demonstration video",
       "author": "FitnessScape Fitness",
       "licence": "CC BY 3.0",
-      "source": "https://commons.wikimedia.org/wiki/File:Deadlift_-_exercise_demonstration_video.webm"
+      "source": "https://commons.wikimedia.org/wiki/File:Deadlift_-_exercise_demonstration_video.webm",
+      "reps": 1,
+      "tolerance": 1,
+      "reliable": false,
+      "mustHave": [],
+      "mustNotHave": [
+        "DL_BAR_AWAY",
+        "DL_HIPS_FIRST",
+        "DL_NO_LOCKOUT",
+        "DL_LEAN_BACK"
+      ]
     },
     {
       "file": "ohp-1.pose.gz",

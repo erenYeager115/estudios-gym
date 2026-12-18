@@ -11,7 +11,7 @@ import com.estudiosgym.app.domain.technique.analyzers.SquatAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.TricepsPushdownAnalyzer
 
 /** Versión de las reglas; sube cuando cambian umbrales o reglas, para saber con cuáles se puntuó un análisis. */
-const val RULES_VERSION = 2
+const val RULES_VERSION = 3
 
 /** Por qué no se puede analizar un vídeo. TOO_LONG, UNREADABLE y NO_SPACE los produce el repositorio. */
 enum class Rejection {

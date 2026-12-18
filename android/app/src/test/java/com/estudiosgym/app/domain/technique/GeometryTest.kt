@@ -123,15 +123,16 @@ class GeometryTest {
     }
 
     @Test
-    fun obliqueBetween025And05() {
-        // 0,0875 / 0,25 = 0,35
+    fun obliqueBetween025And07() {
+        // 0,0875 / 0,25 = 0,35 y 0,15 / 0,25 = 0,6 (tres cuartos)
         assertEquals(CameraView.OBLIQUE, Body(shoulderTrack(0.0875f)).view)
+        assertEquals(CameraView.OBLIQUE, Body(shoulderTrack(0.15f)).view)
     }
 
     @Test
-    fun frontalAbove05() {
-        // 0,15 / 0,25 = 0,6
-        assertEquals(CameraView.FRONTAL, Body(shoulderTrack(0.15f)).view)
+    fun frontalAbove07() {
+        // 0,25 / 0,25 = 1,0
+        assertEquals(CameraView.FRONTAL, Body(shoulderTrack(0.25f)).view)
     }
 
     @Test

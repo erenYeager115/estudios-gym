@@ -16,7 +16,7 @@ enum class BodyPart { SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE, HEEL, FOOT_INDEX
 enum class BodyUnit { THIGH, UPPER_ARM, TORSO }
 
 private const val SIDE_VIEW_MAX = 0.25f
-private const val OBLIQUE_VIEW_MAX = 0.5f
+private const val OBLIQUE_VIEW_MAX = 0.7f   // 0,5 → 0,7 (v3): tres cuartos medidos 0,45–0,64; de frente real 0,76 y 0,99
 
 /** Mediana de una lista; 0 si está vacía. */
 private fun median(values: List<Float>): Float {
