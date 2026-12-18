@@ -55,6 +55,12 @@ import com.estudiosgym.app.ui.progress.ProgressScreen
 import com.estudiosgym.app.ui.progress.ProgressViewModel
 import com.estudiosgym.app.ui.study.StudyScreen
 import com.estudiosgym.app.ui.study.StudyViewModel
+import com.estudiosgym.app.ui.technique.AnalysisCreator
+import com.estudiosgym.app.ui.technique.NewAnalysisScreen
+import com.estudiosgym.app.ui.technique.NewAnalysisViewModel
+import com.estudiosgym.app.ui.technique.ReviewScreen
+import com.estudiosgym.app.ui.technique.TechniqueScreen
+import android.net.Uri
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
@@ -211,7 +217,36 @@ fun AppNav() {
                     )
                 }
             }
-            composable("technique") { SoonScreen("Técnica") }
+            composable("technique") {
+                TechniqueScreen(
+                    app.technique,
+                    app.techniqueTexts,
+                    onNew = { nav.navigate("technique/new") { launchSingleTop = true } },
+                    onOpen = { nav.navigate("technique/$it") { launchSingleTop = true } },
+                )
+            }
+            composable("technique/new") {
+                NewAnalysisScreen(
+                    viewModel { NewAnalysisViewModel<Uri>(AnalysisCreator(app.technique::create)) },
+                    app.techniqueTexts,
+                    onExit = { nav.popBackStack() },
+                    // El nuevo análisis sale de la pila: «atrás» desde el repaso vuelve a la lista.
+                    onDone = { id ->
+                        nav.navigate("technique/$id") {
+                            popUpTo("technique/new") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable("technique/{id}") { entry ->
+                val id = entry.arguments?.getString("id")?.toLongOrNull()
+                if (id == null) {
+                    LaunchedEffect(Unit) { nav.popBackStack() }
+                } else {
+                    ReviewScreen(app.technique, app.techniqueTexts, id, onBack = { nav.popBackStack() })
+                }
+            }
             composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }
             composable("social") { SoonScreen("Social") }
             composable("settings") { SettingsScreen(app.repository, app.training, app.technique, onBack = { nav.popBackStack() }) }

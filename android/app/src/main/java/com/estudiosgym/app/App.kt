@@ -13,6 +13,8 @@ import com.estudiosgym.app.data.anatomy.AnatomyRepository
 import com.estudiosgym.app.data.technique.PoseExtractor
 import com.estudiosgym.app.data.technique.TechniqueRepository
 import com.estudiosgym.app.domain.technique.ANALYZERS
+import com.estudiosgym.app.domain.technique.TechniqueTexts
+import com.estudiosgym.app.domain.technique.parseTechniqueTexts
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.progress.Standards
@@ -57,6 +59,11 @@ class App : Application() {
     /** Análisis de técnica con vídeo: se crea al pedirlo, pero la limpieza de restos corre al arrancar. */
     val technique: TechniqueRepository by lazy {
         TechniqueRepository(this, database.technique(), PoseExtractor(this), ANALYZERS)
+    }
+
+    /** Nombres, guías de grabación y textos de fallos de la técnica: del archivo de recursos, al pedirlos. */
+    val techniqueTexts: TechniqueTexts by lazy {
+        parseTechniqueTexts(assets.open("technique_es.json").bufferedReader().use { it.readText() })
     }
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
