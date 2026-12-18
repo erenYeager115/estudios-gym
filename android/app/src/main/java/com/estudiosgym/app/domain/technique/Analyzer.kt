@@ -1,5 +1,9 @@
 package com.estudiosgym.app.domain.technique
 
+import com.estudiosgym.app.domain.technique.analyzers.DeadliftAnalyzer
+import com.estudiosgym.app.domain.technique.analyzers.RomanianDeadliftAnalyzer
+import com.estudiosgym.app.domain.technique.analyzers.SquatAnalyzer
+
 /** Versión de las reglas; sube cuando cambian umbrales o reglas, para saber con cuáles se puntuó un análisis. */
 const val RULES_VERSION = 1
 
@@ -42,8 +46,12 @@ interface ExerciseAnalyzer {
     fun evaluate(body: Body, reps: List<Rep>): List<Finding>
 }
 
-/** Analizadores registrados; las tareas 5 a 7 añaden los suyos. */
-val ANALYZERS: List<ExerciseAnalyzer> = emptyList()
+/** Analizadores registrados; las tareas 6 y 7 añaden los suyos. */
+val ANALYZERS: List<ExerciseAnalyzer> = listOf(
+    SquatAnalyzer,
+    DeadliftAnalyzer,
+    RomanianDeadliftAnalyzer,
+)
 
 private const val MIN_PERSON_FRACTION = 0.6f
 private const val MAX_SIGNAL_MISSING_FRACTION = 0.4f

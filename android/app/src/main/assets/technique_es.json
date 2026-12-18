@@ -101,7 +101,88 @@
       ]
     }
   },
-  "findings": {},
+  "findings": {
+    "SQ_DEPTH_SHORT": {
+      "title": "Recorrido por encima del paralelo",
+      "detail": "En el punto más bajo, tu cadera se ha quedado por encima de la rodilla. Es un recorrido más corto, por encima del paralelo: se trabaja menos rango de movimiento en cadera y rodilla. Hay quien lo elige a propósito, así que no es un error en sí.",
+      "fix": "Si buscas el recorrido completo, baja hasta que la cadera quede a la altura de la rodilla o algo por debajo, con una carga con la que controles bien todo el movimiento. Si el recorrido corto es tu elección, puedes ignorar este aviso."
+    },
+    "SQ_DEPTH_GOOD": {
+      "title": "Recorrido completo",
+      "detail": "En el punto más bajo, tu cadera ha llegado a la altura de la rodilla o por debajo: has hecho el recorrido completo de la sentadilla.",
+      "fix": "Mantén esa profundidad en todas las repeticiones, también en las últimas, que es cuando más cuesta."
+    },
+    "SQ_HIPS_FIRST": {
+      "title": "La cadera sube más rápido que el pecho",
+      "detail": "Al empezar a subir, tu torso se ha inclinado más hacia delante que en el punto más bajo: la cadera sube más rápido que los hombros. Suele ocurrir cuando las piernas empujan primero y el tronco se queda atrás, y reparte el esfuerzo hacia la zona lumbar. Es una señal indirecta: lo que se mide es el ángulo del torso, no la columna.",
+      "fix": "Al salir del fondo, piensa en subir el pecho y la cadera a la vez, empujando el suelo con todo el pie. Si te cuesta, ensaya el patrón con menos carga."
+    },
+    "SQ_HEEL_LIFT": {
+      "title": "El talón se despega del suelo",
+      "detail": "Durante la repetición, tu talón ha subido mientras la punta del pie seguía apoyada. Así el peso se desplaza hacia delante y es más difícil mantener el equilibrio. Es frecuente cuando el tobillo tiene poca movilidad.",
+      "fix": "Apoya todo el pie y reparte el peso desde el talón hasta la base de los dedos. Si el tobillo no da más de sí, puedes probar otra separación de pies o trabajar la movilidad de tobillo."
+    },
+    "SQ_NO_LOCKOUT": {
+      "title": "No terminas de estirarte arriba",
+      "detail": "Al acabar la repetición, ni la rodilla ni la cadera llegan a estirarse del todo (se quedan por debajo de unos 160°). Es una estimación a partir del vídeo y puede variar algo con el ángulo de la cámara.",
+      "fix": "Termina cada repetición de pie, con rodillas y cadera extendidas, antes de empezar la siguiente. Si el cansancio no te deja llegar arriba, deja la serie ahí."
+    },
+    "SQ_CLEAN": {
+      "title": "Repetición sin fallos",
+      "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden y el cuerpo se ve con claridad. Esta marca señala la que tuvo más recorrido.",
+      "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
+    },
+    "DL_BAR_AWAY": {
+      "title": "La barra se aleja del cuerpo",
+      "detail": "Mientras subes hasta las rodillas, la barra se separa del medio de tu pie (hacia delante o hacia atrás). Cuanto más lejos del cuerpo, más largo es el brazo de palanca y más cuesta subirla.",
+      "fix": "Antes de tirar, coloca la barra sobre el medio del pie y mantenla rozando espinillas y muslos hasta arriba. Si no la ves pegada, baja la carga y ensaya el recorrido."
+    },
+    "DL_HIPS_FIRST": {
+      "title": "La cadera sube antes que los hombros",
+      "detail": "En el primer tramo de la subida, tu cadera ha subido bastante más rápido que los hombros y el torso se ha inclinado más hacia delante. Suele pasar cuando las piernas dejan de empujar y la cadera se adelanta, y reparte el esfuerzo hacia la zona lumbar. Es una señal indirecta: se miden cadera y hombro, no la columna.",
+      "fix": "Empuja el suelo con las piernas y sube cadera y hombros a la vez. Para ensayarlo, usa menos carga o una pausa breve justo al despegar la barra."
+    },
+    "DL_NO_LOCKOUT": {
+      "title": "La cadera no termina de extenderse",
+      "detail": "En el punto más alto, tu cadera no llega a estirarse del todo (se queda por debajo de unos 165°), así que el movimiento acaba a medias. Es una estimación a partir del vídeo.",
+      "fix": "Termina de pie, estirando la cadera con los glúteos hasta quedar derecho. Si el cansancio te impide llegar arriba, deja la serie ahí."
+    },
+    "DL_LEAN_BACK": {
+      "title": "Hombros por detrás de la cadera",
+      "detail": "Arriba del todo, tus hombros quedan claramente por detrás de la cadera: te echas hacia atrás para terminar. Eso no añade recorrido y puede cargar la zona lumbar.",
+      "fix": "Acaba de pie, con los hombros sobre la cadera, y bloquea con los glúteos sin inclinarte hacia atrás."
+    },
+    "DL_CLEAN": {
+      "title": "Repetición sin fallos",
+      "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden y el cuerpo se ve con claridad. Esta marca señala la que tuvo más recorrido.",
+      "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
+    },
+    "RDL_KNEES_BENT": {
+      "title": "Rodillas muy flexionadas",
+      "detail": "En el punto más bajo, tus rodillas están muy dobladas (por debajo de unos 130°). El rumano se basa en llevar la cadera hacia atrás con las rodillas casi rectas; con tanta flexión se parece más a un peso muerto convencional.",
+      "fix": "Deja una flexión ligera de rodilla y mantenla fija mientras bajas, moviendo la cadera hacia atrás en lugar de seguir doblando las rodillas."
+    },
+    "RDL_HIPS_NOT_BACK": {
+      "title": "La cadera apenas va hacia atrás",
+      "detail": "Entre la posición de pie y el punto más bajo, tu cadera se ha desplazado muy poco hacia atrás. En el rumano el movimiento principal es llevar la cadera atrás mientras el torso se inclina; si no se mueve, el trabajo cambia de sitio.",
+      "fix": "Piensa en empujar la cadera hacia atrás, como si quisieras cerrar una puerta con ella, y deja que la barra baje rozando las piernas."
+    },
+    "RDL_BAR_AWAY": {
+      "title": "La barra queda lejos de las piernas",
+      "detail": "En el punto más bajo, la barra está a más de un tercio del largo del muslo de tus rodillas. Lejos del cuerpo, la barra alarga la palanca y hace el movimiento más exigente.",
+      "fix": "Mantén la barra rozando muslos y espinillas durante todo el recorrido, de ida y de vuelta."
+    },
+    "RDL_HINGE_GOOD": {
+      "title": "Buena bisagra de cadera",
+      "detail": "En el punto más bajo, tu cadera se ha ido bien hacia atrás y las rodillas se mantienen casi rectas: es el patrón de bisagra que busca el rumano.",
+      "fix": "Repite la misma bisagra en todas las repeticiones. El recorrido lo marca tu movilidad: no hace falta bajar más de lo que te permita mantener la postura."
+    },
+    "RDL_CLEAN": {
+      "title": "Repetición sin fallos",
+      "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden y el cuerpo se ve con claridad. Esta marca señala la que tuvo más recorrido.",
+      "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
+    }
+  },
   "rejections": {
     "NO_PERSON": "No hemos visto a nadie con claridad en el vídeo. Graba de nuevo con todo tu cuerpo dentro del encuadre durante toda la serie y con buena luz.",
     "FRONTAL_VIEW": "Parece que grabaste de frente y así no se puede medir bien la técnica. Graba otra vez desde el lado, con el móvil a la altura de la cadera.",

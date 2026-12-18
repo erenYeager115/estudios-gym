@@ -74,6 +74,12 @@ class Body(private val track: PersonTrack) {
     private val aspect: Float =
         if (track.height > 0 && track.width > 0) track.width.toFloat() / track.height else 1f
 
+    /** Instante (ms) de cada fotograma de la persona; las reglas lo usan para ventanas de tiempo. */
+    val timesMs: LongArray get() = track.timesMs
+
+    /** Número de fotogramas de la persona (con o sin puntos). */
+    val size: Int get() = track.points.size
+
     val side: Side = chooseSide()
 
     private fun landmark(part: BodyPart): Landmark = landmarkOf(side, part)
