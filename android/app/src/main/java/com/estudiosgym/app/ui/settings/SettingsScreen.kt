@@ -176,15 +176,15 @@ private fun Sources() {
     Text("Cuerpo humano en 3D (pantalla AnatomÃ­a): modelo BodyParts3D, con licencia CC BY 4.0 (creativecommons.org/licenses/by/4.0).")
     Text(BODYPARTS3D_CREDIT, style = MaterialTheme.typography.bodySmall)
     Text(
-        "Análisis de técnica por vídeo: detección de postura con MediaPipe Tasks Vision de Google, " +
-            "con licencia Apache 2.0 (github.com/google-ai-edge/mediapipe). Funciona en el móvil, sin conexión.",
+        "AnÃ¡lisis de tÃ©cnica por vÃ­deo: detecciÃ³n de postura con MediaPipe Tasks Vision de Google, " +
+            "con licencia Apache 2.0 (github.com/google-ai-edge/mediapipe). Funciona en el mÃ³vil, sin conexiÃ³n.",
     )
     Text(
-        "Modelo de postura «Pose Landmarker (heavy)», basado en BlazePose GHUM 3D, de Google, con licencia " +
-            "Apache 2.0 según su ficha de modelo (ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker).",
+        "Modelo de postura Â«Pose Landmarker (heavy)Â», basado en BlazePose GHUM 3D, de Google, con licencia " +
+            "Apache 2.0 segÃºn su ficha de modelo (ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker).",
     )
     Text(
-        "Reproductor de vídeo: AndroidX Media3, con licencia Apache 2.0 (developer.android.com/media/media3).",
+        "Reproductor de vÃ­deo: AndroidX Media3, con licencia Apache 2.0 (developer.android.com/media/media3).",
     )
 }
 

@@ -33,7 +33,7 @@ android {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
         debug {
-            // x86_64 solo en depuración, para el emulador.
+            // x86_64 solo en depuraciÃ³n, para el emulador.
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         }
     }
