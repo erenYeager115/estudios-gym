@@ -246,6 +246,81 @@
       "title": "Repetición sin fallos",
       "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden: el torso se mantiene estable y la barra sube hasta que el codo se cierra. Esta marca señala la que tuvo más recorrido.",
       "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
+    },
+    "LP_SWING": {
+      "title": "Te balanceas al tirar",
+      "detail": "Dentro de una misma repetición tu torso cambia de inclinación más de unos 15°: te echas hacia atrás para ayudarte a bajar la barra. Esa ayuda resta trabajo al músculo que quieres entrenar. Una inclinación hacia atrás pequeña y constante no se marca.",
+      "fix": "Fija la inclinación del torso antes de tirar y mantenla durante toda la repetición; baja la barra moviendo codos y hombros. Si necesitas balancearte, prueba con una carga menor."
+    },
+    "LP_EXCESS_LEAN": {
+      "title": "Torso muy echado hacia atrás",
+      "detail": "En algún momento tu torso se inclina hacia atrás más de unos 40° respecto a la vertical. Con tanta inclinación el movimiento se parece más a un remo que a un jalón y se trabaja menos el músculo que buscas. Es una estimación a partir del vídeo.",
+      "fix": "Siéntate con el torso casi vertical o con una inclinación ligera y constante, y deja que los codos lleven la barra hacia abajo."
+    },
+    "LP_SHORT": {
+      "title": "La barra se queda por encima de la oreja",
+      "detail": "En el punto más bajo, tu muñeca (y con ella la barra) se ha quedado por encima de la altura de la oreja: el recorrido es corto y se trabaja menos rango de movimiento. Es una aproximación, porque se mide la muñeca y no la barra.",
+      "fix": "Baja la barra de forma controlada hasta la altura de la barbilla o la parte alta del pecho, llevando los codos hacia abajo, con una carga con la que puedas hacerlo."
+    },
+    "LP_BEHIND_NECK": {
+      "title": "Barra por detrás de la nuca",
+      "detail": "En el punto más bajo, tu muñeca pasa por detrás de la oreja: la barra baja hacia la nuca. Ese recorrido exige bastante movilidad de hombro y la mayoría de entrenadores prefiere llevar la barra por delante. Es una aproximación, porque se mide la muñeca y no la barra.",
+      "fix": "Baja la barra por delante de la cara, hacia la barbilla o la parte alta del pecho, inclinando ligeramente el torso hacia atrás si hace falta para que pase."
+    },
+    "LP_FAST_RETURN": {
+      "title": "Subes la barra demasiado rápido",
+      "detail": "Al volver arriba, la barra ha subido en menos de unos 0,35 segundos: se deja subir de golpe en lugar de controlar el recorrido, y se pierde trabajo del músculo en esa fase.",
+      "fix": "Sube la barra controlándola, tardando un par de segundos, y estira los brazos sin soltar la tensión."
+    },
+    "LP_CLEAN": {
+      "title": "Repetición sin fallos",
+      "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden: el torso se mantiene estable, la barra baja hasta la altura de la oreja o por debajo y la vuelta es controlada. Esta marca señala la que tuvo más recorrido.",
+      "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
+    },
+    "TP_ELBOW_DRIFT": {
+      "title": "Los codos se mueven",
+      "detail": "Durante la repetición tu codo se desplaza respecto al hombro más de lo habitual (más de una cuarta parte de la longitud del brazo). Cuando el codo se mueve, el hombro y el pecho colaboran en el movimiento y el tríceps trabaja menos.",
+      "fix": "Pega los codos al cuerpo y mantenlos quietos: solo se mueve el antebrazo. Si no lo consigues, prueba con una carga menor."
+    },
+    "TP_SHORT": {
+      "title": "No terminas de estirar abajo",
+      "detail": "En el punto más bajo tu codo no llega a estirarse del todo (se queda por debajo de unos 150°): el tríceps no hace todo su recorrido. Es una estimación a partir del vídeo y puede variar algo con el ángulo de la cámara.",
+      "fix": "Termina cada repetición con los brazos estirados hacia abajo, sin mover los codos, y vuelve arriba de forma controlada."
+    },
+    "TP_SWING": {
+      "title": "El torso se balancea",
+      "detail": "Dentro de una misma repetición tu torso cambia de inclinación más de unos 12°: te inclinas sobre la barra o la cuerda para ayudarte a bajarla. Esa ayuda resta trabajo al tríceps. Una inclinación pequeña y constante es válida y no se marca.",
+      "fix": "Mantén el torso en una postura fija y deja que trabajen solo los brazos. Si necesitas inclinarte para mover la polea, prueba con una carga menor."
+    },
+    "TP_CLEAN": {
+      "title": "Repetición sin fallos",
+      "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden: los codos se quedan quietos, el torso es estable y los brazos acaban estirados abajo. Esta marca señala la que tuvo más recorrido.",
+      "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
+    },
+    "CURL_SWING": {
+      "title": "Te balanceas para subir la barra",
+      "detail": "Dentro de una misma repetición tu torso cambia de inclinación más de unos 12°: te ayudas del cuerpo para subir la barra. Esa ayuda resta trabajo a los bíceps. Una inclinación pequeña y constante no se marca.",
+      "fix": "Mantén el torso quieto, por ejemplo con la espalda cerca de una pared para notar cuándo te mueves, y sube la barra solo con los brazos. Si te cuesta, prueba con una carga menor."
+    },
+    "CURL_ELBOWS_FORWARD": {
+      "title": "Los codos se adelantan",
+      "detail": "Arriba del todo, tu codo queda claramente por delante del hombro. Cuando los codos se adelantan, el hombro ayuda a subir la barra y el bíceps trabaja menos.",
+      "fix": "Mantén los codos pegados al cuerpo, a la altura del torso, y sube la barra solo flexionando el codo."
+    },
+    "CURL_SHORT": {
+      "title": "Recorrido corto",
+      "detail": "O arriba el codo no llega a cerrarse del todo (se queda por encima de unos 75°) o abajo no llega a estirarse (se queda por debajo de unos 150°): el bíceps no hace todo su recorrido. Es una estimación a partir del vídeo.",
+      "fix": "Baja hasta casi estirar el codo y sube hasta cerrarlo cerca del hombro, con una carga que te permita todo el recorrido."
+    },
+    "CURL_FAST_LOWER": {
+      "title": "Bajas la barra demasiado rápido",
+      "detail": "La barra ha bajado en menos de unos 0,4 segundos: se deja caer en lugar de controlar la bajada, y se pierde trabajo del bíceps en esa fase.",
+      "fix": "Baja la barra con control, tardando un par de segundos, sin soltarla al final del recorrido."
+    },
+    "CURL_CLEAN": {
+      "title": "Repetición sin fallos",
+      "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden: el torso se mantiene quieto, los codos no se adelantan y el recorrido es completo. Esta marca señala la que tuvo más recorrido.",
+      "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
     }
   },
   "rejections": {

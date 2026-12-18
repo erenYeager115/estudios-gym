@@ -1,11 +1,14 @@
 package com.estudiosgym.app.domain.technique
 
+import com.estudiosgym.app.domain.technique.analyzers.BarbellCurlAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.BarbellRowAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.BenchAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.DeadliftAnalyzer
+import com.estudiosgym.app.domain.technique.analyzers.LatPulldownAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.OverheadPressAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.RomanianDeadliftAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.SquatAnalyzer
+import com.estudiosgym.app.domain.technique.analyzers.TricepsPushdownAnalyzer
 
 /** Versión de las reglas; sube cuando cambian umbrales o reglas, para saber con cuáles se puntuó un análisis. */
 const val RULES_VERSION = 1
@@ -49,7 +52,7 @@ interface ExerciseAnalyzer {
     fun evaluate(body: Body, reps: List<Rep>): List<Finding>
 }
 
-/** Analizadores registrados; las tareas 6 y 7 añaden los suyos. */
+/** Analizadores registrados: uno por ejercicio (las dos extensiones de tríceps comparten el suyo). */
 val ANALYZERS: List<ExerciseAnalyzer> = listOf(
     SquatAnalyzer,
     DeadliftAnalyzer,
@@ -57,6 +60,9 @@ val ANALYZERS: List<ExerciseAnalyzer> = listOf(
     BenchAnalyzer,
     OverheadPressAnalyzer,
     BarbellRowAnalyzer,
+    LatPulldownAnalyzer,
+    TricepsPushdownAnalyzer,
+    BarbellCurlAnalyzer,
 )
 
 private const val MIN_PERSON_FRACTION = 0.6f
