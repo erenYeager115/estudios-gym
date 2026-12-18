@@ -23,7 +23,7 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 |---|---|---|---|
 | 1 | Barra inferior, catálogo, cuestionario, rutina, registro del entreno | Hecha y revisada (v2.0) | `feat/entreno` |
 | 2 | Rangos, mapa del cuerpo, gráficas, v2.1 | Hecha y revisada | `feat/progreso` (sale de `feat/entreno`) |
-| 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **En construcción** (las 12 tareas hechas y revisadas, versión 2.2; falta la revisión final y la tanda de arreglos) | `feat/anatomia` (sale de `feat/progreso`) |
+| 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **Hecha a nivel técnico** (12 tareas, revisión final con opus y tanda de arreglos; versión 2.2). Falta la revisión del usuario | `feat/anatomia` (sale de `feat/progreso`) |
 | 4 | Análisis de técnica por vídeo en el móvil | Sin diseñar | — |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
@@ -45,7 +45,8 @@ Lee el diseño y el plan. Resumen de decisiones: cuerpo 3D real con **dibujador 
 
 **Hecho:** T1–T11 (modelo, cuerpo 3D que se gira y se toca, pantalla Anatomía, textos de los 27 músculos, orígenes e inserciones, ficha, esqueleto articulado, deformación y «Qué hace» con animaciones). La fuga de memoria nativa de las vistas 3D (~3,8 MB por vista que salía) se arregló el 2026-12-18 con `CleanupContextFactory` (ver el final de `docs/historial-sdd/anatomia.md`).
 T12 (versión 2.2, `AnatomyNavigationTest`, APK de release 17 170 532 B, +3,0 MB) hecha el 2026-12-18.
-**Siguiente:** **gran revisión final** de toda la rama con `opus` (el usuario quiere revisar todo junto al final: textos, rangos recortados de las animaciones, disposición de «Qué hace» y estética), una sola tanda de arreglos con los «Minor» del historial, pruebas en el emulador y APK de release.
+**Revisión final** (opus) y tanda de arreglos hechas el 2026-12-18 (informe en `.superpowers/sdd/2026-12-11-anatomia/final-review.md`, no versionado; resumen en el historial). 430 pruebas; APK de release 17 170 580 B.
+**Siguiente:** la **gran revisión del usuario** de todo lo pendiente de gusto: textos de `anatomy_es.json`; estética; nota «Modificado…» con el paréntesis (dorsal ancho y recto abdominal) frente al texto del diseño; atenuar o no el resto del cuerpo al elegir un músculo (el diseño decía atenuar, la tarea 5 no lo hizo); etiquetas de capa en horizontal; zonas de varios huesos que se pintan en uno solo. Después, decidir con él la fusión de `feat/entreno` → `feat/progreso` → `feat/anatomia` en `main` (no subir ni fusionar sin preguntar) y pasar a la fase 4.
 **Limitaciones aceptadas por ahora (2026-12-18):** cinco movimientos animados con menos del 60 % del recorrido real (flexión y abducción de hombro, flexión de rodilla, flexión de tronco, aducción horizontal); en «Qué hace» cada tarjeta lleva su propio 3D (máx. 2 vivos).
 
 **Cómo ejecutar una tarea (patrón usado hasta ahora):**

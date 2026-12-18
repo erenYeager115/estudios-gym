@@ -308,7 +308,12 @@ private fun SelectionCard(model: AnatomyModel, state: AnatomyUiState, onOpenMusc
         }
     }
     Card(Modifier.fillMaxWidth().heightIn(min = CARD_HEIGHT)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Ancho completo y alto mínimo, no fillMaxSize: en vertical la tarjeta se mide antes que el cuerpo (que lleva
+        // weight) y con fillMaxSize se quedaría todo el alto libre. El mínimo va aquí porque la Card no lo pasa a su contenido.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = CARD_HEIGHT).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
