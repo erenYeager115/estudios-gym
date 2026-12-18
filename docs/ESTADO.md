@@ -9,7 +9,7 @@ Convertir la app «Estudios Gym» en una **app de gimnasio completa**:
 1. Cuestionario cerrado (sin texto libre) que configura una **rutina** (experiencia, objetivo, días, tiempo, peso objetivo, peso, músculos a desarrollar…). → hecho (fase 1).
 2. **Anatomía:** cuerpo humano sin piel, solo músculos, que **gira** (frente y espalda), con **todos los músculos tocables** y sus **inserciones**. Al tocar uno: pantalla con el músculo solo, **animación** de qué hace (p. ej. las dos funciones del dorsal), músculos con los que interactúa, y ejercicios recomendados. → **fase 3, en construcción**.
 3. **Gestión de la rutina y registro** de pesos/repeticiones, **gráficas**, un sistema de **rangos tipo League of Legends** según lo rara que es tu marca en el mundo, y **mapa del cuerpo por músculos con colores**. → hecho (fases 1 y 2).
-4. **Análisis de la técnica por vídeo** (el usuario sube un vídeo, la app evalúa y da consejos), como otras apps. → **fase 4, sin diseñar**.
+4. **Análisis de la técnica por vídeo** (el usuario sube un vídeo, la app evalúa y da consejos), como otras apps. → **fase 4, hecha a nivel técnico** (ver más abajo).
 5. Sección **Social**: solo reservada, sin desarrollar.
 6. El usuario acepta sugerencias; quiere que se le pida opinión.
 
@@ -24,7 +24,7 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 | 1 | Barra inferior, catálogo, cuestionario, rutina, registro del entreno | Hecha y revisada (v2.0) | `feat/entreno` |
 | 2 | Rangos, mapa del cuerpo, gráficas, v2.1 | Hecha y revisada | `feat/progreso` (sale de `feat/entreno`) |
 | 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **Hecha a nivel técnico** (12 tareas, revisión final con opus y tanda de arreglos; versión 2.2). Falta la revisión del usuario | `feat/anatomia` (sale de `feat/progreso`) |
-| 4 | Análisis de técnica por vídeo en el móvil | Sin diseñar | — |
+| 4 | Análisis de técnica por vídeo en el móvil, v2.3 | **Hecha a nivel técnico** (13 tareas; falta la revisión final y la prueba del usuario) | `feat/tecnica` (sale de `feat/anatomia`) |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
 **Ramas (a 2026-12-11):** `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque).
@@ -56,6 +56,15 @@ T12 (versión 2.2, `AnatomyNavigationTest`, APK de release 17 170 532 B, +3,0 MB
 4. Línea `Task N: complete (commits a..b, …)` en el historial.
 `<skill>` es `~/.claude/plugins/cache/claude-plugins-official/superpowers/<versión>/skills/subagent-driven-development`. Si esa extensión no está, haz lo mismo a mano.
 
+## 4b. Fase 4 (técnica por vídeo): lo que hay que saber
+
+- **Rama** `feat/tecnica` (sale de `feat/anatomia`), versión **2.3** (versionCode 5). Diseño y plan en `docs/superpowers/specs/` y `plans/` (`2026-12-18-tecnica`); informes de cada tarea en `.superpowers/sdd/2026-12-18-tecnica/` (no versionado).
+- Todo ocurre en el móvil: el usuario elige un vídeo (hasta 90 s), la app extrae los puntos del cuerpo con MediaPipe Pose Landmarker (modelo heavy como asset), aplica reglas por ejercicio (10 ejercicios) y muestra la revisión con el vídeo, el esqueleto, marcas de aciertos y fallos y una nota. Análisis guardados en Room (migración 2 → 3 sin perder datos) y vídeos en la carpeta de la app.
+- **Privacidad:** MediaPipe tasks-core 1.2.3 trae un cliente de estadísticas de uso hacia Google (datatransport, `firebaselogging.googleapis.com`). Está **neutralizado por el manifiesto** (`tools:node="remove"` de `TransportBackendDiscovery`; sin backend «cct», los eventos se descartan en el móvil) y lo vigila `NoTelemetryTest`. Medido en el emulador: 0 bytes de red del UID de la app al analizar y repasar un vídeo. Media3 y tasks-vision no tienen telemetría. Si se actualiza MediaPipe, repetir la comprobación.
+- **APK de release 79 053 983 B** (+61,9 MB sobre la 2.2: modelo heavy 30,7 MB y bibliotecas nativas de arm64 y armeabi-v7a; solo arm64 ahorraría ~11 MB). Análisis de un vídeo de 14 s en el emulador: ~32 s.
+- **Qué debe probar el usuario en su móvil:** grabar de lado, a la altura de la cadera, una serie de cada ejercicio y ver si las marcas y la nota le parecen razonables; vídeos desde la galería, girados y en horizontal; la velocidad del análisis en su móvil; que «Ajustes › Borrar análisis de técnica» y borrar uno solo funcionan; actualizar desde la 2.2 conservando sus entrenos.
+- **Limitación de la calibración:** los 11 vídeos de prueba (Wikimedia Commons, solo uso interno, no versionados; en el repo solo van los puntos) no incluyen ninguno de lado con fallos evidentes, así que la **sensibilidad a fallos reales no está comprobada**. Lo ideal es que el usuario grabe sus propios vídeos (con y sin fallos) para ajustar umbrales. Las reglas son conservadoras: en vista oblicua no se dan aciertos y la nota sale «poco fiable».
+
 ## 5. Entorno (Windows)
 
 - Android SDK en `%LOCALAPPDATA%\Android\Sdk`; emulador: `emulator.exe -avd Medium_Phone_API_37.0` (1080×2400). **Móvil real conectado: no tocar.** `adb -s emulator-5554 …` siempre.
@@ -71,4 +80,4 @@ T12 (versión 2.2, `AnatomyNavigationTest`, APK de release 17 170 532 B, +3,0 MB
 - Quiere **cambios estéticos** que aún no ha descrito.
 - La **prueba de actualizar de la 2.0 a la 2.1** conservando los datos no se llegó a ver en el emulador; la revisión del código no ve riesgo (Room sigue en versión 2, sin migración).
 - Detalles menores aplazados de las fases 1 y 2 (ver `docs/historial-sdd/entreno.md` y `progreso.md`), entre ellos: pulsar «atrás» justo al terminar un entreno puede dejarlo abierto (envolver el guardado en `NonCancellable`); si falla el cálculo del rango la tarjeta dice «sin clasificar»; ejercicios retirados aparecen en «Por ejercicio» sin gráfica; la edad del perfil no avanza sola; los grises de «Sin datos», Hierro y Plata se parecen; «Faltan N entrenos» ignora el historial fuera del periodo.
-- Fases 4 y Google Play: sin diseñar; empezar por la fase 4 con la habilidad de diseño (`superpowers:brainstorming`) y preguntar al usuario.
+- Google Play: sin diseñar (firma, política de privacidad, ficha, capturas).

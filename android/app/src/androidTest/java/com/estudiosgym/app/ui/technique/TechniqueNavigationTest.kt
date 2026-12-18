@@ -66,7 +66,9 @@ class TechniqueNavigationTest {
             click("Técnica")
             waitFor("botón «Analizar un vídeo»") { "Analizar un vídeo" in it }
             click("Analizar un vídeo")
-            waitFor("los ejercicios") { "Sentadilla con barra" in it && "Curl con barra" in it }
+            // Esperar al título de la pantalla de elección: si ya hay análisis guardados, la lista de la pestaña
+            // también muestra «Sentadilla con barra» y se tocaría una fila de esa lista (la revisión), no el ejercicio.
+            waitFor("los ejercicios") { "¿Qué ejercicio has grabado?" in it && "Curl con barra" in it }
             val names = visibleTexts()
             // La lista de ejercicios entera (la pantalla es corta: los que no caben pueden no estar a la vista).
             assertTrue("faltan ejercicios en la lista: $names", "Sentadilla con barra" in names && "Peso muerto" in names)
