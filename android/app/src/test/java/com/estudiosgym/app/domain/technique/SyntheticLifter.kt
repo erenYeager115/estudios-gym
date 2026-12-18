@@ -26,6 +26,8 @@ data class Segments(
     val ankleHeight: Float = 0.03f,
     /** Cuánto queda el talón por detrás del tobillo. */
     val heelBack: Float = 0.03f,
+    /** Del hombro a la oreja, a lo largo del torso. */
+    val ear: Float = 0.10f,
 )
 
 /**
@@ -84,7 +86,7 @@ class SyntheticLifter(
     private operator fun Vec.plus(o: Vec) = Vec(fwd + o.fwd, up + o.up)
     private operator fun Vec.times(k: Float) = Vec(fwd * k, up * k)
 
-    /** Las articulaciones de un fotograma. Las claves son SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE, HEEL y FOOT_INDEX. */
+    /** Las articulaciones de un fotograma. Las claves son SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE, HEEL, FOOT_INDEX y EAR. */
     fun joints(a: Angles): MutableMap<BodyPart, Vec> {
         val s = segments
         val ankle = Vec(0f, s.ankleHeight)
@@ -103,6 +105,7 @@ class SyntheticLifter(
             BodyPart.SHOULDER to shoulder, BodyPart.ELBOW to elbow, BodyPart.WRIST to wrist,
             BodyPart.HIP to hip, BodyPart.KNEE to knee, BodyPart.ANKLE to ankle,
             BodyPart.HEEL to heel, BodyPart.FOOT_INDEX to toe,
+            BodyPart.EAR to shoulder + dir(hipToShoulder) * s.ear,
         )
     }
 

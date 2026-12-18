@@ -1,6 +1,9 @@
 package com.estudiosgym.app.domain.technique
 
+import com.estudiosgym.app.domain.technique.analyzers.BarbellRowAnalyzer
+import com.estudiosgym.app.domain.technique.analyzers.BenchAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.DeadliftAnalyzer
+import com.estudiosgym.app.domain.technique.analyzers.OverheadPressAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.RomanianDeadliftAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.SquatAnalyzer
 
@@ -51,6 +54,9 @@ val ANALYZERS: List<ExerciseAnalyzer> = listOf(
     SquatAnalyzer,
     DeadliftAnalyzer,
     RomanianDeadliftAnalyzer,
+    BenchAnalyzer,
+    OverheadPressAnalyzer,
+    BarbellRowAnalyzer,
 )
 
 private const val MIN_PERSON_FRACTION = 0.6f

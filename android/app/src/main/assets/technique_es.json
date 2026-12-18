@@ -181,6 +181,71 @@
       "title": "Repetición sin fallos",
       "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden y el cuerpo se ve con claridad. Esta marca señala la que tuvo más recorrido.",
       "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
+    },
+    "BP_NOT_TO_CHEST": {
+      "title": "La barra no baja hasta el pecho",
+      "detail": "En el punto más bajo, tu codo sigue bastante abierto (por encima de unos 115°): la barra se ha quedado lejos del pecho y el recorrido es corto. Es una estimación a partir del vídeo y el ángulo puede variar algo según desde dónde grabes.",
+      "fix": "Si buscas el recorrido completo, baja la barra de forma controlada hasta rozar el pecho, con una carga con la que puedas hacerlo en todas las repeticiones. Si el recorrido corto es una elección tuya, puedes ignorar este aviso."
+    },
+    "BP_NO_LOCKOUT": {
+      "title": "No terminas de estirar los brazos",
+      "detail": "Al acabar la repetición, tus codos no llegan a estirarse del todo (se quedan por debajo de unos 155°). Es una estimación a partir del vídeo y puede variar algo con el ángulo de la cámara.",
+      "fix": "Termina cada repetición con los brazos estirados antes de empezar la siguiente. Si el cansancio no te deja llegar arriba, deja la serie ahí."
+    },
+    "BP_BOUNCE": {
+      "title": "La barra rebota en el pecho",
+      "detail": "La barra ha bajado deprisa y ha vuelto a subir casi sin detenerse en el pecho. Con el rebote, el impulso de la bajada hace parte del trabajo y se lo resta al músculo que quieres entrenar.",
+      "fix": "Baja controlando la barra, tócala en el pecho sin dejarla caer y empuja desde ahí. Una pausa corta en el pecho ayuda a notar la diferencia."
+    },
+    "BP_HIPS_UP": {
+      "title": "La cadera se despega del banco",
+      "detail": "Durante la repetición tu cadera ha subido por encima de su altura habitual y se ha separado del banco. En competición no se permite y la mayoría de entrenadores lo evita. Es una señal indirecta: se mide la altura de la cadera, no la postura de la columna.",
+      "fix": "Mantén glúteos y cadera apoyados en el banco durante toda la repetición y los pies firmes en el suelo. Si te cuesta, reduce la carga hasta que puedas hacerlo."
+    },
+    "BP_CLEAN": {
+      "title": "Repetición sin fallos",
+      "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden: el codo se cierra bien abajo, se estira arriba y la cadera se queda en el banco. Esta marca señala la que tuvo más recorrido.",
+      "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
+    },
+    "OHP_LEAN_BACK": {
+      "title": "Te echas hacia atrás al subir",
+      "detail": "Mientras subes la barra, tus hombros quedan claramente por detrás de la cadera: el torso se inclina hacia atrás. Suele asociarse a que la subida se apoya más en el pecho que en los hombros, que son lo que trabaja este ejercicio. Es una señal indirecta: se miden hombro y cadera, no la columna.",
+      "fix": "Aprieta glúteos y abdomen para mantener el torso vertical y echa la cabeza ligeramente hacia atrás solo mientras la barra pasa por delante de la cara. Una carga menor ayuda a conservar la postura."
+    },
+    "OHP_LEG_DRIVE": {
+      "title": "Impulso con las piernas",
+      "detail": "Justo antes de subir la barra has flexionado las rodillas y las has vuelto a estirar: parte de la fuerza viene de las piernas. Es lo normal en el press con impulso, pero resta trabajo a los hombros respecto al press estricto.",
+      "fix": "Si querías hacer press estricto, mantén las piernas estiradas y sube la barra solo con hombros y brazos. Si buscabas press con impulso, puedes ignorar este aviso."
+    },
+    "OHP_NO_LOCKOUT": {
+      "title": "No terminas de estirar arriba",
+      "detail": "Arriba del todo, o el codo no llega a estirarse del todo (se queda por debajo de unos 155°) o la muñeca no queda por encima del hombro. Es una estimación a partir del vídeo y puede variar algo con el ángulo de la cámara.",
+      "fix": "Termina cada repetición con los brazos estirados y la barra sobre la cabeza, alineada con los hombros. Si el cansancio no te deja llegar arriba, deja la serie ahí."
+    },
+    "OHP_CLEAN": {
+      "title": "Repetición sin fallos",
+      "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden: el torso se mantiene sobre la cadera y los brazos acaban estirados arriba. Esta marca señala la que tuvo más recorrido.",
+      "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
+    },
+    "ROW_TOO_UPRIGHT": {
+      "title": "Torso demasiado erguido",
+      "detail": "Durante la serie tu torso se mantiene más erguido que unos 55° sobre la horizontal. Con el torso casi vertical el movimiento se parece más a un encogimiento de hombros que a un remo y se trabaja menos la espalda. Hay variantes con el torso más alto, así que puede ser una elección tuya.",
+      "fix": "Si quieres un remo clásico, lleva la cadera atrás e inclina el torso más cerca de la horizontal, y mantén esa postura durante toda la serie."
+    },
+    "ROW_TORSO_SWING": {
+      "title": "El torso se balancea",
+      "detail": "Dentro de una misma repetición tu torso cambia de inclinación más de unos 15°: te incorporas para ayudarte a subir la barra. Esa ayuda resta trabajo al músculo que quieres entrenar.",
+      "fix": "Fija la inclinación del torso antes de tirar y mantenla; mueve solo los brazos. Si necesitas balancearte para subir la barra, la carga es alta para hacerlo con esta técnica."
+    },
+    "ROW_SHORT": {
+      "title": "Recorrido corto arriba",
+      "detail": "En lo más alto de la repetición tu codo sigue abierto (más de unos 110°): la barra no llega a subir cerca del cuerpo y el recorrido se queda corto. Es una estimación a partir del vídeo.",
+      "fix": "Tira de los codos hacia atrás hasta acercar la barra al abdomen o a la parte baja del pecho y baja de forma controlada. Elige una carga que te permita ese recorrido."
+    },
+    "ROW_CLEAN": {
+      "title": "Repetición sin fallos",
+      "detail": "Hay repeticiones en las que no ha saltado ninguna de las reglas que se miden: el torso se mantiene estable y la barra sube hasta que el codo se cierra. Esta marca señala la que tuvo más recorrido.",
+      "fix": "Usa esa repetición como referencia e intenta repetir la misma sensación en todas las demás."
     }
   },
   "rejections": {
