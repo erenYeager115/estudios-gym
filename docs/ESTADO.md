@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo continuarlo
 
-Escrito el 2026-12-11 para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
+Escrito el 2026-12-11 y puesto al día el 2026-12-18 para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
 
 ## 1. Qué se quiere (palabras del usuario, resumidas)
 
@@ -23,11 +23,11 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 |---|---|---|---|
 | 1 | Barra inferior, catálogo, cuestionario, rutina, registro del entreno | Hecha y revisada (v2.0) | `feat/entreno` |
 | 2 | Rangos, mapa del cuerpo, gráficas, v2.1 | Hecha y revisada | `feat/progreso` (sale de `feat/entreno`) |
-| 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **En construcción** (tareas 1 y 2 de 12 hechas, la 3 en curso) | `feat/anatomia` (sale de `feat/progreso`) |
+| 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **En construcción** (tareas 1–11 de 12 hechas y revisadas; falta la 12, la revisión final y la tanda de arreglos) | `feat/anatomia` (sale de `feat/progreso`) |
 | 4 | Análisis de técnica por vídeo en el móvil | Sin diseñar | — |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
-**Ramas (a 2026-12-11):** `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las tareas 1 y 2 están guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque).
+**Ramas (a 2026-12-11):** `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (tareas 1–11 guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque).
 
 ## 3. Dónde está cada cosa
 
@@ -43,9 +43,9 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 
 Lee el diseño y el plan. Resumen de decisiones: cuerpo 3D real con **dibujador propio de OpenGL ES 3.0** (sin librerías); modelo **BodyParts3D** (licencia CC BY 4.0: la atribución «BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International» más «Modificado: mallas simplificadas y dos músculos añadidos por el autor de la app» debe verse en Ajustes › Fuentes y licencias y en la pantalla de Anatomía); el modelo es de un hombre; **faltan en BodyParts3D el dorsal ancho y el recto abdominal**, así que los **genera** `tools/anatomia/faltantes.py` (aproximados, etiquetados «forma aproximada»); animaciones esquemáticas (esqueleto articulado y músculo deformado entre origen e inserción); presupuesto: `anatomy.bin` ≤ 12 MB (hoy 3,8 MB), ≤ 350 000 triángulos a la vez (hoy 347 137), cada pieza ≤ 65 535 vértices; APK de release crece < 15 MB sobre la v2.1 (14 173 520 bytes).
 
-**Hecho:** T1 (convertidor y `anatomy.bin`), T2 (dorsal y recto generados, con una ronda de arreglos). Correcciones al plan ya aplicadas: el vértice mide 10 bytes (`vertexStride` en la cabecera); piezas generadas ≤ 4 500 triángulos.
-**En curso:** T3 (leer el modelo en Kotlin: `domain/anatomy/AnatomyModel.kt`, `Visibility.kt`, `data/anatomy/AnatomyRepository.kt`). Si en `git log` aparece un commit «lectura del modelo 3D», falta pasarle el revisor; si no, hay que mirar `git status` y re-lanzar la tarea.
-**Siguiente:** T4 (cámara, identificadores, dibujador), T5 (pantalla Anatomía), T6 (textos de los 27 músculos), T7 (orígenes e inserciones), T8 (ficha del músculo), T9–T11 (esqueleto articulado, deformación, «Qué hace»), T12 (versión 2.2). Después: revisión final de toda la rama con `opus`, una sola tanda de arreglos, pruebas en el emulador y APK de release.
+**Hecho:** T1–T11 (modelo, cuerpo 3D que se gira y se toca, pantalla Anatomía, textos de los 27 músculos, orígenes e inserciones, ficha, esqueleto articulado, deformación y «Qué hace» con animaciones). La fuga de memoria nativa de las vistas 3D (~3,8 MB por vista que salía) se arregló el 2026-12-18 con `CleanupContextFactory` (ver el final de `docs/historial-sdd/anatomia.md`).
+**Siguiente:** T12 (versión 2.2, prueba de navegación, tamaño del APK, atribución). Después: **gran revisión final** de toda la rama con `opus` (el usuario quiere revisar todo junto al final: textos, rangos recortados de las animaciones, disposición de «Qué hace» y estética), una sola tanda de arreglos con los «Minor» del historial, pruebas en el emulador y APK de release.
+**Limitaciones aceptadas por ahora (2026-12-18):** cinco movimientos animados con menos del 60 % del recorrido real (flexión y abducción de hombro, flexión de rodilla, flexión de tronco, aducción horizontal); en «Qué hace» cada tarjeta lleva su propio 3D (máx. 2 vivos).
 
 **Cómo ejecutar una tarea (patrón usado hasta ahora):**
 1. `bash <skill>/scripts/task-brief <plan> N` crea `.superpowers/sdd/…/task-N-brief.md`; el contexto común está en `context.md` de esa carpeta (extraído del plan: restricciones globales y formato binario).
@@ -65,7 +65,7 @@ Lee el diseño y el plan. Resumen de decisiones: cuerpo 3D real con **dibujador 
 ## 6. Cosas pendientes que conviene recordarle al usuario
 
 - **Decidió** suavizar sentadilla y peso muerto en los rangos (multiplicadores 0,84 y 0,85 en `tools/rangos/generar.py`); hecho y guardado en `feat/progreso`.
-- Tiene que **leer los textos de anatomía** (los escribe Claude en la tarea 6) antes de publicar, y **probar en su móvil** que el 3D va fluido (el emulador solo comprueba que no se cuelga).
+- Tiene que **leer los textos de anatomía** (`android/app/src/main/assets/anatomy_es.json`, escritos por Claude) antes de publicar, y **probar en su móvil** que el 3D va fluido (el emulador solo comprueba que no se cuelga).
 - Quiere **cambios estéticos** que aún no ha descrito.
 - La **prueba de actualizar de la 2.0 a la 2.1** conservando los datos no se llegó a ver en el emulador; la revisión del código no ve riesgo (Room sigue en versión 2, sin migración).
 - Detalles menores aplazados de las fases 1 y 2 (ver `docs/historial-sdd/entreno.md` y `progreso.md`), entre ellos: pulsar «atrás» justo al terminar un entreno puede dejarlo abierto (envolver el guardado en `NonCancellable`); si falla el cálculo del rango la tarjeta dice «sin clasificar»; ejercicios retirados aparecen en «Por ejercicio» sin gráfica; la edad del perfil no avanza sola; los grises de «Sin datos», Hierro y Plata se parecen; «Faltan N entrenos» ignora el historial fuera del periodo.

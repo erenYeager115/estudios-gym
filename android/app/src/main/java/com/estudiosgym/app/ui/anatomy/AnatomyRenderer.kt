@@ -174,9 +174,9 @@ internal class AnatomyRenderer(
     }
 
     /**
-     * El contexto de OpenGL va a perderse (la vista pasa a segundo plano o se destruye): a partir de aquí
-     * ni el dibujo ni la elección hacen llamadas GL hasta el siguiente `onSurfaceCreated`. Se pide desde
-     * el hilo de OpenGL, antes de pausar la vista.
+     * El contexto de OpenGL va a destruirse (la vista pasa a segundo plano o sale de la ventana): a partir de aquí
+     * ni el dibujo ni la elección hacen llamadas GL hasta el siguiente `onSurfaceCreated`. Lo llama
+     * [CleanupContextFactory] en el hilo de OpenGL, con el contexto que se va a destruir hecho actual.
      */
     fun onContextLost() {
         // Se borra todo lo que este dibujador creó (modelo, VBO dinámico, programa, FBO de elección): si el contexto

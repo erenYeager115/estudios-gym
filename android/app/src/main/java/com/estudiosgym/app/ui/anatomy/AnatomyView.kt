@@ -93,14 +93,14 @@ fun AnatomyView(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> glView.view.onResume()
-                Lifecycle.Event.ON_PAUSE -> glView.pauseSafely()
+                Lifecycle.Event.ON_PAUSE -> glView.view.onPause()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            glView.pauseSafely()
+            glView.view.onPause()
         }
     }
 
@@ -119,13 +119,7 @@ fun AnatomyView(
 
 private fun Color.toRgb() = floatArrayOf(red, green, blue)
 
-private class GlView(val view: GLSurfaceView, val renderer: AnatomyRenderer) {
-    /** Avisa al dibujador antes de pausar: los eventos en cola se ejecutan antes de que el hilo suelte el contexto. */
-    fun pauseSafely() {
-        view.queueEvent { renderer.onContextLost() }
-        view.onPause()
-    }
-}
+private class GlView(val view: GLSurfaceView, val renderer: AnatomyRenderer)
 
 @SuppressLint("ClickableViewAccessibility")
 private fun createGlView(
@@ -170,6 +164,8 @@ private fun createGlView(
     }
     view.setEGLContextClientVersion(3)
     view.setEGLConfigChooser(8, 8, 8, 0, depthBits, 0)
+    // El dibujador borra sus recursos de OpenGL justo antes de que se destruya cada contexto (al pausar y al salir la vista).
+    view.setEGLContextFactory(CleanupContextFactory(renderer::onContextLost))
     view.setRenderer(renderer)
     view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
 

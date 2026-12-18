@@ -157,8 +157,9 @@ private fun MovementCard(
     val description = "Animación en 3D del músculo ${muscle.label}: ${function.title}"
 
     val hasAnimation = state !is DoesState.Unavailable && movement != null
+    // Solo este bloque se fusiona en un nodo con la descripción «músculo: función»: el título (encabezado) y el botón siguen siendo nodos propios.
     val animationArea = @Composable { modifier: Modifier ->
-        Box(modifier) {
+        Box(modifier.semantics(mergeDescendants = true) { contentDescription = "${muscle.label}: ${function.title}" }) {
             when {
                 state is DoesState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 state is DoesState.Ready && movement != null && live -> AnimatedMovementView(
@@ -182,7 +183,7 @@ private fun MovementCard(
         }
     }
 
-    Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${muscle.label}: ${function.title}" }) {
+    Card(Modifier.fillMaxWidth()) {
         if (wide && hasAnimation) {
             Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 animationArea(Modifier.weight(1f).height(ANIMATION_HEIGHT_WIDE))
