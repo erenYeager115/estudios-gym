@@ -17,7 +17,7 @@ private const val CLEAN = "OHP_CLEAN"
 /** Todos los códigos que puede emitir el analizador del press militar. */
 val OHP_CODES: Set<String> = setOf(LEAN_BACK, LEG_DRIVE, NO_LOCKOUT, CLEAN)
 
-// Umbrales (RULES_VERSION 1).
+// Umbrales (vigentes en RULES_VERSION 4).
 private const val LEAN_BACK_TORSOS = 0.20f        // hombro por detrás de la cadera
 private const val LEG_DRIVE_KNEE_DEGREES = 165f   // la rodilla baja de esto y vuelve
 private const val LEG_DRIVE_LOOKBACK_MS = 800L    // cuánto antes de empezar a subir se mira el impulso

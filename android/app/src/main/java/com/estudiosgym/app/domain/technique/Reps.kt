@@ -22,6 +22,10 @@ private const val TRIGGER_FRACTION = 0.25f
 /** Fracción de la profundidad de la propia repetición que hay que recuperar para darla por terminada. */
 private const val RETURN_FRACTION = 0.75f
 
+/** Tras un hueco, cuánto hay que esperar y cuánto se mira atrás para volver a fijar la posición alta. */
+private const val REARM_MIN_MS = 300L
+private const val REARM_WINDOW_MS = 1500L
+
 /** Tiempo del principio del vídeo en el que se mide la posición inicial (solo para armarse la primera vez). */
 private const val BASELINE_WINDOW_MS = 3000L
 
@@ -35,8 +39,13 @@ private const val BASELINE_WINDOW_MS = 3000L
  *   no hace perder repeticiones.
  * - Una repetición empieza al bajar de esa posición más de `0,25·minAmplitude` (histéresis), su giro
  *   es el mínimo y acaba al volver a menos de `0,25·minAmplitude` de su propio nivel de salida, o,
- *   si no llega, al recuperar el 75 % de su propia profundidad y dejar de subir (la repetición
- *   acaba en su punto más alto).
+ *   si no llega, al recuperar el 75 % de su propia profundidad y volver a bajar más de
+ *   `0,25·minAmplitude` (un retroceso real): entonces acaba en su punto más alto. Un tramo lento o una
+ *   meseta sin retroceso no la acaba antes de tiempo. Consecuencia: con un retroceso a mitad de subida el
+ *   fin de la repetición queda ANTES del bloqueo real, y las reglas que miran «después del fin» (p. ej.
+ *   500 ms tras el fin en el bloqueo de la sentadilla o la banca) ven el resto de la subida.
+ * - Tras un hueco largo la posición alta se vuelve a fijar con el máximo de los últimos 1,5 s (esperando
+ *   300 ms), no con la de antes del hueco: si la posición alta ha cambiado, no se pierden las siguientes.
  * - Vale si la profundidad alcanzada es ≥ [minAmplitude] y dura ≥ [minDurationMs].
  * - Los huecos de hasta 300 ms se salvan; un hueco mayor en mitad de una repetición la
  *   descarta (decisión conservadora: no se puntúa lo que no se vio entero).
@@ -68,7 +77,9 @@ fun detectReps(
     val reps = ArrayList<Rep>()
     var armed = false
     var top = 0f          // posición alta de referencia (solo vale si armed)
-    var armRef = base     // con qué valor se arma tras un hueco o al principio
+    var armRef = base     // con qué valor se arma la primera vez
+    var rearm = false     // armándose tras un hueco largo
+    var gapEndMs = 0L
     var inRep = false
     var start = -1
     var startLevel = 0f
@@ -86,6 +97,7 @@ fun detectReps(
         armed = true
         top = s[end]!!
         armRef = top
+        rearm = false
     }
 
     for (i in valid) {
@@ -94,10 +106,22 @@ fun detectReps(
             // Hueco largo: lo que estuviera en marcha se descarta y se vuelve a esperar arriba.
             inRep = false
             armed = false
+            rearm = true
+            gapEndMs = timesMs[i]
         }
         if (!inRep) {
             if (!armed) {
-                if (v >= armRef - trigger) { armed = true; top = v }
+                if (rearm) {
+                    if (timesMs[i] - gapEndMs >= REARM_MIN_MS) {
+                        var recent = v
+                        var k = i - 1
+                        while (k >= 0 && timesMs[i] - timesMs[k] <= REARM_WINDOW_MS && timesMs[k] >= gapEndMs) {
+                            s[k]?.let { if (it > recent) recent = it }
+                            k--
+                        }
+                        if (v >= recent - trigger) { armed = true; top = v; rearm = false }
+                    }
+                } else if (v >= armRef - trigger) { armed = true; top = v }
             } else {
                 if (v > top) top = v
                 if (v < top - trigger) {

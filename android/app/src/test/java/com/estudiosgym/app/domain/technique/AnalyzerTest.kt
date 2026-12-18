@@ -108,6 +108,22 @@ class AnalyzerTest {
     }
 
     @Test
+    fun unconfirmedViewGivesNoGoodMarkers() {
+        // Sin hombros fiables no se puede confirmar la vista: se muestran fallos, no aciertos.
+        val track = squatTrack({ _, p ->
+            p.copyOf().also {
+                for (l in listOf(Landmark.LEFT_SHOULDER, Landmark.RIGHT_SHOULDER)) {
+                    it[l.index] = it[l.index].copy(visibility = 0.3f)
+                }
+            }
+        })
+        val out = analyze("fake", track, listOf(FakeAnalyzer())) as AnalysisOutcome.Ok
+        assertTrue(out.markers.none { it.verdict == Verdict.GOOD })
+        assertEquals(1, out.markers.count { it.code == "F" })
+        assertTrue(!out.score.reliable)
+    }
+
+    @Test
     fun analyzeRejectsWhenNobody() {
         val frames = (0 until 40).map { PoseFrame(it * 100L, emptyList()) }
         assertEquals(

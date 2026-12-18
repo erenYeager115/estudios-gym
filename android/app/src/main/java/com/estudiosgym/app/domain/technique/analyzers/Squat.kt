@@ -19,7 +19,7 @@ private const val CLEAN = "SQ_CLEAN"
 /** Todos los códigos que puede emitir el analizador de la sentadilla. */
 val SQUAT_CODES: Set<String> = setOf(DEPTH_SHORT, DEPTH_GOOD, HIPS_FIRST, HEEL_LIFT, NO_LOCKOUT, CLEAN)
 
-// Umbrales (RULES_VERSION 1). Distancias en unidades del cuerpo.
+// Umbrales (vigentes en RULES_VERSION 4). Distancias en unidades del cuerpo.
 private const val DEPTH_SHORT_THIGHS = 0.20f      // cadera por encima de la rodilla
 private const val HIPS_FIRST_DEGREES = 12f        // torsoLean que aumenta en el primer tramo de la subida
 private const val HIPS_FIRST_FRACTION = 0.4f      // «primer tramo» = el 40 % de la subida

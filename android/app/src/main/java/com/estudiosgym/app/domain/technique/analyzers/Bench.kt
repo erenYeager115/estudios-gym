@@ -18,7 +18,7 @@ private const val CLEAN = "BP_CLEAN"
 /** Todos los códigos que puede emitir el analizador del press banca. */
 val BENCH_CODES: Set<String> = setOf(NOT_TO_CHEST, NO_LOCKOUT, BOUNCE, HIPS_UP, CLEAN)
 
-// Umbrales (RULES_VERSION 1).
+// Umbrales (vigentes en RULES_VERSION 4).
 private const val NOT_TO_CHEST_DEGREES = 115f     // codo en el fondo por encima de esto = la barra no baja
 private const val LOCKOUT_DEGREES = 155f
 private const val BOUNCE_DESCENT_MS = 350L        // bajada más rápida que esto...

@@ -19,7 +19,7 @@ private const val CLEAN = "LP_CLEAN"
 /** Todos los códigos que puede emitir el analizador del jalón al pecho. */
 val LAT_PULLDOWN_CODES: Set<String> = setOf(SWING, EXCESS_LEAN, SHORT, BEHIND_NECK, FAST_RETURN, CLEAN)
 
-// Umbrales (RULES_VERSION 1).
+// Umbrales (vigentes en RULES_VERSION 4).
 // 15° → 25° en RULES_VERSION 2: en un vídeo de demostración limpio, 4 de 5 repeticiones superaban 15° (hasta 19°).
 private const val SWING_DEGREES = 25f
 private const val EXCESS_LEAN_DEGREES = 40f        // torsoLean hacia atrás (negativo) más allá de esto

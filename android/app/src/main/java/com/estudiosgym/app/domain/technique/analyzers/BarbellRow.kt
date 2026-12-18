@@ -18,7 +18,7 @@ private const val CLEAN = "ROW_CLEAN"
 /** Todos los códigos que puede emitir el analizador del remo con barra. */
 val ROW_CODES: Set<String> = setOf(TOO_UPRIGHT, TORSO_SWING, SHORT, CLEAN)
 
-// Umbrales (RULES_VERSION 1).
+// Umbrales (vigentes en RULES_VERSION 4).
 private const val TOO_UPRIGHT_DEGREES = 35f   // torsoLean medio por debajo de esto = torso más erguido que 55° sobre la horizontal
 private const val SWING_DEGREES = 15f
 private const val SHORT_ELBOW_DEGREES = 110f

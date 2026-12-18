@@ -35,6 +35,10 @@ class FixturesTest {
                 assertTrue("falta $key en ${f["file"]}", f[key]?.jsonPrimitive?.content?.isNotBlank() == true)
             }
             assertTrue(File(dir, f.getValue("file").jsonPrimitive.content).exists())
+            // CC BY exige nombrar al autor: nada de textos provisionales.
+            val author = f.getValue("author").jsonPrimitive.content.lowercase()
+            assertTrue("autor provisional en ${f["file"]}",
+                listOf("ver la página", "desconocido", "pendiente", "todo").none { it in author })
         }
     }
 

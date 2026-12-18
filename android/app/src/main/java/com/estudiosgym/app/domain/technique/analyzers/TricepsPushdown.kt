@@ -18,7 +18,7 @@ private const val CLEAN = "TP_CLEAN"
 /** Todos los códigos que puede emitir el analizador de la extensión de tríceps en polea. */
 val TRICEPS_PUSHDOWN_CODES: Set<String> = setOf(ELBOW_DRIFT, SHORT, SWING, CLEAN)
 
-// Umbrales (RULES_VERSION 1).
+// Umbrales (vigentes en RULES_VERSION 4).
 private const val ELBOW_DRIFT_UPPER_ARMS = 0.25f   // desplazamiento del codo respecto al hombro
 private const val SHORT_ELBOW_DEGREES = 150f
 private const val SWING_DEGREES = 12f

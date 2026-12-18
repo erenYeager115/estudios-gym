@@ -123,13 +123,13 @@
       "file": "pulldown-2.pose.gz",
       "exerciseId": "jalon-pecho",
       "expect": "OK",
-      "note": "«Errores comunes» en tres cuartos (ratio 0,60): 1 repetición de ~10 s, «poco fiable» y, al ser oblicua, sin ningún marcador de acierto (antes salía LP_CLEAN). Sin etiquetas de fallos (no se pudo ver el vídeo).",
+      "note": "«Errores comunes» en tres cuartos (ratio 0,60): en la señal de la muñeca solo hay un ciclo continuo completo (brazos arriba ~8,0 s, abajo ~9,4 s, arriba ~10,7 s, al final del vídeo); los 6 s anteriores son un montaje con la barra casi quieta y un descenso a medias. Reps=1 ±1 (la subida inicial a medias podría contarse). «Poco fiable» y, al ser oblicua, sin marcadores de acierto (antes LP_CLEAN). Sin etiquetas de fallos (no se pudo ver el vídeo).",
       "title": "Common Lat Pulldown Mistakes",
       "author": "Andrew (DeltaBolic)",
       "licence": "CC BY 3.0",
       "source": "https://commons.wikimedia.org/wiki/File:Common_Lat_Pulldown_Mistakes.webm",
       "reps": 1,
-      "tolerance": 3,
+      "tolerance": 1,
       "reliable": false,
       "mustHave": [],
       "mustNotHave": [
@@ -188,7 +188,7 @@
       "expect": "FRONTAL_VIEW",
       "note": "Curl con barra EZ y recta grabado de frente (ratio 0,76), 173 s: rechazo correcto. Extraído saltándose el límite de 90 s (en la app sería TOO_LONG) y reducido a ~15 fps para que el archivo pese 0,8 MB.",
       "title": "Video of EZ Bar Curl and Straight Bar Curl",
-      "author": "ver la página del archivo en Commons",
+      "author": "Colossus Fitness (https://www.youtube.com/@ColossusFitness)",
       "licence": "CC BY 3.0",
       "source": "https://commons.wikimedia.org/wiki/File:Video_of_EZ_Bar_Curl_and_Straight_Bar_Curl.webm"
     }

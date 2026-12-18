@@ -18,7 +18,7 @@ private const val CLEAN = "CURL_CLEAN"
 /** Todos los códigos que puede emitir el analizador del curl con barra. */
 val CURL_CODES: Set<String> = setOf(SWING, ELBOWS_FORWARD, SHORT, FAST_LOWER, CLEAN)
 
-// Umbrales (RULES_VERSION 1).
+// Umbrales (vigentes en RULES_VERSION 4).
 private const val SWING_DEGREES = 12f
 private const val ELBOWS_FORWARD_UPPER_ARMS = 0.35f  // codo por delante del hombro, arriba
 private const val TOP_ELBOW_DEGREES = 75f            // arriba el codo tiene que cerrarse a esto o menos

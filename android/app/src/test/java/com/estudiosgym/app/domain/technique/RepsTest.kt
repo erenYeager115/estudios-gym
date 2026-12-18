@@ -151,4 +151,53 @@ class RepsTest {
         assertEquals(7, reps.size)
         assertTrue(reps.zipWithNext().all { (a, b) -> a.endIndex <= b.startIndex + 1 && a.turnIndex < b.turnIndex })
     }
+
+    private fun ramp(from: Float, to: Float, n: Int): List<Float> = List(n) { from + (to - from) * it / n }
+
+    /** Arriba (1), baja a 0 y sube por [ascent]; luego [tail]. minAmplitude 0,3: profundidad 1. */
+    private fun oneRep(ascent: List<Float>, tail: List<Float> = List(10) { 1f }) =
+        List(10) { 1f } + ramp(1f, 0f, 10) + List(3) { 0f } + ascent + tail
+
+    @Test
+    fun pullbackDuringTheAscentEndsTheRepAtItsHighestPoint() {
+        // Sube a 0,85 (más del 75 %), retrocede a 0,65 (> 0,075 hacia abajo) y vuelve a subir.
+        // La repetición acaba en el pico (0,85): el retroceso posterior no cuenta como repetición (profundidad 0,2).
+        val ascent = ramp(0f, 0.85f, 9) + listOf(0.85f) + ramp(0.85f, 0.65f, 3) + ramp(0.65f, 1f, 6)
+        val signal = oneRep(ascent)
+        val reps = detect(signal)
+        assertEquals(1, reps.size)
+        assertEquals(signal.indexOf(0.85f), reps[0].endIndex)
+        // El bloqueo real (1,0) llega después del fin: las reglas que miran tras el fin deben verlo.
+        assertTrue(signal.indices.first { it > 30 && signal[it] == 1f } > reps[0].endIndex)
+    }
+
+    @Test
+    fun slowGrindOrPlateauWithoutPullbackDoesNotEndTheRepEarly() {
+        // Pasa del 75 % (0,75) y se queda en una meseta que sube muy despacio (0,80 -> 0,84) sin retroceder.
+        val ascent = ramp(0f, 0.8f, 8) + ramp(0.8f, 0.84f, 12) + ramp(0.84f, 1f, 4)
+        val signal = oneRep(ascent)
+        val reps = detect(signal)
+        assertEquals(1, reps.size)
+        // Acaba al llegar al bloqueo (≥ 0,925), no en la meseta.
+        val lockout = signal.indices.first { it > 30 && signal[it]!! >= 0.925f }
+        assertEquals(lockout, reps[0].endIndex)
+    }
+
+    @Test
+    fun normalRepEndsAtTheLockoutNotAtThe75PercentPoint() {
+        // La subida pasa por 0,8 y 0,9 (≥ 75 %) y llega a 1 sin retroceso: acaba en el 1.
+        val signal = oneRep(ramp(0f, 1f, 10))
+        val reps = detect(signal)
+        assertEquals(1, reps.size)
+        val lockout = signal.indices.first { it > 30 && signal[it]!! >= 0.925f }
+        assertEquals(lockout, reps[0].endIndex)
+    }
+
+    @Test
+    fun topDriftingBelowAfterAGapStillCountsLaterReps() {
+        // Dos repeticiones, un hueco de 800 ms arriba y después la posición alta es 0,15 (0,5·minAmp) más baja.
+        val gap = List(8) { null }
+        val signal = cosine(2) + gap + List(5) { 0.85f } + driftingCycles(List(3) { 0.85f })
+        assertEquals(5, detect(signal).size)
+    }
 }
