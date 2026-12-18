@@ -1,0 +1,130 @@
+{
+  "_comment": "Puntos extraídos (MediaPipe heavy, emulador) de vídeos de Wikimedia Commons. Los vídeos NO están en el repositorio. 'expect' es OK o el nombre de un Rejection; 'reps' son las repeticiones contadas a mano mirando la señal de la muñeca/cadera y los esqueletos; 'tolerance' = ± repeticiones admitidas.",
+  "fixtures": [
+    {
+      "file": "squat-1.pose.gz",
+      "exerciseId": "sentadilla-barra",
+      "expect": "OK",
+      "reps": 4,
+      "tolerance": 0,
+      "reliable": false,
+      "mustHave": [],
+      "mustNotHave": ["SQ_DEPTH_SHORT", "SQ_HIPS_FIRST", "SQ_HEEL_LIFT", "SQ_NO_LOCKOUT"],
+      "note": "Sentadilla de demostración con buena técnica, vista en diagonal (ratio de hombros 0,45): se cuenta y no se marca nada, pero la nota sale «poco fiable».",
+      "title": "Barbell back squat exercise demonstration",
+      "author": "Your Move",
+      "licence": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Barbell_back_squat_exercise_demonstration.webm"
+    },
+    {
+      "file": "squat-2.pose.gz",
+      "exerciseId": "sentadilla-barra",
+      "expect": "FRONTAL_VIEW",
+      "note": "Grabado casi de frente (ratio de hombros 0,54): rechazo correcto.",
+      "title": "Squat - exercise demonstration video",
+      "author": "FitnessScape Fitness",
+      "licence": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Squat_-_exercise_demonstration_video.webm"
+    },
+    {
+      "file": "bench-1.pose.gz",
+      "exerciseId": "press-banca-barra",
+      "expect": "FRONTAL_VIEW",
+      "note": "Cámara desde la cabecera del banco en diagonal (ratio 0,99): rechazo correcto.",
+      "title": "Barbell bench press exercise demonstration",
+      "author": "Your Move",
+      "licence": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Barbell_bench_press_exercise_demonstration.webm"
+    },
+    {
+      "file": "bench-2.pose.gz",
+      "exerciseId": "press-banca-barra",
+      "expect": "FRONTAL_VIEW",
+      "note": "Vista de tres cuartos (ratio 0,64): rechazo correcto.",
+      "title": "Bench press - exercise demonstration video",
+      "author": "FitnessScape Fitness",
+      "licence": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Bench_press_-_exercise_demonstration_video.webm"
+    },
+    {
+      "file": "row-1.pose.gz",
+      "exerciseId": "remo-barra",
+      "expect": "FRONTAL_VIEW",
+      "note": "Vista de tres cuartos (ratio 0,62): rechazo correcto.",
+      "title": "Bent-over row - exercise demonstration video",
+      "author": "FitnessScape Fitness",
+      "licence": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Bent-over_row_-_exercise_demonstration_video.webm"
+    },
+    {
+      "file": "pulldown-1.pose.gz",
+      "exerciseId": "jalon-pecho",
+      "expect": "OK",
+      "reps": 5,
+      "tolerance": 0,
+      "reliable": true,
+      "mustHave": [],
+      "mustNotHave": ["LP_SWING", "LP_EXCESS_LEAN", "LP_SHORT", "LP_BEHIND_NECK", "LP_FAST_RETURN"],
+      "note": "Jalón de demostración, de lado puro (ratio 0,05), 5 jalones de ~3,5 s. Con el umbral 15° marcaba LP_SWING en 4 de 5 repeticiones (hasta 19°); con 25° (RULES_VERSION 2) queda limpio.",
+      "title": "Lat pulldown exercise demonstration",
+      "author": "Your Move",
+      "licence": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Lat_pulldown_exercise_demonstration.webm"
+    },
+    {
+      "file": "pulldown-2.pose.gz",
+      "exerciseId": "jalon-pecho",
+      "expect": "FRONTAL_VIEW",
+      "note": "«Errores comunes»: casi de frente (ratio 0,60), así que no se puede juzgar; rechazo correcto.",
+      "title": "Common Lat Pulldown Mistakes",
+      "author": "Andrew (DeltaBolic)",
+      "licence": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Common_Lat_Pulldown_Mistakes.webm"
+    },
+    {
+      "file": "deadlift-1.pose.gz",
+      "exerciseId": "peso-muerto",
+      "expect": "FRONTAL_VIEW",
+      "note": "Vista de tres cuartos (ratio 0,55): rechazo correcto.",
+      "title": "Deadlift - exercise demonstration video",
+      "author": "FitnessScape Fitness",
+      "licence": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Deadlift_-_exercise_demonstration_video.webm"
+    },
+    {
+      "file": "ohp-1.pose.gz",
+      "exerciseId": "press-militar-barra",
+      "expect": "OK",
+      "reps": 1,
+      "tolerance": 1,
+      "reliable": false,
+      "mustHave": [],
+      "mustNotHave": [],
+      "note": "Press sentado en diagonal (ratio 0,51), con las piernas fuera de plano y la muñeca oculta abajo: 1 repetición completa más una a medias; el 97 % de la repetición cuenta como «no visto», así que no se puntúa con fiabilidad.",
+      "title": "Shoulder press - exercise demonstration video",
+      "author": "FitnessScape Fitness",
+      "licence": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Shoulder_press_-_exercise_demonstration_video.webm"
+    },
+    {
+      "file": "rack-1.pose.gz",
+      "exerciseId": "sentadilla-barra",
+      "expect": "NO_PERSON",
+      "note": "Entrenamiento de 173 s con varios ejercicios, una sola persona que sale y entra del plano (solo 54 % de fotogramas con persona): sirve de prueba de robustez. Se extrajo saltándose el límite de 90 s (en la app sería TOO_LONG).",
+      "title": "Half rack resistance exercise workout",
+      "author": "FitnessScape Fitness",
+      "licence": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Half_rack_resistance_exercise_workout.webm"
+    },
+    {
+      "file": "curl-1.pose.gz",
+      "exerciseId": "curl-barra",
+      "expect": "FRONTAL_VIEW",
+      "note": "Curl con barra EZ y recta grabado de frente (ratio 0,76), 173 s: rechazo correcto. Extraído saltándose el límite de 90 s (en la app sería TOO_LONG) y reducido a ~15 fps para que el archivo pese 0,8 MB.",
+      "title": "Video of EZ Bar Curl and Straight Bar Curl",
+      "author": "ver la página del archivo en Commons",
+      "licence": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Video_of_EZ_Bar_Curl_and_Straight_Bar_Curl.webm"
+    }
+  ]
+}
