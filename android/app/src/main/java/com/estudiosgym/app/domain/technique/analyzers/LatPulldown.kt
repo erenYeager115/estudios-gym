@@ -20,7 +20,8 @@ private const val CLEAN = "LP_CLEAN"
 val LAT_PULLDOWN_CODES: Set<String> = setOf(SWING, EXCESS_LEAN, SHORT, BEHIND_NECK, FAST_RETURN, CLEAN)
 
 // Umbrales (RULES_VERSION 1).
-private const val SWING_DEGREES = 15f
+// 15° → 25° en RULES_VERSION 2: en un vídeo de demostración limpio, 4 de 5 repeticiones superaban 15° (hasta 19°).
+private const val SWING_DEGREES = 25f
 private const val EXCESS_LEAN_DEGREES = 40f        // torsoLean hacia atrás (negativo) más allá de esto
 private const val BEHIND_NECK_TORSOS = 0.10f       // muñeca por detrás de la oreja
 private const val FAST_RETURN_MS = 350L
@@ -71,7 +72,7 @@ object LatPulldownAnalyzer : ExerciseAnalyzer {
             val range = rep.startIndex..rep.endIndex
             val turnWindow = body.window(rep.turnIndex)
 
-            // Balanceo: el torso varía más de 15° dentro de la repetición (con 300 ms de margen por lado).
+            // Balanceo: el torso varía más de 25° dentro de la repetición (con 300 ms de margen por lado).
             val spread = lean.spreadOver(body.paddedRange(reps, repIdx))
             if (spread == null) {
                 seen = false

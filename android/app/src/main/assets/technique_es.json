@@ -249,7 +249,7 @@
     },
     "LP_SWING": {
       "title": "Te balanceas al tirar",
-      "detail": "Dentro de una misma repetición tu torso cambia de inclinación más de unos 15°: te echas hacia atrás para ayudarte a bajar la barra. Esa ayuda resta trabajo al músculo que quieres entrenar. Una inclinación hacia atrás pequeña y constante no se marca.",
+      "detail": "Dentro de una misma repetición tu torso cambia de inclinación más de unos 25°: te echas hacia atrás para ayudarte a bajar la barra. Esa ayuda resta trabajo al músculo que quieres entrenar. Una inclinación hacia atrás pequeña y constante no se marca.",
       "fix": "Fija la inclinación del torso antes de tirar y mantenla durante toda la repetición; baja la barra moviendo codos y hombros. Si necesitas balancearte, prueba con una carga menor."
     },
     "LP_EXCESS_LEAN": {
