@@ -16,8 +16,7 @@ class BenchTest {
     private val ankleAt = Vec(0.30f, 0.03f)
 
     /**
-     * Press banca sintético. [bottomElbow]/[topElbow] = ángulo del codo abajo y arriba; [alpha] = hacia
-     * dónde apunta el brazo en el fondo (90 = horizontal); [descent]/[ascent] = fracción de cada mitad
+     * Press banca sintético. [bottomElbow]/[topElbow] = ángulo del codo abajo y arriba; [forearmTilt] =      * cuánto se inclina el antebrazo respecto a la vertical (0 = vertical sobre el codo, como en un press normal; el brazo sigue al codo); [descent]/[ascent] = fracción de cada mitad
      * que dura el movimiento (el resto se está parado); [linear] = perfil en V; [turnHoldMs] = pausa en
      * el pecho; [hipLift] = cuánto sube la cadera entre las fases 0,5 y 0,85.
      */
@@ -26,7 +25,7 @@ class BenchTest {
         count: Int = 5,
         bottomElbow: Float = 80f,
         topElbow: Float = 176f,
-        alpha: Float = 90f,
+        forearmTilt: Float = 0f,
         descent: Float = 1f,
         ascent: Float = 1f,
         linear: Boolean = false,
@@ -41,7 +40,9 @@ class BenchTest {
             seq,
             tweak = { f, j ->
                 val d = profile(f.phase, descent, ascent, linear)
-                val (elbow, wrist) = armJoints(shoulderAt, mix(0f, alpha, d), mix(topElbow, bottomElbow, d))
+                // Antebrazo vertical sobre el codo: el brazo apunta a 180° − codo (más el ángulo del antebrazo).
+                val e = mix(topElbow, bottomElbow, d)
+                val (elbow, wrist) = armJoints(shoulderAt, 180f - e + forearmTilt, e)
                 val lift = if (hipLift > 0f && f.rep > 0 && f.phase in 0.5f..0.85f) {
                     hipLift * sin(PI * (f.phase - 0.5f) / 0.35f).toFloat()
                 } else 0f
@@ -92,6 +93,21 @@ class BenchTest {
         assertTrue("BP_NOT_TO_CHEST" in f.faultCodes())
         assertTrue(f.filter { it.code == "BP_NOT_TO_CHEST" }.all { it.severity == 2 })
         assertFalse("BP_CLEAN" in f.goodCodes())
+    }
+
+    @Test
+    fun aRepBottomingAt125DegreesIsCountedAndFlagged() {
+        // Geometría normal (antebrazo vertical): con el codo a 125° la muñeca recorre ~0,43·upperArm.
+        val out = analyze("press-banca-barra", bench(bottomElbow = 125f), listOf(BenchAnalyzer)) as AnalysisOutcome.Ok
+        assertEquals(5, out.reps.size)
+        assertTrue(out.markers.any { it.code == "BP_NOT_TO_CHEST" })
+    }
+
+    @Test
+    fun aRepBottomingAt110DegreesIsCountedAndNotFlagged() {
+        val out = analyze("press-banca-barra", bench(bottomElbow = 110f), listOf(BenchAnalyzer)) as AnalysisOutcome.Ok
+        assertEquals(5, out.reps.size)
+        assertTrue(out.markers.none { it.code == "BP_NOT_TO_CHEST" })
     }
 
     @Test
@@ -151,7 +167,7 @@ class BenchTest {
     fun sameResultFacingLeftAndRight() {
         fun run(facing: Int, side: Side) = analyze(
             "press-banca-barra",
-            bench(lifter = SyntheticLifter(facing = facing, side = side), bottomElbow = 120f, topElbow = 148f, hipLift = 0.034f),
+            bench(lifter = SyntheticLifter(facing = facing, side = side), bottomElbow = 118f, topElbow = 148f, hipLift = 0.034f),
             listOf(BenchAnalyzer),
         ) as AnalysisOutcome.Ok
         val a = run(1, Side.LEFT)
@@ -168,8 +184,8 @@ class BenchTest {
     @Test
     fun variantsAreNotFaults() {
         // Codos más pegados o más abiertos (otro agarre y otra trayectoria de la barra): no se puntúa.
-        for (alpha in listOf(60f, 110f)) {
-            assertEquals("alpha $alpha", emptySet<String>(), faults(bench(alpha = alpha)))
+        for (tilt in listOf(-10f, 15f)) {
+            assertEquals("tilt $tilt", emptySet<String>(), faults(bench(forearmTilt = tilt)))
         }
         // Con o sin pausa en el pecho tampoco.
         assertEquals(emptySet<String>(), faults(bench(turnHoldMs = 0)))

@@ -25,11 +25,12 @@ class OverheadPressTest {
         leanBack: Float = 0f,
         leanBump: Float = 0f,
         dip: Float = 0f,
+        kneeBase: Float = 178f,
         hideKneeInRep: Int = 0,
     ): PoseTrack {
         val seq = lifter.sequence(count, repMs = 3000, turnHoldMs = 300) { p ->
             val d = bell(p)
-            val knee = if (dip > 0f && p < 0.1f) 178f - dip * sin(PI * p / 0.1f).toFloat() else 178f
+            val knee = if (dip > 0f && p < 0.1f) kneeBase - dip * sin(PI * p / 0.1f).toFloat() else kneeBase
             Angles(
                 knee = knee,
                 torso = -(leanBack + leanBump * d),
@@ -139,6 +140,12 @@ class OverheadPressTest {
         assertEquals(emptySet<String>(), faults(press(leanBack = 8f)))
         // Empezar con el brazo más abierto o más cerrado tampoco.
         assertEquals(emptySet<String>(), faults(press(startShoulder = 15f, startElbow = 60f)))
+    }
+
+    @Test
+    fun aConstantKneeBendIsNotLegDrive() {
+        // Rodillas fijas a 150° toda la serie: no hay «bajar y volver», es una postura.
+        assertFalse("OHP_LEG_DRIVE" in faults(press(kneeBase = 150f)))
     }
 
     @Test

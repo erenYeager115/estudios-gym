@@ -36,7 +36,9 @@ private const val CLEAN_ELBOW_DEGREES = 90f
 object BenchAnalyzer : ExerciseAnalyzer {
     override val exerciseIds = setOf("press-banca-barra")
     override val repShape = RepShape.DOWN_UP
-    override val minAmplitude = 0.6f
+    // Con el antebrazo vertical sobre el codo, la muñeca recorre ~0,43·upperArm con el codo a 125° y
+    // ~0,58 a 115°: con 0,6 una repetición que no baja del todo ni se contaría y saldría NO_REPS.
+    override val minAmplitude = 0.35f
     override val amplitudeUnit = BodyUnit.UPPER_ARM
     override val rulePoints = setOf(BodyPart.SHOULDER, BodyPart.ELBOW, BodyPart.HIP)
 

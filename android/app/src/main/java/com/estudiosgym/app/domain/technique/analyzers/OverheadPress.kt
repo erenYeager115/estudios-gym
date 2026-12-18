@@ -108,6 +108,8 @@ object OverheadPressAnalyzer : ExerciseAnalyzer {
             // Bloqueo arriba: el codo se estira y la muñeca queda por encima del hombro (se toma el mejor fotograma).
             val top = body.window(rep.turnIndex)
             val elbowMax = elbowAngle.maxOver(top)
+            // La cláusula «muñeca por encima del hombro» casi siempre es redundante con la amplitud mínima
+            // de 0,6·upperArm (para recorrer eso desde el rack la muñeca ya pasa el hombro); se mantiene.
             val wristDiffMax = wristAboveShoulder.maxOver(top)
             if (elbowMax == null || wristDiffMax == null) seen = false
             // Magnitud: grados que le faltan al codo, o (si el codo llega) lo que le falta a la muñeca en brazos.
