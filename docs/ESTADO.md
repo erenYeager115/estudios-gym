@@ -15,7 +15,7 @@ Convertir la app «Estudios Gym» en una **app de gimnasio completa**:
 
 Decisiones del usuario: se **publicará en Google Play**; **gratis y sin costes de funcionamiento** (todo en el móvil); la app **sugiere pesos y repeticiones**; **catálogo de ejercicios propio**; incluye **ejercicios por tiempo**; los cambios estéticos al final.
 
-La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios · Social**. «Estudios» es la antigua app de estudios científicos. «Técnica» y «Social» muestran «Próximamente».
+La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios · Social**. «Estudios» es la antigua app de estudios científicos. «Social» muestra «Próximamente»; «Técnica» ya funciona en `feat/tecnica`.
 
 ## 2. Fases y estado
 
@@ -24,10 +24,10 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 | 1 | Barra inferior, catálogo, cuestionario, rutina, registro del entreno | Hecha y revisada (v2.0) | `feat/entreno` |
 | 2 | Rangos, mapa del cuerpo, gráficas, v2.1 | Hecha y revisada | `feat/progreso` (sale de `feat/entreno`) |
 | 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **Hecha a nivel técnico** (12 tareas, revisión final con opus y tanda de arreglos; versión 2.2). Falta la revisión del usuario | `feat/anatomia` (sale de `feat/progreso`) |
-| 4 | Análisis de técnica por vídeo en el móvil, v2.3 | **Hecha a nivel técnico** (13 tareas; falta la revisión final y la prueba del usuario) | `feat/tecnica` (sale de `feat/anatomia`) |
+| 4 | Análisis de técnica por vídeo en el móvil, v2.3 | **Hecha a nivel técnico** (13 tareas, revisión final con opus y tanda de arreglos; reglas versión 5). Falta la prueba y las decisiones del usuario | `feat/tecnica` (sale de `feat/anatomia`) |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
-**Ramas (a 2026-12-11):** `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque).
+**Ramas (a 2026-12-18):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque).
 
 ## 3. Dónde está cada cosa
 
@@ -57,6 +57,9 @@ T12 (versión 2.2, `AnatomyNavigationTest`, APK de release 17 170 532 B, +3,0 MB
 `<skill>` es `~/.claude/plugins/cache/claude-plugins-official/superpowers/<versión>/skills/subagent-driven-development`. Si esa extensión no está, haz lo mismo a mano.
 
 ## 4b. Fase 4 (técnica por vídeo): lo que hay que saber
+
+- **Historial de decisiones:** `docs/historial-sdd/tecnica.md` (copia del registro vivo `.superpowers/sdd/2026-12-18-tecnica/progress.md`). Revisión final y arreglos hechos el 2026-12-18; con más de la mitad de las repeticiones sin ver no hay nota («sin nota»); si no se sabe hacia dónde mira la persona, las reglas que dependen del sentido no se evalúan; en vista de tres cuartos no se dan aciertos.
+- **Para el usuario:** probar en su móvil (fluidez y tiempo del análisis, vídeo vertical y HDR de su cámara) y, sobre todo, **grabarse de lado** haciendo bien y mal (a propósito, con poco peso) los ejercicios: los 11 vídeos de prueba no tenían ninguno lateral con fallos, así que la sensibilidad a fallos reales está sin comprobar.
 
 - **Rama** `feat/tecnica` (sale de `feat/anatomia`), versión **2.3** (versionCode 5). Diseño y plan en `docs/superpowers/specs/` y `plans/` (`2026-12-18-tecnica`); informes de cada tarea en `.superpowers/sdd/2026-12-18-tecnica/` (no versionado).
 - Todo ocurre en el móvil: el usuario elige un vídeo (hasta 90 s), la app extrae los puntos del cuerpo con MediaPipe Pose Landmarker (modelo heavy como asset), aplica reglas por ejercicio (10 ejercicios) y muestra la revisión con el vídeo, el esqueleto, marcas de aciertos y fallos y una nota. Análisis guardados en Room (migración 2 → 3 sin perder datos) y vídeos en la carpeta de la app.
