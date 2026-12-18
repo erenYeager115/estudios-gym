@@ -75,6 +75,12 @@ class SyntheticLifter(
     val floorY: Float = 0.93f,
     /** +1: el antebrazo se dobla hacia delante al cerrar el codo; −1: hacia atrás (p. ej. press tumbado). */
     val elbowDirection: Int = 1,
+    /** false: talón y punta del pie no se ven (la máquina o el encuadre los tapan). */
+    val feetVisible: Boolean = true,
+    /** Distancia de la nariz por delante de la oreja (en alturas de imagen); 0 = no se ve la nariz. */
+    val nose: Float = 0f,
+    /** true: la rodilla no se ve (sin ella no hay pista de hacia dónde mira la persona). */
+    val kneeHidden: Boolean = false,
 ) {
     private val aspect = width.toFloat() / height
 
@@ -169,9 +175,15 @@ class SyntheticLifter(
             for ((part, v) in j) {
                 val x = 0.5f + facing * v.fwd / aspect
                 val y = floorY - v.up
-                val hide = hidden?.invoke(info, part) == true
+                val hide = hidden?.invoke(info, part) == true ||
+                    (!feetVisible && (part == BodyPart.HEEL || part == BodyPart.FOOT_INDEX)) ||
+                    (kneeHidden && part == BodyPart.KNEE)
                 pts[landmark(side, part).index] = Point(x, y, 0f, if (hide) 0f else nearVisibility)
                 pts[landmark(farSide, part).index] = Point(x, y, 0f, if (hide) 0f else farVisibility)
+            }
+            if (nose != 0f) {
+                val ear = j.getValue(BodyPart.EAR)
+                pts[Landmark.NOSE.index] = Point(0.5f + facing * (ear.fwd + nose) / aspect, floorY - ear.up, 0f, nearVisibility)
             }
             PoseFrame(Math.round(i * 1000.0 / fps), listOf(pts))
         }

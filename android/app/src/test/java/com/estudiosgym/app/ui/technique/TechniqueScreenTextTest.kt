@@ -1,6 +1,7 @@
 package com.estudiosgym.app.ui.technique
 
 import com.estudiosgym.app.data.technique.AnalysisSummary
+import com.estudiosgym.app.ui.megabytes
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
@@ -23,9 +24,10 @@ class TechniqueScreenTextTest {
     }
 
     @Test fun megabytesUseADecimalComma() {
-        assertEquals("0,0", megabytes(0))
-        assertEquals("1,0", megabytes(1_048_576))
-        assertEquals("312,5", megabytes(327_680_000))
+        assertEquals("0,0 MB", megabytes(0))
+        assertEquals("1,0 MB", megabytes(1_000_000))
+        assertEquals("327,7 MB", megabytes(327_680_000))
+        assertEquals("menos de 0,1 MB", megabytes(1000))
     }
 
     @Test fun plainSummary() {
@@ -35,6 +37,7 @@ class TechniqueScreenTextTest {
 
     @Test fun unreliableAndWithoutVideoAreFlagged() {
         assertEquals("18 dic · 5 reps · 10/10 · poco fiable", summaryLine(summary(score = 10, reliable = false), today, zone))
+        assertEquals("18 dic · 5 reps · sin nota", summaryLine(summary(score = 0, reliable = false), today, zone))
         assertEquals("18 dic · 5 reps · 7/10 · sin vídeo", summaryLine(summary(hasMedia = false), today, zone))
         assertEquals("18 dic · 5 reps · 7/10 · poco fiable · sin vídeo", summaryLine(summary(reliable = false, hasMedia = false), today, zone))
     }

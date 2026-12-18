@@ -8,6 +8,7 @@ import com.estudiosgym.app.domain.technique.AnalysisOutcome
 import com.estudiosgym.app.domain.technique.CameraView
 import com.estudiosgym.app.domain.technique.ExerciseAnalyzer
 import com.estudiosgym.app.domain.technique.Marker
+import com.estudiosgym.app.domain.technique.NO_SCORE
 import com.estudiosgym.app.domain.technique.RULES_VERSION
 import com.estudiosgym.app.domain.technique.Rejection
 import com.estudiosgym.app.domain.technique.Side
@@ -138,7 +139,7 @@ class TechniqueRepository(
                     val id = dao.insertWithMarkers(
                         AnalysisEntity(
                             exerciseId = exerciseId, createdAt = System.currentTimeMillis(), durationMs = durationMs,
-                            repCount = outcome.reps.size, score = outcome.score.value, reliable = outcome.score.reliable,
+                            repCount = outcome.reps.size, score = outcome.score.value ?: NO_SCORE, reliable = outcome.score.reliable,
                             side = outcome.side.name, view = outcome.view.name, unseenFraction = outcome.unseenFraction,
                             rulesVersion = RULES_VERSION, videoBytes = copied, hasMedia = true,
                         ),
@@ -170,11 +171,19 @@ class TechniqueRepository(
         Unit
     }
 
-    /** Al arrancar: borra las carpetas temporales de análisis cortados y las carpetas sin fila. */
+    /**
+     * Al arrancar: borra las carpetas temporales de análisis cortados y las carpetas sin fila, y marca
+     * «sin vídeo» los análisis cuyo vídeo ya no está (p. ej. tras restaurar la copia de Android en otro móvil,
+     * que trae la base de datos pero no los archivos).
+     */
     suspend fun cleanUpOrphans() = withContext(io) {
         val known = dao.ids().map { it.toString() }.toSet()
         root.listFiles()?.forEach { entry ->
             if (entry.name.startsWith(TMP_PREFIX) || entry.name !in known) entry.deleteRecursively()
+        }
+        for (id in dao.idsWithMedia()) {
+            val video = File(root, id.toString()).listFiles()?.any { it.isFile && it.name.startsWith(VIDEO_PREFIX) } == true
+            if (!video) dao.markWithoutMedia(id)
         }
         Unit
     }

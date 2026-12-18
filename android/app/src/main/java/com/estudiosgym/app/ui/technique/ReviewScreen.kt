@@ -54,6 +54,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import com.estudiosgym.app.data.technique.SavedAnalysis
 import com.estudiosgym.app.domain.technique.Marker
+import com.estudiosgym.app.domain.technique.NO_SCORE
 import com.estudiosgym.app.domain.technique.Verdict
 import com.estudiosgym.app.domain.technique.TechniqueTexts
 import com.estudiosgym.app.ui.components.BackTopBar
@@ -61,7 +62,7 @@ import kotlin.math.ceil
 import kotlin.math.min
 import kotlinx.coroutines.delay
 
-private const val FOOTER = "Estimación educativa a partir del vídeo; no es consejo médico."
+private const val FOOTER = "Estimación educativa a partir del vídeo; no es consejo médico. Si notas dolor, para y consulta a un profesional."
 private const val NO_VIDEO = "El vídeo de este análisis no está en este móvil."
 
 /** «También en la repetición 4.» / «También en las repeticiones 2, 4 y 5.»; `null` si no hay otras. */
@@ -96,9 +97,10 @@ fun ReviewScreen(viewModel: ReviewViewModel, texts: TechniqueTexts, onBack: () -
         topBar = {
             BackTopBar(name, onBack, actions = {
                 if (analysis != null) {
+                    val plain = analysis.summary.score != NO_SCORE && analysis.summary.reliable
                     Text(
-                        "${analysis.summary.score}/10",
-                        style = MaterialTheme.typography.titleLarge,
+                        scoreLabel(analysis.summary.score, analysis.summary.reliable).replaceFirstChar { it.uppercase() },
+                        style = if (plain) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(end = 16.dp),
                     )
                 }
@@ -363,11 +365,13 @@ private fun Summary(analysis: SavedAnalysis, texts: TechniqueTexts) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Resumen", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Nota: ${s.score}/10" + if (s.reliable) "" else " (poco fiable)",
+            if (s.score == NO_SCORE) "Sin nota: no se vio lo suficiente" else "Nota: ${s.score}/10" + if (s.reliable) "" else " (poco fiable)",
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
         )
-        if (!s.reliable) {
+        if (s.score == NO_SCORE) {
+            Text("En más de la mitad de las repeticiones no se vio bien el cuerpo, así que no se puntúa. Se muestran las marcas que sí se vieron.", style = MaterialTheme.typography.bodyMedium)
+        } else if (!s.reliable) {
             Text("El ángulo o la visibilidad no eran buenos: toma la nota con cuidado.", style = MaterialTheme.typography.bodyMedium)
         }
         Text(if (s.repCount == 1) "1 repetición" else "${s.repCount} repeticiones", style = MaterialTheme.typography.bodyMedium)

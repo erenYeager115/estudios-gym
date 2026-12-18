@@ -18,6 +18,11 @@ enum class BodyUnit { THIGH, UPPER_ARM, TORSO }
 private const val SIDE_VIEW_MAX = 0.25f
 private const val OBLIQUE_VIEW_MAX = 0.7f   // 0,5 → 0,7 (v3): tres cuartos medidos 0,45–0,64; de frente real 0,76 y 0,99
 
+private const val MIN_CUE_FRACTION = 0.2f      // fracción mínima de fotogramas con datos para fiarse de una señal de sentido
+private const val NOSE_AHEAD_MIN_TORSOS = 0.06f // nariz por delante de la oreja al menos esto (en torsos) para decidir
+private const val KNEE_AHEAD_MIN_THIGHS = 0.2f  // rodilla por delante de la cadera al menos esto (en muslos) para contar
+private const val KNEE_AGREEMENT = 0.8f         // fracción de esos fotogramas que deben coincidir en el sentido
+
 /** Mediana de una lista; 0 si está vacía. */
 private fun median(values: List<Float>): Float {
     if (values.isEmpty()) return 0f
@@ -84,9 +89,6 @@ class Body(private val track: PersonTrack) {
 
     private fun landmark(part: BodyPart): Landmark = landmarkOf(side, part)
 
-    /** +1 si la persona mira a la derecha de la imagen, −1 si mira a la izquierda. */
-    val facing: Int = chooseFacing()
-
     val thigh: Float = medianLength(BodyPart.HIP, BodyPart.KNEE)
     val torso: Float = medianLength(BodyPart.SHOULDER, BodyPart.HIP)
     val upperArm: Float = medianLength(BodyPart.SHOULDER, BodyPart.ELBOW)
@@ -94,11 +96,19 @@ class Body(private val track: PersonTrack) {
 
     val view: CameraView = chooseView()
 
+    /**
+     * +1 si la persona mira a la derecha de la imagen, −1 si mira a la izquierda, 0 si no se sabe.
+     * Se deduce de los pies; si no son fiables, de la nariz respecto a las orejas (solo en vista lateral)
+     * y de la rodilla respecto a la cadera. Con 0, [forward] y [torsoLean] dan `null` (no visto).
+     */
+    val facing: Int = chooseFacing()
+
     /** El punto de [part] en el fotograma [i], o `null` si no está o no es fiable. */
     fun point(i: Int, part: BodyPart): Point? = reliablePoint(i, landmark(part))
 
     /** Inclinación del torso en grados: 0 erguido, 90 horizontal; `+` si el hombro va por delante de la cadera. */
     fun torsoLean(i: Int): Float? {
+        if (facing == 0) return null
         val s = point(i, BodyPart.SHOULDER) ?: return null
         val h = point(i, BodyPart.HIP) ?: return null
         val ahead = (s.x - h.x) * aspect * facing
@@ -118,7 +128,7 @@ class Body(private val track: PersonTrack) {
 
     /** Posición horizontal en unidades de imagen (alto = 1) multiplicada por [facing]: positivo = hacia delante. */
     fun forward(i: Int, part: BodyPart): Float? =
-        point(i, part)?.let { it.x * aspect * facing }
+        if (facing == 0) null else point(i, part)?.let { it.x * aspect * facing }
 
     /** Altura en unidades de imagen: −y, así que más arriba = mayor. */
     fun up(i: Int, part: BodyPart): Float? = point(i, part)?.let { -it.y }
@@ -153,14 +163,54 @@ class Body(private val track: PersonTrack) {
     }
 
     private fun chooseFacing(): Int {
-        val diffs = ArrayList<Float>()
+        val n = track.points.size
+        if (n == 0) return 0
+
+        // 1. Talón → punta del pie, si hay pies fiables en al menos el 20 % de los fotogramas.
+        val feet = ArrayList<Float>()
         for (i in track.points.indices) {
             val heel = reliablePoint(i, landmark(BodyPart.HEEL)) ?: continue
             val toe = reliablePoint(i, landmark(BodyPart.FOOT_INDEX)) ?: continue
-            diffs.add(toe.x - heel.x)
+            feet.add(toe.x - heel.x)
         }
-        return if (median(diffs) < 0f) -1 else 1
+        if (feet.size >= MIN_CUE_FRACTION * n) signOf(median(feet))?.let { return it }
+
+        // 2. Nariz por delante de las orejas: solo de lado, porque en tres cuartos contradice a los pies.
+        if (view == CameraView.SIDE && torso > 0f) {
+            val noses = ArrayList<Float>()
+            for (i in track.points.indices) {
+                val nose = reliablePoint(i, Landmark.NOSE) ?: continue
+                val ears = listOfNotNull(
+                    reliablePoint(i, Landmark.LEFT_EAR), reliablePoint(i, Landmark.RIGHT_EAR),
+                )
+                if (ears.isEmpty()) continue
+                noses.add((nose.x - ears.map { it.x }.average().toFloat()) * aspect)
+            }
+            if (noses.size >= MIN_CUE_FRACTION * n) {
+                val m = median(noses)
+                if (abs(m) >= NOSE_AHEAD_MIN_TORSOS * torso) return if (m > 0f) 1 else -1
+            }
+        }
+
+        // 3. Rodilla por delante de la cadera en los fotogramas con el muslo inclinado (sentado o flexionado).
+        if (thigh > 0f) {
+            val knees = ArrayList<Float>()
+            for (i in track.points.indices) {
+                val hip = point(i, BodyPart.HIP) ?: continue
+                val knee = point(i, BodyPart.KNEE) ?: continue
+                val d = (knee.x - hip.x) * aspect
+                if (abs(d) >= KNEE_AHEAD_MIN_THIGHS * thigh) knees.add(d)
+            }
+            if (knees.size >= MIN_CUE_FRACTION * n) {
+                val positive = knees.count { it > 0f }
+                val share = maxOf(positive, knees.size - positive).toFloat() / knees.size
+                if (share >= KNEE_AGREEMENT) return if (positive * 2 > knees.size) 1 else -1
+            }
+        }
+        return 0
     }
+
+    private fun signOf(v: Float): Int? = if (v < 0f) -1 else if (v > 0f) 1 else null
 
     private fun medianLength(a: BodyPart, b: BodyPart): Float {
         val lengths = ArrayList<Float>()

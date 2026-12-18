@@ -23,10 +23,10 @@ import com.estudiosgym.app.data.training.Backup
 import com.estudiosgym.app.data.training.BackupResult
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.data.training.decodeBackup
+import com.estudiosgym.app.ui.megabytes
 import com.estudiosgym.app.ui.components.SectionHeader
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,7 +81,7 @@ fun MyData(training: TrainingRepository, technique: TechniqueRepository) {
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text("Importar copia") },
-            text = { Text("Se sustituirán tus datos actuales.") },
+            text = { Text("Se sustituirán tus datos de entreno; los análisis de técnica se conservan.") },
             confirmButton = {
                 TextButton(onClick = {
                     pending = null
@@ -150,10 +150,4 @@ private suspend fun read(context: Context, uri: Uri): String? = withContext(Disp
         }
         bytes.toString("UTF-8")
     }
-}
-
-/** «12,3 MB» con coma decimal; un tamaño mínimo se muestra como «menos de 0,1 MB». */
-internal fun megabytes(bytes: Long): String {
-    if (bytes in 1..49_999) return "menos de 0,1 MB"
-    return String.format(Locale.forLanguageTag("es-ES"), "%.1f MB", bytes / 1_000_000.0)
 }

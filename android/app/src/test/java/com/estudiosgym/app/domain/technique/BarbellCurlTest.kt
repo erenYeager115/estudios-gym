@@ -153,4 +153,31 @@ class BarbellCurlTest {
         assertTrue(f.filter { it.code == "CURL_SWING" }.none { it.rep == 2 })
         assertTrue(f.filter { it.code == "CURL_CLEAN" }.none { it.rep == 2 })
     }
+
+    @Test
+    fun sameResultWithoutReliableFeet() {
+        fun run(facing: Int, side: Side, feet: Boolean, nose: Float) = analyze(
+            "curl-barra",
+            curl(lifter = SyntheticLifter(facing = facing, side = side, feetVisible = feet, nose = nose), swing = 16f, elbowForward = 24f, topElbow = 80f, lowerFraction = 0.3f),
+            listOf(BarbellCurlAnalyzer),
+        ) as AnalysisOutcome.Ok
+        val a = run(1, Side.LEFT, true, 0f)
+        for ((facing, side) in listOf(1 to Side.LEFT, -1 to Side.RIGHT, 1 to Side.RIGHT, -1 to Side.LEFT)) {
+            val b = run(facing, side, false, 0.05f)
+            assertEquals(a.markers, b.markers)
+            assertEquals(a.score, b.score)
+        }
+    }
+
+    @Test
+    fun unknownFacingNeitherFaultsElbowsForwardNorGivesClean() {
+        for (facing in listOf(1, -1)) {
+            val lifter = SyntheticLifter(facing = facing, feetVisible = false)
+            val f = findingsOf(BarbellCurlAnalyzer, curl(lifter = lifter, elbowForward = 24f, swing = 16f))
+            assertTrue("CURL_ELBOWS_FORWARD" !in f.faultCodes() && "CURL_SWING" !in f.faultCodes())
+            val out = analyze("curl-barra", curl(lifter = lifter), listOf(BarbellCurlAnalyzer)) as AnalysisOutcome.Ok
+            assertTrue(out.markers.none { it.verdict == Verdict.GOOD })
+            assertFalse(out.score.reliable)
+        }
+    }
 }

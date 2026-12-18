@@ -176,7 +176,7 @@ open class PoseExtractor(context: Context) {
             var inputDone = false
             var outputDone = false
             var firstPtsUs = -1L
-            var lastSampledUs = Long.MIN_VALUE
+            val sampler = FrameSampler()
             var lastTimeMs = -1L
             var idleRounds = 0
 
@@ -208,8 +208,8 @@ open class PoseExtractor(context: Context) {
                     val isEnd = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     if (bufferInfo.size > 0) {
                         if (firstPtsUs < 0) firstPtsUs = ptsUs
-                        // Como mucho 30 fotogramas por segundo: se salta el que llega demasiado pronto.
-                        if (lastSampledUs == Long.MIN_VALUE || ptsUs - lastSampledUs >= MIN_INTERVAL_US) {
+                        // Como mucho 30 fotogramas por segundo, sobre una rejilla fija (ver FrameSampler).
+                        if (sampler.accept(ptsUs)) {
                             val image = decoder.getOutputImage(outIdx)
                             if (image != null) {
                                 val bitmap = try {
@@ -229,7 +229,6 @@ open class PoseExtractor(context: Context) {
                                     }
                                     frames += PoseFrame(timeMs, people)
                                     lastTimeMs = timeMs
-                                    lastSampledUs = ptsUs
                                 } finally {
                                     bitmap.recycle()
                                 }
@@ -312,10 +311,32 @@ open class PoseExtractor(context: Context) {
     }
 
     private companion object {
-        /** Intervalo mínimo entre fotogramas analizados: 30 por segundo como mucho. */
-        const val MIN_INTERVAL_US = 33_000L
-
         /** Lado mayor de la imagen que se da al modelo (él mismo la reduce a 256). */
         const val MAX_SIDE = 720
+    }
+}
+
+/**
+ * Decide qué fotogramas se analizan: unos 30 por segundo sobre una rejilla fija (`siguiente += 33 333 µs`),
+ * con 2 ms de tolerancia. Así un vídeo con marcas de tiempo irregulares (o de 60 fps con fluctuación) no
+ * pierde fotogramas por llegar un poco antes de tiempo ni se queda en ~20 fps, y la cuenta no se desvía.
+ * Tras un hueco largo la rejilla se vuelve a anclar al fotograma que llega.
+ */
+internal class FrameSampler(
+    private val intervalUs: Long = 33_333L,
+    private val toleranceUs: Long = 2_000L,
+) {
+    private var nextDueUs = Long.MIN_VALUE
+
+    /** `true` si el fotograma con marca de tiempo [ptsUs] (µs, no decreciente) debe analizarse. */
+    fun accept(ptsUs: Long): Boolean {
+        if (nextDueUs == Long.MIN_VALUE) {
+            nextDueUs = ptsUs + intervalUs
+            return true
+        }
+        if (ptsUs < nextDueUs - toleranceUs) return false
+        nextDueUs += intervalUs
+        if (nextDueUs - toleranceUs <= ptsUs) nextDueUs = ptsUs + intervalUs
+        return true
     }
 }

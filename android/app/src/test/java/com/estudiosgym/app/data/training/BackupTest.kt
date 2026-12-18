@@ -84,8 +84,13 @@ class BackupTest {
         assertTrue(!text.contains("video") && !text.contains("pose"))
     }
 
+    @Test fun analysisWithoutScoreRoundTrips() {
+        val original = backup().copy(techniqueAnalyses = listOf(analysis(score = 0)))
+        assertEquals(BackupResult.Ok(original), decodeBackup(encodeBackup(original)))
+    }
+
     @Test fun badAnalysisScoreIsRejected() {
-        listOf(analysis(score = 0), analysis(score = 11), analysis(reps = 0), analysis(code = "X".repeat(65)))
+        listOf(analysis(score = -1), analysis(score = 11), analysis(reps = 0), analysis(code = "X".repeat(65)))
             .forEach { assertRejected(encodeBackup(backup().copy(techniqueAnalyses = listOf(it)))) }
     }
 }

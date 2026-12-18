@@ -180,4 +180,46 @@ class LatPulldownTest {
         assertTrue(f.filter { it.code == "LP_SHORT" }.none { it.rep == 2 })
         assertTrue(f.filter { it.code == "LP_CLEAN" }.none { it.rep == 2 })
     }
+
+    @Test
+    fun sameResultWithoutReliableFeet() {
+        // Detrás de la nuca y mucha inclinación: con la nariz como guía sale igual mirando a cada lado.
+        fun run(facing: Int, side: Side, feet: Boolean, nose: Float) = analyze(
+            "jalon-pecho",
+            pulldown(lifter = SyntheticLifter(facing = facing, side = side, feetVisible = feet, nose = nose), lean = 45f, bottomFwd = -0.1f),
+            listOf(LatPulldownAnalyzer),
+        ) as AnalysisOutcome.Ok
+        val a = run(1, Side.LEFT, true, 0f)
+        assertEquals(setOf("LP_EXCESS_LEAN", "LP_BEHIND_NECK"), a.markers.map { it.code }.toSet())
+        for ((facing, side) in listOf(1 to Side.LEFT, -1 to Side.RIGHT, 1 to Side.RIGHT, -1 to Side.LEFT)) {
+            val b = run(facing, side, false, 0.05f)
+            assertEquals(a.markers, b.markers)
+            assertEquals(a.score, b.score)
+        }
+    }
+
+    @Test
+    fun facingFromTheKneeWhenNoFeetAndNoNose() {
+        // Sentado, el muslo horizontal dice hacia dónde mira: mismo resultado sin pies ni nariz.
+        fun run(facing: Int) = analyze(
+            "jalon-pecho",
+            pulldown(lifter = SyntheticLifter(facing = facing, feetVisible = false), lean = 45f, bottomFwd = -0.1f),
+            listOf(LatPulldownAnalyzer),
+        ) as AnalysisOutcome.Ok
+        assertEquals(setOf("LP_EXCESS_LEAN", "LP_BEHIND_NECK"), run(1).markers.map { it.code }.toSet())
+        assertEquals(run(1).markers, run(-1).markers)
+    }
+
+    @Test
+    fun unknownFacingDoesNotInventBehindNeckNorGiveClean() {
+        // Sin pies, nariz ni rodilla no se sabe hacia dónde mira: ni «detrás de la nuca» ni acierto, nota poco fiable.
+        for (facing in listOf(1, -1)) {
+            val lifter = SyntheticLifter(facing = facing, feetVisible = false, kneeHidden = true)
+            val bad = findingsOf(LatPulldownAnalyzer, pulldown(lifter = lifter, lean = 45f, bottomFwd = -0.1f))
+            assertTrue("LP_BEHIND_NECK" !in bad.faultCodes() && "LP_EXCESS_LEAN" !in bad.faultCodes())
+            val clean = analyze("jalon-pecho", pulldown(lifter = lifter), listOf(LatPulldownAnalyzer)) as AnalysisOutcome.Ok
+            assertTrue(clean.markers.none { it.verdict == Verdict.GOOD })
+            assertFalse(clean.score.reliable)
+        }
+    }
 }

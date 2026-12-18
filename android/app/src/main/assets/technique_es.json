@@ -114,7 +114,7 @@
     },
     "SQ_HIPS_FIRST": {
       "title": "La cadera sube más rápido que el pecho",
-      "detail": "Al empezar a subir, tu torso se ha inclinado más hacia delante que en el punto más bajo: la cadera sube más rápido que los hombros. Suele ocurrir cuando las piernas empujan primero y el tronco se queda atrás, y reparte el esfuerzo hacia la zona lumbar. Es una señal indirecta: lo que se mide es el ángulo del torso, no la columna.",
+      "detail": "Al empezar a subir, tu torso se ha inclinado más hacia delante que en el punto más bajo: la cadera sube más rápido que los hombros. Suele ocurrir cuando las piernas empujan primero y el tronco se queda atrás, y suele asociarse a que las piernas trabajen menos y el tronco más. Es una señal indirecta: lo que se mide es el ángulo del torso, no la columna.",
       "fix": "Al salir del fondo, piensa en subir el pecho y la cadera a la vez, empujando el suelo con todo el pie. Si te cuesta, ensaya el patrón con menos carga."
     },
     "SQ_HEEL_LIFT": {
@@ -139,7 +139,7 @@
     },
     "DL_HIPS_FIRST": {
       "title": "La cadera sube antes que los hombros",
-      "detail": "En el primer tramo de la subida, tu cadera ha subido bastante más rápido que los hombros y el torso se ha inclinado más hacia delante. Suele pasar cuando las piernas dejan de empujar y la cadera se adelanta, y reparte el esfuerzo hacia la zona lumbar. Es una señal indirecta: se miden cadera y hombro, no la columna.",
+      "detail": "En el primer tramo de la subida, tu cadera ha subido bastante más rápido que los hombros y el torso se ha inclinado más hacia delante. Suele pasar cuando las piernas dejan de empujar y la cadera se adelanta, y suele asociarse a que las piernas trabajen menos y el tronco más. Es una señal indirecta: se miden cadera y hombro, no la columna.",
       "fix": "Empuja el suelo con las piernas y sube cadera y hombros a la vez. Para ensayarlo, usa menos carga o una pausa breve justo al despegar la barra."
     },
     "DL_NO_LOCKOUT": {
@@ -149,7 +149,7 @@
     },
     "DL_LEAN_BACK": {
       "title": "Hombros por detrás de la cadera",
-      "detail": "Arriba del todo, tus hombros quedan claramente por detrás de la cadera: te echas hacia atrás para terminar. Eso no añade recorrido y puede cargar la zona lumbar.",
+      "detail": "Arriba del todo, tus hombros quedan claramente por detrás de la cadera: te echas hacia atrás para terminar. Eso no añade recorrido y suele verse como una compensación, no como parte del movimiento.",
       "fix": "Acaba de pie, con los hombros sobre la cadera, y bloquea con los glúteos sin inclinarte hacia atrás."
     },
     "DL_CLEAN": {
@@ -229,7 +229,7 @@
     },
     "ROW_TOO_UPRIGHT": {
       "title": "Torso demasiado erguido",
-      "detail": "Durante la serie tu torso se mantiene más erguido que unos 55° sobre la horizontal. Con el torso casi vertical el movimiento se parece más a un encogimiento de hombros que a un remo y se trabaja menos la espalda. Hay variantes con el torso más alto, así que puede ser una elección tuya.",
+      "detail": "Durante la serie tu torso se mantiene más erguido que unos 55° sobre la horizontal. Con el torso casi vertical el movimiento se parece más a un encogimiento de hombros que a un remo y suele restar trabajo a la espalda. Hay variantes con el torso más alto, así que puede ser una elección tuya.",
       "fix": "Si quieres un remo clásico, lleva la cadera atrás e inclina el torso más cerca de la horizontal, y mantén esa postura durante toda la serie."
     },
     "ROW_TORSO_SWING": {

@@ -62,6 +62,7 @@ class FixturesTest {
             assertTrue("$file: repeticiones ${outcome.reps.size}, esperadas $reps ±$tol",
                 outcome.reps.size in (reps - tol)..(reps + tol))
             f["reliable"]?.let { assertEquals("$file: fiable", it.jsonPrimitive.boolean, outcome.score.reliable) }
+            f["noScore"]?.let { assertEquals("$file: sin nota", it.jsonPrimitive.boolean, outcome.score.value == null) }
             val codes = outcome.markers.map { it.code }.toSet()
             val missing = strings(f["mustHave"]) - codes
             assertTrue("$file: faltan $missing (salió $codes)", missing.isEmpty())

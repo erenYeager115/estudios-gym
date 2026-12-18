@@ -2,6 +2,7 @@ package com.estudiosgym.app.domain.technique
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,5 +52,16 @@ class ScoreTest {
         assertFalse(score(emptyList(), emptyList(), 3, 0f, CameraView.OBLIQUE).reliable)
         assertFalse(score(emptyList(), emptyList(), 3, 0.26f, CameraView.SIDE).reliable)
         assertTrue(score(emptyList(), emptyList(), 3, 0.25f, CameraView.SIDE).reliable)
+    }
+
+    @Test
+    fun withMostRepsUnseenThereIsNoScore() {
+        val s = score(emptyList(), emptyList(), 3, 0.51f, CameraView.SIDE)
+        assertNull(s.value)
+        assertFalse(s.reliable)
+        // Justo en el umbral todavía hay nota, aunque poco fiable.
+        val edge = score(emptyList(), emptyList(), 3, 0.5f, CameraView.SIDE)
+        assertEquals(10, edge.value)
+        assertFalse(edge.reliable)
     }
 }

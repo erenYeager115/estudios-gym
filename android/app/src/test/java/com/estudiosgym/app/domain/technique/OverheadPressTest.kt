@@ -154,4 +154,33 @@ class OverheadPressTest {
         assertTrue(f.filter { it.code == "OHP_LEG_DRIVE" }.none { it.rep == 3 })
         assertTrue(f.filter { it.code == "OHP_CLEAN" }.none { it.rep == 3 })
     }
+
+    @Test
+    fun sameResultWithoutReliableFeet() {
+        // Sin pies fiables el sentido sale de la nariz respecto a la oreja: el mismo resultado mirando a cada lado.
+        fun run(facing: Int, side: Side, feet: Boolean, nose: Float) = analyze(
+            "press-militar-barra",
+            press(lifter = SyntheticLifter(facing = facing, side = side, feetVisible = feet, nose = nose), leanBump = 13f, dip = 18f, topElbow = 150f),
+            listOf(OverheadPressAnalyzer),
+        ) as AnalysisOutcome.Ok
+        val a = run(1, Side.LEFT, true, 0f)
+        for ((facing, side) in listOf(1 to Side.LEFT, -1 to Side.RIGHT, 1 to Side.RIGHT, -1 to Side.LEFT)) {
+            val b = run(facing, side, false, 0.05f)
+            assertEquals(a.markers, b.markers)
+            assertEquals(a.score, b.score)
+        }
+    }
+
+    @Test
+    fun unknownFacingNeitherFaultsLeanBackNorGivesClean() {
+        // De pie, sin pies ni nariz: no se sabe hacia dónde mira. Sin sentido no se mide la inclinación.
+        for (facing in listOf(1, -1)) {
+            val lifter = SyntheticLifter(facing = facing, feetVisible = false)
+            val f = findingsOf(OverheadPressAnalyzer, press(lifter = lifter, leanBump = 13f))
+            assertTrue("OHP_LEAN_BACK" !in f.faultCodes())
+            assertTrue("OHP_CLEAN" !in f.goodCodes())
+            val out = analyze("press-militar-barra", press(lifter = lifter, leanBump = 13f), listOf(OverheadPressAnalyzer)) as AnalysisOutcome.Ok
+            assertFalse(out.score.reliable)
+        }
+    }
 }

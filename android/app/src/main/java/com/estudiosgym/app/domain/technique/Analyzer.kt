@@ -11,7 +11,7 @@ import com.estudiosgym.app.domain.technique.analyzers.SquatAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.TricepsPushdownAnalyzer
 
 /** Versión de las reglas; sube cuando cambian umbrales o reglas, para saber con cuáles se puntuó un análisis. */
-const val RULES_VERSION = 4
+const val RULES_VERSION = 5
 
 /** Por qué no se puede analizar un vídeo. TOO_LONG, UNREADABLE y NO_SPACE los produce el repositorio. */
 enum class Rejection {
@@ -116,6 +116,8 @@ fun analyze(exerciseId: String, track: PoseTrack, analyzers: List<ExerciseAnalyz
     }
     val unseenFraction = if (inReps == 0) 0f else unseen.toFloat() / inReps
 
-    val score = score(markers, findings, reps.size, unseenFraction, scoreView)
+    // Sin saber hacia dónde mira la persona, las reglas con sentido no se evaluaron: la nota no es fiable.
+    val base = score(markers, findings, reps.size, unseenFraction, scoreView)
+    val score = if (body.facing == 0) base.copy(reliable = false) else base
     return AnalysisOutcome.Ok(reps, markers, score, body.side, body.view, unseenFraction)
 }

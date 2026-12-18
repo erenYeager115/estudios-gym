@@ -180,6 +180,21 @@ class TechniqueRepositoryTest {
     }
 
     @Test
+    fun cleanUpMarksAnalysesWhoseVideoIsGoneAsWithoutVideo() = runBlocking {
+        val kept = saved()
+        val lost = saved()
+        File(root, lost.toString()).deleteRecursively() // como tras restaurar la copia de Android en otro móvil
+        assertTrue(repo.analyses().first().first { it.id == lost }.hasMedia)
+        repo.cleanUpOrphans()
+        val list = repo.analyses().first()
+        assertFalse(list.first { it.id == lost }.hasMedia)
+        assertEquals(0L, list.first { it.id == lost }.videoBytes)
+        assertTrue(list.first { it.id == kept }.hasMedia)
+        assertEquals(list.first { it.id == kept }.videoBytes, repo.totalBytes().first())
+        assertNull(repo.get(lost)!!.videoFile)
+    }
+
+    @Test
     fun importAddsSummariesWithoutTouchingExistingVideos() = runBlocking {
         val id = saved()
         val existing = repo.get(id)!!

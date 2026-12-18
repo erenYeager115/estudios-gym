@@ -74,6 +74,7 @@ data class BackupAnalysis(
     val createdAt: String,
     val durationMs: Long,
     val repCount: Int,
+    /** 1 a 10; 0 = sin nota (no se vio lo bastante del cuerpo para puntuar). */
     val score: Int,
     val reliable: Boolean,
     val markers: List<BackupMarker>,
@@ -153,7 +154,7 @@ private const val MAX_ANALYSIS_MS = 24L * 60 * 60 * 1000
 private fun analysisOk(a: BackupAnalysis): Boolean {
     Instant.parse(a.createdAt)
     return a.exerciseId.length in 1..MAX_CODE && a.durationMs in 0..MAX_ANALYSIS_MS && a.repCount in 1..MAX_REPS &&
-        a.score in 1..10 && a.side in listOf("LEFT", "RIGHT") && a.view in listOf("SIDE", "OBLIQUE", "FRONTAL") &&
+        a.score in 0..10 && a.side in listOf("LEFT", "RIGHT") && a.view in listOf("SIDE", "OBLIQUE", "FRONTAL") &&
         a.unseenFraction in 0f..1f && a.rulesVersion >= 0 && a.markers.size <= 100 &&
         a.markers.all { m ->
             m.code.length in 1..MAX_CODE && m.verdict in listOf("GOOD", "FAULT") && m.severity in 0..3 &&

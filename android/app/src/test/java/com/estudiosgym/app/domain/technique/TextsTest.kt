@@ -14,6 +14,19 @@ class TextsTest {
     private val json = File("src/main/assets/technique_es.json").readText(Charsets.UTF_8)
 
     @Test
+    fun noFindingTextMakesCausalHealthOrUnmeasuredClaims() {
+        // Lo que se mide son ángulos y alturas en el vídeo: nada de lesiones, zona lumbar ni causas sobre el cuerpo.
+        val forbidden = listOf(
+            "lesi", "lumbar", "peligro", "dolor", "riesgo", "daña", "dañ", "sobrecarg", "carga la", "cargar la",
+            "puede cargar", "reparte el esfuerzo", "se redondea", "espalda redondeada", "más peso", "mas peso",
+        )
+        for ((code, t) in parseTechniqueTexts(json).findings) {
+            val all = "${t.title} ${t.detail} ${t.fix}".lowercase()
+            for (word in forbidden) assertTrue("$code contiene «$word»", !all.contains(word))
+        }
+    }
+
+    @Test
     fun textsParseAndEveryExerciseHasNameAndGuide() {
         val texts = parseTechniqueTexts(json)
         assertEquals(TECHNIQUE_EXERCISES.toSet(), texts.exercises.keys)

@@ -51,6 +51,8 @@ class GeometryTest {
             lm(Landmark.RIGHT_HIP, 0.5f, 0.5f),
             lm(Landmark.RIGHT_KNEE, 0.5f, 0.6f),
             lm(Landmark.RIGHT_ANKLE, 0.6f, 0.6f),
+            lm(Landmark.RIGHT_HEEL, 0.55f, 0.65f),
+            lm(Landmark.RIGHT_FOOT_INDEX, 0.7f, 0.65f),
         )
         val body = Body(constantTrack(pose, width = 200, height = 100))
         assertEquals(90f, body.kneeAngle(0)!!, 0.01f)
@@ -194,5 +196,48 @@ class GeometryTest {
         assertNull(withGap[2])
         assertEquals(1.5f, withGap[1]!!, 0.001f)  // 0 y 3; el hueco no cuenta
         assertEquals(10.5f, withGap[3]!!, 0.001f) // 9 y 12
+    }
+
+    private fun headPose(noseX: Float, earX: Float = 0.5f) = poseOf(
+        lm(Landmark.RIGHT_SHOULDER, 0.5f, 0.3f),
+        lm(Landmark.RIGHT_HIP, 0.5f, 0.55f),
+        lm(Landmark.NOSE, noseX, 0.2f),
+        lm(Landmark.RIGHT_EAR, earX, 0.2f),
+    )
+
+    @Test
+    fun facingFromTheNoseWhenTheFeetAreNotReliable() {
+        assertEquals(1, Body(constantTrack(headPose(noseX = 0.56f))).facing)
+        assertEquals(-1, Body(constantTrack(headPose(noseX = 0.44f))).facing)
+    }
+
+    @Test
+    fun facingIsUnknownWithoutAnyCue() {
+        // Sin pies, con la nariz casi sobre la oreja y sin rodillas: no se sabe, y no se supone la derecha.
+        val body = Body(constantTrack(headPose(noseX = 0.51f)))
+        assertEquals(0, body.facing)
+        assertNull(body.forward(0, BodyPart.SHOULDER))
+        assertNull(body.torsoLean(0))
+        // Lo que no depende del sentido sigue midiéndose.
+        assertNotNull(body.up(0, BodyPart.SHOULDER))
+    }
+
+    @Test
+    fun facingFromTheKneeWhenSeated() {
+        fun seated(kneeX: Float) = poseOf(
+            lm(Landmark.RIGHT_SHOULDER, 0.5f, 0.3f), lm(Landmark.RIGHT_HIP, 0.5f, 0.55f), lm(Landmark.RIGHT_KNEE, kneeX, 0.58f),
+        )
+        assertEquals(1, Body(constantTrack(seated(0.7f))).facing)
+        assertEquals(-1, Body(constantTrack(seated(0.3f))).facing)
+        assertEquals(0, Body(constantTrack(seated(0.5f))).facing)
+    }
+
+    @Test
+    fun fewReliableFeetDoNotDecideTheFacing() {
+        // Solo 1 de 10 fotogramas con pies fiables (menos del 20 %): no bastan.
+        val feet = leanPose(0.5f, 0.3f, facingRight = false)
+        val none = headPose(0.51f)
+        val track = PersonTrack(100, 100, LongArray(10) { it * 100L }, List(10) { if (it == 0) feet else none })
+        assertEquals(0, Body(track).facing)
     }
 }

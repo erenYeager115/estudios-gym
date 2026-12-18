@@ -38,7 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.data.technique.AnalysisSummary
 import com.estudiosgym.app.data.technique.TechniqueRepository
+import com.estudiosgym.app.domain.technique.NO_SCORE
 import com.estudiosgym.app.domain.technique.TechniqueTexts
+import com.estudiosgym.app.ui.megabytes
 import com.estudiosgym.app.ui.components.SectionTopBar
 import java.time.Instant
 import java.time.LocalDate
@@ -59,14 +61,18 @@ fun analysisDate(epochMs: Long, today: LocalDate = LocalDate.now(), zone: ZoneId
     return formatter.format(date).replace(".", "")
 }
 
-/** «312,4» (megabytes con coma decimal). */
-fun megabytes(bytes: Long): String = String.format(ES, "%.1f", bytes / 1_048_576.0)
+/** Nota para la lista y el repaso: «7/10», «7/10 · poco fiable» o «sin nota» ([NO_SCORE] = no se vio lo bastante). */
+fun scoreLabel(score: Int, reliable: Boolean): String = when {
+    score == NO_SCORE -> "sin nota"
+    reliable -> "$score/10"
+    else -> "$score/10 · poco fiable"
+}
 
-/** «18 dic · 5 reps · 7/10», más «· poco fiable» y «· sin vídeo» cuando corresponda. */
+/** «18 dic · 5 reps · 7/10», con «· poco fiable» / «sin nota» y «· sin vídeo» cuando corresponda. */
 fun summaryLine(a: AnalysisSummary, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): String {
     val reps = if (a.repCount == 1) "1 rep" else "${a.repCount} reps"
-    val base = "${analysisDate(a.createdAt, today, zone)} · $reps · ${a.score}/10"
-    return base + (if (a.reliable) "" else " · poco fiable") + (if (a.hasMedia) "" else " · sin vídeo")
+    val base = "${analysisDate(a.createdAt, today, zone)} · $reps · ${scoreLabel(a.score, a.reliable)}"
+    return base + (if (a.hasMedia) "" else " · sin vídeo")
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -109,7 +115,7 @@ fun TechniqueScreen(
                     }
                     item {
                         Text(
-                            "Ocupan ${megabytes(total)} MB en el móvil",
+                            "Ocupan ${megabytes(total)} en el móvil",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
@@ -128,7 +134,7 @@ fun TechniqueScreen(
             text = {
                 Text(
                     "Se borrará el análisis de «$name» del ${analysisDate(analysis.createdAt)}" +
-                        (if (analysis.hasMedia) " y su copia del vídeo (${megabytes(analysis.videoBytes)} MB)" else "") +
+                        (if (analysis.hasMedia) " y su copia del vídeo (${megabytes(analysis.videoBytes)})" else "") +
                         ". El vídeo original de tu galería no se toca.",
                 )
             },

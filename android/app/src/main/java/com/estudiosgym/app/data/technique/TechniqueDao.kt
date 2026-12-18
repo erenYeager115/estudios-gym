@@ -22,6 +22,13 @@ abstract class TechniqueDao {
     @Query("SELECT id FROM technique_analysis")
     abstract suspend fun ids(): List<Long>
 
+    @Query("SELECT id FROM technique_analysis WHERE hasMedia = 1")
+    abstract suspend fun idsWithMedia(): List<Long>
+
+    /** El análisis se queda sin vídeo (archivos que ya no están): sigue en la lista, como «sin vídeo». */
+    @Query("UPDATE technique_analysis SET hasMedia = 0, videoBytes = 0 WHERE id = :id")
+    abstract suspend fun markWithoutMedia(id: Long)
+
     @Query("SELECT COUNT(*) FROM technique_analysis WHERE exerciseId = :exerciseId AND createdAt = :createdAt")
     abstract suspend fun countSame(exerciseId: String, createdAt: Long): Int
 
