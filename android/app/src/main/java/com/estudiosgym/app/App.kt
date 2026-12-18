@@ -10,6 +10,9 @@ import com.estudiosgym.app.data.SyncEngine
 import com.estudiosgym.app.data.db.AppDatabase
 import com.estudiosgym.app.data.remote.CatalogApi
 import com.estudiosgym.app.data.anatomy.AnatomyRepository
+import com.estudiosgym.app.data.technique.PoseExtractor
+import com.estudiosgym.app.data.technique.TechniqueRepository
+import com.estudiosgym.app.domain.technique.ANALYZERS
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.progress.Standards
@@ -51,6 +54,11 @@ class App : Application() {
 
     private val database: AppDatabase by lazy { AppDatabase.create(this) }
 
+    /** Análisis de técnica con vídeo: se crea al pedirlo, pero la limpieza de restos corre al arrancar. */
+    val technique: TechniqueRepository by lazy {
+        TechniqueRepository(this, database.technique(), PoseExtractor(this), ANALYZERS)
+    }
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Aviso del fin del descanso o del cronómetro. */
@@ -70,6 +78,8 @@ class App : Application() {
         repository = CatalogRepository(store, SyncEngine(api, store), scope)
         abstractApi = AbstractApi(httpClient)
         pdfDownloader = PdfDownloader(httpClient, MediaStorePdfSink(this))
+        // Restos de un análisis cortado por el sistema: carpetas temporales y carpetas sin fila.
+        scope.launch(Dispatchers.IO) { runCatching { technique.cleanUpOrphans() } }
         scope.launch {
             repository.load()
             repository.syncInBackground()

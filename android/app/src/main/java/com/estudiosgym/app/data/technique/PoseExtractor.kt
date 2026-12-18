@@ -80,10 +80,10 @@ fun readVideoInfo(video: File): VideoInfo {
  * Decodifica con `MediaExtractor` + `MediaCodec` (salida en memoria, sin superficie) y convierte
  * cada fotograma a un `Bitmap` reducido y girado; no guarda ninguno.
  */
-class PoseExtractor(context: Context) {
+open class PoseExtractor(context: Context) {
     private val appContext = context.applicationContext
 
-    suspend fun extract(video: File, onProgress: (Float) -> Unit): PoseTrack =
+    open suspend fun extract(video: File, onProgress: (Float) -> Unit): PoseTrack =
         withContext(Dispatchers.Default) {
             val info = readVideoInfo(video)
             try {

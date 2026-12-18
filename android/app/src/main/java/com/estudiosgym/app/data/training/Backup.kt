@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 private const val APP = "estudios-gym"
-private const val FORMAT = 1
+private const val FORMAT = 2
 
 /** Copia de seguridad que el usuario guarda donde quiera. Las fechas van en ISO-8601. */
 @Serializable
@@ -31,6 +31,8 @@ data class Backup(
     val bodyWeights: List<BackupWeight>,
     val increments: Map<String, Double>,
     val savedStudies: List<String>,
+    /** Solo el resumen de cada análisis de técnica: ni vídeos ni puntos. Las copias del formato 1 no lo traen. */
+    val techniqueAnalyses: List<BackupAnalysis> = emptyList(),
 )
 
 @Serializable
@@ -61,6 +63,36 @@ data class BackupSet(val weightKg: Double, val reps: Int, val warmup: Boolean)
 
 @Serializable
 data class BackupWeight(val at: String, val kg: Double)
+
+/**
+ * Resumen de un análisis de técnica. [side], [view], [unseenFraction] y [rulesVersion] son opcionales
+ * para leer copias que no los traigan.
+ */
+@Serializable
+data class BackupAnalysis(
+    val exerciseId: String,
+    val createdAt: String,
+    val durationMs: Long,
+    val repCount: Int,
+    val score: Int,
+    val reliable: Boolean,
+    val markers: List<BackupMarker>,
+    val side: String = "RIGHT",
+    val view: String = "SIDE",
+    val unseenFraction: Float = 0f,
+    val rulesVersion: Int = 0,
+)
+
+@Serializable
+data class BackupMarker(
+    val code: String,
+    val verdict: String,
+    val severity: Int,
+    val rep: Int,
+    val frameIndex: Int,
+    val timeMs: Long,
+    val alsoInReps: List<Int> = emptyList(),
+)
 
 sealed interface BackupResult {
     data class Ok(val backup: Backup) : BackupResult
@@ -111,5 +143,20 @@ private fun valid(backup: Backup): Boolean {
             }
     }
     val weightsOk = backup.bodyWeights.all { Instant.parse(it.at) != null && it.kg in BODY_WEIGHT_RANGE }
-    return profileOk && routineOk && sessionsOk && weightsOk && backup.increments.values.all { it > 0 && it <= 100 }
+    return profileOk && routineOk && sessionsOk && weightsOk && backup.techniqueAnalyses.all(::analysisOk) &&
+        backup.increments.values.all { it > 0 && it <= 100 }
+}
+
+private const val MAX_CODE = 64
+private const val MAX_ANALYSIS_MS = 24L * 60 * 60 * 1000
+
+private fun analysisOk(a: BackupAnalysis): Boolean {
+    Instant.parse(a.createdAt)
+    return a.exerciseId.length in 1..MAX_CODE && a.durationMs in 0..MAX_ANALYSIS_MS && a.repCount in 1..MAX_REPS &&
+        a.score in 1..10 && a.side in listOf("LEFT", "RIGHT") && a.view in listOf("SIDE", "OBLIQUE", "FRONTAL") &&
+        a.unseenFraction in 0f..1f && a.rulesVersion >= 0 && a.markers.size <= 100 &&
+        a.markers.all { m ->
+            m.code.length in 1..MAX_CODE && m.verdict in listOf("GOOD", "FAULT") && m.severity in 0..3 &&
+                m.rep >= 1 && m.frameIndex >= 0 && m.timeMs >= 0 && m.alsoInReps.size <= MAX_REPS && m.alsoInReps.all { it >= 1 }
+        }
 }

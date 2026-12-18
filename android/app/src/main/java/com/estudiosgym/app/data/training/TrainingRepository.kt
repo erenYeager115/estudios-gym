@@ -12,6 +12,9 @@ import com.estudiosgym.app.data.db.SessionExerciseEntity
 import com.estudiosgym.app.data.db.SessionExerciseWithSets
 import com.estudiosgym.app.data.db.SessionWithExercises
 import com.estudiosgym.app.data.db.SetEntity
+import com.estudiosgym.app.data.technique.AnalysisEntity
+import com.estudiosgym.app.data.technique.AnalysisWithMarkers
+import com.estudiosgym.app.data.technique.MarkerEntity
 import com.estudiosgym.app.domain.progress.LoggedExercise
 import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.Goal
@@ -344,11 +347,15 @@ class TrainingRepository(
                 bodyWeights = dao.bodyWeightList().map { BackupWeight(Instant.ofEpochMilli(it.at).toString(), it.kg) },
                 increments = dao.increments().associate { it.exerciseId to it.kg },
                 savedStudies = db.dao().savedIdList(),
+                techniqueAnalyses = db.technique().allWithMarkers().map(::backupAnalysis),
             ),
         )
     }
 
-    /** Sustituye todos los datos del usuario; si algo falla, no cambia nada. */
+    /**
+     * Sustituye los datos de entreno del usuario; si algo falla, no cambia nada. Los análisis de técnica
+     * no se borran: se añaden los que no existan (mismo ejercicio y fecha), sin vídeo.
+     */
     suspend fun import(backup: Backup) = write {
         deleteTraining()
         backup.profile?.let { dao.setProfile(ProfileEntity(1, json.encodeToString(it))) }
@@ -360,9 +367,10 @@ class TrainingRepository(
         // La lista viene de la más reciente a la más antigua: se conserva ese orden.
         val now = clock.millis()
         backup.savedStudies.forEachIndexed { i, id -> db.dao().insertSaved(SavedEntity(id, now - i)) }
+        backup.techniqueAnalyses.forEach { insertAnalysis(it) }
     }
 
-    /** Borra los datos de entreno. Los estudios guardados no se tocan. */
+    /** Borra los datos de entreno. Los estudios guardados y los análisis de técnica no se tocan. */
     suspend fun clearTraining() = write { deleteTraining() }
 
     /** También lo usa la importación, antes de meter los datos nuevos. */
@@ -376,6 +384,40 @@ class TrainingRepository(
     }
 
     private fun millis(text: String) = Instant.parse(text).toEpochMilli()
+
+    private fun backupAnalysis(row: AnalysisWithMarkers): BackupAnalysis {
+        val a = row.analysis
+        return BackupAnalysis(
+            a.exerciseId, Instant.ofEpochMilli(a.createdAt).toString(), a.durationMs, a.repCount, a.score, a.reliable,
+            row.markers.sortedBy { it.timeMs }.map { m ->
+                BackupMarker(
+                    m.code, m.verdict, m.severity, m.rep, m.frameIndex, m.timeMs,
+                    m.alsoInReps.split(',').mapNotNull { it.trim().toIntOrNull() },
+                )
+            },
+            a.side, a.view, a.unseenFraction, a.rulesVersion,
+        )
+    }
+
+    /** Un análisis importado solo trae el resumen (hasMedia = false). Si ya existe, no se toca. */
+    private suspend fun insertAnalysis(a: BackupAnalysis) {
+        val technique = db.technique()
+        val createdAt = millis(a.createdAt)
+        if (technique.countSame(a.exerciseId, createdAt) > 0) return
+        technique.insertWithMarkers(
+            AnalysisEntity(
+                exerciseId = a.exerciseId, createdAt = createdAt, durationMs = a.durationMs, repCount = a.repCount,
+                score = a.score, reliable = a.reliable, side = a.side, view = a.view,
+                unseenFraction = a.unseenFraction, rulesVersion = a.rulesVersion, videoBytes = 0, hasMedia = false,
+            ),
+            a.markers.map {
+                MarkerEntity(
+                    analysisId = 0, code = it.code, verdict = it.verdict, severity = it.severity, rep = it.rep,
+                    frameIndex = it.frameIndex, timeMs = it.timeMs, alsoInReps = it.alsoInReps.joinToString(","),
+                )
+            },
+        )
+    }
 
     private fun backupSession(row: SessionWithExercises): BackupSession? {
         val session = row.session

@@ -10,6 +10,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.estudiosgym.app.data.technique.TechniqueRepository
 import com.estudiosgym.app.data.training.Backup
 import com.estudiosgym.app.data.training.BackupResult
 import com.estudiosgym.app.data.training.TrainingRepository
@@ -24,6 +26,7 @@ import com.estudiosgym.app.data.training.decodeBackup
 import com.estudiosgym.app.ui.components.SectionHeader
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,12 +37,15 @@ private const val TOO_NEW = "La copia es de una versión más nueva: actualiza l
 
 /** Exportar, importar y borrar los datos del usuario. */
 @Composable
-fun MyData(training: TrainingRepository) {
+fun MyData(training: TrainingRepository, technique: TechniqueRepository) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<Backup?>(null) }
     var clearing by rememberSaveable { mutableStateOf(false) }
+    var clearingTechnique by rememberSaveable { mutableStateOf(false) }
+    val analysisCount by technique.count().collectAsState(initial = 0)
+    val analysisBytes by technique.totalBytes().collectAsState(initial = 0L)
 
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -68,6 +74,7 @@ fun MyData(training: TrainingRepository) {
     // Muchos gestores de ficheros no marcan el tipo de un .json: se admite cualquiera y se comprueba al leerlo.
     OutlinedButton(onClick = { open.launch(arrayOf("*/*")) }) { Text("Importar") }
     OutlinedButton(onClick = { clearing = true }) { Text("Borrar datos de entreno") }
+    OutlinedButton(onClick = { clearingTechnique = true }) { Text("Borrar análisis de técnica") }
     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
     pending?.let { backup ->
@@ -102,6 +109,27 @@ fun MyData(training: TrainingRepository) {
         },
         dismissButton = { TextButton(onClick = { clearing = false }) { Text("Cancelar") } },
     )
+    if (clearingTechnique) AlertDialog(
+        onDismissRequest = { clearingTechnique = false },
+        title = { Text("Borrar análisis de técnica") },
+        text = {
+            Text(
+                if (analysisCount == 0) "No hay análisis de técnica guardados."
+                else "Se borrarán $analysisCount análisis y sus vídeos " +
+                    "(${megabytes(analysisBytes)}). No se puede deshacer.",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                clearingTechnique = false
+                scope.launch {
+                    message = runCatching { technique.deleteAll() }
+                        .fold({ "Análisis de técnica borrados." }, { "No se han podido borrar los análisis." })
+                }
+            }) { Text("Borrar") }
+        },
+        dismissButton = { TextButton(onClick = { clearingTechnique = false }) { Text("Cancelar") } },
+    )
 }
 
 private suspend fun write(context: Context, uri: Uri, text: String) = withContext(Dispatchers.IO) {
@@ -122,4 +150,10 @@ private suspend fun read(context: Context, uri: Uri): String? = withContext(Disp
         }
         bytes.toString("UTF-8")
     }
+}
+
+/** «12,3 MB» con coma decimal; un tamaño mínimo se muestra como «menos de 0,1 MB». */
+internal fun megabytes(bytes: Long): String {
+    if (bytes in 1..49_999) return "menos de 0,1 MB"
+    return String.format(Locale.forLanguageTag("es-ES"), "%.1f MB", bytes / 1_000_000.0)
 }

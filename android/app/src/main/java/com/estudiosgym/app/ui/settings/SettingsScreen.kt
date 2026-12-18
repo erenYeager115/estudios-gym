@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.data.CatalogRepository
 import com.estudiosgym.app.data.SyncResult
 import com.estudiosgym.app.data.SyncUiState
+import com.estudiosgym.app.data.technique.TechniqueRepository
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.ScoreBand
 import com.estudiosgym.app.ui.anatomy.BODYPARTS3D_CREDIT
@@ -60,7 +61,12 @@ private const val BODY_LICENSE = "licenses/react-native-body-highlighter.txt"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(repository: CatalogRepository, training: TrainingRepository, onBack: () -> Unit) {
+fun SettingsScreen(
+    repository: CatalogRepository,
+    training: TrainingRepository,
+    technique: TechniqueRepository,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val generatedAt by repository.generatedAt.collectAsStateWithLifecycle()
@@ -97,7 +103,7 @@ fun SettingsScreen(repository: CatalogRepository, training: TrainingRepository, 
             }) { Text("Borrar PDF descargados") }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
-            MyData(training)
+            MyData(training, technique)
 
             SectionHeader("Cómo se calcula la nota")
             ScoreExplanation()

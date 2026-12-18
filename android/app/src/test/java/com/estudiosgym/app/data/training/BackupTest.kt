@@ -45,8 +45,8 @@ class BackupTest {
 
     @Test fun truncatedFileIsNotABackup() = encodeBackup(backup()).let { assertRejected(it.take(it.length / 2)) }
 
-    @Test fun format2IsTooNew() {
-        assertEquals(BackupResult.TooNew, decodeBackup("""{"app":"estudios-gym","format":2,"otra":true}"""))
+    @Test fun format3IsTooNew() {
+        assertEquals(BackupResult.TooNew, decodeBackup("""{"app":"estudios-gym","format":3,"otra":true}"""))
     }
 
     @Test fun outOfRangeValuesAreRejected() {
@@ -59,5 +59,33 @@ class BackupTest {
             backup(kg = 5000.0),
         ).forEach { assertRejected(encodeBackup(it)) }
         assertTrue(decodeBackup(encodeBackup(backup(emptyList()))) is BackupResult.Ok)
+    }
+
+    private fun analysis(score: Int = 7, reps: Int = 5, code: String = "SQ_DEPTH") = BackupAnalysis(
+        "sentadilla-barra", "2026-12-10T18:30:00Z", 12_000, reps, score, true,
+        listOf(BackupMarker(code, "FAULT", 2, 3, 40, 4_500, listOf(4, 5))),
+    )
+
+    /** Una copia del formato 1 (sin análisis) sigue importándose. */
+    @Test fun formatOneBackupsStillImport() {
+        val text = encodeBackup(backup()).replace("\"format\":2", "\"format\":1")
+            .replace(Regex(",\"techniqueAnalyses\":\\[[^\\]]*\\]"), "")
+        assertTrue(!text.contains("techniqueAnalyses"))
+        val read = (decodeBackup(text) as BackupResult.Ok).backup
+        assertEquals(1, read.format)
+        assertEquals(emptyList<BackupAnalysis>(), read.techniqueAnalyses)
+        assertEquals(1, read.sessions.size)
+    }
+
+    @Test fun formatTwoRoundTripsAnalysesWithoutMedia() {
+        val original = backup().copy(techniqueAnalyses = listOf(analysis(), analysis(score = 10, reps = 1)))
+        val text = encodeBackup(original)
+        assertEquals(BackupResult.Ok(original), decodeBackup(text))
+        assertTrue(!text.contains("video") && !text.contains("pose"))
+    }
+
+    @Test fun badAnalysisScoreIsRejected() {
+        listOf(analysis(score = 0), analysis(score = 11), analysis(reps = 0), analysis(code = "X".repeat(65)))
+            .forEach { assertRejected(encodeBackup(backup().copy(techniqueAnalyses = listOf(it)))) }
     }
 }
