@@ -55,10 +55,13 @@ import com.estudiosgym.app.ui.progress.ProgressScreen
 import com.estudiosgym.app.ui.progress.ProgressViewModel
 import com.estudiosgym.app.ui.study.StudyScreen
 import com.estudiosgym.app.ui.study.StudyViewModel
+import com.estudiosgym.app.data.technique.PoseTrackFile
+import com.estudiosgym.app.domain.technique.selectPerson
 import com.estudiosgym.app.ui.technique.AnalysisCreator
 import com.estudiosgym.app.ui.technique.NewAnalysisScreen
 import com.estudiosgym.app.ui.technique.NewAnalysisViewModel
 import com.estudiosgym.app.ui.technique.ReviewScreen
+import com.estudiosgym.app.ui.technique.ReviewViewModel
 import com.estudiosgym.app.ui.technique.TechniqueScreen
 import android.net.Uri
 
@@ -245,7 +248,17 @@ fun AppNav() {
                 if (id == null) {
                     LaunchedEffect(Unit) { nav.popBackStack() }
                 } else {
-                    ReviewScreen(app.technique, app.techniqueTexts, id, onBack = { nav.popBackStack() })
+                    ReviewScreen(
+                        viewModel(key = "review-$id") {
+                            ReviewViewModel(
+                                id,
+                                load = app.technique::get,
+                                readTrack = { file -> selectPerson(PoseTrackFile.read(file)) },
+                            )
+                        },
+                        app.techniqueTexts,
+                        onBack = { nav.popBackStack() },
+                    )
                 }
             }
             composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }
