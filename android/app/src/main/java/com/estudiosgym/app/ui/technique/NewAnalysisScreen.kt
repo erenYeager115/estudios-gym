@@ -65,6 +65,9 @@ fun NewAnalysisScreen(
         onDispose { view.keepScreenOn = false }
     }
 
+    // Si el análisis acaba (o se cancela) con el diálogo abierto, el diálogo no se queda.
+    LaunchedEffect(analyzing) { if (!analyzing) askCancel = false }
+
     LaunchedEffect(state) {
         (state as? NewAnalysisState.Done)?.let { onDone(it.id) }
     }

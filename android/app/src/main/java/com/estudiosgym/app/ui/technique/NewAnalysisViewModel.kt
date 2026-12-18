@@ -42,9 +42,6 @@ class NewAnalysisViewModel<S : Any>(private val creator: AnalysisCreator<S>) : V
     private var exerciseId: String? = null
     private var job: Job? = null
 
-    /** El ejercicio elegido, para pintar su guía también tras un fallo. */
-    val chosenExercise: String? get() = exerciseId
-
     fun chooseExercise(id: String) {
         if (_state.value !is NewAnalysisState.ChooseExercise) return
         exerciseId = id

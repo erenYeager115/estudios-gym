@@ -221,6 +221,7 @@ fun AppNav() {
                 TechniqueScreen(
                     app.technique,
                     app.techniqueTexts,
+                    app.scope,
                     onNew = { nav.navigate("technique/new") { launchSingleTop = true } },
                     onOpen = { nav.navigate("technique/$it") { launchSingleTop = true } },
                 )

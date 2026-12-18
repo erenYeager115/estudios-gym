@@ -32,7 +32,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +45,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 private val ES = Locale.forLanguageTag("es-ES")
@@ -53,8 +53,8 @@ private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", ES)
 private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("d MMM yyyy", ES)
 
 /** «18 dic» (con el año si no es el actual). */
-fun analysisDate(epochMs: Long, today: LocalDate = LocalDate.now()): String {
-    val date = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDate()
+fun analysisDate(epochMs: Long, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+    val date = Instant.ofEpochMilli(epochMs).atZone(zone).toLocalDate()
     val formatter = if (date.year == today.year) DAY_MONTH else DAY_MONTH_YEAR
     return formatter.format(date).replace(".", "")
 }
@@ -62,11 +62,11 @@ fun analysisDate(epochMs: Long, today: LocalDate = LocalDate.now()): String {
 /** «312,4» (megabytes con coma decimal). */
 fun megabytes(bytes: Long): String = String.format(ES, "%.1f", bytes / 1_048_576.0)
 
-/** «18 dic · 5 reps · 7/10», más «· sin vídeo» si el análisis no tiene el vídeo en este móvil. */
-fun summaryLine(a: AnalysisSummary, today: LocalDate = LocalDate.now()): String {
+/** «18 dic · 5 reps · 7/10», más «· poco fiable» y «· sin vídeo» cuando corresponda. */
+fun summaryLine(a: AnalysisSummary, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): String {
     val reps = if (a.repCount == 1) "1 rep" else "${a.repCount} reps"
-    val base = "${analysisDate(a.createdAt, today)} · $reps · ${a.score}/10"
-    return if (a.hasMedia) base else "$base · sin vídeo"
+    val base = "${analysisDate(a.createdAt, today, zone)} · $reps · ${a.score}/10"
+    return base + (if (a.reliable) "" else " · poco fiable") + (if (a.hasMedia) "" else " · sin vídeo")
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -74,12 +74,13 @@ fun summaryLine(a: AnalysisSummary, today: LocalDate = LocalDate.now()): String 
 fun TechniqueScreen(
     repository: TechniqueRepository,
     texts: TechniqueTexts,
+    /** Ámbito que sobrevive a salir de la pestaña: un borrado empezado no se corta. */
+    scope: CoroutineScope,
     onNew: () -> Unit,
     onOpen: (Long) -> Unit,
 ) {
     val analyses by repository.analyses().collectAsState(initial = null)
     val total by repository.totalBytes().collectAsState(initial = 0L)
-    val scope = rememberCoroutineScope()
     var toDelete by remember { mutableStateOf<AnalysisSummary?>(null) }
     val list = analyses
 
@@ -149,7 +150,7 @@ private fun AnalysisRow(name: String, line: String, onOpen: () -> Unit, onDelete
     Row(
         Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onOpen, onLongClick = onDelete)
+            .combinedClickable(onClick = onOpen, onLongClickLabel = "Borrar análisis", onLongClick = onDelete)
             .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
