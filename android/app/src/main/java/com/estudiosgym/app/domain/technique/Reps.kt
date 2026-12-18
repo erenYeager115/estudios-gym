@@ -16,19 +16,27 @@ data class Rep(val number: Int, val startIndex: Int, val turnIndex: Int, val end
 /** Hueco máximo de fotogramas perdidos que se salva sin cortar la repetición. */
 private const val MAX_BRIDGED_GAP_MS = 300L
 
-/** Fracción de la amplitud mínima que hay que alejarse de la base para empezar o acabar. */
+/** Fracción de la amplitud mínima que hay que alejarse de la posición alta para empezar o acabar. */
 private const val TRIGGER_FRACTION = 0.25f
 
-/** Tiempo del principio del vídeo en el que se mide la posición inicial. */
+/** Fracción de la profundidad de la propia repetición que hay que recuperar para darla por terminada. */
+private const val RETURN_FRACTION = 0.75f
+
+/** Tiempo del principio del vídeo en el que se mide la posición inicial (solo para armarse la primera vez). */
 private const val BASELINE_WINDOW_MS = 3000L
 
 /**
  * Detecta repeticiones en [signal] (un valor por fotograma, `null` si no se vio).
  *
  * - Se suaviza la señal; en UP_DOWN se invierte para tratarla siempre como DOWN_UP.
- * - La base es la mediana del 20 % de valores más altos de los primeros segundos.
- * - Una repetición empieza al bajar de la base más de `0,25·minAmplitude`, su giro es el
- *   mínimo y acaba al volver por encima de ese umbral.
+ * - La posición alta de referencia es adaptativa: el máximo de la señal desde que acabó la
+ *   repetición anterior (la primera vez se arma al ver la señal cerca de la mediana del 20 % más
+ *   alto de los primeros 3 s). Así una posición alta que cambia algo de una repetición a otra
+ *   no hace perder repeticiones.
+ * - Una repetición empieza al bajar de esa posición más de `0,25·minAmplitude` (histéresis), su giro
+ *   es el mínimo y acaba al volver a menos de `0,25·minAmplitude` de su propio nivel de salida, o,
+ *   si no llega, al recuperar el 75 % de su propia profundidad y dejar de subir (la repetición
+ *   acaba en su punto más alto).
  * - Vale si la profundidad alcanzada es ≥ [minAmplitude] y dura ≥ [minDurationMs].
  * - Los huecos de hasta 300 ms se salvan; un hueco mayor en mitad de una repetición la
  *   descarta (decisión conservadora: no se puntúa lo que no se vio entero).
@@ -49,21 +57,36 @@ fun detectReps(
     val valid = s.indices.filter { s[it] != null }
     if (valid.isEmpty()) return emptyList()
 
-    // Base: mediana del 20 % de valores más altos de la posición inicial.
+    // Posición alta inicial: mediana del 20 % de valores más altos de los primeros segundos.
     val t0 = timesMs[valid.first()]
     val initial = valid.filter { timesMs[it] - t0 <= BASELINE_WINDOW_MS }.map { s[it]!! }.sorted()
     val topCount = maxOf(1, initial.size / 5)
-    val top = initial.takeLast(topCount)
-    val base = top[top.size / 2].let { if (top.size % 2 == 1) it else (top[top.size / 2 - 1] + it) / 2f }
-    val threshold = base - TRIGGER_FRACTION * minAmplitude
+    val top0 = initial.takeLast(topCount)
+    val base = top0[top0.size / 2].let { if (top0.size % 2 == 1) it else (top0[top0.size / 2 - 1] + it) / 2f }
+    val trigger = TRIGGER_FRACTION * minAmplitude
 
     val reps = ArrayList<Rep>()
-    // Solo se empieza una repetición tras haber visto la señal por encima del umbral.
     var armed = false
+    var top = 0f          // posición alta de referencia (solo vale si armed)
+    var armRef = base     // con qué valor se arma tras un hueco o al principio
     var inRep = false
     var start = -1
+    var startLevel = 0f
     var turn = -1
+    var reachedHigh = false
+    var peakIdx = -1
     var prev = -1 // último fotograma válido visto
+
+    fun finish(end: Int) {
+        val depth = startLevel - s[turn]!!
+        if (depth >= minAmplitude && timesMs[end] - timesMs[start] >= minDurationMs) {
+            reps.add(Rep(reps.size + 1, start, turn, end))
+        }
+        inRep = false
+        armed = true
+        top = s[end]!!
+        armRef = top
+    }
 
     for (i in valid) {
         val v = s[i]!!
@@ -73,23 +96,43 @@ fun detectReps(
             armed = false
         }
         if (!inRep) {
-            if (v >= threshold) {
-                armed = true
-            } else if (armed) {
-                inRep = true
-                armed = false
-                start = prev.takeIf { it >= 0 } ?: i
-                turn = i
+            if (!armed) {
+                if (v >= armRef - trigger) { armed = true; top = v }
+            } else {
+                if (v > top) top = v
+                if (v < top - trigger) {
+                    inRep = true
+                    start = prev.takeIf { it >= 0 } ?: i
+                    startLevel = top
+                    turn = i
+                    reachedHigh = false
+                    peakIdx = -1
+                }
             }
         } else {
-            if (v < s[turn]!!) turn = i
-            if (v >= threshold) {
-                val depth = base - s[turn]!!
-                if (depth >= minAmplitude && timesMs[i] - timesMs[start] >= minDurationMs) {
-                    reps.add(Rep(reps.size + 1, start, turn, i))
+            if (v < s[turn]!!) {
+                turn = i
+                reachedHigh = false
+                peakIdx = -1
+            }
+            val depth = startLevel - s[turn]!!
+            if (v >= startLevel - trigger) {
+                finish(i)
+            } else if (reachedHigh && peakIdx >= 0 && v < s[peakIdx]!! - trigger) {
+                finish(peakIdx)
+                // Este fotograma ya es parte de una bajada nueva.
+                if (v < top - trigger) {
+                    inRep = true
+                    start = peakIdx
+                    startLevel = top
+                    turn = i
+                    reachedHigh = false
+                    peakIdx = -1
                 }
-                inRep = false
-                armed = true
+            } else if (v >= s[turn]!! + RETURN_FRACTION * depth) {
+                // Ha recuperado casi todo lo que bajó: acaba en su punto más alto.
+                reachedHigh = true
+                if (peakIdx < 0 || v > s[peakIdx]!!) peakIdx = i
             }
         }
         prev = i

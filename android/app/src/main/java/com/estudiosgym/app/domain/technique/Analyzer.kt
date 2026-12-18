@@ -11,7 +11,7 @@ import com.estudiosgym.app.domain.technique.analyzers.SquatAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.TricepsPushdownAnalyzer
 
 /** Versión de las reglas; sube cuando cambian umbrales o reglas, para saber con cuáles se puntuó un análisis. */
-const val RULES_VERSION = 3
+const val RULES_VERSION = 4
 
 /** Por qué no se puede analizar un vídeo. TOO_LONG, UNREADABLE y NO_SPACE los produce el repositorio. */
 enum class Rejection {
@@ -94,7 +94,16 @@ fun analyze(exerciseId: String, track: PoseTrack, analyzers: List<ExerciseAnalyz
     val reps = detectReps(signal, person.timesMs, analyzer.repShape, analyzer.minAmplitude * unit)
     if (reps.isEmpty()) return AnalysisOutcome.Rejected(Rejection.NO_REPS)
 
-    val findings = analyzer.evaluate(body, reps)
+    // Sin hombros fiables en ningún fotograma no se puede confirmar que la vista sea lateral.
+    val viewConfirmed = person.points.any { p ->
+        p != null && p[Landmark.LEFT_SHOULDER.index].reliable && p[Landmark.RIGHT_SHOULDER.index].reliable
+    }
+    val scoreView = if (viewConfirmed) body.view else CameraView.OBLIQUE
+
+    // En una grabación en diagonal (o con vista sin confirmar) la app nunca da por buena la técnica:
+    // las distancias y ángulos horizontales están deformados, así que solo se muestran fallos.
+    val all = analyzer.evaluate(body, reps)
+    val findings = if (scoreView == CameraView.SIDE) all else all.filter { it.verdict != Verdict.GOOD }
     val markers = groupFindings(findings, person.timesMs)
 
     var inReps = 0
@@ -107,11 +116,6 @@ fun analyze(exerciseId: String, track: PoseTrack, analyzers: List<ExerciseAnalyz
     }
     val unseenFraction = if (inReps == 0) 0f else unseen.toFloat() / inReps
 
-    // Sin hombros fiables en ningún fotograma no se puede confirmar que la vista sea lateral.
-    val viewConfirmed = person.points.any { p ->
-        p != null && p[Landmark.LEFT_SHOULDER.index].reliable && p[Landmark.RIGHT_SHOULDER.index].reliable
-    }
-    val scoreView = if (viewConfirmed) body.view else CameraView.OBLIQUE
     val score = score(markers, findings, reps.size, unseenFraction, scoreView)
     return AnalysisOutcome.Ok(reps, markers, score, body.side, body.view, unseenFraction)
 }

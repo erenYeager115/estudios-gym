@@ -117,4 +117,38 @@ class RepsTest {
         val fast = List(41) { cos(2.0 * PI * it / 4).toFloat() }
         assertTrue(detect(fast).isEmpty())
     }
+
+    /** Un ciclo por elemento de [tops]: baja [depth] desde su propia posición alta y vuelve a la siguiente. */
+    private fun driftingCycles(tops: List<Float>, depth: Float = 1f, perCycle: Int = 20): List<Float?> {
+        val out = ArrayList<Float?>()
+        for ((k, top) in tops.withIndex()) {
+            val next = tops.getOrElse(k + 1) { top }
+            for (j in 0 until perCycle) {
+                val phase = 0.5f - 0.5f * cos(2.0 * PI * j / perCycle).toFloat() // 0 arriba, 1 abajo
+                val up = top + (next - top) * (j.toFloat() / perCycle) // la posición alta cambia poco a poco
+                out.add(up - depth * phase)
+            }
+        }
+        out.add(tops.last())
+        return out
+    }
+
+    @Test
+    fun topPositionDriftingBetweenRepsStillCountsEveryRep() {
+        // Cinco repeticiones cuya posición alta difiere ±0,1·minAmplitude (0,03) de una a otra.
+        val tops = listOf(1f, 1.03f, 0.97f, 1.03f, 0.97f)
+        assertEquals(5, detect(driftingCycles(tops)).size)
+        // También cuando la primera es la más alta y las siguientes quedan 0,3·minAmplitude por debajo.
+        assertEquals(5, detect(driftingCycles(listOf(1.2f, 1.1f, 1.1f, 1.1f, 1.1f))).size)
+    }
+
+    @Test
+    fun slowlyDriftingBaselineDoesNotMergeReps() {
+        // La posición alta baja 0,07 en cada repetición: acumulada (0,42) supera la amplitud mínima
+        // pero cada repetición se cuenta por separado.
+        val tops = List(7) { 1f - 0.07f * it }
+        val reps = detect(driftingCycles(tops))
+        assertEquals(7, reps.size)
+        assertTrue(reps.zipWithNext().all { (a, b) -> a.endIndex <= b.startIndex + 1 && a.turnIndex < b.turnIndex })
+    }
 }

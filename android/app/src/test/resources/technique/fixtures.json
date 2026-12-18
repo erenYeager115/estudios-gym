@@ -13,9 +13,11 @@
         "SQ_DEPTH_SHORT",
         "SQ_HIPS_FIRST",
         "SQ_HEEL_LIFT",
-        "SQ_NO_LOCKOUT"
+        "SQ_NO_LOCKOUT",
+        "SQ_CLEAN",
+        "SQ_DEPTH_GOOD"
       ],
-      "note": "Sentadilla de demostración con buena técnica, vista en diagonal (ratio de hombros 0,45): se cuenta y no se marca nada, pero la nota sale «poco fiable».",
+      "note": "Sentadilla de demostración con buena técnica, vista en diagonal (ratio 0,45): se cuentan 4 y no se marca nada (ni fallos ni aciertos: en oblicua no se dan aciertos), nota «poco fiable».",
       "title": "Barbell back squat exercise demonstration",
       "author": "Your Move",
       "licence": "CC BY-SA 4.0",
@@ -25,7 +27,7 @@
       "file": "squat-2.pose.gz",
       "exerciseId": "sentadilla-barra",
       "expect": "OK",
-      "note": "Casi de frente (ratio 0,54, tres cuartos): se analiza con aviso «poco fiable». 2 sentadillas, sin fallos.",
+      "note": "Casi de frente (ratio 0,54, tres cuartos): 2 sentadillas, sin fallos ni aciertos, «poco fiable».",
       "title": "Squat - exercise demonstration video",
       "author": "FitnessScape Fitness",
       "licence": "CC BY 3.0",
@@ -38,7 +40,9 @@
         "SQ_DEPTH_SHORT",
         "SQ_HIPS_FIRST",
         "SQ_HEEL_LIFT",
-        "SQ_NO_LOCKOUT"
+        "SQ_NO_LOCKOUT",
+        "SQ_CLEAN",
+        "SQ_DEPTH_GOOD"
       ]
     },
     {
@@ -54,12 +58,23 @@
     {
       "file": "bench-2.pose.gz",
       "exerciseId": "press-banca-barra",
-      "expect": "NO_REPS",
-      "note": "Tres cuartos (ratio 0,64). El vídeo tiene ~3 repeticiones, pero la altura de la barra arriba varía 0,02 (≈0,3 brazos, con el brazo acortado por la perspectiva) entre la primera y las siguientes y la base fija de los primeros 3 s no se vuelve a alcanzar: NO_REPS (conservador). Limitación conocida del conteo con base fija.",
+      "expect": "OK",
+      "note": "Tres cuartos (ratio 0,64). El vídeo (7 s) tiene 1 repetición completa (barra arriba ~1,5 s, abajo ~3,4 s, arriba ~4,8 s) y una segunda que acaba cortada. Antes de la ronda 2 daba NO_REPS porque la posición alta de la barra varía ~0,3 brazos y la base fija no se volvía a alcanzar; con la referencia adaptativa cuenta 1.",
       "title": "Bench press - exercise demonstration video",
       "author": "FitnessScape Fitness",
       "licence": "CC BY 3.0",
-      "source": "https://commons.wikimedia.org/wiki/File:Bench_press_-_exercise_demonstration_video.webm"
+      "source": "https://commons.wikimedia.org/wiki/File:Bench_press_-_exercise_demonstration_video.webm",
+      "reps": 1,
+      "tolerance": 1,
+      "reliable": false,
+      "mustHave": [],
+      "mustNotHave": [
+        "BP_NOT_TO_CHEST",
+        "BP_NO_LOCKOUT",
+        "BP_BOUNCE",
+        "BP_HIPS_UP",
+        "BP_CLEAN"
+      ]
     },
     {
       "file": "row-1.pose.gz",
@@ -77,7 +92,8 @@
       "mustNotHave": [
         "ROW_TOO_UPRIGHT",
         "ROW_TORSO_SWING",
-        "ROW_SHORT"
+        "ROW_SHORT",
+        "ROW_CLEAN"
       ]
     },
     {
@@ -87,7 +103,9 @@
       "reps": 5,
       "tolerance": 0,
       "reliable": true,
-      "mustHave": [],
+      "mustHave": [
+        "LP_CLEAN"
+      ],
       "mustNotHave": [
         "LP_SWING",
         "LP_EXCESS_LEAN",
@@ -105,7 +123,7 @@
       "file": "pulldown-2.pose.gz",
       "exerciseId": "jalon-pecho",
       "expect": "OK",
-      "note": "«Errores comunes» en tres cuartos (ratio 0,60): se cuenta 1 repetición de ~10 s y sale «poco fiable». Sin etiquetas de fallos (no se pudo ver el vídeo).",
+      "note": "«Errores comunes» en tres cuartos (ratio 0,60): 1 repetición de ~10 s, «poco fiable» y, al ser oblicua, sin ningún marcador de acierto (antes salía LP_CLEAN). Sin etiquetas de fallos (no se pudo ver el vídeo).",
       "title": "Common Lat Pulldown Mistakes",
       "author": "Andrew (DeltaBolic)",
       "licence": "CC BY 3.0",
@@ -114,7 +132,9 @@
       "tolerance": 3,
       "reliable": false,
       "mustHave": [],
-      "mustNotHave": []
+      "mustNotHave": [
+        "LP_CLEAN"
+      ]
     },
     {
       "file": "deadlift-1.pose.gz",
@@ -133,7 +153,8 @@
         "DL_BAR_AWAY",
         "DL_HIPS_FIRST",
         "DL_NO_LOCKOUT",
-        "DL_LEAN_BACK"
+        "DL_LEAN_BACK",
+        "DL_CLEAN"
       ]
     },
     {

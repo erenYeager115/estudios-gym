@@ -91,6 +91,23 @@ class AnalyzerTest {
     }
 
     @Test
+    fun obliqueViewGivesNoGoodMarkers() {
+        // Hombros separados 0,14 con un torso de 0,25: vista en diagonal. Los fallos se siguen
+        // mostrando, los aciertos no, y la nota sale «poco fiable».
+        val track = squatTrack({ _, p ->
+            p.copyOf().also {
+                it[Landmark.LEFT_SHOULDER.index] = it[Landmark.LEFT_SHOULDER.index].copy(x = 0.43f)
+                it[Landmark.RIGHT_SHOULDER.index] = it[Landmark.RIGHT_SHOULDER.index].copy(x = 0.57f)
+            }
+        })
+        val out = analyze("fake", track, listOf(FakeAnalyzer())) as AnalysisOutcome.Ok
+        assertEquals(CameraView.OBLIQUE, out.view)
+        assertTrue(out.markers.none { it.verdict == Verdict.GOOD })
+        assertEquals(1, out.markers.count { it.code == "F" })
+        assertTrue(!out.score.reliable)
+    }
+
+    @Test
     fun analyzeRejectsWhenNobody() {
         val frames = (0 until 40).map { PoseFrame(it * 100L, emptyList()) }
         assertEquals(
