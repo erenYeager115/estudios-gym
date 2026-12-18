@@ -19,12 +19,22 @@ android {
         buildConfigField("String", "CATALOG_URL", "\"https://erenyeager115.github.io/estudios-gym/\"")
     }
 
+    // El modelo de postura se lee directamente del APK: no se comprime.
+    androidResources {
+        noCompress += "task"
+    }
+
     buildTypes {
         release {
             // Uso personal: se firma con la clave local de depuración para poder instalarla
             // y actualizarla sin gestionar otra clave. La compilación release es mucho más rápida.
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        }
+        debug {
+            // x86_64 solo en depuraci�n, para el emulador.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         }
     }
 
@@ -70,6 +80,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.mediapipe.tasks.vision)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
