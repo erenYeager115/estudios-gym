@@ -120,6 +120,7 @@ fun decodeBackup(text: String): BackupResult = runCatching {
 
 /** Sin límite práctico de rutinas; este tope solo evita copias absurdas. */
 private const val MAX_ROUTINES = 500
+private const val MAX_PLANNED = 20
 
 /** Los valores fuera de rango romperían pantallas o cálculos. Instant.parse lanza si la fecha está mal. */
 private fun valid(backup: Backup): Boolean {
@@ -128,11 +129,14 @@ private fun valid(backup: Backup): Boolean {
             it.targetWeightKg in BODY_WEIGHT_RANGE && it.daysPerWeek in 2..6 && it.minutesPerSession in 15..240
     } ?: true
     val routineOk = backup.routine?.days?.let { days ->
-        days.size <= MAX_ROUTINES && days.all { day ->
+        days.size <= MAX_ROUTINES &&
+            days.all { it.id > 0 } && days.map { it.id }.toSet().size == days.size && days.all { day ->
             day.exercises.all {
                 it.sets in 1..20 && it.repMin in 0..MAX_SECONDS && it.repMax in it.repMin..MAX_SECONDS &&
                     it.restSeconds in 0..MAX_SECONDS &&
-                    it.planned.all { p -> p.reps in 0..MAX_SECONDS && (p.weightKg ?: 0.0) >= 0.0 }
+                    it.planned.size <= MAX_PLANNED &&
+                    (it.planned.isEmpty() || it.sets == it.planned.size) &&
+                    it.planned.all { p -> p.reps in 0..MAX_SECONDS && (p.weightKg ?: 0.0).let { w -> w.isFinite() && w in 0.0..MAX_WEIGHT_KG } }
             }
         }
     } ?: true

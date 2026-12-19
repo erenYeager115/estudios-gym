@@ -38,7 +38,8 @@ fun Routine.replaceExercise(routineId: Long, position: Int, exercise: Exercise, 
         val previous = catalog.find(old.exerciseId)
         list[position] =
             if (previous != null && previous.compound == exercise.compound && previous.measure == exercise.measure) {
-                old.copy(exerciseId = exercise.id)
+                // Las repeticiones previstas se conservan; los pesos no valen para otro ejercicio.
+                old.copy(exerciseId = exercise.id, planned = old.planned.map { it.copy(weightKg = null) })
             } else {
                 entryFor(exercise, goal, old.sets)
             }

@@ -71,8 +71,8 @@ class TrainingRepositoryTest {
     private suspend fun active() = repo.activeSession.first()!!
 
     /** Hace todas las series de la sesión activa y la termina. */
-    private suspend fun train(dayIndex: Int, weight: Double, reps: Int): SessionSummary? {
-        val id = repo.startSession(dayIndex)
+    private suspend fun train(routineId: Long, weight: Double, reps: Int): SessionSummary? {
+        val id = repo.startSession(routineId)
         active().exercises.flatMap { it.sets }.forEach { repo.updateSet(it.id, weight, reps, false, true) }
         clock.pass(Duration.ofMinutes(45))
         val summary = repo.finishSession(id)
@@ -82,14 +82,14 @@ class TrainingRepositoryTest {
 
     @Test
     fun onlyOneActiveSession() = runBlocking {
-        val first = repo.startSession(0)
-        assertEquals(first, repo.startSession(1))
+        val first = repo.startSession(1L)
+        assertEquals(first, repo.startSession(2L))
         assertEquals("Día A", active().header.dayName)
     }
 
     @Test
     fun startPrefillsPlannedSets() = runBlocking {
-        repo.startSession(0)
+        repo.startSession(1L)
         val exercise = active().exercises.single()
         assertEquals(3, exercise.sets.size)
         assertNull(exercise.sets[0].weightKg)
@@ -100,7 +100,7 @@ class TrainingRepositoryTest {
 
     @Test
     fun finishingWithoutDoneSetsDeletesSession() = runBlocking {
-        val id = repo.startSession(0)
+        val id = repo.startSession(1L)
         assertNull(repo.finishSession(id))
         assertTrue(repo.history.first().isEmpty())
         assertNull(repo.activeSession.first())
@@ -108,15 +108,15 @@ class TrainingRepositoryTest {
 
     @Test
     fun activeSessionKnowsTheBestWeightLiftedBefore() = runBlocking {
-        train(0, 60.0, 10)
-        repo.startSession(0)
+        train(1L, 60.0, 10)
+        repo.startSession(1L)
         assertEquals(60.0, active().exercises.single().previousBestKg!!, 0.0)
     }
 
     @Test
     fun loggingASetDoesNotRecalculateTheSuggestion() = runBlocking {
-        train(0, 60.0, 10)
-        repo.startSession(0)
+        train(1L, 60.0, 10)
+        repo.startSession(1L)
         val before = active().exercises.single()
         repo.updateSet(before.sets[0].id, 62.5, 6, false, true)
         assertSame(before.suggestion, active().exercises.single().suggestion)
@@ -124,9 +124,9 @@ class TrainingRepositoryTest {
 
     @Test
     fun correctingAPastWorkoutChangesTheSuggestion() = runBlocking {
-        train(0, 60.0, 10)
+        train(1L, 60.0, 10)
         val past = repo.history.first().single().id
-        repo.startSession(0)
+        repo.startSession(1L)
         assertEquals(62.5, active().exercises.single().suggestion!!.weightKg!!, 0.0)
         repo.session(past)!!.exercises.single().sets.forEach { repo.updateSet(it.id, 40.0, 10, false, true) }
         assertEquals(42.5, active().exercises.single().suggestion!!.weightKg!!, 0.0)
@@ -134,8 +134,8 @@ class TrainingRepositoryTest {
 
     @Test
     fun secondSessionGetsSuggestion() = runBlocking {
-        train(0, 60.0, 10)
-        repo.startSession(0)
+        train(1L, 60.0, 10)
+        repo.startSession(1L)
         val exercise = active().exercises.single()
         assertEquals(62.5, exercise.suggestion!!.weightKg!!, 0.0)
         assertEquals(62.5, exercise.sets[0].weightKg!!, 0.0)
@@ -143,7 +143,7 @@ class TrainingRepositoryTest {
 
     @Test
     fun doneSetNeedsValidWeight() = runBlocking {
-        repo.startSession(0)
+        repo.startSession(1L)
         val set = active().exercises.single().sets[0]
         listOf<Pair<Double?, Int>>(null to 8, -1.0 to 8, 501.0 to 8, 60.0 to 101).forEach { (weight, reps) ->
             try {
@@ -158,7 +158,7 @@ class TrainingRepositoryTest {
     @Test
     fun unknownExerciseDoesNotBreakSession() = runBlocking {
         repo.saveRoutine(Routine(listOf(RoutineDay("X", listOf(RoutineExercise("no-existe", 2, 8, 12, 60))))))
-        repo.startSession(0)
+        repo.startSession(1L)
         val exercise = active().exercises.single()
         assertNull(exercise.suggestion)
         repo.updateSet(exercise.sets[0].id, 10.0, 8, false, true)
@@ -178,19 +178,19 @@ class TrainingRepositoryTest {
     @Test
     fun nextDayRotatesAndSkipsEmptyDays() = runBlocking {
         assertEquals(0, repo.nextDayIndex())
-        train(0, 60.0, 8)
+        train(1L, 60.0, 8)
         assertEquals(1, repo.nextDayIndex())
-        train(1, 60.0, 8)
+        train(2L, 60.0, 8)
         assertEquals(0, repo.nextDayIndex())
-        train(0, 60.0, 8)
+        train(1L, 60.0, 8)
         repo.saveRoutine(Routine(listOf(routine.days[0], RoutineDay("Vacío", emptyList()))))
         assertEquals(0, repo.nextDayIndex())
     }
 
     @Test
     fun summaryCountsVolumeAndRecords() = runBlocking {
-        assertEquals(emptyList<String>(), train(0, 60.0, 8)!!.recordExerciseIds)
-        val summary = train(0, 62.5, 8)!!
+        assertEquals(emptyList<String>(), train(1L, 60.0, 8)!!.recordExerciseIds)
+        val summary = train(1L, 62.5, 8)!!
         assertEquals(45, summary.minutes)
         assertEquals(3, summary.sets)
         assertEquals(1500.0, summary.volumeKg, 0.0)
@@ -199,7 +199,7 @@ class TrainingRepositoryTest {
 
     @Test
     fun swapKeepsDoneSetsAndRoutine() = runBlocking {
-        repo.startSession(0)
+        repo.startSession(1L)
         val before = active().exercises.single()
         repo.updateSet(before.sets[0].id, 60.0, 8, false, true)
         repo.swapExercise(before.id, "press-banca-mancuernas")
@@ -212,7 +212,7 @@ class TrainingRepositoryTest {
 
     @Test
     fun swapWithoutDoneSetsReplacesInPlace() = runBlocking {
-        repo.startSession(0)
+        repo.startSession(1L)
         repo.swapExercise(active().exercises.single().id, "press-banca-mancuernas")
         assertEquals(listOf("press-banca-mancuernas"), active().exercises.map { it.exerciseId })
         assertEquals(3, active().exercises.single().sets.size)
@@ -220,14 +220,14 @@ class TrainingRepositoryTest {
 
     @Test
     fun deletingSessionDeletesItsSets() = runBlocking {
-        train(0, 60.0, 10)
+        train(1L, 60.0, 10)
         repo.deleteSession(repo.history.first().single().id)
         assertTrue(repo.performances("press-banca-barra").isEmpty())
     }
 
     @Test
     fun effortAndSkipAreStored() = runBlocking {
-        repo.startSession(0)
+        repo.startSession(1L)
         val id = active().exercises.single().id
         repo.setEffort(id, Effort.PLENTY)
         repo.setSkipped(id, true)
@@ -237,16 +237,16 @@ class TrainingRepositoryTest {
 
     @Test
     fun editingAFinishedSessionChangesSuggestion() = runBlocking {
-        train(0, 60.0, 10)
+        train(1L, 60.0, 10)
         val session = repo.session(repo.history.first().single().id)!!
         repo.updateSet(session.exercises.single().sets[2].id, 60.0, 8, false, true)
-        repo.startSession(0)
+        repo.startSession(1L)
         assertEquals(60.0, active().exercises.single().suggestion!!.weightKg!!, 0.0)
     }
 
     @Test
     fun bodyWeightsAreNewestFirstAndSessionKeepsItsOwn() = runBlocking {
-        train(0, 60.0, 8)
+        train(1L, 60.0, 8)
         repo.addBodyWeight(77.5)
         assertEquals(listOf(77.5, 75.0), repo.bodyWeights.first().map { it.kg })
         assertEquals(75.0, repo.history.first().single().bodyWeightKg!!, 0.0)
@@ -256,14 +256,14 @@ class TrainingRepositoryTest {
     fun incrementCanBeChanged() = runBlocking {
         assertEquals(2.5, repo.increment("press-banca-barra"), 0.0)
         repo.setIncrement("press-banca-barra", 5.0)
-        train(0, 60.0, 10)
-        repo.startSession(0)
+        train(1L, 60.0, 10)
+        repo.startSession(1L)
         assertEquals(65.0, active().exercises.single().suggestion!!.weightKg!!, 0.0)
     }
 
     @Test
     fun removingEverySetOfAFinishedSessionDeletesIt() = runBlocking {
-        train(0, 60.0, 8)
+        train(1L, 60.0, 8)
         val id = repo.history.first().single().id
         assertEquals(3, repo.historyEntries.first().single().sets)
         repo.session(id)!!.exercises.single().sets.forEach { repo.removeSet(it.id) }
@@ -272,7 +272,7 @@ class TrainingRepositoryTest {
 
     @Test
     fun removingEverySetOfTheActiveSessionKeepsIt() = runBlocking {
-        repo.startSession(0)
+        repo.startSession(1L)
         active().exercises.single().sets.forEach { repo.removeSet(it.id) }
         assertEquals(1, active().exercises.size)
     }
@@ -281,7 +281,7 @@ class TrainingRepositoryTest {
     fun exportClearImportRestoresEverything() = runBlocking {
         db.dao().insertSaved(SavedEntity("estudio-1", 1))
         repo.setIncrement("press-banca-barra", 5.0)
-        train(0, 60.0, 10)
+        train(1L, 60.0, 10)
         repo.addBodyWeight(76.5)
         val text = repo.export()
         val before = repo.history.first()
@@ -305,7 +305,7 @@ class TrainingRepositoryTest {
     @Test
     fun importKeepsUnknownExerciseIds() = runBlocking {
         repo.saveRoutine(Routine(listOf(RoutineDay("X", listOf(RoutineExercise("no-existe", 2, 8, 12, 60))))))
-        train(0, 10.0, 8)
+        train(1L, 10.0, 8)
         repo.import((decodeBackup(repo.export()) as BackupResult.Ok).backup)
         val id = repo.history.first().single().id
         assertEquals("no-existe", repo.session(id)!!.exercises.single().exerciseId)
@@ -313,20 +313,20 @@ class TrainingRepositoryTest {
 
     @Test
     fun activeSessionIsNotExported() = runBlocking {
-        repo.startSession(0)
+        repo.startSession(1L)
         val backup = (decodeBackup(repo.export()) as BackupResult.Ok).backup
         assertTrue(backup.sessions.isEmpty())
     }
 
     @Test
     fun trainingLogOnlyHasDoneSetsOfFinishedSessions() = runBlocking {
-        train(0, 60.0, 8)
+        train(1L, 60.0, 8)
         val first = repo.history.first().single().id
         // Una serie desmarcada después, un calentamiento y un entreno sin terminar.
         val sets = repo.session(first)!!.exercises.single().sets
         repo.updateSet(sets[0].id, 20.0, 10, true, true)
         repo.updateSet(sets[2].id, 60.0, 8, false, false)
-        repo.startSession(1)
+        repo.startSession(2L)
         repo.updateSet(active().exercises.single().sets[0].id, 100.0, 5, false, true)
 
         val log = repo.trainingLog.first()
@@ -404,7 +404,7 @@ class TrainingRepositoryTest {
     @Test
     fun clearTrainingKeepsSavedStudies() = runBlocking {
         db.dao().insertSaved(SavedEntity("estudio-1", 1))
-        train(0, 60.0, 8)
+        train(1L, 60.0, 8)
         repo.clearTraining()
         assertEquals(listOf("estudio-1"), db.dao().savedIdList())
         assertTrue(repo.bodyWeights.first().isEmpty())

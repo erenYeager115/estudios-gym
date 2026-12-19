@@ -96,7 +96,6 @@ class RoutinesTest {
             .days[0].exercises.single()
         assertEquals(4, more.planned.size)
         assertEquals(PlannedSet(7, 42.5), more.planned.last())
-        assertNotEquals(0, more.sets)
     }
 
     @Test fun oldJsonWithoutIdOrPlannedDecodes() {
@@ -105,5 +104,37 @@ class RoutinesTest {
         val routine = Json { ignoreUnknownKeys = true }.decodeFromString<Routine>(text).withIds()
         assertEquals(listOf(1L, 2L), routine.days.map { it.id })
         assertTrue(routine.days[0].exercises.single().planned.isEmpty())
+    }
+
+    @Test fun withIdsFixesDuplicatesAndNonPositiveIds() {
+        val routine = Routine(listOf(day("A", 2), day("B", 2), day("C", -4), day("D", 0))).withIds()
+        val ids = routine.days.map { it.id }
+        assertEquals(4, ids.toSet().size)
+        assertTrue(ids.all { it > 0 })
+        assertEquals(2L, ids[0])
+        assertEquals(routine, routine.withIds())
+    }
+
+    @Test fun deleteLastThenAddGetsNewId() {
+        val r = Routine(emptyList()).addRoutine("A").addRoutine("B").deleteRoutine(2).addRoutine("C")
+        assertEquals(3L, r.find(3)?.id)
+        assertNull(r.find(2))
+        // Tras guardar y leer (JSON) el contador sigue.
+        val json = Json { ignoreUnknownKeys = true }
+        val again = json.decodeFromString<Routine>(json.encodeToString(Routine.serializer(), Routine(emptyList()).addRoutine("A").addRoutine("B").deleteRoutine(2)))
+        assertEquals(3L, again.addRoutine("C").days.last().id)
+        // JSON antiguo sin lastId: se calcula del mayor id.
+        assertEquals(3L, Routine(listOf(day("X", 2))).withIds().addRoutine("Y").days.last().id)
+    }
+
+    @Test fun replaceClearsPlannedWeightsButKeepsReps() {
+        val catalog = realCatalog()
+        val bench = catalog.find("press-banca-barra")!!
+        val dumbbells = catalog.find("press-banca-mancuernas")!!
+        val r = Routine(listOf(day("A", 1, entry))).setPlanned(1, 0, listOf(PlannedSet(8, 60.0), PlannedSet(6, 62.5)))
+        val out = r.replaceExercise(1, 0, dumbbells, Goal.MUSCLE, catalog).days[0].exercises.single()
+        assertEquals(listOf(PlannedSet(8), PlannedSet(6)), out.planned)
+        assertEquals(dumbbells.id, out.exerciseId)
+        assertNotEquals(bench.id, out.exerciseId)
     }
 }

@@ -31,7 +31,7 @@ fun RoutineExercise.plannedSets(): List<PlannedSet> =
 data class RoutineDay(val name: String, val exercises: List<RoutineExercise>, val id: Long = 0)
 
 @Serializable
-data class Routine(val days: List<RoutineDay>) {
+data class Routine(val days: List<RoutineDay>, val lastId: Long = 0) {
     val isEmpty: Boolean get() = days.all { it.exercises.isEmpty() }
 }
 

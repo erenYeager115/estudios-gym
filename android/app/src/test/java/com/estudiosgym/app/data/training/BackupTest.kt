@@ -1,6 +1,10 @@
 package com.estudiosgym.app.data.training
 
 import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.PlannedSet
+import com.estudiosgym.app.domain.training.Routine
+import com.estudiosgym.app.domain.training.RoutineDay
+import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.Sex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -92,5 +96,22 @@ class BackupTest {
     @Test fun badAnalysisScoreIsRejected() {
         listOf(analysis(score = -1), analysis(score = 11), analysis(reps = 0), analysis(code = "X".repeat(65)))
             .forEach { assertRejected(encodeBackup(backup().copy(techniqueAnalyses = listOf(it)))) }
+    }
+
+    private fun routineBackup(vararg days: RoutineDay) = backup().copy(routine = Routine(days.toList()))
+    private fun ex(sets: Int, planned: List<PlannedSet> = emptyList()) =
+        RoutineExercise("press-banca-barra", sets, 5, 8, 90, planned)
+
+    @Test fun invalidRoutinesAreRejected() {
+        listOf(
+            routineBackup(RoutineDay("A", emptyList(), 1), RoutineDay("B", emptyList(), 1)),
+            routineBackup(RoutineDay("A", emptyList(), -2)),
+            routineBackup(RoutineDay("A", listOf(ex(3, List(2) { PlannedSet(5) })), 1)),
+            routineBackup(RoutineDay("A", listOf(ex(25, List(25) { PlannedSet(5) })), 1)),
+            routineBackup(RoutineDay("A", listOf(ex(1, listOf(PlannedSet(5, 9999.0)))), 1)),
+            routineBackup(RoutineDay("A", listOf(ex(1, listOf(PlannedSet(5, -1.0)))), 1)),
+        ).forEach { assertRejected(encodeBackup(it)) }
+        val ok = routineBackup(RoutineDay("A", listOf(ex(2, List(2) { PlannedSet(5, 60.0) })), 1), RoutineDay("B", listOf(ex(3)), 2))
+        assertTrue(decodeBackup(encodeBackup(ok)) is BackupResult.Ok)
     }
 }
