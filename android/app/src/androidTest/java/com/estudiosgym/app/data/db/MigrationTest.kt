@@ -153,4 +153,25 @@ class MigrationTest {
             assertEquals(listOf<Long?>(2L), longs(db, "SELECT routineId FROM sessions"))
         }
     }
+
+    /** El móvil real tiene la app 1.0: base v1 con estudios y sin tablas de entreno. */
+    @Test
+    fun version1DataSurvivesVersion4() {
+        helper.createDatabase("migration14.db", 1).use { db ->
+            db.execSQL("INSERT INTO studies (id, json) VALUES ('a', '{\"t\":1}')")
+            db.execSQL("INSERT INTO studies (id, json) VALUES ('b', '{}')")
+            db.execSQL("INSERT INTO saved (id, savedAt) VALUES ('a', 1)")
+            db.execSQL("INSERT INTO meta (`key`, value) VALUES ('version', '4')")
+            db.execSQL("INSERT INTO downloads (uri, studyId) VALUES ('content://1', 'a')")
+        }
+        helper.runMigrationsAndValidate("migration14.db", 4, true, MIGRATION_3_4).use { db ->
+            assertEquals(2, count(db, "studies"))
+            assertEquals(1, count(db, "saved"))
+            assertEquals(1, count(db, "meta"))
+            assertEquals(1, count(db, "downloads"))
+            db.query("SELECT json FROM studies WHERE id = 'a'").use { it.moveToFirst(); assertEquals("{\"t\":1}", it.getString(0)) }
+            listOf("profile", "routine", "sessions", "session_exercises", "sets", "body_weights", "increments", "technique_analysis", "technique_marker")
+                .forEach { assertEquals(it, 0, count(db, it)) }
+        }
+    }
 }

@@ -128,10 +128,18 @@ fun decodeBackup(text: String): BackupResult = runCatching {
  * conversión que hace la migración de la base de datos (ids 1..n por posición, `routineId = dayIndex + 1`).
  */
 private fun upgraded(backup: Backup): Backup {
-    if (backup.format >= FORMAT) return backup
+    val old = backup.format < FORMAT
     return backup.copy(
-        routine = backup.routine?.withIds(),
-        sessions = backup.sessions.map { if (it.routineId == null) it.copy(routineId = it.dayIndex + 1L) else it },
+        routine = if (old) backup.routine?.withIds() else backup.routine,
+        sessions = backup.sessions.map { session ->
+            // Las pausas no pueden pasar de la duración: un cierre en la última serie puede dejar pausas posteriores.
+            val duration = Instant.parse(session.endedAt).toEpochMilli() - Instant.parse(session.startedAt).toEpochMilli()
+            val paused = if (duration >= 0) session.pausedMs.coerceIn(0, duration) else session.pausedMs
+            session.copy(
+                routineId = if (old && session.routineId == null) session.dayIndex + 1L else session.routineId,
+                pausedMs = paused,
+            )
+        },
     )
 }
 
@@ -161,7 +169,6 @@ private fun valid(backup: Backup): Boolean {
         Instant.parse(session.endedAt) >= Instant.parse(session.startedAt) &&
             session.dayIndex >= 0 &&
             (session.routineId == null || session.routineId > 0) &&
-            session.pausedMs in 0..(Instant.parse(session.endedAt).toEpochMilli() - Instant.parse(session.startedAt).toEpochMilli()) &&
             (session.bodyWeightKg == null || session.bodyWeightKg in BODY_WEIGHT_RANGE) &&
             session.exercises.all { exercise ->
                 val maxReps = if (exercise.measure == Measure.SECONDS) MAX_SECONDS else MAX_REPS

@@ -64,6 +64,8 @@ data class StaleSession(
     /** Hora de la última serie marcada; null si no marcó ninguna. */
     val lastSetAt: Long?,
     val openMs: Long,
+    /** Tiempo desde el inicio o la última serie marcada, lo que sea más reciente. */
+    val idleMs: Long = openMs,
 )
 
 data class BodyWeight(val id: Long, val at: Instant, val kg: Double)

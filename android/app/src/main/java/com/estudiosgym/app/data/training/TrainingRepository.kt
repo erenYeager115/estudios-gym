@@ -198,16 +198,18 @@ class TrainingRepository(
     suspend fun resume(sessionId: Long) = write { dao.resume(sessionId, clock.millis()) }
 
     /**
-     * El entreno abierto desde hace más de [thresholdMs], para preguntar al usuario. Si hubiera varios
+     * El entreno sin actividad (inicio o última serie) desde hace más de [thresholdMs], para preguntar al usuario. Si hubiera varios
      * abiertos (datos antiguos) los más viejos se cierran en su última serie. Nunca cierra el más reciente.
      */
     suspend fun staleSession(now: Long, thresholdMs: Long = STALE_SESSION_MS): StaleSession? = write {
         val open = dao.openSessions()
         val newest = open.firstOrNull() ?: return@write null
         open.drop(1).forEach { finish(it.id, endedAtLastSet(it)) }
-        val openMs = now - newest.startedAt
-        if (openMs <= thresholdMs) return@write null
-        StaleSession(newest.id, newest.dayName, newest.startedAt, dao.lastDoneAt(newest.id), openMs)
+        val lastSetAt = dao.lastDoneAt(newest.id)
+        // Se mira desde la última actividad: un entreno largo pero activo no pregunta nada.
+        val idleMs = now - maxOf(newest.startedAt, lastSetAt ?: 0L)
+        if (idleMs <= thresholdMs) return@write null
+        StaleSession(newest.id, newest.dayName, newest.startedAt, lastSetAt, now - newest.startedAt, idleMs)
     }
 
     /** Termina un entreno olvidado con la hora de su última serie marcada. Sin series, no guarda nada. */
@@ -385,7 +387,9 @@ class TrainingRepository(
             else row.sets.filter { it.doneAt == null }.forEach { dao.deleteSet(it.id) }
         }
         val start = session.session
-        val pausedMs = start.pausedMs + (start.pausedAt?.let { (endedAt - it).coerceAtLeast(0L) } ?: 0L)
+        // Cerrar en la última serie puede dejar pausas posteriores: nunca más que la duración.
+        val pausedMs = (start.pausedMs + (start.pausedAt?.let { (endedAt - it).coerceAtLeast(0L) } ?: 0L))
+            .coerceIn(0L, (endedAt - start.startedAt).coerceAtLeast(0L))
         dao.endSession(id, endedAt, pausedMs)
         computed.clear()
 

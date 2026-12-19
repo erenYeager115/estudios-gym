@@ -7,12 +7,12 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.estudiosgym.app.domain.training.Routine
-import com.estudiosgym.app.domain.training.withIds
-import kotlinx.serialization.json.Json
 import com.estudiosgym.app.data.technique.AnalysisEntity
 import com.estudiosgym.app.data.technique.MarkerEntity
 import com.estudiosgym.app.data.technique.TechniqueDao
+import com.estudiosgym.app.domain.training.Routine
+import com.estudiosgym.app.domain.training.withIds
+import kotlinx.serialization.json.Json
 
 @Database(
     entities = [

@@ -522,10 +522,45 @@ class TrainingRepositoryTest {
         assertEquals(id, stale.sessionId)
         assertEquals("Día A", stale.title)
         assertEquals(5 * hour, stale.openMs)
+        assertEquals(5 * hour, stale.idleMs)
         assertNull(stale.lastSetAt)
         // Preguntar no cierra nada.
         assertNotNull(repo.activeSession.first())
         assertNull(repo.staleSession(now + 5 * hour, thresholdMs = 6 * hour))
+
+        // Un entreno largo pero activo no pregunta: cuenta desde la última serie.
+        clock.pass(Duration.ofHours(4))
+        repo.updateSet(active().exercises.single().sets[0].id, 60.0, 8, false, true)
+        val lastSet = clock.instant().toEpochMilli()
+        assertNull(repo.staleSession(lastSet + 2 * hour))
+        val idle = repo.staleSession(lastSet + 3 * hour + 1)!!
+        assertEquals(lastSet, idle.lastSetAt)
+        assertEquals(3 * hour + 1, idle.idleMs)
+        assertEquals(lastSet + 3 * hour + 1 - now, idle.openMs)
+    }
+
+    @Test
+    fun pauseAfterTheLastSetStillExportsAndImports() = runBlocking {
+        val id = repo.startSession(1L)
+        val sets = active().exercises.single().sets
+        clock.pass(Duration.ofMinutes(10))
+        repo.updateSet(sets[0].id, 60.0, 8, false, true)
+        clock.pass(Duration.ofMinutes(5))
+        repo.pause(id)
+        clock.pass(Duration.ofMinutes(40))
+        repo.resume(id)
+        clock.pass(Duration.ofHours(5))
+        val summary = repo.closeAtLastSet(id)!!
+        // Las pausas posteriores a la última serie no se pueden separar de las anteriores: se recorta a la duración.
+        assertEquals(0, summary.minutes)
+        val header = repo.session(id)!!.header
+        assertEquals(10 * 60_000L, header.pausedMs)
+        val text = repo.export()
+        repo.clearTraining()
+        val result = decodeBackup(text)
+        assertTrue(result is BackupResult.Ok)
+        repo.import((result as BackupResult.Ok).backup)
+        assertEquals(1, repo.history.first().size)
     }
 
     @Test

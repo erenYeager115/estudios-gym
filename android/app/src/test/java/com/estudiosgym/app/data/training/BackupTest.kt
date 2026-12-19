@@ -149,9 +149,13 @@ class BackupTest {
         listOf(
             session(60.0, 8).copy(routineId = 0),
             session(60.0, 8).copy(routineId = -4),
-            session(60.0, 8).copy(pausedMs = -1),
-            // Más pausa que duración del entreno (1 h).
-            session(60.0, 8).copy(pausedMs = 3_600_001),
         ).forEach { assertRejected(encodeBackup(backup(listOf(it)))) }
+    }
+
+    /** Un cierre en la última serie puede dejar más pausa que duración: se recorta, no se rechaza. */
+    @Test fun pausesLongerThanTheSessionAreClamped() {
+        val read = (decodeBackup(encodeBackup(backup(listOf(session(60.0, 8).copy(pausedMs = 9_999_999), session(60.0, 8).copy(pausedMs = -5)))))
+            as BackupResult.Ok).backup
+        assertEquals(listOf(3_600_000L, 0L), read.sessions.map { it.pausedMs })
     }
 }
