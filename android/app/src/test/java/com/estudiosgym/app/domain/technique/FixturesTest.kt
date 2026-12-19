@@ -43,6 +43,19 @@ class FixturesTest {
     }
 
     @Test
+    fun cutsAreDetectedOnlyInEditedVideos() {
+        // El orden de rechazos (FRONTAL antes que cortes) esconde esto en analyze(): se comprueba aparte.
+        val fixtures = Json.parseToJsonElement(File(dir, "fixtures.json").readText()).jsonObject
+            .getValue("fixtures").jsonArray.map { it.jsonObject }
+        for (f in fixtures) {
+            val file = f.getValue("file").jsonPrimitive.content
+            val edited = f["edited"]?.jsonPrimitive?.boolean ?: false
+            val cuts = countCuts(selectPerson(PoseTrackFile.read(File(dir, file))))
+            assertEquals("$file: cortes ($cuts)", edited, cuts >= CUTS_TO_REJECT)
+        }
+    }
+
+    @Test
     fun everyFixtureMatchesItsLabels() {
         val fixtures = Json.parseToJsonElement(File(dir, "fixtures.json").readText()).jsonObject
             .getValue("fixtures").jsonArray.map { it.jsonObject }

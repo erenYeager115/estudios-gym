@@ -11,11 +11,11 @@ import com.estudiosgym.app.domain.technique.analyzers.SquatAnalyzer
 import com.estudiosgym.app.domain.technique.analyzers.TricepsPushdownAnalyzer
 
 /** Versión de las reglas; sube cuando cambian umbrales o reglas, para saber con cuáles se puntuó un análisis. */
-const val RULES_VERSION = 5
+const val RULES_VERSION = 6
 
 /** Por qué no se puede analizar un vídeo. TOO_LONG, UNREADABLE y NO_SPACE los produce el repositorio. */
 enum class Rejection {
-    NO_PERSON, FRONTAL_VIEW, BODY_CUT, NO_REPS, TOO_LONG, UNREADABLE, NO_SPACE, UNSUPPORTED_EXERCISE,
+    NO_PERSON, FRONTAL_VIEW, EDITED_VIDEO, BODY_CUT, NO_REPS, TOO_LONG, UNREADABLE, NO_SPACE, UNSUPPORTED_EXERCISE,
 }
 
 sealed interface AnalysisOutcome {
@@ -84,6 +84,9 @@ fun analyze(exerciseId: String, track: PoseTrack, analyzers: List<ExerciseAnalyz
 
     val body = Body(person)
     if (body.view == CameraView.FRONTAL) return AnalysisOutcome.Rejected(Rejection.FRONTAL_VIEW)
+
+    // Un vídeo con cortes o cambios de plano mezcla tomas: no se analiza (v6).
+    if (countCuts(person) >= CUTS_TO_REJECT) return AnalysisOutcome.Rejected(Rejection.EDITED_VIDEO)
 
     val unit = body.unit(analyzer.amplitudeUnit)
     val signal = List(n) { analyzer.repSignal(body, it) }

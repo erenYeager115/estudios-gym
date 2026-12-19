@@ -325,7 +325,8 @@
   },
   "rejections": {
     "NO_PERSON": "No hemos visto a nadie con claridad en el vídeo. Graba de nuevo con todo tu cuerpo dentro del encuadre durante toda la serie y con buena luz.",
-    "FRONTAL_VIEW": "Parece que grabaste de frente y así no se puede medir bien la técnica. Graba otra vez desde el lado, con el móvil a la altura de la cadera.",
+    "FRONTAL_VIEW": "Parece que grabaste de frente o de espaldas y así no se puede medir bien la técnica. Graba otra vez desde el lado, con el móvil a la altura de la cadera.",
+    "EDITED_VIDEO": "El vídeo tiene cortes o cambios de plano. Graba una sola toma continua, sin editar, y vuelve a intentarlo.",
     "BODY_CUT": "En buena parte del vídeo no se ve el cuerpo entero (parte queda fuera del encuadre o tapada). Aleja el móvil a 2-4 metros y graba de nuevo con todo el cuerpo y la barra a la vista.",
     "NO_REPS": "No hemos encontrado repeticiones completas en el vídeo. Graba una serie entera, empezando y acabando en la posición inicial, con el cuerpo bien visible.",
     "TOO_LONG": "El vídeo dura más de 90 segundos. Graba una sola serie, más corta, o recorta el vídeo y vuelve a intentarlo.",

@@ -1,5 +1,5 @@
 {
-  "_comment": "Puntos extraídos (MediaPipe heavy, emulador) de vídeos de Wikimedia Commons. Los vídeos NO están en el repositorio. 'expect' es OK o el nombre de un Rejection; 'reps' son las repeticiones contadas a mano mirando la señal de la muñeca/cadera y los esqueletos; 'tolerance' = ± repeticiones admitidas.",
+  "_comment": "Puntos extraídos (MediaPipe heavy, emulador) de vídeos de Wikimedia Commons. Los vídeos NO están en el repositorio. 'expect' es OK o el nombre de un Rejection; 'edited' = el vídeo tiene cortes (countCuts ≥ 1; los demás deben dar 0); 'reps' son las repeticiones contadas a mano mirando la señal de la muñeca/cadera y los esqueletos; 'tolerance' = ± repeticiones admitidas.",
   "fixtures": [
     {
       "file": "squat-1.pose.gz",
@@ -122,19 +122,13 @@
     {
       "file": "pulldown-2.pose.gz",
       "exerciseId": "jalon-pecho",
-      "expect": "OK",
-      "note": "«Errores comunes» en tres cuartos (ratio 0,60): en la señal de la muñeca solo hay un ciclo continuo completo (brazos arriba ~8,0 s, abajo ~9,4 s, arriba ~10,7 s, al final del vídeo); los 6 s anteriores son un montaje con la barra casi quieta y un descenso a medias. Reps=1 ±1 (la subida inicial a medias podría contarse). «Poco fiable» y, al ser oblicua, sin marcadores de acierto (antes LP_CLEAN). Sin etiquetas de fallos (no se pudo ver el vídeo).",
+      "expect": "FRONTAL_VIEW",
+      "note": "«Errores comunes», filmado de espaldas en diagonal (ratio 0,60): la proporción de hombros solo lo veía como oblicuo; desde v6 se detecta de espaldas por la profundidad (nariz más lejos que las orejas en el 80 % de los fotogramas, hombro izquierdo a la izquierda) y se rechaza. Además es un montaje con 2 cambios de plano (cortes).",
       "title": "Common Lat Pulldown Mistakes",
       "author": "Andrew (DeltaBolic)",
       "licence": "CC BY 3.0",
       "source": "https://commons.wikimedia.org/wiki/File:Common_Lat_Pulldown_Mistakes.webm",
-      "reps": 1,
-      "tolerance": 1,
-      "reliable": false,
-      "mustHave": [],
-      "mustNotHave": [
-        "LP_CLEAN"
-      ]
+      "edited": true
     },
     {
       "file": "deadlift-1.pose.gz",
@@ -181,7 +175,8 @@
       "title": "Half rack resistance exercise workout",
       "author": "FitnessScape Fitness",
       "licence": "CC BY 3.0",
-      "source": "https://commons.wikimedia.org/wiki/File:Half_rack_resistance_exercise_workout.webm"
+      "source": "https://commons.wikimedia.org/wiki/File:Half_rack_resistance_exercise_workout.webm",
+      "edited": true
     },
     {
       "file": "curl-1.pose.gz",
@@ -191,7 +186,8 @@
       "title": "Video of EZ Bar Curl and Straight Bar Curl",
       "author": "Colossus Fitness (https://www.youtube.com/@ColossusFitness)",
       "licence": "CC BY 3.0",
-      "source": "https://commons.wikimedia.org/wiki/File:Video_of_EZ_Bar_Curl_and_Straight_Bar_Curl.webm"
+      "source": "https://commons.wikimedia.org/wiki/File:Video_of_EZ_Bar_Curl_and_Straight_Bar_Curl.webm",
+      "edited": true
     }
   ]
 }

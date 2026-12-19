@@ -18,6 +18,13 @@ enum class BodyUnit { THIGH, UPPER_ARM, TORSO }
 private const val SIDE_VIEW_MAX = 0.25f
 private const val OBLIQUE_VIEW_MAX = 0.7f   // 0,5 → 0,7 (v3): tres cuartos medidos 0,45–0,64; de frente real 0,76 y 0,99
 
+// De espaldas (v6): la visibilidad de MediaPipe no distingue (≈1 en cara y hombros en todos los vídeos de prueba),
+// pero la profundidad sí: de espaldas la nariz queda más lejos de la cámara que las orejas y el hombro izquierdo
+// de la persona cae a la izquierda de la imagen. Medido: 80 % de fotogramas en el vídeo de espaldas (con 0,2: 76 %),
+// 0 % en los otros diez con 0,2 (máximo 18 % con 0,15).
+private const val BACK_NOSE_DEPTH_MIN = 0.2f   // nariz − media de orejas en z, al menos esto (z a escala de la imagen)
+private const val BACK_FRACTION_MIN = 0.5f     // fracción de fotogramas con ambas pistas para dar la vista por de espaldas
+
 private const val MIN_CUE_FRACTION = 0.2f      // fracción mínima de fotogramas con datos para fiarse de una señal de sentido
 private const val NOSE_AHEAD_MIN_TORSOS = 0.06f // nariz por delante de la oreja al menos esto (en torsos) para decidir
 private const val KNEE_AHEAD_MIN_THIGHS = 0.2f  // rodilla por delante de la cadera al menos esto (en muslos) para contar
@@ -222,6 +229,25 @@ class Body(private val track: PersonTrack) {
         return median(lengths)
     }
 
+    /**
+     * `true` si en más de la mitad de los fotogramas con hombros, nariz y orejas fiables la nariz está
+     * claramente más lejos de la cámara que las orejas y el hombro izquierdo cae a la izquierda del derecho.
+     */
+    private fun seenFromBehind(): Boolean {
+        var usable = 0
+        var behind = 0
+        for (i in track.points.indices) {
+            val l = reliablePoint(i, Landmark.LEFT_SHOULDER) ?: continue
+            val r = reliablePoint(i, Landmark.RIGHT_SHOULDER) ?: continue
+            val nose = reliablePoint(i, Landmark.NOSE) ?: continue
+            val le = reliablePoint(i, Landmark.LEFT_EAR) ?: continue
+            val re = reliablePoint(i, Landmark.RIGHT_EAR) ?: continue
+            usable++
+            if (l.x < r.x && nose.z - (le.z + re.z) / 2f > BACK_NOSE_DEPTH_MIN) behind++
+        }
+        return usable > 0 && behind.toFloat() / usable > BACK_FRACTION_MIN
+    }
+
     private fun chooseView(): CameraView {
         if (torso <= 0f) return CameraView.SIDE
         val ratios = ArrayList<Float>()
@@ -232,6 +258,8 @@ class Body(private val track: PersonTrack) {
         }
         if (ratios.isEmpty()) return CameraView.SIDE
         val m = median(ratios)
+        // De espaldas y en diagonal la proporción de hombros no basta: se rechaza igual que de frente.
+        if (m >= SIDE_VIEW_MAX && seenFromBehind()) return CameraView.FRONTAL
         return when {
             m < SIDE_VIEW_MAX -> CameraView.SIDE
             m < OBLIQUE_VIEW_MAX -> CameraView.OBLIQUE

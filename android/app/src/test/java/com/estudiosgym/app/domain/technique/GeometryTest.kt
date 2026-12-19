@@ -240,4 +240,34 @@ class GeometryTest {
         val track = PersonTrack(100, 100, LongArray(10) { it * 100L }, List(10) { if (it == 0) feet else none })
         assertEquals(0, Body(track).facing)
     }
+
+    /** Persona en diagonal (hombros separados 0,14, torso 0,25) con la cara a la profundidad [noseZ] respecto a las orejas. */
+    private fun diagonal(leftX: Float, rightX: Float, noseZ: Float, faceVis: Float = 0.9f) = poseOf(
+        lm(Landmark.LEFT_SHOULDER, leftX, 0.30f), lm(Landmark.RIGHT_SHOULDER, rightX, 0.30f),
+        lm(Landmark.LEFT_HIP, leftX, 0.55f), lm(Landmark.RIGHT_HIP, rightX, 0.55f),
+    ).also {
+        it[Landmark.NOSE.index] = Point(0.5f, 0.2f, noseZ, faceVis)
+        it[Landmark.LEFT_EAR.index] = Point(0.47f, 0.2f, 0f, faceVis)
+        it[Landmark.RIGHT_EAR.index] = Point(0.53f, 0.2f, 0f, faceVis)
+    }
+
+    @Test
+    fun viewIsFrontalFromBehindEvenWithSmallShoulderRatio() {
+        val body = Body(constantTrack(diagonal(0.43f, 0.57f, noseZ = 0.25f)))
+        assertEquals(CameraView.FRONTAL, body.view)
+    }
+
+    @Test
+    fun diagonalFromTheFrontStaysOblique() {
+        // Nariz más cerca que las orejas y hombro izquierdo a la derecha de la imagen: de frente en diagonal.
+        val body = Body(constantTrack(diagonal(0.57f, 0.43f, noseZ = -0.2f)))
+        assertEquals(CameraView.OBLIQUE, body.view)
+    }
+
+    @Test
+    fun backCueIsIgnoredWhenTheFaceIsNotReliableOrTheViewIsSide() {
+        assertEquals(CameraView.OBLIQUE, Body(constantTrack(diagonal(0.43f, 0.57f, noseZ = 0.25f, faceVis = 0.2f))).view)
+        // De lado puro (hombros casi juntos) la pista de espaldas no se mira.
+        assertEquals(CameraView.SIDE, Body(constantTrack(diagonal(0.49f, 0.51f, noseZ = 0.25f))).view)
+    }
 }

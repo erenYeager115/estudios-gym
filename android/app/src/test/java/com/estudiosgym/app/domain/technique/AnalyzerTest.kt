@@ -91,6 +91,37 @@ class AnalyzerTest {
     }
 
     @Test
+    fun analyzeRejectsEditedVideo() {
+        // A mitad del vídeo toda la persona salta 0,3 a un lado y se queda allí: un corte.
+        val track = squatTrack({ i, p ->
+            if (i < 25) p else p.map { it.copy(x = it.x + 0.3f) }.toTypedArray()
+        })
+        assertEquals(
+            AnalysisOutcome.Rejected(Rejection.EDITED_VIDEO),
+            analyze("fake", track, listOf(FakeAnalyzer())),
+        )
+    }
+
+    @Test
+    fun analyzeRejectsBackViewInDiagonal() {
+        // Hombros separados 0,14 (diagonal) pero de espaldas: el hombro izquierdo cae a la izquierda y
+        // la nariz queda más lejos de la cámara que las orejas.
+        val track = squatTrack({ _, p ->
+            p.copyOf().also {
+                it[Landmark.LEFT_SHOULDER.index] = it[Landmark.LEFT_SHOULDER.index].copy(x = 0.43f)
+                it[Landmark.RIGHT_SHOULDER.index] = it[Landmark.RIGHT_SHOULDER.index].copy(x = 0.57f)
+                it[Landmark.NOSE.index] = Point(0.5f, 0.2f, 0.25f, 0.9f)
+                it[Landmark.LEFT_EAR.index] = Point(0.47f, 0.2f, 0f, 0.9f)
+                it[Landmark.RIGHT_EAR.index] = Point(0.53f, 0.2f, 0f, 0.9f)
+            }
+        })
+        assertEquals(
+            AnalysisOutcome.Rejected(Rejection.FRONTAL_VIEW),
+            analyze("fake", track, listOf(FakeAnalyzer())),
+        )
+    }
+
+    @Test
     fun obliqueViewGivesNoGoodMarkers() {
         // Hombros separados 0,14 con un torso de 0,25: vista en diagonal. Los fallos se siguen
         // mostrando, los aciertos no, y la nota sale «poco fiable».
