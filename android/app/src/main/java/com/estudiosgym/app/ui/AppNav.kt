@@ -133,11 +133,11 @@ fun AppNav() {
                     onExit = { nav.popBackStack() },
                 )
             }
-            composable("day/{index}") { entry ->
-                val index = entry.arguments?.getString("index")?.toIntOrNull() ?: 0
+            composable("day/{id}") { entry ->
+                val routineId = entry.arguments?.getString("id")?.toLongOrNull() ?: 0L
                 DayScreen(
                     viewModel { RoutineViewModel(app.training) },
-                    index,
+                    routineId,
                     app.exercises,
                     onBack = { nav.popBackStack() },
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },

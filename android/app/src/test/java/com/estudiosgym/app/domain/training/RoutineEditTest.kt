@@ -14,49 +14,49 @@ class RoutineEditTest {
     private val plank = catalog.find("plancha")!!
 
     private val benchEntry = RoutineExercise(bench.id, 4, 5, 8, 180)
-    private val routine = Routine(listOf(RoutineDay("A", listOf(benchEntry)), RoutineDay("B", emptyList())))
+    private val routine = Routine(listOf(RoutineDay("A", listOf(benchEntry), 1), RoutineDay("B", emptyList(), 2)))
 
     @Test fun addUsesGoalScheme() {
-        val added = routine.addExercise(1, laterals, Goal.MUSCLE).days[1].exercises.single()
+        val added = routine.addExercise(2L, laterals, Goal.MUSCLE).days[1].exercises.single()
         assertEquals(RoutineExercise(laterals.id, 3, 10, 15, repScheme(Goal.MUSCLE, false).restSeconds), added)
-        val hold = routine.addExercise(1, plank, Goal.MUSCLE).days[1].exercises.single()
+        val hold = routine.addExercise(2L, plank, Goal.MUSCLE).days[1].exercises.single()
         assertEquals(repScheme(Goal.MUSCLE, false, Measure.SECONDS).repMax, hold.repMax)
-        assertEquals(routine, routine.addExercise(9, laterals, Goal.MUSCLE))
+        assertEquals(routine, routine.addExercise(9L, laterals, Goal.MUSCLE))
     }
 
     @Test fun moveOutOfRangeDoesNothing() {
-        val two = routine.addExercise(0, laterals, Goal.MUSCLE)
-        assertEquals(listOf(laterals.id, bench.id), two.moveExercise(0, 1, 0).days[0].exercises.map { it.exerciseId })
-        assertEquals(two, two.moveExercise(0, 0, -1))
-        assertEquals(two, two.moveExercise(0, 1, 2))
-        assertEquals(two, two.moveExercise(7, 0, 1))
+        val two = routine.addExercise(1L, laterals, Goal.MUSCLE)
+        assertEquals(listOf(laterals.id, bench.id), two.moveExercise(1L, 1, 0).days[0].exercises.map { it.exerciseId })
+        assertEquals(two, two.moveExercise(1L, 0, -1))
+        assertEquals(two, two.moveExercise(1L, 1, 2))
+        assertEquals(two, two.moveExercise(7L, 0, 1))
     }
 
     @Test fun replaceKeepsSets() {
-        val same = routine.replaceExercise(0, 0, dumbbells, Goal.MUSCLE, catalog).days[0].exercises.single()
+        val same = routine.replaceExercise(1L, 0, dumbbells, Goal.MUSCLE, catalog).days[0].exercises.single()
         assertEquals(benchEntry.copy(exerciseId = dumbbells.id), same)
-        val other = routine.replaceExercise(0, 0, laterals, Goal.MUSCLE, catalog).days[0].exercises.single()
+        val other = routine.replaceExercise(1L, 0, laterals, Goal.MUSCLE, catalog).days[0].exercises.single()
         assertEquals(4, other.sets)
         assertEquals(10, other.repMin)
-        val hold = routine.replaceExercise(0, 0, plank, Goal.MUSCLE, catalog).days[0].exercises.single()
+        val hold = routine.replaceExercise(1L, 0, plank, Goal.MUSCLE, catalog).days[0].exercises.single()
         assertEquals(repScheme(Goal.MUSCLE, false, Measure.SECONDS).repMin, hold.repMin)
     }
 
     @Test fun updateClampsToLimits() {
-        fun update(entry: RoutineExercise) = routine.updateExercise(0, 0, entry, catalog).days[0].exercises.single()
+        fun update(entry: RoutineExercise) = routine.updateExercise(1L, 0, entry, catalog).days[0].exercises.single()
         assertEquals(RoutineExercise(bench.id, 10, 50, 50, 600), update(RoutineExercise(bench.id, 99, 70, 3, 9000)))
         assertEquals(RoutineExercise(bench.id, 1, 1, 1, 0), update(RoutineExercise(bench.id, 0, -4, 0, -1)))
-        val holds = routine.replaceExercise(0, 0, plank, Goal.MUSCLE, catalog)
-        val hold = holds.updateExercise(0, 0, RoutineExercise(plank.id, 3, 0, 9999, 60), catalog).days[0].exercises.single()
+        val holds = routine.replaceExercise(1L, 0, plank, Goal.MUSCLE, catalog)
+        val hold = holds.updateExercise(1L, 0, RoutineExercise(plank.id, 3, 0, 9999, 60), catalog).days[0].exercises.single()
         assertEquals(5, hold.repMin)
         assertEquals(600, hold.repMax)
     }
 
     @Test fun removingLastExerciseLeavesEmptyDay() {
-        val empty = routine.removeExercise(0, 0)
+        val empty = routine.removeExercise(1L, 0)
         assertEquals(2, empty.days.size)
         assertTrue(empty.days[0].exercises.isEmpty())
-        assertEquals(routine, routine.removeExercise(0, 5))
+        assertEquals(routine, routine.removeExercise(1L, 5))
     }
 
     @Test fun alternativesShareAPrimaryMuscleAndRespectProfile() {

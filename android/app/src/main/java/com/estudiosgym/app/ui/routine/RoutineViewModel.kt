@@ -31,9 +31,9 @@ class RoutineViewModel(private val repository: TrainingRepository) : ViewModel()
         viewModelScope.launch { repository.editRoutine(change) }
     }
 
-    fun start(dayIndex: Int, onStarted: () -> Unit) {
+    fun start(routineId: Long, onStarted: () -> Unit) {
         viewModelScope.launch {
-            repository.startSession(dayIndex)
+            repository.startSession(routineId)
             onStarted()
         }
     }

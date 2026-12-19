@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -43,7 +43,7 @@ data class TrainActions(
     val settings: () -> Unit,
     val questionnaire: () -> Unit,
     val workout: () -> Unit,
-    val day: (Int) -> Unit,
+    val day: (Long) -> Unit,
     val history: () -> Unit,
     val bodyWeight: () -> Unit,
     val progress: () -> Unit,
@@ -83,7 +83,7 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
                 routine?.days?.getOrNull(state.nextDay)?.takeIf { it.exercises.isNotEmpty() }?.let { day ->
                     item {
                         Highlight("Siguiente: ${day.name}", summary(day, catalog)) {
-                            Button(onClick = { viewModel.start(state.nextDay, actions.workout) }) { Text("Empezar") }
+                            Button(onClick = { viewModel.start(day.id, actions.workout) }) { Text("Empezar") }
                         }
                     }
                 }
@@ -93,8 +93,8 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
             }
             if (routine != null) {
                 item { SectionHeader("Tu rutina") }
-                itemsIndexed(routine.days) { index, day ->
-                    Card(Modifier.fillMaxWidth().clickable { actions.day(index) }) {
+                items(routine.days, key = { it.id }) { day ->
+                    Card(Modifier.fillMaxWidth().clickable { actions.day(day.id) }) {
                         Column(Modifier.padding(12.dp)) {
                             Text(day.name, style = MaterialTheme.typography.titleMedium)
                             Text(summary(day, catalog), style = MaterialTheme.typography.bodySmall)

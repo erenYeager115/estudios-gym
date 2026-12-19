@@ -112,5 +112,5 @@ fun generateRoutine(profile: UserProfile, catalog: ExerciseCatalog): Routine {
                 else -> 2
             }
         })
-    })
+    }).withIds()
 }

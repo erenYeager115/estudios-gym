@@ -91,9 +91,9 @@ class TrainViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrainState())
 
-    fun start(dayIndex: Int, onStarted: () -> Unit) {
+    fun start(routineId: Long, onStarted: () -> Unit) {
         viewModelScope.launch {
-            repository.startSession(dayIndex)
+            repository.startSession(routineId)
             onStarted()
         }
     }

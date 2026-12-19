@@ -42,6 +42,7 @@ import com.estudiosgym.app.domain.training.formatClock
 import com.estudiosgym.app.domain.training.moveExercise
 import com.estudiosgym.app.domain.training.removeExercise
 import com.estudiosgym.app.domain.training.replaceExercise
+import com.estudiosgym.app.domain.training.find
 import com.estudiosgym.app.domain.training.updateExercise
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.Stepper
@@ -51,7 +52,7 @@ private const val ADDING = -1
 @Composable
 fun DayScreen(
     viewModel: RoutineViewModel,
-    dayIndex: Int,
+    routineId: Long,
     catalog: ExerciseCatalog,
     onBack: () -> Unit,
     onExercise: (String) -> Unit,
@@ -60,15 +61,15 @@ fun DayScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf<Int?>(null) }
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    val day = state.routine?.days?.getOrNull(dayIndex) ?: return
+    val day = state.routine?.find(routineId) ?: return
 
     picking?.let { position ->
         val current = day.exercises.getOrNull(position)?.let { catalog.find(it.exerciseId) }
         ExercisePickerScreen(current, catalog, state.profile, onBack = { picking = null }) { chosen ->
             val goal = state.goal
             viewModel.edit {
-                if (position == ADDING) it.addExercise(dayIndex, chosen, goal)
-                else it.replaceExercise(dayIndex, position, chosen, goal, catalog)
+                if (position == ADDING) it.addExercise(routineId, chosen, goal)
+                else it.replaceExercise(routineId, position, chosen, goal, catalog)
             }
             picking = null
         }
@@ -93,11 +94,11 @@ fun DayScreen(
                         }
                         Row {
                             IconButton(
-                                onClick = { editing = null; viewModel.edit { it.moveExercise(dayIndex, position, position - 1) } },
+                                onClick = { editing = null; viewModel.edit { it.moveExercise(routineId, position, position - 1) } },
                                 enabled = position > 0,
                             ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Subir") }
                             IconButton(
-                                onClick = { editing = null; viewModel.edit { it.moveExercise(dayIndex, position, position + 1) } },
+                                onClick = { editing = null; viewModel.edit { it.moveExercise(routineId, position, position + 1) } },
                                 enabled = position < day.exercises.lastIndex,
                             ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Bajar") }
                             IconButton(onClick = { editing = if (editing == position) null else position }) {
@@ -106,14 +107,14 @@ fun DayScreen(
                             IconButton(onClick = { editing = null; picking = position }) {
                                 Icon(Icons.Filled.SwapHoriz, contentDescription = "Cambiar ejercicio")
                             }
-                            IconButton(onClick = { editing = null; viewModel.edit { it.removeExercise(dayIndex, position) } }) {
+                            IconButton(onClick = { editing = null; viewModel.edit { it.removeExercise(routineId, position) } }) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Quitar")
                             }
                         }
                         if (editing == position) {
                             val timed = catalog.find(entry.exerciseId)?.measure == Measure.SECONDS
                             EntryEditor(entry, timed) { updated ->
-                                viewModel.edit { it.updateExercise(dayIndex, position, updated, catalog) }
+                                viewModel.edit { it.updateExercise(routineId, position, updated, catalog) }
                             }
                         }
                     }
@@ -125,7 +126,7 @@ fun DayScreen(
                 }
             }
             if (day.exercises.isNotEmpty() && !state.training) item {
-                Button(onClick = { viewModel.start(dayIndex, onStarted) }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { viewModel.start(routineId, onStarted) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Empezar este día")
                 }
             }

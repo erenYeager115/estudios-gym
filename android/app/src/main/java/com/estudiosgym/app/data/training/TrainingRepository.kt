@@ -26,6 +26,8 @@ import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.Performance
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineExercise
+import com.estudiosgym.app.domain.training.indexOf
+import com.estudiosgym.app.domain.training.withIds
 import com.estudiosgym.app.domain.training.SetLog
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.Suggestion
@@ -95,7 +97,7 @@ class TrainingRepository(
         // El cuestionario no pregunta la tabla de comparación: se conserva la ya elegida.
         val compareAs = profile.compareAs ?: decodeProfile(dao.profileJson())?.compareAs
         dao.setProfile(ProfileEntity(1, json.encodeToString(profile.copy(compareAs = compareAs))))
-        dao.setRoutine(RoutineEntity(1, json.encodeToString(routine)))
+        dao.setRoutine(RoutineEntity(1, json.encodeToString(routine.withIds())))
         if (dao.bodyWeightList().firstOrNull()?.kg != profile.weightKg) {
             dao.insertBodyWeight(BodyWeightEntity(at = clock.millis(), kg = profile.weightKg))
         }
@@ -107,11 +109,11 @@ class TrainingRepository(
         Unit
     }
 
-    suspend fun saveRoutine(routine: Routine) = write { dao.setRoutine(RoutineEntity(1, json.encodeToString(routine))) }
+    suspend fun saveRoutine(routine: Routine) = write { dao.setRoutine(RoutineEntity(1, json.encodeToString(routine.withIds()))) }
 
     /** Cambia la rutina guardada en una sola operación, sin pisar un cambio anterior. */
     suspend fun editRoutine(change: (Routine) -> Routine) = write {
-        decodeRoutine(dao.routineJson())?.let { dao.setRoutine(RoutineEntity(1, json.encodeToString(change(it)))) }
+        decodeRoutine(dao.routineJson())?.let { dao.setRoutine(RoutineEntity(1, json.encodeToString(change(it).withIds()))) }
         Unit
     }
 
@@ -125,11 +127,14 @@ class TrainingRepository(
 
     // ── Entreno en curso ─────────────────────────────────────────────────────
 
-    suspend fun startSession(dayIndex: Int): Long = write {
+    /** Hasta la migración de sesiones (tarea 4) la sesión sigue guardando la posición de la rutina. */
+    suspend fun startSession(routineId: Long): Long = write {
         dao.activeSessionId()?.let { return@write it }
         // La sugerencia depende de la fecha: cada entreno la calcula de nuevo.
         computed.clear()
-        val day = requireNotNull(decodeRoutine(dao.routineJson())?.days?.getOrNull(dayIndex)) { "no hay ese día" }
+        val routine = requireNotNull(decodeRoutine(dao.routineJson())) { "no hay rutina" }
+        val dayIndex = routine.indexOf(routineId)
+        val day = requireNotNull(routine.days.getOrNull(dayIndex)) { "no hay ese día" }
         require(day.exercises.isNotEmpty()) { "el día no tiene ejercicios" }
         val sessionId = dao.insertSession(
             SessionEntity(
@@ -359,7 +364,7 @@ class TrainingRepository(
     suspend fun import(backup: Backup) = write {
         deleteTraining()
         backup.profile?.let { dao.setProfile(ProfileEntity(1, json.encodeToString(it))) }
-        backup.routine?.let { dao.setRoutine(RoutineEntity(1, json.encodeToString(it))) }
+        backup.routine?.let { dao.setRoutine(RoutineEntity(1, json.encodeToString(it.withIds()))) }
         backup.sessions.forEach { insertSession(it) }
         backup.bodyWeights.forEach { dao.insertBodyWeight(BodyWeightEntity(at = millis(it.at), kg = it.kg)) }
         backup.increments.forEach { (id, kg) -> dao.setIncrement(IncrementEntity(id, kg)) }
@@ -471,7 +476,7 @@ class TrainingRepository(
         text?.let { runCatching { json.decodeFromString<UserProfile>(it) }.getOrNull() }
 
     private fun decodeRoutine(text: String?): Routine? =
-        text?.let { runCatching { json.decodeFromString<Routine>(it) }.getOrNull() }
+        text?.let { runCatching { json.decodeFromString<Routine>(it).withIds() }.getOrNull() }
 
     private suspend fun fromHistory(exerciseId: String, repMin: Int, repMax: Int, sets: Int): FromHistory {
         val step = increment(exerciseId)

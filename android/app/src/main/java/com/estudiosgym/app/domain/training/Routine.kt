@@ -4,7 +4,14 @@ import com.estudiosgym.app.data.training.ExerciseCatalog
 import kotlin.math.ceil
 import kotlinx.serialization.Serializable
 
-/** En ejercicios por tiempo, `repMin` y `repMax` son segundos. */
+/** Una serie prevista: repeticiones (o segundos) y, si el usuario quiere, el peso. */
+@Serializable
+data class PlannedSet(val reps: Int, val weightKg: Double? = null)
+
+/**
+ * En ejercicios por tiempo, `repMin` y `repMax` son segundos. Si `planned` está vacío equivale a `sets`
+ * series de `repMax` sin peso; si no, `sets` vale siempre `planned.size`.
+ */
 @Serializable
 data class RoutineExercise(
     val exerciseId: String,
@@ -12,10 +19,16 @@ data class RoutineExercise(
     val repMin: Int,
     val repMax: Int,
     val restSeconds: Int,
+    val planned: List<PlannedSet> = emptyList(),
 )
 
+/** Las series previstas, materializadas aunque `planned` esté vacío. */
+fun RoutineExercise.plannedSets(): List<PlannedSet> =
+    planned.ifEmpty { List(sets) { PlannedSet(repMax) } }
+
+/** Una rutina del usuario. `id` 0 = sin asignar (se asigna con `withIds`). */
 @Serializable
-data class RoutineDay(val name: String, val exercises: List<RoutineExercise>)
+data class RoutineDay(val name: String, val exercises: List<RoutineExercise>, val id: Long = 0)
 
 @Serializable
 data class Routine(val days: List<RoutineDay>) {
