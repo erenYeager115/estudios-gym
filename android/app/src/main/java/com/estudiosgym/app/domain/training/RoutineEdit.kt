@@ -63,7 +63,7 @@ fun Routine.updateExercise(routineId: Long, position: Int, updated: RoutineExerc
     }
 
 /** Ajusta las series previstas a `sets`: recorta o repite la última. Vacío se queda vacío. */
-private fun resized(planned: List<PlannedSet>, sets: Int, repMax: Int): List<PlannedSet> = when {
+internal fun resized(planned: List<PlannedSet>, sets: Int, repMax: Int): List<PlannedSet> = when {
     planned.isEmpty() -> planned
     planned.size >= sets -> planned.take(sets)
     else -> planned + List(sets - planned.size) { planned.lastOrNull() ?: PlannedSet(repMax) }
@@ -100,8 +100,15 @@ fun Routine.removePlannedSet(routineId: Long, position: Int, setIndex: Int): Rou
         list[position] = old.withPlanned(current.filterIndexed { i, _ -> i != setIndex })
     }
 
-/** Ejercicios que sirven en lugar de [current]: comparten un músculo principal, el mismo patrón primero. */
+/**
+ * Ejercicios que sirven en lugar de [current]: comparten un músculo principal, el mismo patrón primero.
+ * Con perfil respeta el material y las molestias; sin perfil (copia importada) vale todo el catálogo.
+ */
 fun alternatives(current: Exercise, catalog: ExerciseCatalog, profile: UserProfile?): List<Exercise> = catalog.all
     .filter { it.id != current.id && (profile == null || eligible(it, profile)) }
     .filter { it.primary.any(current.primary::contains) }
     .sortedBy { it.pattern != current.pattern }
+
+/** «Ver todo el catálogo de ese músculo»: sin filtros de material ni molestias. */
+fun alternativesAnyEquipment(current: Exercise, catalog: ExerciseCatalog): List<Exercise> =
+    alternatives(current, catalog, null)
