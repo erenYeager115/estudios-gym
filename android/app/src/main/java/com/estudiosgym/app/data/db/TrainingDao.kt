@@ -95,6 +95,10 @@ interface TrainingDao {
     @Query("SELECT * FROM sessions WHERE endedAt IS NULL ORDER BY id DESC")
     suspend fun openSessions(): List<SessionEntity>
 
+    /** El entreno terminado más reciente de una rutina que empezó antes de `before`. */
+    @Query("SELECT id FROM sessions WHERE endedAt IS NOT NULL AND routineId = :routineId AND startedAt < :before ORDER BY startedAt DESC, id DESC LIMIT 1")
+    suspend fun previousSessionOf(routineId: Long, before: Long): Long?
+
     /** Hora de la última serie marcada de un entreno. */
     @Query(
         "SELECT MAX(sets.doneAt) FROM sets JOIN session_exercises e ON sets.sessionExerciseId = e.id " +
