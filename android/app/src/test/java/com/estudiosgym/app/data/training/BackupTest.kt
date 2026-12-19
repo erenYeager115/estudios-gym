@@ -49,8 +49,8 @@ class BackupTest {
 
     @Test fun truncatedFileIsNotABackup() = encodeBackup(backup()).let { assertRejected(it.take(it.length / 2)) }
 
-    @Test fun format3IsTooNew() {
-        assertEquals(BackupResult.TooNew, decodeBackup("""{"app":"estudios-gym","format":3,"otra":true}"""))
+    @Test fun format4IsTooNew() {
+        assertEquals(BackupResult.TooNew, decodeBackup("""{"app":"estudios-gym","format":4,"otra":true}"""))
     }
 
     @Test fun outOfRangeValuesAreRejected() {
@@ -72,7 +72,7 @@ class BackupTest {
 
     /** Una copia del formato 1 (sin análisis) sigue importándose. */
     @Test fun formatOneBackupsStillImport() {
-        val text = encodeBackup(backup()).replace("\"format\":2", "\"format\":1")
+        val text = encodeBackup(backup().copy(format = 1))
             .replace(Regex(",\"techniqueAnalyses\":\\[[^\\]]*\\]"), "")
         assertTrue(!text.contains("techniqueAnalyses"))
         val read = (decodeBackup(text) as BackupResult.Ok).backup
@@ -113,5 +113,45 @@ class BackupTest {
         ).forEach { assertRejected(encodeBackup(it)) }
         val ok = routineBackup(RoutineDay("A", listOf(ex(2, List(2) { PlannedSet(5, 60.0) })), 1), RoutineDay("B", listOf(ex(3)), 2))
         assertTrue(decodeBackup(encodeBackup(ok)) is BackupResult.Ok)
+    }
+
+    private fun oldRoutine() = Routine(listOf(RoutineDay("A", listOf(ex(3))), RoutineDay("B", listOf(ex(2)))))
+
+    /** Las copias 1 y 2 traen la rutina sin ids y los entrenos solo con dayIndex. */
+    @Test fun formatOneAndTwoConvertRoutinesAndLinkSessions() {
+        listOf(1, 2).forEach { format ->
+            val old = backup(listOf(session(60.0, 8, dayIndex = 0), session(70.0, 5, dayIndex = 1)))
+                .copy(format = format, routine = oldRoutine())
+            val text = encodeBackup(old).replace(Regex(",\"routineId\":[^,}]*"), "").replace(Regex(",\"pausedMs\":[^,}]*"), "")
+            assertTrue(!text.contains("routineId"))
+            val read = (decodeBackup(text) as BackupResult.Ok).backup
+            assertEquals(listOf(1L, 2L), read.routine!!.days.map { it.id })
+            assertEquals(2L, read.routine!!.lastId)
+            assertEquals(listOf(1L, 2L), read.sessions.map { it.routineId })
+            assertEquals(listOf(0L, 0L), read.sessions.map { it.pausedMs })
+        }
+    }
+
+    @Test fun formatThreeRoundTrips() {
+        val planned = RoutineExercise("press-banca-barra", 2, 5, 8, 90, listOf(PlannedSet(8, 60.0), PlannedSet(6, 62.5)))
+        val original = backup(
+            listOf(
+                session(60.0, 8).copy(routineId = 7, pausedMs = 120_000),
+                session(60.0, 8).copy(routineId = null, dayName = "Entreno libre"),
+            ),
+        ).copy(routine = Routine(listOf(RoutineDay("A", listOf(planned), 7), RoutineDay("B", emptyList(), 9)), lastId = 9))
+        val text = encodeBackup(original)
+        assertEquals(3, original.format)
+        assertEquals(BackupResult.Ok(original), decodeBackup(text))
+    }
+
+    @Test fun badSessionLinksAreRejected() {
+        listOf(
+            session(60.0, 8).copy(routineId = 0),
+            session(60.0, 8).copy(routineId = -4),
+            session(60.0, 8).copy(pausedMs = -1),
+            // Más pausa que duración del entreno (1 h).
+            session(60.0, 8).copy(pausedMs = 3_600_001),
+        ).forEach { assertRejected(encodeBackup(backup(listOf(it)))) }
     }
 }

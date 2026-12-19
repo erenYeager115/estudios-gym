@@ -5,17 +5,23 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.estudiosgym.app.data.db.AppDatabase
 import com.estudiosgym.app.data.db.SavedEntity
+import com.estudiosgym.app.data.db.SessionEntity
+import com.estudiosgym.app.data.db.SessionExerciseEntity
+import com.estudiosgym.app.data.db.SetEntity
 import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.Gear
 import com.estudiosgym.app.domain.training.Goal
 import com.estudiosgym.app.domain.training.Level
 import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.PlannedSet
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.SetLog
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.UserProfile
+import com.estudiosgym.app.domain.training.find
+import com.estudiosgym.app.domain.training.setPlanned
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -53,7 +60,7 @@ class TrainingRepositoryTest {
 
     private val bench = RoutineExercise("press-banca-barra", 3, 6, 10, 150)
     private val squat = RoutineExercise("sentadilla-barra", 3, 6, 10, 150)
-    private val routine = Routine(listOf(RoutineDay("Día A", listOf(bench)), RoutineDay("Día B", listOf(squat))))
+    private val routine = Routine(listOf(RoutineDay("Día A", listOf(bench), 1), RoutineDay("Día B", listOf(squat), 2)), lastId = 2)
     private val profile = UserProfile(
         Sex.MALE, 30, 175, 75.0, Goal.MUSCLE, 75.0, Level.INTERMEDIATE, 2, 60, Gear.FULL_GYM, false, emptySet(), emptySet(),
     )
@@ -409,5 +416,205 @@ class TrainingRepositoryTest {
         assertEquals(listOf("estudio-1"), db.dao().savedIdList())
         assertTrue(repo.bodyWeights.first().isEmpty())
         assertNull(repo.profile.first())
+    }
+
+    // ── Rutinas por id, entreno libre, pausas ────────────────────────────────
+
+    @Test
+    fun startFromRoutineUsesPlannedWeightElseSuggestion() = runBlocking {
+        train(1L, 50.0, 8)
+        repo.editRoutine { it.setPlanned(1, 0, listOf(PlannedSet(8, 60.0), PlannedSet(6, null), PlannedSet(5, 55.0))) }
+        val id = repo.startSession(1L)
+        val exercise = active().exercises.single()
+        val suggested = exercise.suggestion!!.weightKg
+        assertNotNull(suggested)
+        assertEquals(listOf(60.0, suggested, 55.0), exercise.sets.map { it.weightKg })
+        assertEquals(listOf(8, 6, 5), exercise.sets.map { it.reps })
+        // El entreno queda enlazado a la rutina y recuerda su posición actual.
+        val header = repo.session(id)!!.header
+        assertEquals(1L, header.routineId)
+        assertEquals(0, header.dayIndex)
+        assertEquals("Día A", header.dayName)
+    }
+
+    @Test
+    fun sessionKeepsItsRoutineIdAndName() = runBlocking {
+        val id = repo.startSession(2L)
+        assertEquals(2L, repo.session(id)!!.header.routineId)
+        assertEquals("Día B", repo.session(id)!!.header.dayName)
+    }
+
+    @Test
+    fun freeSessionStartsEmptyAndAcceptsExercises() = runBlocking {
+        val id = repo.startFreeSession()
+        assertEquals(id, repo.startFreeSession())
+        assertEquals(id, repo.startSession(1L))
+        val empty = active()
+        assertEquals(emptyList<SessionExercise>(), empty.exercises)
+        assertNull(empty.header.routineId)
+        assertEquals("Entreno libre", empty.header.dayName)
+
+        val bench = repo.addExerciseToSession(id, "press-banca-barra")
+        repo.addExerciseToSession(id, "sentadilla-barra")
+        assertEquals(listOf("press-banca-barra", "sentadilla-barra"), active().exercises.map { it.exerciseId })
+        assertEquals(3, active().exercises[0].sets.size)
+        repo.removeExerciseFromSession(bench)
+        assertEquals(listOf("sentadilla-barra"), active().exercises.map { it.exerciseId })
+        // Una posición nueva no pisa a la que queda.
+        repo.addExerciseToSession(id, "press-banca-barra")
+        assertEquals(listOf("sentadilla-barra", "press-banca-barra"), active().exercises.map { it.exerciseId })
+
+        active().exercises.flatMap { it.sets }.forEach { repo.updateSet(it.id, 40.0, 8, false, true) }
+        clock.pass(Duration.ofMinutes(30))
+        assertEquals(id, repo.finishSession(id)!!.sessionId)
+        assertEquals(1, repo.history.first().size)
+        // Un entreno libre no mueve la rotación de rutinas.
+        assertEquals(0, repo.nextDayIndex())
+    }
+
+    @Test
+    fun pauseResumeAccumulates() = runBlocking {
+        val id = repo.startSession(1L)
+        val start = clock.instant().toEpochMilli()
+        clock.pass(Duration.ofMinutes(10))
+        repo.pause(id)
+        clock.pass(Duration.ofMinutes(5))
+        repo.pause(id) // pausar en pausa no cambia nada
+        val paused = repo.activeClock.first()!!
+        assertEquals(start + 10 * 60_000, paused.pausedAt)
+        assertEquals(0L, paused.pausedMs)
+        assertEquals(id, paused.sessionId)
+        assertEquals("Día A", paused.title)
+        assertEquals(start, paused.startedAt)
+
+        clock.pass(Duration.ofMinutes(5))
+        repo.resume(id)
+        repo.resume(id) // reanudar sin pausa no cambia nada
+        val resumed = repo.activeClock.first()!!
+        assertNull(resumed.pausedAt)
+        assertEquals(10 * 60_000L, resumed.pausedMs)
+
+        // Al terminar con una pausa abierta, se suma: 34 min de reloj - 10 - 4 de pausas = 20.
+        clock.pass(Duration.ofMinutes(10))
+        repo.pause(id)
+        clock.pass(Duration.ofMinutes(4))
+        active().exercises.flatMap { it.sets }.forEach { repo.updateSet(it.id, 50.0, 8, false, true) }
+        val summary = repo.finishSession(id)!!
+        assertEquals(20, summary.minutes)
+        val header = repo.session(id)!!.header
+        assertNull(header.pausedAt)
+        assertEquals(14 * 60_000L, header.pausedMs)
+        // Terminado: pausar o reanudar ya no hace nada.
+        repo.pause(id)
+        assertNull(repo.session(id)!!.header.pausedAt)
+        assertNull(repo.activeClock.first())
+    }
+
+    @Test
+    fun staleSessionAfterThreeHours() = runBlocking {
+        assertNull(repo.staleSession(clock.instant().toEpochMilli()))
+        val id = repo.startSession(1L)
+        val now = clock.instant().toEpochMilli()
+        val hour = 3_600_000L
+        assertNull(repo.staleSession(now + 2 * hour + 59 * 60_000))
+        assertNull(repo.staleSession(now + 3 * hour))
+        val stale = repo.staleSession(now + 5 * hour)!!
+        assertEquals(id, stale.sessionId)
+        assertEquals("Día A", stale.title)
+        assertEquals(5 * hour, stale.openMs)
+        assertNull(stale.lastSetAt)
+        // Preguntar no cierra nada.
+        assertNotNull(repo.activeSession.first())
+        assertNull(repo.staleSession(now + 5 * hour, thresholdMs = 6 * hour))
+    }
+
+    @Test
+    fun olderOpenSessionsAreClosedAtTheirLastSet() = runBlocking {
+        val dao = db.training()
+        fun open(startedAt: Long) = runBlocking {
+            dao.insertSession(SessionEntity(startedAt = startedAt, endedAt = null, dayIndex = 0, dayName = "Viejo", bodyWeightKg = null))
+        }
+        val withSet = open(1_000)
+        val row = dao.insertExercise(SessionExerciseEntity(0, withSet, "press-banca-barra", 0, "REPS", 6, 10, 1, 90, null, false))
+        dao.insertSet(SetEntity(0, row, 0, 60.0, 8, false, 5_000))
+        val withoutSets = open(2_000)
+        val newest = open(clock.instant().toEpochMilli())
+        val stale = repo.staleSession(clock.instant().toEpochMilli() + 4 * 3_600_000L)!!
+        assertEquals(newest, stale.sessionId)
+        // El que tenía una serie queda terminado en ella; el vacío desaparece; el más reciente sigue abierto.
+        val closed = repo.session(withSet)!!.header
+        assertEquals(Instant.ofEpochMilli(5_000), closed.endedAt)
+        assertNull(repo.session(withoutSets))
+        assertEquals(newest, repo.activeHeader.first()!!.id)
+    }
+
+    @Test
+    fun closeAtLastSetUsesLastDoneSet() = runBlocking {
+        val id = repo.startSession(1L)
+        val start = clock.instant()
+        val sets = active().exercises.single().sets
+        clock.pass(Duration.ofMinutes(10))
+        repo.updateSet(sets[0].id, 60.0, 8, false, true)
+        clock.pass(Duration.ofMinutes(10))
+        repo.updateSet(sets[1].id, 60.0, 8, false, true)
+        clock.pass(Duration.ofHours(5))
+        val summary = repo.closeAtLastSet(id)!!
+        assertEquals(20, summary.minutes)
+        val detail = repo.session(id)!!
+        assertEquals(start.plus(Duration.ofMinutes(20)), detail.header.endedAt)
+        assertEquals(2, detail.exercises.single().sets.size)
+        assertNull(repo.activeSession.first())
+
+        // Sin ninguna serie hecha no se guarda nada.
+        val empty = repo.startSession(2L)
+        assertNull(repo.closeAtLastSet(empty))
+        assertNull(repo.session(empty))
+    }
+
+    @Test
+    fun saveWeightsToRoutineCopiesDoneSets() = runBlocking {
+        val id = repo.startSession(1L)
+        val sets = active().exercises.single().sets
+        repo.updateSet(sets[0].id, 62.5, 8, false, true)
+        repo.updateSet(sets[1].id, 65.0, 6, false, true)
+        // La tercera serie queda sin hacer y no se copia.
+        assertTrue(repo.saveWeightsToRoutine(id))
+        val saved = repo.routines.first()
+        val entry = saved.find(1)!!.exercises.single()
+        assertEquals(listOf(PlannedSet(8, 62.5), PlannedSet(6, 65.0)), entry.planned)
+        assertEquals(2, entry.sets)
+        assertEquals(routine.days[1].exercises, saved.find(2)!!.exercises)
+        // La próxima vez salen los pesos de hoy.
+        repo.finishSession(id)
+        repo.startSession(1L)
+        assertEquals(listOf(62.5, 65.0), active().exercises.single().sets.map { it.weightKg })
+        // Un entreno libre no tiene rutina a la que copiar.
+        repo.finishSession(repo.activeHeader.first()!!.id)
+        assertFalse(repo.saveWeightsToRoutine(repo.startFreeSession()))
+    }
+
+    @Test
+    fun exportImportKeepsRoutineLinkAndPauses() = runBlocking {
+        val id = repo.startSession(2L)
+        clock.pass(Duration.ofMinutes(10))
+        repo.pause(id)
+        clock.pass(Duration.ofMinutes(5))
+        repo.resume(id)
+        clock.pass(Duration.ofMinutes(20))
+        active().exercises.flatMap { it.sets }.forEach { repo.updateSet(it.id, 80.0, 6, false, true) }
+        repo.finishSession(id)
+        val free = repo.startFreeSession()
+        repo.addExerciseToSession(free, "press-banca-barra")
+        active().exercises.flatMap { it.sets }.forEach { repo.updateSet(it.id, 40.0, 8, false, true) }
+        repo.finishSession(free)
+
+        val text = repo.export()
+        repo.clearTraining()
+        repo.import((decodeBackup(text) as BackupResult.Ok).backup)
+        val headers = repo.history.first().sortedBy { it.startedAt }
+        assertEquals(listOf<Long?>(2L, null), headers.map { it.routineId })
+        assertEquals(5 * 60_000L, headers.first().pausedMs)
+        assertEquals("Entreno libre", headers.last().dayName)
+        assertEquals(listOf(1L, 2L), repo.routines.first().days.map { it.id })
     }
 }

@@ -9,6 +9,7 @@ import com.estudiosgym.app.domain.training.MAX_WEIGHT_KG
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.UserProfile
+import com.estudiosgym.app.domain.training.withIds
 import java.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -17,7 +18,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 private const val APP = "estudios-gym"
-private const val FORMAT = 2
+private const val FORMAT = 3
 
 /** Copia de seguridad que el usuario guarda donde quiera. Las fechas van en ISO-8601. */
 @Serializable
@@ -43,6 +44,10 @@ data class BackupSession(
     val dayName: String,
     val bodyWeightKg: Double?,
     val exercises: List<BackupExercise>,
+    /** La rutina con la que se hizo; null en un entreno libre. Las copias 1 y 2 no lo traen: se deduce de `dayIndex`. */
+    val routineId: Long? = null,
+    /** Milisegundos en pausa explícita del cronómetro (se descuentan del tiempo de entreno). */
+    val pausedMs: Long = 0,
 )
 
 @Serializable
@@ -114,9 +119,21 @@ fun decodeBackup(text: String): BackupResult = runCatching {
     if (root["app"]?.jsonPrimitive?.content != APP) return BackupResult.NotABackup
     // La versión se mira antes que el resto: una copia más nueva puede tener otra forma.
     if (root.getValue("format").jsonPrimitive.int > FORMAT) return BackupResult.TooNew
-    val backup = json.decodeFromString<Backup>(text)
+    val backup = upgraded(json.decodeFromString<Backup>(text))
     if (valid(backup)) BackupResult.Ok(backup) else BackupResult.NotABackup
 }.getOrDefault(BackupResult.NotABackup)
+
+/**
+ * Las copias 1 y 2 traen la rutina como días sin id y los entrenos solo con `dayIndex`: se les da la misma
+ * conversión que hace la migración de la base de datos (ids 1..n por posición, `routineId = dayIndex + 1`).
+ */
+private fun upgraded(backup: Backup): Backup {
+    if (backup.format >= FORMAT) return backup
+    return backup.copy(
+        routine = backup.routine?.withIds(),
+        sessions = backup.sessions.map { if (it.routineId == null) it.copy(routineId = it.dayIndex + 1L) else it },
+    )
+}
 
 /** Sin límite práctico de rutinas; este tope solo evita copias absurdas. */
 private const val MAX_ROUTINES = 500
@@ -143,6 +160,8 @@ private fun valid(backup: Backup): Boolean {
     val sessionsOk = backup.sessions.all { session ->
         Instant.parse(session.endedAt) >= Instant.parse(session.startedAt) &&
             session.dayIndex >= 0 &&
+            (session.routineId == null || session.routineId > 0) &&
+            session.pausedMs in 0..(Instant.parse(session.endedAt).toEpochMilli() - Instant.parse(session.startedAt).toEpochMilli()) &&
             (session.bodyWeightKg == null || session.bodyWeightKg in BODY_WEIGHT_RANGE) &&
             session.exercises.all { exercise ->
                 val maxReps = if (exercise.measure == Measure.SECONDS) MAX_SECONDS else MAX_REPS

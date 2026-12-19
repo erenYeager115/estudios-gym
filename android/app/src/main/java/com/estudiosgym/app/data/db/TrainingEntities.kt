@@ -1,5 +1,6 @@
 package com.estudiosgym.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -23,6 +24,12 @@ data class SessionEntity(
     val dayIndex: Int,
     val dayName: String,
     val bodyWeightKg: Double?,
+    /** Rutina con la que se empezó; null en un entreno libre (y en los de antes de la versión 4 sin rutina). */
+    val routineId: Long? = null,
+    /** Si el cronómetro está en pausa: desde cuándo. */
+    val pausedAt: Long? = null,
+    /** Milisegundos de pausas ya cerradas. */
+    @ColumnInfo(defaultValue = "0") val pausedMs: Long = 0,
 )
 
 @Entity(

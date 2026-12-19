@@ -58,7 +58,7 @@ interface TrainingDao {
     @Query("SELECT COUNT(*) FROM session_exercises WHERE sessionId = :sessionId")
     suspend fun exerciseCount(sessionId: Long): Int
 
-    @Query("SELECT dayIndex FROM sessions WHERE endedAt IS NOT NULL ORDER BY startedAt DESC LIMIT 1")
+    @Query("SELECT dayIndex FROM sessions WHERE endedAt IS NOT NULL AND routineId IS NOT NULL ORDER BY startedAt DESC LIMIT 1")
     suspend fun lastDayIndex(): Int?
 
     @Transaction
@@ -84,8 +84,35 @@ interface TrainingDao {
     @Insert
     suspend fun insertSession(session: SessionEntity): Long
 
-    @Query("UPDATE sessions SET endedAt = :endedAt WHERE id = :id")
-    suspend fun endSession(id: Long, endedAt: Long)
+    /** Cierra el entreno; la pausa en curso, si la había, ya viene sumada en `pausedMs`. */
+    @Query("UPDATE sessions SET endedAt = :endedAt, pausedAt = NULL, pausedMs = :pausedMs WHERE id = :id")
+    suspend fun endSession(id: Long, endedAt: Long, pausedMs: Long)
+
+    @Query("SELECT * FROM sessions WHERE id = :id")
+    suspend fun sessionRow(id: Long): SessionEntity?
+
+    /** Los entrenos sin terminar, el más reciente primero. */
+    @Query("SELECT * FROM sessions WHERE endedAt IS NULL ORDER BY id DESC")
+    suspend fun openSessions(): List<SessionEntity>
+
+    /** Hora de la última serie marcada de un entreno. */
+    @Query(
+        "SELECT MAX(sets.doneAt) FROM sets JOIN session_exercises e ON sets.sessionExerciseId = e.id " +
+            "WHERE e.sessionId = :sessionId AND sets.doneAt IS NOT NULL",
+    )
+    suspend fun lastDoneAt(sessionId: Long): Long?
+
+    @Query("UPDATE sessions SET pausedAt = :at WHERE id = :id AND endedAt IS NULL AND pausedAt IS NULL")
+    suspend fun pause(id: Long, at: Long)
+
+    @Query(
+        "UPDATE sessions SET pausedMs = pausedMs + MAX(0, :at - pausedAt), pausedAt = NULL " +
+            "WHERE id = :id AND endedAt IS NULL AND pausedAt IS NOT NULL",
+    )
+    suspend fun resume(id: Long, at: Long)
+
+    @Query("SELECT COALESCE(MAX(position), -1) FROM session_exercises WHERE sessionId = :sessionId")
+    suspend fun lastExercisePosition(sessionId: Long): Int
 
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun deleteSession(id: Long)
