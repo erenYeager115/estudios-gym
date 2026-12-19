@@ -12,7 +12,7 @@ const val CUT_TORSO_CHANGE = 0.35f
 /** Fotogramas siguientes en los que la persona debe seguir en el sitio nuevo para dar el salto por corte. */
 const val CUT_PERSIST_FRAMES = 3
 
-/** Con un solo corte confirmado el vídeo se considera editado (calibrado: 0 en 9 vídeos continuos, 41 y 51 en los dos editados). */
+/** Con un solo corte confirmado el vídeo se considera editado (calibrado con los vídeos de prueba: 0 cortes en los 8 continuos; curl-1 7, rack-1 20 y pulldown-2 2, que son montajes). */
 const val CUTS_TO_REJECT = 1
 
 /**
