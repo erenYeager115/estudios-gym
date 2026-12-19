@@ -127,6 +127,14 @@ class RoutinesTest {
         assertEquals(3L, Routine(listOf(day("X", 2))).withIds().addRoutine("Y").days.last().id)
     }
 
+    @Test fun dayWithoutIdNeverGetsTheIdOfADeletedRoutine() {
+        // Rutinas 1, 2 y 3; se borra la 3 (lastId = 3). Un día sin id que entra en la posición 3 no puede
+        // recibir el 3, que fue de la rutina borrada.
+        val afterDelete = Routine(emptyList()).addRoutine("A").addRoutine("B").addRoutine("C").deleteRoutine(3)
+        val withNew = afterDelete.copy(days = afterDelete.days + day("Importada", 0)).withIds()
+        assertEquals(listOf(1L, 2L, 4L), withNew.days.map { it.id })
+    }
+
     @Test fun replaceClearsPlannedWeightsButKeepsReps() {
         val catalog = realCatalog()
         val bench = catalog.find("press-banca-barra")!!

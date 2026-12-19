@@ -14,7 +14,9 @@ fun Routine.withIds(): Routine {
     val fixed = days.mapIndexed { index, day ->
         when {
             keep[index] -> day
-            (index + 1).toLong() !in used && (index + 1).toLong() > 0 -> {
+            // «posición + 1» solo si ese id no se ha dado nunca (lastId es el mayor dado): así un id de una
+            // rutina borrada no se reutiliza y su historial no pasa a otra.
+            (index + 1).toLong() !in used && (index + 1).toLong() > lastId -> {
                 val id = (index + 1).toLong()
                 used += id
                 last = maxOf(last, id)
