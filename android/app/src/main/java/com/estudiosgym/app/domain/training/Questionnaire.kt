@@ -29,9 +29,50 @@ data class Answers(
 ) {
     val minTarget: Double get() = minTargetWeight(heightCm, weightKg, age)
 
-    /** El peso objetivo, sin bajar del mínimo aunque hayan cambiado altura, peso o edad. */
-    fun target(): Double = maxOf(targetWeightKg ?: weightKg, minTarget)
+    /** Los pesos objetivo posibles: dentro del rango de [targetWeightRange] y sin bajar del mínimo sano. */
+    val targetRange: ClosedFloatingPointRange<Double>
+        get() {
+            val range = targetWeightRange(weightKg, heightCm)
+            return maxOf(range.start, minTarget).coerceAtMost(range.endInclusive)..range.endInclusive
+        }
+
+    /** El peso objetivo, dentro del rango aunque hayan cambiado altura, peso o edad. */
+    fun target(): Double = (targetWeightKg ?: weightKg).coerceIn(targetRange)
 }
+
+private const val TARGET_MAX_CHANGE = 0.30
+private const val TARGET_FALLBACK_CHANGE = 0.10
+private const val TARGET_MIN_BMI = 16.0
+private const val TARGET_MAX_BMI = 40.0
+private const val USUAL_MIN_BMI = 17.0
+private const val USUAL_MAX_BMI = 35.0
+private const val EPS = 1e-9
+
+fun bmi(weightKg: Double, heightCm: Int): Double {
+    val meters = heightCm / 100.0
+    return weightKg / (meters * meters)
+}
+
+/**
+ * Pesos objetivo posibles: ±30 % del peso actual y IMC entre 16 y 40, de medio en medio kilo.
+ * Si ambos límites no se cruzan (altura y peso muy desproporcionados), ±10 % del peso.
+ */
+fun targetWeightRange(weightKg: Double, heightCm: Int): ClosedFloatingPointRange<Double> {
+    val meters = heightCm / 100.0
+    fun up(x: Double) = Math.ceil(x * 2 - EPS) / 2
+    fun down(x: Double) = Math.floor(x * 2 + EPS) / 2
+    val low = up(maxOf(weightKg * (1 - TARGET_MAX_CHANGE), TARGET_MIN_BMI * meters * meters))
+    val high = down(minOf(weightKg * (1 + TARGET_MAX_CHANGE), TARGET_MAX_BMI * meters * meters))
+    return if (low <= high) low..high
+    else up(weightKg * (1 - TARGET_FALLBACK_CHANGE))..down(weightKg * (1 + TARGET_FALLBACK_CHANGE))
+}
+
+/** Verdadero si el IMC actual o el del objetivo sale de 17–35. Solo informa; no bloquea. */
+fun unusualBodyRatio(weightKg: Double, targetKg: Double?, heightCm: Int): Boolean =
+    listOfNotNull(weightKg, targetKg).any { bmi(it, heightCm) !in USUAL_MIN_BMI..USUAL_MAX_BMI }
+
+const val BODY_RATIO_NOTICE =
+    "Tu peso y tu altura dan una relación poco habitual. Si es correcto, sigue; si tienes dudas, consúltalo con un profesional."
 
 private fun asksForBar(gear: Gear?) = gear == Gear.HOME_DUMBBELLS || gear == Gear.BODYWEIGHT
 

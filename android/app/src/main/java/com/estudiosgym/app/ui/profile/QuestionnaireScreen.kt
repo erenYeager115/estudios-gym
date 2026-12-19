@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.domain.training.AGES
 import com.estudiosgym.app.domain.training.Answers
+import com.estudiosgym.app.domain.training.BODY_RATIO_NOTICE
 import com.estudiosgym.app.domain.training.Gear
 import com.estudiosgym.app.domain.training.Goal
 import com.estudiosgym.app.domain.training.HEIGHTS_CM
@@ -45,6 +46,7 @@ import com.estudiosgym.app.domain.training.Step
 import com.estudiosgym.app.domain.training.TARGET_GROUPS
 import com.estudiosgym.app.domain.training.canAdvance
 import com.estudiosgym.app.domain.training.formatKg
+import com.estudiosgym.app.domain.training.unusualBodyRatio
 import com.estudiosgym.app.domain.training.togglePriority
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.NumberWheel
@@ -55,6 +57,19 @@ private const val NOTICE_TEXT = "Esta app no sustituye a un médico ni a un entr
 /** De [min] a [max] de medio en medio kilo. */
 private fun halfKilos(min: Double, max: Double = MAX_BODY_KG): List<Double> =
     (Math.round(min * 2)..Math.round(max * 2)).map { it / 2.0 }
+
+/** Aviso que informa sin bloquear: no impide seguir. */
+@Composable
+private fun BodyRatioNotice(answers: Answers, withTarget: Boolean) {
+    if (unusualBodyRatio(answers.weightKg, if (withTarget) answers.target() else null, answers.heightCm)) {
+        Text(
+            BODY_RATIO_NOTICE,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
 
 @Composable
 fun QuestionnaireScreen(viewModel: QuestionnaireViewModel, catalog: ExerciseCatalog, onSaved: () -> Unit, onExit: () -> Unit) {
@@ -127,15 +142,23 @@ private fun Question(step: Step, answers: Answers, answer: ((Answers) -> Answers
         Step.NOTICE -> Text(NOTICE_TEXT, style = MaterialTheme.typography.bodyLarge)
         Step.SEX -> Choices(Sex.entries, answers.sex, { it.label }) { v -> answer { it.copy(sex = v) } }
         Step.AGE -> NumberWheel(AGES.toList(), answers.age, { "$it años" }) { v -> answer { it.copy(age = v) } }
-        Step.HEIGHT -> NumberWheel(HEIGHTS_CM.toList(), answers.heightCm, { "$it cm" }) { v -> answer { it.copy(heightCm = v) } }
-        Step.WEIGHT -> NumberWheel(halfKilos(MIN_WEIGHT_KG), answers.weightKg, { "${formatKg(it)} kg" }) { v ->
-            answer { it.copy(weightKg = v) }
+        Step.HEIGHT -> {
+            NumberWheel(HEIGHTS_CM.toList(), answers.heightCm, { "$it cm" }) { v -> answer { it.copy(heightCm = v) } }
+            BodyRatioNotice(answers, withTarget = false)
+        }
+        Step.WEIGHT -> {
+            NumberWheel(halfKilos(MIN_WEIGHT_KG), answers.weightKg, { "${formatKg(it)} kg" }) { v ->
+                answer { it.copy(weightKg = v) }
+            }
+            BodyRatioNotice(answers, withTarget = false)
         }
         Step.GOAL -> Choices(Goal.entries, answers.goal, { it.label }) { v -> answer { it.copy(goal = v) } }
         Step.TARGET_WEIGHT -> {
-            NumberWheel(halfKilos(answers.minTarget), answers.target(), { "${formatKg(it)} kg" }) { v ->
+            val range = answers.targetRange
+            NumberWheel(halfKilos(range.start, range.endInclusive), answers.target(), { "${formatKg(it)} kg" }) { v ->
                 answer { it.copy(targetWeightKg = v) }
             }
+            BodyRatioNotice(answers, withTarget = true)
             Text("No cambia los ejercicios: sirve para seguir tu evolución.", style = MaterialTheme.typography.bodySmall)
         }
         Step.LEVEL -> Choices(

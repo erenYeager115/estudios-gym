@@ -72,4 +72,47 @@ class QuestionnaireTest {
         assertEquals(250.0, answersFrom(profile, 300.0).weightKg, 0.0)
         assertEquals(62.0, answersFrom(profile, null).weightKg, 0.0)
     }
+
+    @Test fun rangeIsIntersectionOfPercentAndBmi() {
+        // 70 kg y 175 cm: +-30 % = 49..91; IMC 16..40 = 49,0..122,5 -> 49..91.
+        assertEquals(49.0, targetWeightRange(70.0, 175).start, 0.0)
+        assertEquals(91.0, targetWeightRange(70.0, 175).endInclusive, 0.0)
+        // 100 kg y 175 cm: el IMC 40 (122,5) no limita; el 30 % si: 70..130 -> 70..122,5.
+        val big = targetWeightRange(100.0, 175)
+        assertEquals(70.0, big.start, 0.0)
+        assertEquals(122.5, big.endInclusive, 0.0)
+        // 50 kg y 180 cm: el IMC 16 (51,84) sube el minimo sobre el 70 % (35).
+        assertEquals(52.0, targetWeightRange(50.0, 180).start, 0.0)
+        assertEquals(65.0, targetWeightRange(50.0, 180).endInclusive, 0.0)
+    }
+
+    @Test fun emptyIntersectionFallsBackToTenPercent() {
+        // 30 kg y 230 cm: el IMC 16 empieza en 84,6 kg, fuera del 30 %.
+        val range = targetWeightRange(30.0, 230)
+        assertEquals(27.0, range.start, 0.0)
+        assertEquals(33.0, range.endInclusive, 0.0)
+    }
+
+    @Test fun bmiIsKgOverSquaredMeters() {
+        assertEquals(22.857, bmi(70.0, 175), 0.001)
+    }
+
+    @Test fun warningOutside17To35() {
+        assertTrue(unusualBodyRatio(45.0, null, 175))
+        assertTrue(unusualBodyRatio(115.0, null, 175))
+        // El objetivo tambien cuenta.
+        assertTrue(unusualBodyRatio(70.0, 110.0, 175))
+        assertTrue(unusualBodyRatio(70.0, 48.0, 175))
+    }
+
+    @Test fun noWarningInsideRange() {
+        assertFalse(unusualBodyRatio(70.0, null, 175))
+        assertFalse(unusualBodyRatio(70.0, 65.0, 175))
+        assertFalse(unusualBodyRatio(53.0, null, 175)) // IMC 17,3
+    }
+
+    @Test fun answersKeepTargetInsideTheRange() {
+        val a = complete.copy(heightCm = 175, weightKg = 70.0, targetWeightKg = 200.0)
+        assertEquals(91.0, a.target(), 0.0)
+    }
 }
