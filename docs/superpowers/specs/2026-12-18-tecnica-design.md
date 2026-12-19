@@ -199,3 +199,8 @@ Nada. (Revisión del constructor hecha el 2026-12-18; sus preguntas quedaron res
 - MediaPipe Pose Landmarker: https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker
 - Guía para Android: https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/android
 - ML Kit, datos que recoge en Android: https://developers.google.com/ml-kit/android-data-disclosure
+
+## Anexo (2026-12-19, aprobado por el usuario): vídeos con cortes y vista de frente o de espaldas
+
+- **Cortes o cambios de plano** **(usuario)**: un vídeo editado no se analiza. Si entre dos fotogramas analizados seguidos la persona salta más de medio torso o su tamaño (torso) cambia más de un 35 %, el vídeo se rechaza con el motivo nuevo «tiene cortes o cambios de plano: graba una sola toma continua»; no se guarda nada. **(propuesta: detección solo con los puntos del cuerpo, calibrada con los 11 vídeos de prueba: 0 saltos en los 9 continuos; un corte entre tomas casi idénticas no se detecta y tampoco estropea el análisis)**.
+- **De frente o de espaldas** **(propuesta)**: además de la proporción hombros/torso, se usan pistas de la cara y de la simetría (de espaldas: cara no visible y las dos orejas o los dos hombros con visibilidad parecida; de frente: los dos hombros y la cara visibles por igual). El vídeo «Common Lat Pulldown Mistakes» (de espaldas) se rechaza; los demás vídeos de prueba dan el mismo resultado que antes.
