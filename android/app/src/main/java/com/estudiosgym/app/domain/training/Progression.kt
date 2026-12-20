@@ -32,14 +32,17 @@ data class Performance(
 data class Suggestion(val weightKg: Double?, val reps: List<Int>, val reason: String)
 
 /**
- * Lleva el peso sugerido de una barra a lo que se puede cargar: múltiplos de dos discos mínimos (uno a cada lado).
- * Si sube respecto a [lastKg] se redondea hacia arriba (nunca se queda en el mismo peso), si baja, hacia abajo;
- * si es el mismo peso de la última vez se deja tal cual (ya se cargó entonces). Sin peso o sin última marca, al más cercano.
+ * Lleva el peso sugerido de una barra a lo que se puede cargar: la barra ([barKg]) más múltiplos de dos discos mínimos
+ * (uno a cada lado); la barra no se redondea. Si sube respecto a [lastKg] se redondea hacia arriba (nunca se queda
+ * en el mismo peso), si baja, hacia abajo; si es el mismo peso de la última vez se deja tal cual (ya se cargó entonces).
+ * Sin peso o sin última marca, al más cercano. Nunca queda por debajo de la barra más un par de discos:
+ * si no cabe (o la sugerencia no llega ni a la barra) se conserva la sugerencia original.
  */
-fun roundToPlates(weightKg: Double, lastKg: Double?, smallestPlateKg: Double): Double {
+fun roundToPlates(weightKg: Double, lastKg: Double?, smallestPlateKg: Double, barKg: Double = 0.0): Double {
     val step = 2 * smallestPlateKg
-    if (step <= 0 || weightKg <= 0) return weightKg
-    val units = weightKg / step
+    val load = weightKg - barKg
+    if (step <= 0 || load <= 0) return weightKg
+    val units = load / step
     val rounded = when {
         lastKg != null && abs(weightKg - lastKg) < EPSILON -> return weightKg
         lastKg != null && weightKg > lastKg -> ceil(units - EPSILON)
@@ -48,12 +51,12 @@ fun roundToPlates(weightKg: Double, lastKg: Double?, smallestPlateKg: Double): D
     }
     val result = Math.round(rounded * step * 100) / 100.0
     // Bajar nunca deja en cero (ni por debajo de una carga mínima): ahí se conserva la sugerencia original.
-    return if (result < step - EPSILON) weightKg else result
+    return if (result < step - EPSILON) weightKg else Math.round((barKg + result) * 100) / 100.0
 }
 
 /** Aplica [roundToPlates] a una sugerencia de barra (si trae peso). */
-fun Suggestion.roundedToPlates(lastKg: Double?, smallestPlateKg: Double): Suggestion =
-    if (weightKg == null) this else copy(weightKg = roundToPlates(weightKg, lastKg, smallestPlateKg))
+fun Suggestion.roundedToPlates(lastKg: Double?, smallestPlateKg: Double, barKg: Double = 0.0): Suggestion =
+    if (weightKg == null) this else copy(weightKg = roundToPlates(weightKg, lastKg, smallestPlateKg, barKg))
 
 private const val BREAK_DAYS = 21
 private const val EPSILON = 1e-9

@@ -93,7 +93,9 @@ internal suspend fun ignoringFailures(block: suspend () -> Unit) {
 private data class FromHistory(val suggestion: Suggestion?, val previousBestKg: Double?, val increment: Double)
 
 // El disco mínimo forma parte de la clave: si se cambia en mitad del entreno, las sugerencias se recalculan.
-private data class HistoryKey(val exerciseId: String, val repMin: Int, val repMax: Int, val sets: Int, val plateKg: Double)
+private data class HistoryKey(
+    val exerciseId: String, val repMin: Int, val repMax: Int, val sets: Int, val plateKg: Double, val barKg: Double,
+)
 
 /** Punto único de acceso a los datos de entreno del usuario. */
 class TrainingRepository(
@@ -689,7 +691,8 @@ class TrainingRepository(
         // Barra: se redondea a lo que se puede cargar con el disco mínimo, salvo que el usuario haya fijado su propio incremento.
         if (exercise.load == LoadType.BARBELL && dao.increment(exerciseId) == null) {
             val lastKg = past.firstOrNull()?.sets?.filter { !it.warmup }?.maxOfOrNull { it.weightKg }
-            suggestion = suggestion.roundedToPlates(lastKg, settings.current.smallestPlateKg)
+            // Se redondea lo que va en los discos (peso − barra): la barra no se puede partir.
+            suggestion = suggestion.roundedToPlates(lastKg, settings.current.smallestPlateKg, settings.current.barKg)
         }
         val weights = past.flatMap { it.sets }.filter { !it.warmup }.map { it.weightKg }
         val best = if (exercise.load == LoadType.ASSISTED) weights.minOrNull() else weights.maxOrNull()
@@ -731,7 +734,7 @@ class TrainingRepository(
     private suspend fun exercise(row: SessionExerciseWithSets, suggestions: Boolean, showSuggestion: Boolean = true): SessionExercise {
         val e = row.exercise
         val past = if (!suggestions) null else {
-            val key = HistoryKey(e.exerciseId, e.repMin, e.repMax, e.plannedSets, settings.current.smallestPlateKg)
+            val key = HistoryKey(e.exerciseId, e.repMin, e.repMax, e.plannedSets, settings.current.smallestPlateKg, settings.current.barKg)
             computed[key] ?: fromHistory(e.exerciseId, e.repMin, e.repMax, e.plannedSets).also { computed[key] = it }
         }
         return SessionExercise(

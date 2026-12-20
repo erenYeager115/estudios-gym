@@ -60,6 +60,7 @@ class SharedPrefsSettingsStore(context: Context, name: String = "training_settin
             keepScreenOn = bool("keepScreenOn", d.keepScreenOn),
             showSuggestions = bool("showSuggestions", d.showSuggestions),
             smallestPlateKg = plate,
+            barKg = runCatching { prefs.getFloat("barKg", d.barKg.toFloat()).toDouble() }.getOrDefault(d.barKg),
             staleHours = int("staleHours", d.staleHours),
             weekStartsMonday = bool("weekStartsMonday", d.weekStartsMonday),
         ).sanitized()
@@ -75,6 +76,7 @@ class SharedPrefsSettingsStore(context: Context, name: String = "training_settin
             .putBoolean("keepScreenOn", s.keepScreenOn)
             .putBoolean("showSuggestions", s.showSuggestions)
             .putFloat("smallestPlateKg", s.smallestPlateKg.toFloat())
+            .putFloat("barKg", s.barKg.toFloat())
             .putInt("staleHours", s.staleHours)
             .putBoolean("weekStartsMonday", s.weekStartsMonday)
             .apply()

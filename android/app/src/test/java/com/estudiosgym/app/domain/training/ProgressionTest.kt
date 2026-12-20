@@ -134,6 +134,51 @@ class ProgressionTest {
         assertEquals(none, none.roundedToPlates(null, 2.5))
     }
 
+    // ── Redondeo contando la barra ───────────────────────────────────────
+
+    @Test fun theBarIsNotRoundedOnlyThePlates() {
+        // Barra de 15 kg y disco de 1 kg (se carga de 2 en 2 sobre la barra): 15 + 2n.
+        assertEquals(17.0, roundToPlates(16.5, 15.0, 1.0, barKg = 15.0), 0.0)
+        assertEquals(63.0, roundToPlates(62.5, 61.0, 1.0, barKg = 15.0), 0.0)
+        // Sin contar la barra saldría 62 o 64: no se podría cargar.
+        assertEquals(64.0, roundToPlates(62.5, 60.0, 1.0), 0.0)
+        assertEquals(63.0, roundToPlates(62.5, 60.0, 1.0, barKg = 15.0), 0.0)
+        // Barra de 20 kg con discos de 1,25: 20 + 2,5n.
+        assertEquals(62.5, roundToPlates(62.0, null, 1.25, barKg = 20.0), 0.0)
+        assertEquals(60.0, roundToPlates(61.0, null, 1.25, barKg = 20.0), 0.0)
+        assertEquals(65.0, roundToPlates(63.0, 60.0, 1.25, barKg = 20.0), 0.0)
+        assertEquals(60.0, roundToPlates(61.0, 65.0, 1.25, barKg = 20.0), 0.0)
+    }
+
+    @Test fun roundingWithABarNeverGoesBelowTheBarPlusAPair() {
+        // Bajar desde 25 con barra de 20 y discos de 2,5 (paso 5) daría 20: se conserva la sugerencia.
+        assertEquals(22.0, roundToPlates(22.0, 40.0, 2.5, barKg = 20.0), 0.0)
+        // Un paso justo sobre la barra sí vale.
+        assertEquals(25.0, roundToPlates(25.0, 40.0, 2.5, barKg = 20.0), 0.0)
+        // Una sugerencia por debajo de la barra no se toca (no hay nada que cargar).
+        assertEquals(15.0, roundToPlates(15.0, 40.0, 2.5, barKg = 20.0), 0.0)
+        assertEquals(20.0, roundToPlates(20.0, null, 2.5, barKg = 20.0), 0.0)
+    }
+
+    @Test fun theSameWeightAsLastTimeStaysEvenWithABar() {
+        assertEquals(62.5, roundToPlates(62.5, 62.5, 2.5, barKg = 20.0), 0.0)
+        assertEquals(63.0, Suggestion(62.5, listOf(8), "x").roundedToPlates(60.0, 1.0, barKg = 15.0).weightKg!!, 0.0)
+    }
+
+    @Test fun everyBarAndPlateGivesLoadableWeights() {
+        listOf(10.0, 15.0, 20.0).forEach { bar ->
+            PLATE_OPTIONS_KG.forEach { plate ->
+                listOf(41.0, 57.5, 62.5, 100.0, 103.0).forEach { w ->
+                    listOf(40.0, 80.0, null).forEach { last ->
+                        val r = roundToPlates(w, last, plate, barKg = bar)
+                        val units = (r - bar) / (2 * plate)
+                        assertEquals("$w con barra $bar y disco $plate", Math.rint(units), units, 1e-9)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun everyPlateProducesLoadableWeights() {
         PLATE_OPTIONS_KG.forEach { plate ->
             val step = 2 * plate

@@ -12,6 +12,10 @@ const val REST_SECONDS_STEP = 15
 val PLATE_OPTIONS_KG = listOf(0.5, 1.0, 1.25, 2.5)
 val STALE_HOURS_OPTIONS = listOf(2, 3, 4, 6)
 
+/** Barras que se pueden elegir en las herramientas (la olímpica de 20 kg es la de fábrica). */
+val BAR_OPTIONS_KG = listOf(10.0, 15.0, 20.0)
+const val DEFAULT_BAR_KG = 20.0
+
 /**
  * Preferencias de entreno del usuario. Se guardan en el móvil y entran en la copia de seguridad.
  * Cada valor se corrige a una opción válida con [sanitized]: un valor raro (copia manipulada, versión futura) nunca rompe nada.
@@ -31,6 +35,8 @@ data class TrainingSettings(
     val showSuggestions: Boolean = true,
     /** El disco más pequeño disponible: las sugerencias de barra se redondean a múltiplos de dos discos (uno por lado). */
     val smallestPlateKg: Double = 1.25,
+    /** El peso de la barra (10, 15 o 20 kg): lo usan la calculadora de discos, los porcentajes y el redondeo de sugerencias. */
+    val barKg: Double = DEFAULT_BAR_KG,
     /** Horas sin actividad a partir de las cuales se pregunta por un entreno olvidado. */
     val staleHours: Int = 3,
     val weekStartsMonday: Boolean = true,
@@ -52,6 +58,7 @@ data class TrainingSettings(
         defaultRestSeconds = (Math.round(defaultRestSeconds.toDouble() / REST_SECONDS_STEP).toInt() * REST_SECONDS_STEP)
             .coerceIn(REST_SECONDS_OPTIONS),
         smallestPlateKg = PLATE_OPTIONS_KG.firstOrNull { it == smallestPlateKg } ?: TrainingSettings().smallestPlateKg,
+        barKg = BAR_OPTIONS_KG.firstOrNull { it == barKg } ?: DEFAULT_BAR_KG,
         staleHours = if (staleHours in STALE_HOURS_OPTIONS) staleHours else TrainingSettings().staleHours,
     )
 }

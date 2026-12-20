@@ -56,6 +56,17 @@ class TrainingSettingsTest {
         assertEquals(TrainingSettings(staleHours = 4), json.decodeFromString<TrainingSettings>("""{"staleHours":4,"futuro":1}"""))
     }
 
+    @Test fun theBarDefaultsTo20AndOnlyKnownBarsAreKept() {
+        assertEquals(20.0, TrainingSettings().barKg, 0.0)
+        BAR_OPTIONS_KG.forEach { assertEquals(it, TrainingSettings(barKg = it).sanitized().barKg, 0.0) }
+        assertEquals(listOf(10.0, 15.0, 20.0), BAR_OPTIONS_KG)
+        assertEquals(20.0, TrainingSettings(barKg = 17.0).sanitized().barKg, 0.0)
+        assertEquals(20.0, TrainingSettings(barKg = Double.NaN).sanitized().barKg, 0.0)
+        // Una copia sin el campo trae la barra de 20 kg.
+        val json = Json { ignoreUnknownKeys = true }
+        assertEquals(20.0, json.decodeFromString<TrainingSettings>("""{"staleHours":4}""").barKg, 0.0)
+    }
+
     @Test fun followingTheGoalIsTheDefaultAndOffUsesTheValueLiterally() {
         val s = TrainingSettings()
         assertEquals(true, s.restFollowsGoal)
