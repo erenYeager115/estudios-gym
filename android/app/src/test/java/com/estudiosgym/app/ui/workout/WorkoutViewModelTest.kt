@@ -17,6 +17,7 @@ import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.Suggestion
 import com.estudiosgym.app.domain.training.UserProfile
+import com.estudiosgym.app.ui.SAVE_FAILED_TEXT
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +34,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -62,7 +64,9 @@ class FakeWorkoutStore(
 
     override suspend fun performances(exerciseId: String, limit: Int): List<Performance> = emptyList()
     override suspend fun increment(exerciseId: String) = 2.5
+    var failUpdate = false
     override suspend fun updateSet(setId: Long, weightKg: Double?, reps: Int, warmup: Boolean, done: Boolean) {
+        if (failUpdate) throw IllegalStateException("no se pudo guardar")
         edit { e -> e.copy(sets = e.sets.map { if (it.id == setId) SessionSet(setId, weightKg, reps, warmup, done) else it }) }
     }
     override suspend fun addSet(sessionExerciseId: Long) {}
@@ -97,14 +101,25 @@ class FakeWorkoutStore(
     }
 
     var summary: SessionSummary? = SessionSummary(10, 3, 100.0, emptyList(), 5)
-    override suspend fun finishSession(id: Long): SessionSummary? { calls += "finish"; sessionFlow.value = null; return summary }
+    var failFinish = false
+    override suspend fun finishSession(id: Long): SessionSummary? {
+        calls += "finish"
+        if (failFinish) throw IllegalStateException("no se pudo guardar")
+        sessionFlow.value = null
+        return summary
+    }
     var failSaveWeights = false
     override suspend fun saveWeightsToRoutine(sessionId: Long): Boolean {
         calls += "saveWeights"
         if (failSaveWeights) throw IllegalStateException("no se pudo guardar")
         return true
     }
-    override suspend fun discardSession(id: Long) { calls += "discard:$id"; sessionFlow.value = null }
+    var failDiscard = false
+    override suspend fun discardSession(id: Long) {
+        calls += "discard:$id"
+        if (failDiscard) throw IllegalStateException("no se pudo borrar")
+        sessionFlow.value = null
+    }
     /** Entrenos ya guardados, para el resumen. */
     val saved = mutableMapOf<Long, SessionDetail>()
     val previous = mutableMapOf<Long, Long>()
@@ -262,6 +277,9 @@ class WorkoutViewModelTest {
     @Test fun staleDialogActions() = runTest {
         val store = FakeWorkoutStore(stale = stale())
         val vm = StaleWorkoutViewModel(store, now = { 5 * HOUR })
+        // Hasta que no se mira (al abrir o al volver a primer plano) no hay aviso.
+        assertNull(vm.stale.value)
+        vm.check()
         assertEquals(stale(), vm.stale.value)
 
         // Seguir: se cierra el aviso y no se toca el entreno.
@@ -270,11 +288,13 @@ class WorkoutViewModelTest {
         assertEquals(listOf("stale"), store.calls)
 
         val again = StaleWorkoutViewModel(store, now = { 5 * HOUR })
+        again.check()
         again.finishIt()
         assertNull(again.stale.value)
         assertTrue("close:9" in store.calls)
 
         val third = StaleWorkoutViewModel(store, now = { 5 * HOUR })
+        third.check()
         third.discard()
         assertNull(third.stale.value)
         assertTrue("discard:9" in store.calls)
@@ -282,7 +302,92 @@ class WorkoutViewModelTest {
 
     @Test fun noDialogWhenNothingIsStale() = runTest {
         val vm = StaleWorkoutViewModel(FakeWorkoutStore(stale = null), now = { 0 })
+        vm.check()
         assertNull(vm.stale.value)
+    }
+
+    @Test fun backInTheForegroundAsksAgainWhenTheWorkoutWentStaleMeanwhile() = runTest {
+        val store = FakeWorkoutStore(stale = null)
+        val vm = StaleWorkoutViewModel(store, now = { 20 * HOUR })
+        vm.check()
+        assertNull(vm.stale.value)
+        // La app seguía viva (servicio en marcha) y mientras tanto el entreno quedó olvidado.
+        store.stale = stale()
+        vm.check()
+        assertEquals(stale(), vm.stale.value)
+    }
+
+    @Test fun doesNotAskAgainWhileTheDialogIsOpen() = runTest {
+        val store = FakeWorkoutStore(stale = stale())
+        val vm = StaleWorkoutViewModel(store, now = { 5 * HOUR })
+        vm.check()
+        vm.check()
+        vm.check()
+        assertEquals(listOf("stale"), store.calls)
+    }
+
+    @Test fun keepGoingSilencesTheQuestionUntilAnotherThresholdPasses() = runTest {
+        var now = 5 * HOUR
+        val store = FakeWorkoutStore(stale = stale())
+        val vm = StaleWorkoutViewModel(store, now = { now }, snoozeMs = 3 * HOUR)
+        vm.check()
+        vm.keepGoing()
+        // Vuelve a primer plano varias veces: no insiste con el mismo entreno.
+        now += HOUR
+        vm.check()
+        assertNull(vm.stale.value)
+        now += 2 * HOUR - 1
+        vm.check()
+        assertNull(vm.stale.value)
+        // Pasado otro umbral entero sin tocarlo, vuelve a preguntar.
+        now += 2
+        vm.check()
+        assertEquals(stale(), vm.stale.value)
+    }
+
+    @Test fun keepGoingDoesNotSilenceAnotherWorkout() = runTest {
+        val store = FakeWorkoutStore(stale = stale())
+        val vm = StaleWorkoutViewModel(store, now = { 5 * HOUR })
+        vm.check()
+        vm.keepGoing()
+        val other = stale().copy(sessionId = 12)
+        store.stale = other
+        vm.check()
+        assertEquals(other, vm.stale.value)
+    }
+
+    @Test fun staleFailuresDoNotCrashAndSayWhatHappened() = runTest {
+        val store = FakeWorkoutStore(stale = stale())
+        store.failDiscard = true
+        val vm = StaleWorkoutViewModel(store, now = { 5 * HOUR })
+        vm.check()
+        vm.discard()
+        assertEquals(SAVE_FAILED_TEXT, vm.error.value)
+        vm.clearError()
+        assertNull(vm.error.value)
+    }
+
+    @Test fun failingToFinishKeepsTheWorkoutOpenAndAllowsRetry() = runTest {
+        val store = FakeWorkoutStore(session = SessionDetail(header(), listOf(exercise(1, "press-banca-barra"))))
+        val vm = viewModel(store)
+        store.failFinish = true
+        vm.finish()
+        assertNotNull(vm.error.value)
+        assertNull(vm.finished.value)
+        // El botón sigue funcionando: se puede volver a intentar.
+        store.failFinish = false
+        vm.clearError()
+        vm.finish()
+        assertNotNull(vm.finished.value)
+    }
+
+    @Test fun failingToSaveASetDoesNotCrash() = runTest {
+        val store = FakeWorkoutStore(session = SessionDetail(header(), listOf(exercise(1, "press-banca-barra"))))
+        store.failUpdate = true
+        val vm = viewModel(store)
+        val e = store.sessionFlow.value!!.exercises.first()
+        vm.save(e, e.sets.first(), 60.0, 8, warmup = false, done = false)
+        assertEquals(SAVE_FAILED_TEXT, vm.error.value)
     }
 
     // ── Lógica pura ──────────────────────────────────────────────────────

@@ -157,8 +157,11 @@ fun WorkoutScreen(
         if (unanswered) asking = target else proceed(target)
     }
 
+    // Sin ninguna serie marcada, terminar borra el entreno: se pregunta antes, también en uno libre con pesos tecleados.
+    val nothingDone = session.exercises.none { e -> e.sets.any { it.done } }
+
     fun finishAfterWeights() {
-        if (pending || canSave) confirmingFinish = true else leave(FINISH)
+        if (pending || canSave || nothingDone) confirmingFinish = true else leave(FINISH)
     }
 
     val odd = oddWeights(session.exercises, catalog)
@@ -239,12 +242,22 @@ fun WorkoutScreen(
             TextButton(onClick = { checkingWeights = false; viewModel.goTo(odd.first().index) }) { Text("Corregir") }
         },
     )
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    error?.let { text ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearError,
+            title = { Text("Algo ha fallado") },
+            text = { Text(text) },
+            confirmButton = { TextButton(onClick = viewModel::clearError) { Text("Vale") } },
+        )
+    }
     if (confirmingFinish) AlertDialog(
         onDismissRequest = { confirmingFinish = false },
         title = { Text("Terminar entreno") },
         text = {
             FinishOptions(
                 pending = pending,
+                nothingDone = nothingDone,
                 canSave = canSave,
                 saveWeights = saveWeights,
                 onSaveWeights = { saveWeights = it },
@@ -354,6 +367,7 @@ private fun EmptyWorkout(onAdd: () -> Unit) {
 @Composable
 private fun FinishOptions(
     pending: Boolean,
+    nothingDone: Boolean,
     canSave: Boolean,
     saveWeights: Boolean,
     onSaveWeights: (Boolean) -> Unit,
@@ -362,6 +376,7 @@ private fun FinishOptions(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (pending) Text("Quedan series sin marcar. No se guardarán.")
+        if (nothingDone) Text("No has marcado ninguna serie: si terminas, este entreno se descarta y no se guarda nada.")
         if (canSave) {
             Row(
                 Modifier.fillMaxWidth().toggleable(saveWeights, role = Role.Checkbox, onValueChange = onSaveWeights),

@@ -25,7 +25,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
+import com.estudiosgym.app.ui.SAVE_FAILED_TEXT
+import com.estudiosgym.app.ui.launchSafely
 
 /** Lo que enseña la tarjeta de rango; [rank] es null si no hay rango estimado. */
 data class CardRank(val title: String = "Tu rango", val rank: Rank? = null)
@@ -103,13 +104,15 @@ class TrainViewModel(
 
     fun clearMessage() { _message.value = null }
 
+    private fun failed(e: Exception) { _message.value = SAVE_FAILED_TEXT }
+
     fun start(routineId: Long, onStarted: () -> Unit) {
-        viewModelScope.launch {
+        viewModelScope.launchSafely(::failed) {
             try {
                 store.startSession(routineId)
             } catch (e: IllegalArgumentException) {
                 _message.value = "No se pudo empezar: la rutina no tiene ejercicios."
-                return@launch
+                return@launchSafely
             }
             onStarted()
         }
@@ -117,16 +120,16 @@ class TrainViewModel(
 
     /** Entreno libre: sin rutina; los ejercicios se añaden sobre la marcha. */
     fun startFree(onStarted: () -> Unit) {
-        viewModelScope.launch {
+        viewModelScope.launchSafely(::failed) {
             store.startFreeSession()
             onStarted()
         }
     }
 
     /** Crea una rutina vacía; false si el nombre no vale. */
-    fun create(name: String, onCreated: (Long) -> Unit): Boolean = viewModelScope.createEmptyRoutine(store, name, onCreated)
+    fun create(name: String, onCreated: (Long) -> Unit): Boolean = viewModelScope.createEmptyRoutine(store, name, { _message.value = SAVE_FAILED_TEXT }, onCreated)
 
     fun discard(sessionId: Long) {
-        viewModelScope.launch { store.discardSession(sessionId) }
+        viewModelScope.launchSafely(::failed) { store.discardSession(sessionId) }
     }
 }

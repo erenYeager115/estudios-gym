@@ -231,4 +231,27 @@ class WorkoutStatsTest {
         assertEquals(full.bodyWeights, full.upToSessionDay(10).bodyWeights)
         assertEquals(full, full.upToSessionDay(999))
     }
+
+    @Test fun summaryAndWeeklyChartsShareOneTonnageRule() {
+        val day = LocalDate.of(2026, 3, 4)
+        val at = Instant.ofEpochMilli(start)
+        val weights = listOf(BodyWeight(1, at.minusSeconds(3600), 82.0))
+        val s = session(
+            exercise("dominada-pronacion", set(5.0, 8), set(null, 6), set(30.0, 5, warmup = true)),
+            exercise("press-banca-barra", set(80.0, 5), set(60.0, 10)),
+            exercise("plancha", set(null, 45), measure = Measure.SECONDS),
+        )
+        val fromSummary = stats(s, log(weights = weights)).tonnageKg
+        fun sets(id: String, vararg x: SetLog) =
+            LoggedExercise(10, day, id, if (id == "plancha") Measure.SECONDS else Measure.REPS, 70.0, x.toList(), startedAt = at)
+        val entries = listOf(
+            sets("dominada-pronacion", SetLog(5.0, 8), SetLog(0.0, 6), SetLog(30.0, 5, warmup = true)),
+            sets("press-banca-barra", SetLog(80.0, 5), SetLog(60.0, 10)),
+            sets("plancha", SetLog(0.0, 45)),
+        )
+        val fromCharts = com.estudiosgym.app.domain.progress
+            .weeklyTotals(entries, null, day, catalog, weights).single().volumeKg
+        assertEquals(fromSummary, fromCharts, 1e-9)
+        assertEquals((87.0 * 8 + 82.0 * 6) + 400.0 + 600.0, fromCharts, 1e-9)
+    }
 }

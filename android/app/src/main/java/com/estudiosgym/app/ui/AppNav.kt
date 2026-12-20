@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -44,12 +47,12 @@ import com.estudiosgym.app.App
 import com.estudiosgym.app.data.training.toggleClockPause
 import com.estudiosgym.app.service.TimerPrefs
 import com.estudiosgym.app.ui.components.FloatingTimer
+import com.estudiosgym.app.ui.launchSafely
 import com.estudiosgym.app.ui.components.WORKOUT_ROUTE
 import com.estudiosgym.app.ui.components.floatingTimerVisible
 import com.estudiosgym.app.ui.settings.OverlayPermissionScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.launch
 import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.anatomy.AnatomyScreen
 import com.estudiosgym.app.ui.anatomy.AnatomyViewModel
@@ -127,8 +130,10 @@ fun AppNav(
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     LaunchedEffect(openWorkoutRequests) { openWorkoutRequests.collect { nav.showWorkout() } }
     LaunchedEffect(overlayOffers) { overlayOffers.collect { offeringOverlay = true } }
-    // Se mira una sola vez al abrir la app; «Seguir» abre el entreno.
+    // Se mira al abrir la app y cada vez que vuelve a primer plano (el servicio mantiene viva la app, así que no basta al crearla);
+    // «Seguir» abre el entreno y no se vuelve a preguntar hasta pasado otro umbral.
     val staleViewModel = viewModel { StaleWorkoutViewModel(app.training) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { staleViewModel.check() }
     val stale by staleViewModel.stale.collectAsStateWithLifecycle()
     StaleWorkoutDialog(staleViewModel, onContinue = { nav.showWorkout() })
     if (offeringOverlay) {
@@ -401,9 +406,15 @@ fun AppNav(
         clock?.takeIf { visible }?.let { current ->
             FloatingTimer(
                 clock = current,
+                // Con la app a pantalla completa el botón no puede quedar bajo la barra de estado.
+                modifier = Modifier.statusBarsPadding(),
                 initial = timerPrefs.buttonPosition,
                 onPositionChanged = { timerPrefs.buttonPosition = it },
-                onTogglePause = { app.scope.launch { app.training.toggleClockPause() } },
+                onTogglePause = {
+                    app.scope.launchSafely(onError = { /* Sin aviso: el botón sigue como estaba y se puede volver a pulsar. */ }) {
+                        app.training.toggleClockPause()
+                    }
+                },
                 onOpenWorkout = { nav.showWorkout() },
                 onFinish = {
                     // El flujo de terminar es el de la pantalla del entreno: se abre y se pide allí.

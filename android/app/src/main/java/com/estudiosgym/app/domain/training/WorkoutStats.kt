@@ -1,10 +1,12 @@
 package com.estudiosgym.app.domain.training
 
+import com.estudiosgym.app.data.training.BodyWeight
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.SessionDetail
 import com.estudiosgym.app.data.training.SessionExercise
 import com.estudiosgym.app.data.training.TrainingLog
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
@@ -40,7 +42,7 @@ fun workoutStats(session: SessionDetail, history: TrainingLog, catalog: Exercise
     val totalMs = (end - startedAt).coerceAtLeast(0L)
     // Peso corporal: el del día; si no, el último apuntado hasta el inicio del entreno (si todos son posteriores, el más
     // reciente); si no hay ninguno, esos ejercicios no suman tonelaje.
-    val bodyKg = header.bodyWeightKg ?: lastBodyWeightKg(history, header.startedAt)
+    val bodyKg = bodyWeightFor(header.bodyWeightKg, history.bodyWeights, header.startedAt)
 
     var tonnage = 0.0
     val byGroup = mutableMapOf<MuscleGroup, Double>()
@@ -74,9 +76,25 @@ fun workoutStats(session: SessionDetail, history: TrainingLog, catalog: Exercise
     )
 }
 
-private fun lastBodyWeightKg(history: TrainingLog, startedAt: java.time.Instant): Double? =
-    history.bodyWeights.filter { it.at <= startedAt }.maxByOrNull { it.at }?.kg
-        ?: history.bodyWeights.maxByOrNull { it.at }?.kg
+/**
+ * El peso corporal con el que se mide un entreno, igual en el resumen y en las gráficas: el apuntado en el propio entreno;
+ * si no, el último apuntado hasta su inicio (si todos son posteriores, el más reciente); null si no hay ninguno.
+ */
+fun bodyWeightFor(sessionBodyKg: Double?, bodyWeights: List<BodyWeight>, startedAt: Instant): Double? =
+    sessionBodyKg
+        ?: bodyWeights.filter { it.at <= startedAt }.maxByOrNull { it.at }?.kg
+        ?: bodyWeights.maxByOrNull { it.at }?.kg
+
+/**
+ * El tonelaje de un ejercicio: la única regla de la app (resumen, estadísticas y gráficas). Solo cuentan las series de
+ * trabajo; las de tiempo no suman. Con peso corporal es cuerpo + lastre por repetición, y sin peso conocido no suma.
+ */
+fun exerciseTonnageKg(measure: Measure, load: LoadType, sets: List<SetLog>, bodyKg: Double?): Double {
+    if (measure == Measure.SECONDS) return 0.0
+    if (load != LoadType.BODYWEIGHT) return volumeKg(measure, load, sets)
+    if (bodyKg == null) return 0.0
+    return sets.filter { !it.warmup }.sumOf { (bodyKg + it.weightKg) * it.reps }
+}
 
 /**
  * El historial tal y como estaba el día del entreno [sessionId]: sin los entrenos de días posteriores, para que las
@@ -92,14 +110,9 @@ private fun primaryGroup(exercise: Exercise?): MuscleGroup? =
     exercise?.primary?.let { muscles -> (muscles.firstOrNull { it.countsForVolume } ?: muscles.firstOrNull())?.group }
 
 private fun tonnageOf(entry: SessionExercise, exercise: Exercise?, work: List<com.estudiosgym.app.data.training.SessionSet>, bodyKg: Double?): Double {
-    if (entry.measure == Measure.SECONDS) return 0.0
     // Un ejercicio retirado cuenta como de barra, igual que al terminar el entreno.
     val load = exercise?.load ?: LoadType.BARBELL
-    val sets = work.map { SetLog(it.weightKg ?: 0.0, it.reps) }
-    if (load != LoadType.BODYWEIGHT) return volumeKg(entry.measure, load, sets)
-    // Peso corporal: cuerpo + lastre por repetición.
-    if (bodyKg == null) return 0.0
-    return sets.sumOf { (bodyKg + it.weightKg) * it.reps }
+    return exerciseTonnageKg(entry.measure, load, work.map { SetLog(it.weightKg ?: 0.0, it.reps) }, bodyKg)
 }
 
 /** ¿Hoy hay una marca respecto a los entrenos anteriores? Mismo criterio que los rangos (`isRecord`). */

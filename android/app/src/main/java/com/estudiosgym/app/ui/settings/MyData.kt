@@ -35,6 +35,11 @@ private const val MAX_BYTES = 20 * 1024 * 1024
 private const val NOT_A_BACKUP = "Este fichero no es una copia de esta app. No se ha cambiado nada."
 private const val TOO_NEW = "La copia es de una versión más nueva: actualiza la app."
 
+/** Lo que se avisa al importar; con un entreno en marcha, que también se descarta (con su cronómetro y su notificación). */
+fun importWarning(workoutInProgress: Boolean): String =
+    "Se sustituirán tus datos de entreno; los análisis de técnica se conservan." +
+        if (workoutInProgress) " El entreno en curso se descartará: se perderán sus series y se parará el cronómetro." else ""
+
 /** Exportar, importar y borrar los datos del usuario. */
 @Composable
 fun MyData(training: TrainingRepository, technique: TechniqueRepository) {
@@ -44,6 +49,7 @@ fun MyData(training: TrainingRepository, technique: TechniqueRepository) {
     var pending by remember { mutableStateOf<Backup?>(null) }
     var clearing by rememberSaveable { mutableStateOf(false) }
     var clearingTechnique by rememberSaveable { mutableStateOf(false) }
+    val workoutOpen by training.activeHeader.collectAsState(initial = null)
     val analysisCount by technique.count().collectAsState(initial = 0)
     val analysisBytes by technique.totalBytes().collectAsState(initial = 0L)
 
@@ -81,7 +87,7 @@ fun MyData(training: TrainingRepository, technique: TechniqueRepository) {
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text("Importar copia") },
-            text = { Text("Se sustituirán tus datos de entreno; los análisis de técnica se conservan.") },
+            text = { Text(importWarning(workoutOpen != null)) },
             confirmButton = {
                 TextButton(onClick = {
                     pending = null

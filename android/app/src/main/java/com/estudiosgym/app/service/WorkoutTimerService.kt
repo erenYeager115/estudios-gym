@@ -78,7 +78,11 @@ class WorkoutTimerService : Service() {
                 return START_NOT_STICKY
             }
         }
-        if (intent?.action == ACTION_TOGGLE) toggleClock()
+        when (intent?.action) {
+            ACTION_TOGGLE -> toggleClock()
+            // Android 14+ deja descartar la notificación del servicio: se vuelve a publicar.
+            ACTION_REPOST -> clockState.value?.let(::notify)
+        }
         if (!watching) {
             watching = true
             watch()
@@ -96,7 +100,11 @@ class WorkoutTimerService : Service() {
         }
         scope.launch {
             combine(app.visibility.foreground, clockState) { foreground, clock -> foreground to clock }
-                .collectLatest { (foreground, clock) -> syncBubble(foreground, clock) }
+                .collectLatest { (foreground, clock) ->
+                    // Al volver a la app se vuelve a publicar por si el usuario la había descartado.
+                    if (foreground && clock != null) notify(clock)
+                    syncBubble(foreground, clock)
+                }
         }
     }
 
@@ -142,6 +150,8 @@ class WorkoutTimerService : Service() {
     }
 
     private fun shutDown() {
+        // Si empieza otro entreno antes de que llegue onDestroy, onStartCommand tiene que volver a entrar en primer plano.
+        inForeground = false
         bubble?.hide()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -186,6 +196,10 @@ class WorkoutTimerService : Service() {
             this, 1, Intent(this, WorkoutTimerService::class.java).setAction(ACTION_TOGGLE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val repost = PendingIntent.getService(
+            this, 2, Intent(this, WorkoutTimerService::class.java).setAction(ACTION_REPOST),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_timer)
             .setContentTitle(content.title)
@@ -200,6 +214,7 @@ class WorkoutTimerService : Service() {
             .setUsesChronometer(content.chronometer)
             .setWhen(content.baseTimeMs)
             .setContentIntent(open)
+            .setDeleteIntent(repost)
             .addAction(0, content.toggleLabel, toggle)
             .addAction(0, "Abrir", open)
             .build()
@@ -215,6 +230,7 @@ class WorkoutTimerService : Service() {
 
     companion object {
         const val ACTION_TOGGLE = "com.estudiosgym.app.action.TOGGLE_TIMER"
+        const val ACTION_REPOST = "com.estudiosgym.app.action.REPOST_NOTIFICATION"
         const val EXTRA_OPEN_WORKOUT = "com.estudiosgym.app.extra.OPEN_WORKOUT"
         private const val CHANNEL_ID = "workout_timer"
         private const val NOTIFICATION_ID = 1001

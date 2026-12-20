@@ -18,6 +18,8 @@ import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.WorkoutClock
 import com.estudiosgym.app.domain.training.find
+import com.estudiosgym.app.ui.SAVE_FAILED_TEXT
+import com.estudiosgym.app.ui.launchSafely
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -87,8 +89,14 @@ class WorkoutViewModel(
     // Las escrituras van en el orden en que se hacen: cada tecla guarda.
     private val writes = Mutex()
 
+    private val _error = MutableStateFlow<String?>(null)
+    /** Un aviso cuando algo no se ha podido guardar; la pantalla lo enseña y lo borra con [clearError]. */
+    val error: StateFlow<String?> = _error.asStateFlow()
+
+    fun clearError() { _error.value = null }
+
     private fun write(block: suspend () -> Unit) {
-        viewModelScope.launch { writes.withLock { block() } }
+        viewModelScope.launchSafely(onError = { _error.value = SAVE_FAILED_TEXT }) { writes.withLock { block() } }
     }
 
     fun goTo(index: Int) {
@@ -217,7 +225,11 @@ class WorkoutViewModel(
         finishing = true
         skipRest()
         stopHold()
-        viewModelScope.launch {
+        viewModelScope.launchSafely(onError = {
+            // Si no se pudo guardar, el entreno sigue abierto y se puede volver a intentar.
+            finishing = false
+            _error.value = "No se ha podido terminar el entreno. Sigue abierto: inténtalo de nuevo."
+        }) {
             // Detrás de cualquier escritura pendiente.
             // Primero se guarda: salir mientras se puntúa no puede dejar el entreno abierto.
             var weightsNotSaved = false

@@ -642,7 +642,10 @@ class TrainingRepository(
         return row.exercises.sortedBy { it.exercise.position }.mapNotNull { (exercise, sets) ->
             val done = sets.filter { it.doneAt != null }.sortedBy { it.position }.map(::log)
             if (done.isEmpty()) null else {
-                LoggedExercise(session.id, date, exercise.exerciseId, Measure.valueOf(exercise.measure), bodyKg, done)
+                LoggedExercise(
+                    session.id, date, exercise.exerciseId, Measure.valueOf(exercise.measure), bodyKg, done,
+                    sessionBodyKg = session.bodyWeightKg, startedAt = startedAt,
+                )
             }
         }
     }

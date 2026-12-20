@@ -1,17 +1,20 @@
 package com.estudiosgym.app.domain.progress
 
+import com.estudiosgym.app.data.training.BodyWeight
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.domain.training.LoadType
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.MuscleGroup
 import com.estudiosgym.app.domain.training.StatsPeriod
+import com.estudiosgym.app.domain.training.bodyWeightFor
 import com.estudiosgym.app.domain.training.contribution
+import com.estudiosgym.app.domain.training.exerciseTonnageKg
 import com.estudiosgym.app.domain.training.estimatedOneRm
 import com.estudiosgym.app.domain.training.periodStart
-import com.estudiosgym.app.domain.training.volumeKg
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 data class Point(val date: LocalDate, val value: Double)
@@ -85,7 +88,13 @@ data class Week(val start: LocalDate, val sessions: Int, val volumeKg: Double)
  * Entrenos y volumen de cada semana, desde la del primer entreno del periodo hasta la de hoy,
  * sin saltarse las vacías. Si el periodo empieza a mitad de semana, esa semana entra entera.
  */
-fun weeklyTotals(log: List<LoggedExercise>, since: LocalDate?, today: LocalDate, catalog: ExerciseCatalog): List<Week> {
+fun weeklyTotals(
+    log: List<LoggedExercise>,
+    since: LocalDate?,
+    today: LocalDate,
+    catalog: ExerciseCatalog,
+    bodyWeights: List<BodyWeight>,
+): List<Week> {
     val from = since?.let(::monday)
     val byWeek = log.filter { it.isSince(from) }.groupBy { monday(it.date) }
     val first = byWeek.keys.minOrNull() ?: return emptyList()
@@ -97,7 +106,9 @@ fun weeklyTotals(log: List<LoggedExercise>, since: LocalDate?, today: LocalDate,
             val volume = entries.sumOf { entry ->
                 // Un ejercicio retirado cuenta como de barra, igual que al terminar el entreno.
                 val load = catalog.find(entry.exerciseId)?.load ?: LoadType.BARBELL
-                volumeKg(entry.measure, load, entry.sets)
+                // Misma regla y mismo peso corporal que el resumen del entreno (WorkoutStats).
+                val startedAt = entry.startedAt ?: entry.date.atStartOfDay(ZoneId.systemDefault()).toInstant()
+                exerciseTonnageKg(entry.measure, load, entry.sets, bodyWeightFor(entry.sessionBodyKg, bodyWeights, startedAt))
             }
             Week(start, entries.distinctBy { it.sessionId }.size, volume)
         }

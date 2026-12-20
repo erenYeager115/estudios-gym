@@ -88,7 +88,7 @@ fun ChartsTab(state: ProgressState, catalog: ExerciseCatalog, onExercise: (Strin
     val log = state.log?.exercises.orEmpty()
     val bodyWeights = state.log?.bodyWeights.orEmpty()
     val since = period.since(state.today)
-    val weeks = remember(log, since, state.today) { weeklyTotals(log, since, state.today, catalog) }
+    val weeks = remember(log, bodyWeights, since, state.today) { weeklyTotals(log, since, state.today, catalog, bodyWeights) }
     val weights = remember(bodyWeights, since) { bodyWeightPoints(bodyWeights, since, ZoneId.systemDefault()) }
     val exercises = remember(log) { exercisesByRecency(log) }
     val workouts = weeks.sumOf { it.sessions }

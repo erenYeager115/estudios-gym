@@ -28,6 +28,8 @@ import com.estudiosgym.app.domain.training.plannedSets
 import com.estudiosgym.app.domain.training.removePlannedSet
 import com.estudiosgym.app.domain.training.renameRoutine
 import com.estudiosgym.app.domain.training.setPlanned
+import com.estudiosgym.app.ui.SAVE_FAILED_TEXT
+import com.estudiosgym.app.ui.launchSafely
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +39,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /** Longitud máxima del nombre de una rutina. */
 const val MAX_NAME = 40
@@ -64,9 +65,14 @@ private data class VolumeUndo(val routineId: Long, val before: RoutineDay, val a
 fun cleanRoutineName(name: String): String? = name.trim().takeIf { it.isNotEmpty() && it.length <= MAX_NAME }
 
 /** Crea una rutina vacía con ese nombre; false si no vale. Compartido por la lista y la ficha. */
-fun CoroutineScope.createEmptyRoutine(store: RoutineStore, name: String, onCreated: (Long) -> Unit): Boolean {
+fun CoroutineScope.createEmptyRoutine(
+    store: RoutineStore,
+    name: String,
+    onError: (Exception) -> Unit = {},
+    onCreated: (Long) -> Unit,
+): Boolean {
     val clean = cleanRoutineName(name) ?: return false
-    launch {
+    launchSafely(onError) {
         var id = 0L
         store.editRoutine { routine -> routine.addRoutine(clean).also { id = it.nextId() - 1 } }
         onCreated(id)
@@ -92,12 +98,14 @@ class RoutineViewModel(private val store: RoutineStore, private val catalog: Exe
 
     fun clearNotice() { _notice.value = null }
 
+    private fun failed(e: Exception) { _notice.value = Notice(SAVE_FAILED_TEXT) }
+
     fun edit(change: (Routine) -> Routine) {
-        viewModelScope.launch { store.editRoutine(change) }
+        viewModelScope.launchSafely(::failed) { store.editRoutine(change) }
     }
 
     /** Crea una rutina vacía. false si el nombre no vale. [onCreated] recibe su id cuando ya está guardada. */
-    fun create(name: String, onCreated: (Long) -> Unit): Boolean = viewModelScope.createEmptyRoutine(store, name, onCreated)
+    fun create(name: String, onCreated: (Long) -> Unit): Boolean = viewModelScope.createEmptyRoutine(store, name, { _notice.value = Notice(SAVE_FAILED_TEXT) }, onCreated)
 
     fun rename(id: Long, name: String): Boolean {
         val clean = cleanRoutineName(name) ?: return false
@@ -109,7 +117,7 @@ class RoutineViewModel(private val store: RoutineStore, private val catalog: Exe
     fun delete(id: Long) = edit { it.deleteRoutine(id) }
 
     fun duplicate(id: Long, onDone: (Long) -> Unit = {}) {
-        viewModelScope.launch {
+        viewModelScope.launchSafely(::failed) {
             var copyId = 0L
             store.editRoutine { routine ->
                 val original = routine.find(id) ?: return@editRoutine routine
@@ -122,7 +130,7 @@ class RoutineViewModel(private val store: RoutineStore, private val catalog: Exe
 
     /** Más o menos volumen: reparte según el perfil y dice qué ha cambiado; se puede deshacer. */
     fun adjustVolume(id: Long, direction: VolumeDirection) {
-        viewModelScope.launch {
+        viewModelScope.launchSafely(::failed) {
             val profile = store.profile.first()
             var before: RoutineDay? = null
             var result: VolumeResult? = null
@@ -154,7 +162,7 @@ class RoutineViewModel(private val store: RoutineStore, private val catalog: Exe
     fun undoVolume() {
         val undo = volumeUndo ?: return
         volumeUndo = null
-        viewModelScope.launch {
+        viewModelScope.launchSafely(::failed) {
             var restored = false
             store.editRoutine { routine ->
                 if (routine.find(undo.routineId) == undo.after) {
@@ -212,12 +220,12 @@ class RoutineViewModel(private val store: RoutineStore, private val catalog: Exe
     fun removeSet(routineId: Long, position: Int, setIndex: Int) = edit { it.removePlannedSet(routineId, position, setIndex) }
 
     fun start(routineId: Long, onStarted: () -> Unit) {
-        viewModelScope.launch {
+        viewModelScope.launchSafely(::failed) {
             try {
                 store.startSession(routineId)
             } catch (e: IllegalArgumentException) {
                 _notice.value = Notice("Esta rutina no tiene ejercicios todavía.")
-                return@launch
+                return@launchSafely
             }
             onStarted()
         }

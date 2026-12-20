@@ -6,7 +6,10 @@ import com.estudiosgym.app.domain.training.SetLog
 import com.estudiosgym.app.domain.training.StatsPeriod
 import com.estudiosgym.app.domain.training.estimatedOneRm
 import com.estudiosgym.app.domain.training.realCatalog
+import com.estudiosgym.app.data.training.BodyWeight
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -120,7 +123,7 @@ class SeriesTest {
                 Week(LocalDate.of(2026, 11, 30), 0, 0.0),
                 Week(LocalDate.of(2026, 12, 7), 1, 700.0),
             ),
-            weeklyTotals(log, null, today, catalog),
+            weeklyTotals(log, null, today, catalog, emptyList()),
         )
     }
 
@@ -138,10 +141,10 @@ class SeriesTest {
                 Week(monday, 2, 500.0),
                 Week(LocalDate.of(2026, 12, 7), 0, 0.0),
             ),
-            weeklyTotals(log, null, today, catalog),
+            weeklyTotals(log, null, today, catalog, emptyList()),
         )
         // El periodo empieza en la semana del primer entreno que entra en él.
-        assertEquals(monday, weeklyTotals(log, monday, today, catalog).first().start)
+        assertEquals(monday, weeklyTotals(log, monday, today, catalog, emptyList()).first().start)
     }
 
     @Test fun theFirstWeekOfThePeriodIsWhole() {
@@ -152,13 +155,13 @@ class SeriesTest {
             entry("press-banca-barra", SetLog(50.0, 4), date = monday.plusDays(3)),
         )
         // El periodo empieza un miércoles: su primera semana cuenta desde el lunes.
-        assertEquals(Week(monday, 2, 300.0), weeklyTotals(log, monday.plusDays(2), today, catalog).first())
+        assertEquals(Week(monday, 2, 300.0), weeklyTotals(log, monday.plusDays(2), today, catalog, emptyList()).first())
     }
 
     @Test fun noWorkoutsNoWeeks() {
-        assertTrue(weeklyTotals(emptyList(), null, today, catalog).isEmpty())
+        assertTrue(weeklyTotals(emptyList(), null, today, catalog, emptyList()).isEmpty())
         val old = listOf(entry("press-banca-barra", SetLog(50.0, 5), date = ago(100)))
-        assertTrue(weeklyTotals(old, ago(90), today, catalog).isEmpty())
+        assertTrue(weeklyTotals(old, ago(90), today, catalog, emptyList()).isEmpty())
     }
 
     @Test fun lastSevenDaysCountsSecondaryAsHalf() {
@@ -219,5 +222,42 @@ class SeriesTest {
 
     @Test fun groupingNothingGivesNothing() {
         assertTrue(groupedByPeriod(emptyList(), StatsPeriod.MONTH, SeriesKind.REPS).isEmpty())
+    }
+
+    // ── Una sola regla de tonelaje (la del resumen del entreno) ─────────────────
+
+    private val zone = ZoneId.systemDefault()
+    private fun startOf(date: LocalDate, hour: Long = 10) = date.atStartOfDay(zone).toInstant().plusSeconds(hour * 3600)
+
+    private fun pullUps(date: LocalDate, sessionKg: Double? = null, vararg sets: SetLog) = LoggedExercise(
+        date.toEpochDay(), date, "dominada-pronacion", Measure.REPS, 70.0, sets.toList(),
+        sessionBodyKg = sessionKg, startedAt = startOf(date),
+    )
+
+    @Test fun weeklyVolumeCountsBodyPlusBeltForBodyweightExercises() {
+        val log = listOf(pullUps(today, 80.0, SetLog(10.0, 5), SetLog(0.0, 5, warmup = true)))
+        // (80 + 10) × 5; el calentamiento no cuenta.
+        assertEquals(450.0, weeklyTotals(log, null, today, catalog, emptyList()).last().volumeKg, 1e-9)
+    }
+
+    @Test fun weeklyVolumeUsesTheLastWeightUpToTheStartThenTheMostRecent() {
+        val log = listOf(pullUps(today, null, SetLog(0.0, 10)))
+        val before = BodyWeight(1, startOf(today, 8), 75.0)
+        val older = BodyWeight(2, startOf(today.minusDays(5)), 90.0)
+        val after = BodyWeight(3, startOf(today, 20), 60.0)
+        // El último apuntado hasta el inicio del entreno (no el más cercano, ni el del perfil, ni 70 por defecto).
+        assertEquals(750.0, weeklyTotals(log, null, today, catalog, listOf(older, before, after)).last().volumeKg, 1e-9)
+        // Si todos son posteriores al entreno, el más reciente.
+        assertEquals(600.0, weeklyTotals(log, null, today, catalog, listOf(after)).last().volumeKg, 1e-9)
+        // Sin ninguno, esos ejercicios no suman (como en el resumen), aunque LoggedExercise.bodyWeightKg valga 70.
+        assertEquals(0.0, weeklyTotals(log, null, today, catalog, emptyList()).last().volumeKg, 1e-9)
+    }
+
+    @Test fun weeklyVolumeSkipsWeightsWhenBodyweightExerciseIsHeld() {
+        // Una plancha (tiempo) no suma tonelaje.
+        val log = listOf(
+            LoggedExercise(1, today, "plancha", Measure.SECONDS, 70.0, listOf(SetLog(0.0, 60)), startedAt = startOf(today)),
+        )
+        assertEquals(0.0, weeklyTotals(log, null, today, catalog, emptyList()).last().volumeKg, 1e-9)
     }
 }
