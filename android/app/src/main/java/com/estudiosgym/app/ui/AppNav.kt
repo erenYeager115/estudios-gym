@@ -78,6 +78,11 @@ import com.estudiosgym.app.ui.workout.WorkoutViewModel
 import com.estudiosgym.app.ui.settings.SettingsScreen
 import com.estudiosgym.app.ui.soon.SoonScreen
 import com.estudiosgym.app.ui.studies.StudiesScreen
+import com.estudiosgym.app.ui.tools.PercentScreen
+import com.estudiosgym.app.ui.tools.PlatesScreen
+import com.estudiosgym.app.ui.tools.RecordsScreen
+import com.estudiosgym.app.ui.tools.RecordsViewModel
+import com.estudiosgym.app.ui.tools.ToolsScreen
 import com.estudiosgym.app.ui.train.TrainActions
 import com.estudiosgym.app.ui.train.TrainScreen
 import com.estudiosgym.app.ui.train.TrainViewModel
@@ -203,6 +208,7 @@ fun AppNav(
                         history = { nav.navigate("history") { launchSingleTop = true } },
                         bodyWeight = { nav.navigate("bodyweight") { launchSingleTop = true } },
                         progress = { nav.navigate("progress") { launchSingleTop = true } },
+                        tools = { nav.navigate("tools") { launchSingleTop = true } },
                     ),
                 )
             }
@@ -325,6 +331,31 @@ fun AppNav(
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                     onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
                     onBodyWeight = { nav.navigate("bodyweight") { launchSingleTop = true } },
+                )
+            }
+            composable("tools") {
+                ToolsScreen(
+                    onBack = { nav.popBackStack() },
+                    onPlates = { nav.navigate("tools/plates") { launchSingleTop = true } },
+                    onPercent = { nav.navigate("tools/percent") { launchSingleTop = true } },
+                    onRecords = { nav.navigate("tools/records") { launchSingleTop = true } },
+                )
+            }
+            composable("tools/plates") {
+                PlatesScreen(viewModel { TrainingSettingsViewModel(app.settings) }, onBack = { nav.popBackStack() })
+            }
+            composable("tools/percent") {
+                PercentScreen(
+                    viewModel { TrainingSettingsViewModel(app.settings) },
+                    viewModel { RecordsViewModel(app.training.trainingLog, app.exercises) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable("tools/records") {
+                RecordsScreen(
+                    viewModel { RecordsViewModel(app.training.trainingLog, app.exercises) },
+                    onBack = { nav.popBackStack() },
+                    onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                 )
             }
             composable("anatomy") {

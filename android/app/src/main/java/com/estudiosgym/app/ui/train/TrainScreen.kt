@@ -3,6 +3,8 @@ package com.estudiosgym.app.ui.train
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,8 +61,10 @@ data class TrainActions(
     val history: () -> Unit,
     val bodyWeight: () -> Unit,
     val progress: () -> Unit,
+    val tools: () -> Unit,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: TrainActions) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -129,11 +133,12 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = actions.history) { Text("Historial") }
                     OutlinedButton(onClick = actions.bodyWeight) {
                         Text(state.bodyWeightKg?.let { "Mi peso: ${formatKg(it)} kg" } ?: "Mi peso")
                     }
+                    OutlinedButton(onClick = actions.tools) { Text("Herramientas") }
                 }
             }
             if (state.hasProfile) {

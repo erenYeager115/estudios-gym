@@ -37,6 +37,8 @@ data class TrainingSettings(
     val smallestPlateKg: Double = 1.25,
     /** El peso de la barra (10, 15 o 20 kg): lo usan la calculadora de discos, los porcentajes y el redondeo de sugerencias. */
     val barKg: Double = DEFAULT_BAR_KG,
+    /** Los discos que tiene el usuario (de mayor a menor): los que usa la calculadora de discos. */
+    val availablePlates: List<Double> = DEFAULT_PLATES_KG,
     /** Horas sin actividad a partir de las cuales se pregunta por un entreno olvidado. */
     val staleHours: Int = 3,
     val weekStartsMonday: Boolean = true,
@@ -59,6 +61,8 @@ data class TrainingSettings(
             .coerceIn(REST_SECONDS_OPTIONS),
         smallestPlateKg = PLATE_OPTIONS_KG.firstOrNull { it == smallestPlateKg } ?: TrainingSettings().smallestPlateKg,
         barKg = BAR_OPTIONS_KG.firstOrNull { it == barKg } ?: DEFAULT_BAR_KG,
+        // Solo discos conocidos, sin repetir y de mayor a menor; sin ninguno válido, los de fábrica.
+        availablePlates = PLATE_CHOICES_KG.filter { it in availablePlates }.ifEmpty { DEFAULT_PLATES_KG },
         staleHours = if (staleHours in STALE_HOURS_OPTIONS) staleHours else TrainingSettings().staleHours,
     )
 }

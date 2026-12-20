@@ -67,6 +67,23 @@ class TrainingSettingsTest {
         assertEquals(20.0, json.decodeFromString<TrainingSettings>("""{"staleHours":4}""").barKg, 0.0)
     }
 
+    @Test fun availablePlatesDefaultToTheUsualSetAndAreCleaned() {
+        assertEquals(listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25), TrainingSettings().availablePlates)
+        // Desordenados, repetidos o desconocidos: se queda lo válido, de mayor a menor.
+        val messy = TrainingSettings(availablePlates = listOf(5.0, 20.0, 3.3, 5.0, -1.0, 1.25)).sanitized()
+        assertEquals(listOf(20.0, 5.0, 1.25), messy.availablePlates)
+        // Sin ninguno válido, los de fábrica.
+        assertEquals(DEFAULT_PLATES_KG, TrainingSettings(availablePlates = listOf(3.3, 0.0)).sanitized().availablePlates)
+        assertEquals(DEFAULT_PLATES_KG, TrainingSettings(availablePlates = emptyList()).sanitized().availablePlates)
+        // Lo ya válido no cambia.
+        val ok = TrainingSettings(availablePlates = listOf(20.0, 10.0, 1.0, 0.5))
+        assertEquals(ok, ok.sanitized())
+        val json = Json { ignoreUnknownKeys = true }
+        assertEquals(ok, json.decodeFromString<TrainingSettings>(json.encodeToString(ok)))
+        // Una copia sin el campo trae los de fábrica.
+        assertEquals(DEFAULT_PLATES_KG, json.decodeFromString<TrainingSettings>("""{"staleHours":4}""").availablePlates)
+    }
+
     @Test fun followingTheGoalIsTheDefaultAndOffUsesTheValueLiterally() {
         val s = TrainingSettings()
         assertEquals(true, s.restFollowsGoal)

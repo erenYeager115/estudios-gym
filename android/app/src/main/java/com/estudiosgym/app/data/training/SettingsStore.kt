@@ -61,10 +61,16 @@ class SharedPrefsSettingsStore(context: Context, name: String = "training_settin
             showSuggestions = bool("showSuggestions", d.showSuggestions),
             smallestPlateKg = plate,
             barKg = runCatching { prefs.getFloat("barKg", d.barKg.toFloat()).toDouble() }.getOrDefault(d.barKg),
+            availablePlates = readPlates(d.availablePlates),
             staleHours = int("staleHours", d.staleHours),
             weekStartsMonday = bool("weekStartsMonday", d.weekStartsMonday),
         ).sanitized()
     }
+
+    /** Los discos van como texto («25,20,15…»); lo ilegible vuelve a los de fábrica. */
+    private fun readPlates(default: List<Double>): List<Double> = runCatching {
+        prefs.getString("availablePlates", null)?.split(',')?.map { it.trim().toDouble() }
+    }.getOrNull()?.takeIf { it.isNotEmpty() } ?: default
 
     private fun write(s: TrainingSettings) {
         prefs.edit()
@@ -77,6 +83,7 @@ class SharedPrefsSettingsStore(context: Context, name: String = "training_settin
             .putBoolean("showSuggestions", s.showSuggestions)
             .putFloat("smallestPlateKg", s.smallestPlateKg.toFloat())
             .putFloat("barKg", s.barKg.toFloat())
+            .putString("availablePlates", s.availablePlates.joinToString(","))
             .putInt("staleHours", s.staleHours)
             .putBoolean("weekStartsMonday", s.weekStartsMonday)
             .apply()

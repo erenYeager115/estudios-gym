@@ -4,6 +4,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.estudiosgym.app.data.training.SettingsStore
+import com.estudiosgym.app.domain.training.PLATE_CHOICES_KG
+import com.estudiosgym.app.domain.training.PLATE_OPTIONS_KG
 import com.estudiosgym.app.domain.training.REST_SECONDS_OPTIONS
 import com.estudiosgym.app.domain.training.REST_SECONDS_STEP
 import com.estudiosgym.app.domain.training.TrainingSettings
@@ -37,6 +39,20 @@ class TrainingSettingsViewModel(private val store: SettingsStore) : ViewModel() 
     fun setKeepScreenOn(value: Boolean) = change { it.copy(keepScreenOn = value) }
     fun setShowSuggestions(value: Boolean) = change { it.copy(showSuggestions = value) }
     fun setSmallestPlateKg(value: Double) = change { it.copy(smallestPlateKg = value) }
+    fun setBarKg(value: Double) = change { it.copy(barKg = value) }
+
+    /**
+     * Marca o desmarca un disco de los que se tienen; siempre queda alguno. El más pequeño que se tiene pasa a ser
+     * también el disco de ajuste de las sugerencias (si es de los que ese ajuste admite).
+     */
+    fun setPlateAvailable(plateKg: Double, available: Boolean) = change {
+        val plates = PLATE_CHOICES_KG.filter { p -> if (p == plateKg) available else p in it.availablePlates }
+        if (plates.isEmpty()) it else it.copy(
+            availablePlates = plates,
+            smallestPlateKg = plates.last().takeIf { smallest -> smallest in PLATE_OPTIONS_KG } ?: it.smallestPlateKg,
+        )
+    }
+
     fun setStaleHours(value: Int) = change { it.copy(staleHours = value) }
     fun setWeekStartsMonday(value: Boolean) = change { it.copy(weekStartsMonday = value) }
 }

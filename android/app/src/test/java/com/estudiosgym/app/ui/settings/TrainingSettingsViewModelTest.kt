@@ -50,4 +50,43 @@ class TrainingSettingsViewModelTest {
         repeat(30) { vm.stepRest(-1) }
         assertEquals(60, vm.settings.value.defaultRestSeconds)
     }
+
+    @Test fun theBarCanBeChosen() = runTest {
+        val store = InMemorySettingsStore()
+        val vm = TrainingSettingsViewModel(store)
+        vm.setBarKg(15.0)
+        assertEquals(15.0, store.current.barKg, 0.0)
+        // Una barra que no existe vuelve a la de fábrica.
+        vm.setBarKg(17.0)
+        assertEquals(20.0, vm.settings.value.barKg, 0.0)
+    }
+
+    @Test fun platesAreToggledAndKeptSortedWithAtLeastOne() = runTest {
+        val store = InMemorySettingsStore()
+        val vm = TrainingSettingsViewModel(store)
+        vm.setPlateAvailable(25.0, false)
+        vm.setPlateAvailable(0.5, true)
+        assertEquals(listOf(20.0, 15.0, 10.0, 5.0, 2.5, 1.25, 0.5), vm.settings.value.availablePlates)
+        // Poner uno que ya está no lo duplica.
+        vm.setPlateAvailable(20.0, true)
+        assertEquals(7, vm.settings.value.availablePlates.size)
+        // El último disco no se puede quitar: la calculadora siempre tiene alguno.
+        listOf(20.0, 15.0, 10.0, 5.0, 2.5, 1.25).forEach { vm.setPlateAvailable(it, false) }
+        vm.setPlateAvailable(0.5, false)
+        assertEquals(listOf(0.5), vm.settings.value.availablePlates)
+    }
+
+    @Test fun theSmallestPlateYouHaveAlsoSetsTheRoundingPlate() = runTest {
+        val store = InMemorySettingsStore()
+        val vm = TrainingSettingsViewModel(store)
+        assertEquals(1.25, store.current.smallestPlateKg, 0.0)
+        vm.setPlateAvailable(1.25, false)
+        assertEquals(2.5, store.current.smallestPlateKg, 0.0)
+        vm.setPlateAvailable(1.0, true)
+        assertEquals(1.0, store.current.smallestPlateKg, 0.0)
+        // Si el más pequeño es de los grandes no hay disco de ajuste que cambiar: se queda el que había.
+        listOf(1.0, 2.5).forEach { vm.setPlateAvailable(it, false) }
+        assertEquals(5.0, vm.settings.value.availablePlates.last(), 0.0)
+        assertEquals(2.5, store.current.smallestPlateKg, 0.0)
+    }
 }
