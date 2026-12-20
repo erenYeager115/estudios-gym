@@ -65,6 +65,7 @@ fun SettingsScreen(
     repository: CatalogRepository,
     training: TrainingRepository,
     technique: TechniqueRepository,
+    trainingSettings: TrainingSettingsViewModel,
     onBack: () -> Unit,
     onOverlay: () -> Unit = {},
 ) {
@@ -103,6 +104,8 @@ fun SettingsScreen(
                 }
             }) { Text("Borrar PDF descargados") }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+            TrainingSettingsSection(trainingSettings)
 
             MyData(training, technique)
 

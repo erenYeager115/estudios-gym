@@ -69,4 +69,19 @@ class RoutineEditTest {
         // Sin perfil (tras importar una copia) valen todos.
         assertTrue(alternatives(dumbbells, catalog, null).any { it.id == bench.id })
     }
+
+    @Test fun newExercisesUseTheChosenDefaultRest() {
+        // Con el descanso de fábrica manda el del objetivo.
+        val factory = routine.addExercise(2L, laterals, Goal.MUSCLE, DEFAULT_REST_SECONDS).days[1].exercises.single()
+        assertEquals(repScheme(Goal.MUSCLE, false).restSeconds, factory.restSeconds)
+        // Con otro, el elegido; el rango de repeticiones sigue el objetivo.
+        val custom = routine.addExercise(2L, laterals, Goal.MUSCLE, 75).days[1].exercises.single()
+        assertEquals(75, custom.restSeconds)
+        assertEquals(repScheme(Goal.MUSCLE, false).repMax, custom.repMax)
+        // Cambiar por otro tipo de ejercicio (de básico a aislamiento) también usa el elegido; el mismo tipo conserva el suyo.
+        val other = routine.replaceExercise(1L, 0, laterals, Goal.MUSCLE, catalog, 75).days[0].exercises.single()
+        assertEquals(75, other.restSeconds)
+        val same = routine.replaceExercise(1L, 0, dumbbells, Goal.MUSCLE, catalog, 75).days[0].exercises.single()
+        assertEquals(180, same.restSeconds)
+    }
 }

@@ -17,13 +17,17 @@ private fun Routine.editDay(routineId: Long, change: (MutableList<RoutineExercis
     return copy(days = days.mapIndexed { i, d -> if (i == day) d.copy(exercises = exercises) else d })
 }
 
-private fun entryFor(exercise: Exercise, goal: Goal, sets: Int): RoutineExercise {
-    val scheme = repScheme(goal, exercise.compound, exercise.measure)
+private fun entryFor(exercise: Exercise, goal: Goal, sets: Int, defaultRestSeconds: Int): RoutineExercise {
+    val scheme = repScheme(goal, exercise.compound, exercise.measure).withDefaultRest(defaultRestSeconds)
     return RoutineExercise(exercise.id, sets, scheme.repMin, scheme.repMax, scheme.restSeconds)
 }
 
-fun Routine.addExercise(routineId: Long, exercise: Exercise, goal: Goal): Routine =
-    editDay(routineId) { it.add(entryFor(exercise, goal, ADDED_SETS)) }
+fun Routine.addExercise(
+    routineId: Long,
+    exercise: Exercise,
+    goal: Goal,
+    defaultRestSeconds: Int = DEFAULT_REST_SECONDS,
+): Routine = editDay(routineId) { it.add(entryFor(exercise, goal, ADDED_SETS, defaultRestSeconds)) }
 
 fun Routine.removeExercise(routineId: Long, position: Int): Routine =
     editDay(routineId) { if (position in it.indices) it.removeAt(position) }
@@ -32,7 +36,14 @@ fun Routine.moveExercise(routineId: Long, from: Int, to: Int): Routine =
     editDay(routineId) { if (from in it.indices && to in it.indices) it.add(to, it.removeAt(from)) }
 
 /** Conserva las series. El rango y el descanso solo cambian si cambia el tipo de ejercicio. */
-fun Routine.replaceExercise(routineId: Long, position: Int, exercise: Exercise, goal: Goal, catalog: ExerciseCatalog): Routine =
+fun Routine.replaceExercise(
+    routineId: Long,
+    position: Int,
+    exercise: Exercise,
+    goal: Goal,
+    catalog: ExerciseCatalog,
+    defaultRestSeconds: Int = DEFAULT_REST_SECONDS,
+): Routine =
     editDay(routineId) { list ->
         val old = list.getOrNull(position) ?: return@editDay
         val previous = catalog.find(old.exerciseId)
@@ -41,7 +52,7 @@ fun Routine.replaceExercise(routineId: Long, position: Int, exercise: Exercise, 
                 // Las repeticiones previstas se conservan; los pesos no valen para otro ejercicio.
                 old.copy(exerciseId = exercise.id, planned = old.planned.map { it.copy(weightKg = null) })
             } else {
-                entryFor(exercise, goal, old.sets)
+                entryFor(exercise, goal, old.sets, defaultRestSeconds)
             }
     }
 

@@ -260,4 +260,16 @@ class SeriesTest {
         )
         assertEquals(0.0, weeklyTotals(log, null, today, catalog, emptyList()).last().volumeKg, 1e-9)
     }
+
+    @Test fun groupingWeeksFromSunday() {
+        val points = listOf(
+            point(LocalDate.of(2026, 12, 13), 100.0), // domingo
+            point(LocalDate.of(2026, 12, 15), 110.0), // misma semana si empieza en domingo
+            point(LocalDate.of(2026, 12, 20), 105.0), // domingo siguiente
+        )
+        assertEquals(
+            listOf(point(LocalDate.of(2026, 12, 13), 110.0), point(LocalDate.of(2026, 12, 20), 105.0)),
+            groupedByPeriod(points, StatsPeriod.WEEK, SeriesKind.ONE_RM, java.time.DayOfWeek.SUNDAY),
+        )
+    }
 }

@@ -43,6 +43,8 @@ import com.estudiosgym.app.domain.training.stampedAt
 import com.estudiosgym.app.domain.training.isRecord
 import com.estudiosgym.app.domain.training.repScheme
 import com.estudiosgym.app.domain.training.suggest
+import com.estudiosgym.app.domain.training.roundedToPlates
+import com.estudiosgym.app.domain.training.withDefaultRest
 import com.estudiosgym.app.domain.training.volumeKg
 import java.time.Clock
 import java.time.Duration
@@ -67,14 +69,15 @@ private const val HISTORY_FOR_SUGGESTION = 20
 private const val DEFAULT_BODY_KG = 70.0
 private const val ADDED_SETS = 3
 const val FREE_SESSION_NAME = "Entreno libre"
-/** Un entreno abierto desde hace más de esto se le pregunta al usuario qué hacer. */
+/** Un entreno abierto desde hace más de esto se le pregunta al usuario qué hacer (si no cambia el ajuste). */
 const val STALE_SESSION_MS = 3L * 60 * 60 * 1000
 val BODY_WEIGHT_RANGE = 20.0..300.0
 
 /** Lo que se saca del historial para un ejercicio del entreno en curso. */
 private data class FromHistory(val suggestion: Suggestion?, val previousBestKg: Double?, val increment: Double)
 
-private data class HistoryKey(val exerciseId: String, val repMin: Int, val repMax: Int, val sets: Int)
+// El disco mínimo forma parte de la clave: si se cambia en mitad del entreno, las sugerencias se recalculan.
+private data class HistoryKey(val exerciseId: String, val repMin: Int, val repMax: Int, val sets: Int, val plateKg: Double)
 
 /** Punto único de acceso a los datos de entreno del usuario. */
 class TrainingRepository(
@@ -83,6 +86,7 @@ class TrainingRepository(
     private val clock: Clock = Clock.systemUTC(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val zone: ZoneId = ZoneId.systemDefault(),
+    private val settings: SettingsStore = InMemorySettingsStore(),
 ) : RoutineStore, QuestionnaireStore, WorkoutStore {
     private val dao = db.training()
     private val json = Json { ignoreUnknownKeys = true }
@@ -97,7 +101,10 @@ class TrainingRepository(
     val routine: Flow<Routine?> = dao.routine().map(::decodeRoutine).flowOn(io)
     /** Las rutinas del usuario; vacío si aún no hay ninguna. */
     override val routines: Flow<Routine> = routine.map { it ?: Routine(emptyList()) }
-    override val activeSession: Flow<SessionDetail?> = dao.activeSession().map { it?.let { s -> detail(s, suggestions = true) } }.flowOn(io)
+    // Las sugerencias dependen de los ajustes: quitarlas o cambiar el disco mínimo se nota al momento, sin tocar las series ya creadas.
+    override val activeSession: Flow<SessionDetail?> = combine(dao.activeSession(), settings.training) { session, prefs ->
+        session?.let { detail(it, suggestions = true, showSuggestion = prefs.showSuggestions) }
+    }.flowOn(io)
     /** Para saber si hay un entreno en curso sin cargarlo entero. */
     override val activeHeader: Flow<SessionHeader?> = dao.activeHeader().map { it?.let(::header) }
     /** El cronómetro del entreno en curso; el tiempo se calcula con `WorkoutClock`. */
@@ -228,7 +235,7 @@ class TrainingRepository(
         require(dao.isFinished(sessionId) == false) { "el entreno no está en curso" }
         val exercise = requireNotNull(catalog.find(exerciseId)) { "ejercicio desconocido" }
         val goal = decodeProfile(dao.profileJson())?.goal ?: Goal.MUSCLE
-        val scheme = repScheme(goal, exercise.compound, exercise.measure)
+        val scheme = repScheme(goal, exercise.compound, exercise.measure).withDefaultRest(settings.current.defaultRestSeconds)
         val entry = RoutineExercise(exerciseId, ADDED_SETS, scheme.repMin, scheme.repMax, scheme.restSeconds)
         insertExercise(sessionId, dao.lastExercisePosition(sessionId) + 1, entry)
     }
@@ -310,7 +317,9 @@ class TrainingRepository(
 
     /** Peso y repeticiones de cada serie: lo previsto si existe; si no, la sugerencia; si no, el mínimo del rango. */
     private suspend fun insertPlannedSets(exerciseRowId: Long, entry: RoutineExercise, count: Int, firstPosition: Int) {
-        val suggestion = fromHistory(entry.exerciseId, entry.repMin, entry.repMax, entry.sets).suggestion
+        // Sin sugerencias, la serie sale con lo previsto en la rutina o vacía (el peso lo pone el usuario).
+        val suggestion = if (!settings.current.showSuggestions) null
+        else fromHistory(entry.exerciseId, entry.repMin, entry.repMax, entry.sets).suggestion
         repeat(count) { i ->
             val planned = entry.planned.getOrNull(i)
             dao.insertSet(
@@ -376,7 +385,7 @@ class TrainingRepository(
 
         val sameKind = catalog.find(old.exerciseId)?.compound == replacement.compound && old.measure == replacement.measure.name
         val goal = decodeProfile(dao.profileJson())?.goal ?: Goal.MUSCLE
-        val scheme = repScheme(goal, replacement.compound, replacement.measure)
+        val scheme = repScheme(goal, replacement.compound, replacement.measure).withDefaultRest(settings.current.defaultRestSeconds)
         val entry = RoutineExercise(
             exerciseId,
             sets = (old.plannedSets - done).coerceAtLeast(1),
@@ -648,10 +657,15 @@ class TrainingRepository(
         val step = increment(exerciseId)
         val exercise = catalog.find(exerciseId) ?: return FromHistory(null, null, step)
         val past = performances(exerciseId, HISTORY_FOR_SUGGESTION)
-        val suggestion = suggest(
+        var suggestion = suggest(
             exercise, step, past, repMin, repMax, sets,
             clock.instant().atZone(zone).toLocalDate(), exercise.harder?.let(catalog::find)?.name,
         )
+        // Barra: se redondea a lo que se puede cargar con el disco mínimo, salvo que el usuario haya fijado su propio incremento.
+        if (exercise.load == LoadType.BARBELL && dao.increment(exerciseId) == null) {
+            val lastKg = past.firstOrNull()?.sets?.filter { !it.warmup }?.maxOfOrNull { it.weightKg }
+            suggestion = suggestion.roundedToPlates(lastKg, settings.current.smallestPlateKg)
+        }
         val weights = past.flatMap { it.sets }.filter { !it.warmup }.map { it.weightKg }
         val best = if (exercise.load == LoadType.ASSISTED) weights.minOrNull() else weights.maxOrNull()
         return FromHistory(suggestion, best, step)
@@ -682,20 +696,21 @@ class TrainingRepository(
         session.dayIndex, session.dayName, session.bodyWeightKg, session.routineId, session.pausedAt, session.pausedMs,
     )
 
-    private suspend fun detail(session: SessionWithExercises, suggestions: Boolean) = SessionDetail(
+    private suspend fun detail(session: SessionWithExercises, suggestions: Boolean, showSuggestion: Boolean = true) = SessionDetail(
         header(session.session),
-        session.exercises.sortedBy { it.exercise.position }.map { exercise(it, suggestions) },
+        session.exercises.sortedBy { it.exercise.position }.map { exercise(it, suggestions, showSuggestion) },
     )
 
-    private suspend fun exercise(row: SessionExerciseWithSets, suggestions: Boolean): SessionExercise {
+    /** [showSuggestion] false: se calcula igual (el incremento y la mejor marca hacen falta) pero no se enseña la sugerencia. */
+    private suspend fun exercise(row: SessionExerciseWithSets, suggestions: Boolean, showSuggestion: Boolean = true): SessionExercise {
         val e = row.exercise
         val past = if (!suggestions) null else {
-            val key = HistoryKey(e.exerciseId, e.repMin, e.repMax, e.plannedSets)
+            val key = HistoryKey(e.exerciseId, e.repMin, e.repMax, e.plannedSets, settings.current.smallestPlateKg)
             computed[key] ?: fromHistory(e.exerciseId, e.repMin, e.repMax, e.plannedSets).also { computed[key] = it }
         }
         return SessionExercise(
             e.id, e.exerciseId, Measure.valueOf(e.measure), e.repMin, e.repMax, e.plannedSets, e.restSeconds,
-            e.effort?.let(Effort::valueOf), e.skipped, past?.suggestion,
+            e.effort?.let(Effort::valueOf), e.skipped, past?.suggestion?.takeIf { showSuggestion },
             row.sets.sortedBy { it.position }.map { SessionSet(it.id, it.weightKg, it.reps, it.warmup, it.doneAt != null) },
             past?.previousBestKg, past?.increment ?: 0.0,
         )

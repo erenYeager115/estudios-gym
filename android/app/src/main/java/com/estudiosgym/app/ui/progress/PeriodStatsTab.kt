@@ -21,6 +21,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,8 @@ import com.estudiosgym.app.ui.workout.Metric
 import com.estudiosgym.app.ui.workout.densityText
 import com.estudiosgym.app.ui.workout.groupBars
 import com.estudiosgym.app.ui.workout.tonnageText
+import com.estudiosgym.app.ui.settings.LocalTrainingSettings
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -80,17 +83,18 @@ fun shiftPeriod(start: LocalDate, period: StatsPeriod, delta: Int): LocalDate = 
 }
 
 /** No se pasa de la franja actual. */
-fun canGoNext(start: LocalDate, period: StatsPeriod, today: LocalDate): Boolean = start < periodStart(today, period)
+fun canGoNext(start: LocalDate, period: StatsPeriod, today: LocalDate, firstDay: DayOfWeek = DayOfWeek.MONDAY): Boolean =
+    start < periodStart(today, period, firstDay)
 
 /** No se retrocede más allá de la franja del primer entreno. */
-fun canGoBack(start: LocalDate, period: StatsPeriod, sessions: List<WorkoutStatsAt>): Boolean {
-    val first = sessions.minOfOrNull { periodStart(it.date, period) } ?: return false
+fun canGoBack(start: LocalDate, period: StatsPeriod, sessions: List<WorkoutStatsAt>, firstDay: DayOfWeek = DayOfWeek.MONDAY): Boolean {
+    val first = sessions.minOfOrNull { periodStart(it.date, period, firstDay) } ?: return false
     return start > first
 }
 
 /** Al cambiar de tipo de franja se queda en la que contiene el mismo día, sin pasar nunca de hoy. */
-fun convertStart(start: LocalDate, period: StatsPeriod, today: LocalDate): LocalDate =
-    minOf(periodStart(start, period), periodStart(today, period))
+fun convertStart(start: LocalDate, period: StatsPeriod, today: LocalDate, firstDay: DayOfWeek = DayOfWeek.MONDAY): LocalDate =
+    minOf(periodStart(start, period, firstDay), periodStart(today, period, firstDay))
 
 /** Cuántas franjas enseñan las gráficas: 12 semanas, 12 meses u 8 trimestres. */
 fun chartCount(period: StatsPeriod): Int = if (period == StatsPeriod.QUARTER) 8 else 12
@@ -124,14 +128,17 @@ private fun StatsPeriodSelector(selected: StatsPeriod, onSelect: (StatsPeriod) -
 fun PeriodStatsTab(sessions: List<WorkoutStatsAt>?, today: LocalDate) {
     var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
     // La franja que se mira, como día de inicio guardado en días desde 1970.
-    var startDay by rememberSaveable { mutableLongStateOf(periodStart(today, StatsPeriod.WEEK).toEpochDay()) }
+    val firstDay = LocalTrainingSettings.current.firstDayOfWeek
+    var startDay by rememberSaveable { mutableLongStateOf(periodStart(today, StatsPeriod.WEEK, firstDay).toEpochDay()) }
+    // Al cambiar el primer día de la semana, la franja que se mira se recoloca al inicio de su semana nueva.
+    LaunchedEffect(firstDay) { startDay = periodStart(LocalDate.ofEpochDay(startDay), period, firstDay).toEpochDay() }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         StatsPeriodSelector(period) {
-            startDay = convertStart(LocalDate.ofEpochDay(startDay), it, today).toEpochDay()
+            startDay = convertStart(LocalDate.ofEpochDay(startDay), it, today, firstDay).toEpochDay()
             period = it
         }
         if (sessions == null) {
@@ -147,13 +154,13 @@ fun PeriodStatsTab(sessions: List<WorkoutStatsAt>?, today: LocalDate) {
             return@Column
         }
         val start = LocalDate.ofEpochDay(startDay)
-        val current = remember(sessions, period, start) { periodStats(sessions, period, 1, start).single() }
-        val history = remember(sessions, period, today) { periodStats(sessions, period, chartCount(period), today) }
+        val current = remember(sessions, period, start, firstDay) { periodStats(sessions, period, 1, start, firstDay).single() }
+        val history = remember(sessions, period, today, firstDay) { periodStats(sessions, period, chartCount(period), today, firstDay) }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 onClick = { startDay = shiftPeriod(start, period, -1).toEpochDay() },
-                enabled = canGoBack(start, period, sessions),
+                enabled = canGoBack(start, period, sessions, firstDay),
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Periodo anterior") }
             Text(
                 periodLabel(start, period, today),
@@ -163,7 +170,7 @@ fun PeriodStatsTab(sessions: List<WorkoutStatsAt>?, today: LocalDate) {
             )
             IconButton(
                 onClick = { startDay = shiftPeriod(start, period, 1).toEpochDay() },
-                enabled = canGoNext(start, period, today),
+                enabled = canGoNext(start, period, today, firstDay),
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Periodo siguiente") }
         }
         if (current.sessions == 0) Text("Sin entrenos en este periodo.", style = MaterialTheme.typography.bodyMedium)

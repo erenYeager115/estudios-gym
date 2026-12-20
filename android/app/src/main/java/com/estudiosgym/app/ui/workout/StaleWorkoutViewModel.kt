@@ -2,9 +2,10 @@ package com.estudiosgym.app.ui.workout
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.estudiosgym.app.data.training.InMemorySettingsStore
+import com.estudiosgym.app.data.training.SettingsStore
 import com.estudiosgym.app.data.training.StaleSession
 import com.estudiosgym.app.data.training.WorkoutStore
-import com.estudiosgym.app.data.training.STALE_SESSION_MS
 import com.estudiosgym.app.ui.SAVE_FAILED_TEXT
 import com.estudiosgym.app.ui.launchSafely
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
 class StaleWorkoutViewModel(
     private val store: WorkoutStore,
     private val now: () -> Long = System::currentTimeMillis,
-    private val snoozeMs: Long = STALE_SESSION_MS,
+    /** Cuánto se calla tras «Seguir»; si no se indica, el umbral de los ajustes. */
+    private val snoozeMs: Long? = null,
+    private val settings: SettingsStore = InMemorySettingsStore(),
 ) : ViewModel() {
 
     private val _stale = MutableStateFlow<StaleSession?>(null)
@@ -45,7 +48,7 @@ class StaleWorkoutViewModel(
         viewModelScope.launchSafely(onError = { /* Sin aviso antes que una app que no abre. */ }) {
             try {
                 val at = now()
-                val found = store.staleSession(at)
+                val found = store.staleSession(at, settings.current.staleMs)
                 val snooze = snoozed
                 _stale.value = found?.takeUnless { snooze != null && snooze.first == it.sessionId && at < snooze.second }
             } finally {
@@ -57,7 +60,7 @@ class StaleWorkoutViewModel(
     /** «Seguir»: el aviso se cierra y el entreno queda como está; no se vuelve a preguntar durante un umbral. */
     fun keepGoing() {
         val current = _stale.value ?: return
-        snoozed = current.sessionId to now() + snoozeMs
+        snoozed = current.sessionId to now() + (snoozeMs ?: settings.current.staleMs)
         _stale.value = null
     }
 

@@ -32,6 +32,7 @@ import com.estudiosgym.app.domain.progress.LoggedExercise
 import com.estudiosgym.app.domain.progress.Period
 import com.estudiosgym.app.domain.progress.Point
 import com.estudiosgym.app.domain.progress.weeklyTotals
+import com.estudiosgym.app.ui.settings.LocalTrainingSettings
 import com.estudiosgym.app.ui.components.SectionHeader
 import java.time.LocalDate
 import java.time.ZoneId
@@ -108,7 +109,8 @@ fun ChartsTab(state: ProgressState, catalog: ExerciseCatalog, onExercise: (Strin
     val log = state.log?.exercises.orEmpty()
     val bodyWeights = state.log?.bodyWeights.orEmpty()
     val since = period.since(state.today)
-    val weeks = remember(log, bodyWeights, since, state.today) { weeklyTotals(log, since, state.today, catalog, bodyWeights) }
+    val firstDay = LocalTrainingSettings.current.firstDayOfWeek
+    val weeks = remember(log, bodyWeights, since, state.today, firstDay) { weeklyTotals(log, since, state.today, catalog, bodyWeights, firstDay) }
     val weights = remember(bodyWeights, since) { bodyWeightPoints(bodyWeights, since, ZoneId.systemDefault()) }
     val exercises = remember(log) { exercisesByRecency(log) { catalog.find(it) != null } }
     val workouts = weeks.sumOf { it.sessions }

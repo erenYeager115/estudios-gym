@@ -1,0 +1,65 @@
+package com.estudiosgym.app.domain.training
+
+import java.time.DayOfWeek
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TrainingSettingsTest {
+
+    @Test fun defaultsMatchTheDesign() {
+        val s = TrainingSettings()
+        assertEquals(120, s.defaultRestSeconds)
+        assertEquals(true, s.autoStartRest)
+        assertEquals(true, s.restVibrate)
+        assertEquals(false, s.restSound)
+        assertEquals(true, s.keepScreenOn)
+        assertEquals(true, s.showSuggestions)
+        assertEquals(1.25, s.smallestPlateKg, 0.0)
+        assertEquals(3, s.staleHours)
+        assertEquals(true, s.weekStartsMonday)
+        assertEquals(DayOfWeek.MONDAY, s.firstDayOfWeek)
+        assertEquals(3L * 60 * 60 * 1000, s.staleMs)
+        assertEquals(2.5, s.barbellStepKg, 0.0)
+    }
+
+    @Test fun sundayStart() = assertEquals(DayOfWeek.SUNDAY, TrainingSettings(weekStartsMonday = false).firstDayOfWeek)
+
+    @Test fun staleMsFollowsTheHours() {
+        assertEquals(6L * 3_600_000, TrainingSettings(staleHours = 6).staleMs)
+        assertEquals(2L * 3_600_000, TrainingSettings(staleHours = 2).staleMs)
+    }
+
+    @Test fun sanitizedFixesOutOfRangeValues() {
+        val fixed = TrainingSettings(defaultRestSeconds = 5000, smallestPlateKg = 7.0, staleHours = 99).sanitized()
+        assertEquals(300, fixed.defaultRestSeconds)
+        assertEquals(1.25, fixed.smallestPlateKg, 0.0)
+        assertEquals(3, fixed.staleHours)
+        assertEquals(60, TrainingSettings(defaultRestSeconds = -10).sanitized().defaultRestSeconds)
+        // Un descanso que no cae en un paso de 15 s se acerca al más próximo.
+        assertEquals(135, TrainingSettings(defaultRestSeconds = 133).sanitized().defaultRestSeconds)
+    }
+
+    @Test fun validValuesAreKept() {
+        val s = TrainingSettings(defaultRestSeconds = 90, smallestPlateKg = 0.5, staleHours = 6, weekStartsMonday = false)
+        assertEquals(s, s.sanitized())
+        PLATE_OPTIONS_KG.forEach { assertEquals(it, TrainingSettings(smallestPlateKg = it).sanitized().smallestPlateKg, 0.0) }
+        STALE_HOURS_OPTIONS.forEach { assertEquals(it, TrainingSettings(staleHours = it).sanitized().staleHours) }
+    }
+
+    @Test fun serializationRoundTripsAndToleratesMissingFields() {
+        val json = Json { ignoreUnknownKeys = true }
+        val s = TrainingSettings(defaultRestSeconds = 180, restSound = true, weekStartsMonday = false)
+        assertEquals(s, json.decodeFromString<TrainingSettings>(json.encodeToString(s)))
+        // Una copia de otra versión: faltan campos (valen los de fábrica) y sobra uno.
+        assertEquals(TrainingSettings(staleHours = 4), json.decodeFromString<TrainingSettings>("""{"staleHours":4,"futuro":1}"""))
+    }
+
+    @Test fun factoryRestKeepsTheGoalSchemeAndAnotherOverridesIt() {
+        val strength = repScheme(Goal.STRENGTH, compound = true)
+        assertEquals(180, strength.withDefaultRest(DEFAULT_REST_SECONDS).restSeconds)
+        assertEquals(90, strength.withDefaultRest(90).restSeconds)
+        assertEquals(strength.repMin, strength.withDefaultRest(90).repMin)
+    }
+}

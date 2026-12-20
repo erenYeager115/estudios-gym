@@ -134,9 +134,12 @@ fun compareWithPrevious(current: WorkoutStats, previous: WorkoutStats?): Workout
 
 enum class StatsPeriod(val label: String) { WEEK("Semana"), MONTH("Mes"), QUARTER("Trimestre") }
 
-/** El primer día de la franja que contiene [date]: lunes, día 1 del mes o día 1 del trimestre natural. */
-fun periodStart(date: LocalDate, period: StatsPeriod): LocalDate = when (period) {
-    StatsPeriod.WEEK -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+/**
+ * El primer día de la franja que contiene [date]: el primer día de la semana ([firstDayOfWeek], lunes por defecto),
+ * día 1 del mes o día 1 del trimestre natural.
+ */
+fun periodStart(date: LocalDate, period: StatsPeriod, firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY): LocalDate = when (period) {
+    StatsPeriod.WEEK -> date.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
     StatsPeriod.MONTH -> date.withDayOfMonth(1)
     StatsPeriod.QUARTER -> date.withDayOfMonth(1).withMonth((date.monthValue - 1) / 3 * 3 + 1)
 }
@@ -156,9 +159,15 @@ data class PeriodStats(
 )
 
 /** Los últimos [count] periodos hasta el de [today] incluido, del más antiguo al actual; los vacíos van a cero. */
-fun periodStats(sessions: List<WorkoutStatsAt>, period: StatsPeriod, count: Int, today: LocalDate): List<PeriodStats> {
-    val current = periodStart(today, period)
-    val byStart = sessions.groupBy { periodStart(it.date, period) }
+fun periodStats(
+    sessions: List<WorkoutStatsAt>,
+    period: StatsPeriod,
+    count: Int,
+    today: LocalDate,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+): List<PeriodStats> {
+    val current = periodStart(today, period, firstDayOfWeek)
+    val byStart = sessions.groupBy { periodStart(it.date, period, firstDayOfWeek) }
     return (count - 1 downTo 0).map { back ->
         val start = when (period) {
             StatsPeriod.WEEK -> current.minusWeeks(back.toLong())

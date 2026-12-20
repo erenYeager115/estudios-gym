@@ -21,6 +21,7 @@ import com.estudiosgym.app.domain.progress.Point
 import com.estudiosgym.app.domain.progress.SeriesKind
 import com.estudiosgym.app.domain.progress.exerciseSeries
 import com.estudiosgym.app.domain.progress.groupedByPeriod
+import com.estudiosgym.app.ui.settings.LocalTrainingSettings
 import com.estudiosgym.app.domain.training.StatsPeriod
 import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.ui.components.SectionHeader
@@ -59,7 +60,8 @@ fun ExerciseChart(exercise: Exercise, log: List<LoggedExercise>) {
     val shown = remember(series) { shownPoints(series) }
     // Lo que habría con todo el historial: si llega, lo que falta es ampliar el periodo.
     val allPoints = remember(exercise, log) { shownPoints(exerciseSeries(exercise, log, null)).size }
-    val points = remember(shown, grouping) { grouping?.let { groupedByPeriod(shown, it, series.kind) } ?: shown }
+    val firstDay = LocalTrainingSettings.current.firstDayOfWeek
+    val points = remember(shown, grouping, firstDay) { grouping?.let { groupedByPeriod(shown, it, series.kind, firstDay) } ?: shown }
 
     SectionHeader(series.kind.title)
     // Sin nada apuntado no hay periodo que elegir.

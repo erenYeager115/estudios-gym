@@ -1,5 +1,6 @@
 package com.estudiosgym.app.domain.training
 
+import java.time.DayOfWeek
 import com.estudiosgym.app.domain.progress.LoggedExercise
 import com.estudiosgym.app.data.training.BodyWeight
 import com.estudiosgym.app.data.training.SessionDetail
@@ -253,5 +254,26 @@ class WorkoutStatsTest {
             .weeklyTotals(entries, null, day, catalog, weights).single().volumeKg
         assertEquals(fromSummary, fromCharts, 1e-9)
         assertEquals((87.0 * 8 + 82.0 * 6) + 400.0 + 600.0, fromCharts, 1e-9)
+    }
+
+    @Test fun weekCanStartOnSunday() {
+        val sunday = DayOfWeek.SUNDAY
+        assertEquals(day(2026, 12, 20), periodStart(day(2026, 12, 20), StatsPeriod.WEEK, sunday)) // domingo
+        assertEquals(day(2026, 12, 20), periodStart(day(2026, 12, 26), StatsPeriod.WEEK, sunday)) // sábado
+        assertEquals(day(2026, 12, 13), periodStart(day(2026, 12, 19), StatsPeriod.WEEK, sunday)) // sábado anterior
+        // Mes y trimestre no dependen del primer día de la semana.
+        assertEquals(day(2026, 12, 1), periodStart(day(2026, 12, 19), StatsPeriod.MONTH, sunday))
+        assertEquals(day(2026, 10, 1), periodStart(day(2026, 12, 19), StatsPeriod.QUARTER, sunday))
+    }
+
+    @Test fun sessionsOnSundayFallInDifferentWeeksDependingOnTheSetting() {
+        val today = day(2026, 12, 23)
+        // Un entreno el domingo 20 y otro el lunes 21.
+        val sessions = listOf(at(day(2026, 12, 20), 1000.0), at(day(2026, 12, 21), 500.0))
+        val monday = periodStats(sessions, StatsPeriod.WEEK, 2, today)
+        assertEquals(listOf(1, 1), monday.map { it.sessions }) // domingo en la semana anterior, lunes en la actual
+        val sunday = periodStats(sessions, StatsPeriod.WEEK, 2, today, DayOfWeek.SUNDAY)
+        assertEquals(listOf(0, 2), sunday.map { it.sessions }) // los dos en la semana que empieza el 20
+        assertEquals(day(2026, 12, 20), sunday.last().start)
     }
 }

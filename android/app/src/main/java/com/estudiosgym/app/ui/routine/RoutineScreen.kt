@@ -69,6 +69,7 @@ import com.estudiosgym.app.domain.training.replaceExercise
 import com.estudiosgym.app.domain.training.updateExercise
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.Stepper
+import com.estudiosgym.app.ui.settings.LocalTrainingSettings
 
 private const val ADDING = -1
 
@@ -91,6 +92,7 @@ fun RoutineScreen(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    val defaultRest = LocalTrainingSettings.current.defaultRestSeconds
 
     LaunchedEffect(notice) {
         val current = notice ?: return@LaunchedEffect
@@ -114,8 +116,8 @@ fun RoutineScreen(
         ExercisePickerScreen(current, catalog, state.profile, onBack = { picking = null }) { chosen ->
             val goal = state.goal
             viewModel.edit {
-                if (position == ADDING) it.addExercise(routineId, chosen, goal)
-                else it.replaceExercise(routineId, position, chosen, goal, catalog)
+                if (position == ADDING) it.addExercise(routineId, chosen, goal, defaultRest)
+                else it.replaceExercise(routineId, position, chosen, goal, catalog, defaultRest)
             }
             picking = null
         }

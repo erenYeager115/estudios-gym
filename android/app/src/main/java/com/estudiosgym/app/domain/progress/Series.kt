@@ -73,15 +73,20 @@ fun exerciseSeries(exercise: Exercise, log: List<LoggedExercise>, since: LocalDa
  * La mejor marca de cada semana, mes o trimestre (la más baja con ayuda), puesta en el primer día de la franja.
  * Las franjas sin datos no dan punto.
  */
-fun groupedByPeriod(points: List<Point>, period: StatsPeriod, kind: SeriesKind): List<Point> =
-    points.groupBy { periodStart(it.date, period) }
+fun groupedByPeriod(
+    points: List<Point>,
+    period: StatsPeriod,
+    kind: SeriesKind,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+): List<Point> =
+    points.groupBy { periodStart(it.date, period, firstDayOfWeek) }
         .map { (start, inPeriod) ->
             val values = inPeriod.map { it.value }
             Point(start, (if (kind == SeriesKind.ASSISTANCE) values.minOrNull() else values.maxOrNull()) ?: 0.0)
         }
         .sortedBy { it.date }
 
-/** Una semana de lunes a domingo; [start] es el lunes. */
+/** Una semana completa; [start] es su primer día (lunes por defecto). */
 data class Week(val start: LocalDate, val sessions: Int, val volumeKg: Double)
 
 /**
@@ -94,11 +99,13 @@ fun weeklyTotals(
     today: LocalDate,
     catalog: ExerciseCatalog,
     bodyWeights: List<BodyWeight>,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
 ): List<Week> {
-    val from = since?.let(::monday)
-    val byWeek = log.filter { it.isSince(from) }.groupBy { monday(it.date) }
+    val weekStart = { date: LocalDate -> date.with(TemporalAdjusters.previousOrSame(firstDayOfWeek)) }
+    val from = since?.let(weekStart)
+    val byWeek = log.filter { it.isSince(from) }.groupBy { weekStart(it.date) }
     val first = byWeek.keys.minOrNull() ?: return emptyList()
-    val last = monday(today)
+    val last = weekStart(today)
     return generateSequence(first) { it.plusWeeks(1) }
         .takeWhile { it <= last }
         .map { start ->
@@ -138,5 +145,3 @@ fun workLevel(sets: Double, target: Int): WorkLevel = when {
 }
 
 private fun LoggedExercise.isSince(since: LocalDate?): Boolean = since == null || date >= since
-
-private fun monday(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))

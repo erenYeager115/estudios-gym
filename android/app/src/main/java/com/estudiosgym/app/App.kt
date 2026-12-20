@@ -2,6 +2,7 @@ package com.estudiosgym.app
 
 import android.app.Activity
 import android.app.Application
+import android.media.RingtoneManager
 import android.os.Bundle
 import com.estudiosgym.app.service.AppVisibility
 import com.estudiosgym.app.data.CatalogRepository
@@ -19,6 +20,8 @@ import com.estudiosgym.app.domain.technique.ANALYZERS
 import com.estudiosgym.app.domain.technique.TechniqueTexts
 import com.estudiosgym.app.domain.technique.parseTechniqueTexts
 import com.estudiosgym.app.data.training.ExerciseCatalog
+import com.estudiosgym.app.data.training.SettingsStore
+import com.estudiosgym.app.data.training.SharedPrefsSettingsStore
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.progress.Standards
 import com.estudiosgym.app.domain.progress.parseStandards
@@ -48,6 +51,9 @@ class App : Application() {
     val exercises: ExerciseCatalog by lazy { ExerciseCatalog.fromAssets(this) }
     lateinit var training: TrainingRepository
         private set
+
+    /** Las preferencias de entreno (descanso, avisos, sugerencias…). */
+    val settings: SettingsStore by lazy { SharedPrefsSettingsStore(this) }
 
     /** La tabla con la que se comparan las marcas, que también va dentro de la app. */
     val standards: Standards by lazy {
@@ -79,6 +85,16 @@ class App : Application() {
         getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(600, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
+    /** Tono de notificación del sistema al acabar el descanso: sin archivos propios; el sistema respeta el modo silencio. */
+    fun playRestSound() {
+        runCatching {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+            // Se guarda para que no lo recoja el recolector a mitad del tono.
+            restRingtone = RingtoneManager.getRingtone(this, uri)?.also { it.play() }
+        }
+    }
+    private var restRingtone: android.media.Ringtone? = null
+
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
@@ -95,7 +111,7 @@ class App : Application() {
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
         val store = RoomCatalogStore(database)
-        training = TrainingRepository(database, exercises)
+        training = TrainingRepository(database, exercises, settings = settings)
         val api = CatalogApi(httpClient, BuildConfig.CATALOG_URL.toHttpUrl())
         repository = CatalogRepository(store, SyncEngine(api, store), scope)
         abstractApi = AbstractApi(httpClient)

@@ -57,6 +57,7 @@ class TrainingRepositoryTest {
     private val clock = MutableClock(Instant.parse("2026-12-01T10:00:00Z"))
     private lateinit var db: AppDatabase
     private lateinit var repo: TrainingRepository
+    private val settings = InMemorySettingsStore()
 
     private val bench = RoutineExercise("press-banca-barra", 3, 6, 10, 150)
     private val squat = RoutineExercise("sentadilla-barra", 3, 6, 10, 150)
@@ -68,7 +69,7 @@ class TrainingRepositoryTest {
     @Before
     fun setUp() = runBlocking {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
-        repo = TrainingRepository(db, catalog, clock, zone = ZoneOffset.UTC)
+        repo = TrainingRepository(db, catalog, clock, zone = ZoneOffset.UTC, settings = settings)
         repo.saveProfileAndRoutine(profile, routine)
     }
 
@@ -668,5 +669,62 @@ class TrainingRepositoryTest {
         assertEquals(5 * 60_000L, headers.first().pausedMs)
         assertEquals("Entreno libre", headers.last().dayName)
         assertEquals(listOf(1L, 2L), repo.routines.first().days.map { it.id })
+    }
+
+    // ── Ajustes de entreno ────────────────────────────────────────────────
+
+    @Test
+    fun barbellSuggestionsRoundToTheSmallestPlate() = runBlocking {
+        settings.update { it.copy(smallestPlateKg = 2.5) }
+        train(1L, 60.0, 10)
+        repo.startSession(1L)
+        // 60 + 2,5 no se puede cargar con discos de 2,5 (de 5 en 5): 65.
+        assertEquals(65.0, active().exercises.single().suggestion!!.weightKg!!, 0.0)
+    }
+
+    @Test
+    fun anIncrementChosenByTheUserIsNotRounded() = runBlocking {
+        settings.update { it.copy(smallestPlateKg = 2.5) }
+        repo.setIncrement("press-banca-barra", 2.5)
+        train(1L, 60.0, 10)
+        repo.startSession(1L)
+        assertEquals(62.5, active().exercises.single().suggestion!!.weightKg!!, 0.0)
+    }
+
+    @Test
+    fun changingThePlateMidWorkoutRecalculatesWithoutTouchingTheSets() = runBlocking {
+        train(1L, 60.0, 10)
+        repo.startSession(1L)
+        val before = active().exercises.single()
+        assertEquals(62.5, before.suggestion!!.weightKg!!, 0.0)
+        settings.update { it.copy(smallestPlateKg = 2.5) }
+        val after = active().exercises.single()
+        assertEquals(65.0, after.suggestion!!.weightKg!!, 0.0)
+        assertEquals(before.sets, after.sets)
+    }
+
+    @Test
+    fun turningSuggestionsOffMidWorkoutOnlyHidesThemAndNewSetsComeEmpty() = runBlocking {
+        train(1L, 60.0, 10)
+        repo.startSession(1L)
+        assertNotNull(active().exercises.single().suggestion)
+        settings.update { it.copy(showSuggestions = false) }
+        val hidden = active().exercises.single()
+        assertNull(hidden.suggestion)
+        // Lo que ya estaba en las series se queda y el incremento sigue disponible para los botones.
+        assertEquals(62.5, hidden.sets.first().weightKg!!, 0.0)
+        assertEquals(2.5, hidden.increment, 0.0)
+        // Un ejercicio añadido ahora sale sin peso (no hay rutina que lo prevea).
+        val sessionId = active().header.id
+        repo.addExerciseToSession(sessionId, "remo-barra")
+        assertNull(active().exercises.last().sets.first().weightKg)
+    }
+
+    @Test
+    fun exercisesAddedToAWorkoutUseTheDefaultRest() = runBlocking {
+        settings.update { it.copy(defaultRestSeconds = 90) }
+        val id = repo.startFreeSession()
+        repo.addExerciseToSession(id, "press-banca-barra")
+        assertEquals(90, active().exercises.single().restSeconds)
     }
 }

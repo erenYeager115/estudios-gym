@@ -66,6 +66,9 @@ import com.estudiosgym.app.ui.history.HistoryScreen
 import com.estudiosgym.app.ui.history.HistoryViewModel
 import com.estudiosgym.app.ui.history.SessionScreen
 import com.estudiosgym.app.ui.history.SessionViewModel
+import androidx.compose.runtime.CompositionLocalProvider
+import com.estudiosgym.app.ui.settings.LocalTrainingSettings
+import com.estudiosgym.app.ui.settings.TrainingSettingsViewModel
 import com.estudiosgym.app.ui.workout.StaleWorkoutDialog
 import com.estudiosgym.app.ui.workout.SummaryScreen
 import com.estudiosgym.app.ui.workout.SummaryViewModel
@@ -132,7 +135,8 @@ fun AppNav(
     LaunchedEffect(overlayOffers) { overlayOffers.collect { offeringOverlay = true } }
     // Se mira al abrir la app y cada vez que vuelve a primer plano (el servicio mantiene viva la app, así que no basta al crearla);
     // «Seguir» abre el entreno y no se vuelve a preguntar hasta pasado otro umbral.
-    val staleViewModel = viewModel { StaleWorkoutViewModel(app.training) }
+    val staleViewModel = viewModel { StaleWorkoutViewModel(app.training, settings = app.settings) }
+    val trainingSettings by app.settings.training.collectAsStateWithLifecycle(initialValue = app.settings.current)
     LifecycleEventEffect(Lifecycle.Event.ON_START) { staleViewModel.check() }
     val stale by staleViewModel.stale.collectAsStateWithLifecycle()
     StaleWorkoutDialog(staleViewModel, onContinue = { nav.showWorkout() })
@@ -181,6 +185,8 @@ fun AppNav(
         // Se marca como consumido para que las pantallas interiores no vuelvan a sumar el margen.
         val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
         Box(Modifier.padding(bottom).consumeWindowInsets(bottom)) {
+        // Los ajustes de entreno vigentes para las pantallas que los necesitan (pantalla encendida, primer día de la semana…).
+        CompositionLocalProvider(LocalTrainingSettings provides trainingSettings) {
         NavHost(nav, startDestination = "train", modifier = Modifier.fillMaxSize()) {
             val openSettings = { nav.navigate("settings") { launchSingleTop = true } }
             val openWorkout: () -> Unit = { nav.navigate("workout") { launchSingleTop = true } }
@@ -254,7 +260,7 @@ fun AppNav(
             }
             composable(WORKOUT_ROUTE) {
                 WorkoutScreen(
-                    viewModel { WorkoutViewModel(app.training, app::vibrate) },
+                    viewModel { WorkoutViewModel(app.training, app::vibrate, app.settings, app::playRestSound) },
                     app.exercises,
                     onExit = { nav.popBackStack("train", inclusive = false) },
                     onSummary = { id, weightsNotSaved ->
@@ -389,6 +395,7 @@ fun AppNav(
             composable("settings") {
                 SettingsScreen(
                     app.repository, app.training, app.technique,
+                    viewModel { TrainingSettingsViewModel(app.settings) },
                     onBack = { nav.popBackStack() },
                     onOverlay = { nav.navigate("overlay") { launchSingleTop = true } },
                 )
@@ -402,6 +409,7 @@ fun AppNav(
                     onOpenStudy = nav::openStudy,
                 )
             }
+        }
         }
         val visible = floatingTimerVisible(route, clock != null, keyboardOpen, dialogOpen = stale != null || offeringOverlay)
         clock?.takeIf { visible }?.let { current ->

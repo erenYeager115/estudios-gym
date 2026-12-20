@@ -1,5 +1,7 @@
 package com.estudiosgym.app.ui.workout
 
+import com.estudiosgym.app.domain.training.TrainingSettings
+import com.estudiosgym.app.data.training.InMemorySettingsStore
 import com.estudiosgym.app.data.training.ActiveClock
 import com.estudiosgym.app.data.training.SessionDetail
 import com.estudiosgym.app.data.training.SessionExercise
@@ -137,7 +139,8 @@ class FakeWorkoutStore(
     }
     override suspend fun previousSessionOf(routineId: Long, before: Long): Long? { calls += "previous:$routineId"; return previous[routineId] }
 
-    override suspend fun staleSession(now: Long, thresholdMs: Long): StaleSession? { calls += "stale"; return stale }
+    var lastThresholdMs: Long? = null
+    override suspend fun staleSession(now: Long, thresholdMs: Long): StaleSession? { calls += "stale"; lastThresholdMs = thresholdMs; return stale }
     override suspend fun closeAtLastSet(sessionId: Long): SessionSummary? { calls += "close:$sessionId"; return summary }
 
     private fun edit(change: (SessionExercise) -> SessionExercise) {
@@ -481,5 +484,85 @@ class WorkoutViewModelTest {
 
     private companion object {
         const val HOUR = 3_600_000L
+    }
+
+    // ── Ajustes de entreno ────────────────────────────────────────────────
+
+    private fun TestScope.settingsViewModel(
+        store: FakeWorkoutStore,
+        settings: InMemorySettingsStore,
+        vibrations: MutableList<String> = mutableListOf(),
+    ) = WorkoutViewModel(store, vibrate = { vibrations += "vibra" }, settings = settings, playSound = { vibrations += "suena" }).also { vm ->
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+    }
+
+    private fun oneSetWorkout() = FakeWorkoutStore(session = SessionDetail(header(), listOf(exercise(1, "press-banca-barra"))))
+
+    @Test fun restStartsByDefaultWhenASetIsMarked() = runTest {
+        val store = oneSetWorkout()
+        val vm = settingsViewModel(store, InMemorySettingsStore())
+        val e = store.sessionFlow.value!!.exercises.first()
+        vm.save(e, e.sets.first(), 60.0, 8, warmup = false, done = true)
+        assertNotNull(vm.rest.value)
+    }
+
+    @Test fun noAutomaticRestWhenTheSettingIsOff() = runTest {
+        val store = oneSetWorkout()
+        val vm = settingsViewModel(store, InMemorySettingsStore(TrainingSettings(autoStartRest = false)))
+        val e = store.sessionFlow.value!!.exercises.first()
+        vm.save(e, e.sets.first(), 60.0, 8, warmup = false, done = true)
+        assertNull(vm.rest.value)
+        // La serie sí se guarda.
+        assertTrue(store.sessionFlow.value!!.exercises.first().sets.first().done)
+    }
+
+    @Test fun restEndAlertsFollowTheSettingsAtTheEnd() = runTest {
+        val store = oneSetWorkout()
+        val settings = InMemorySettingsStore(TrainingSettings(restVibrate = true, restSound = false))
+        val alerts = mutableListOf<String>()
+        val vm = settingsViewModel(store, settings, alerts)
+        val e = store.sessionFlow.value!!.exercises.first()
+        vm.save(e, e.sets.first(), 60.0, 8, warmup = false, done = true)
+        // Se cambia a mitad del descanso: vale lo de ahora.
+        settings.update { it.copy(restVibrate = false, restSound = true) }
+        advanceUntilIdle()
+        assertEquals(listOf("suena"), alerts)
+        assertNull(vm.rest.value)
+    }
+
+    @Test fun vibrateAndSoundCanBothBeOff() = runTest {
+        val store = oneSetWorkout()
+        val alerts = mutableListOf<String>()
+        val vm = settingsViewModel(store, InMemorySettingsStore(TrainingSettings(restVibrate = false, restSound = false)), alerts)
+        val e = store.sessionFlow.value!!.exercises.first()
+        vm.save(e, e.sets.first(), 60.0, 8, warmup = false, done = true)
+        advanceUntilIdle()
+        assertTrue(alerts.isEmpty())
+        assertNull(vm.rest.value)
+    }
+
+    @Test fun staleCheckUsesTheConfiguredThreshold() = runTest {
+        val store = FakeWorkoutStore(stale = null)
+        val settings = InMemorySettingsStore(TrainingSettings(staleHours = 6))
+        val vm = StaleWorkoutViewModel(store, now = { 0 }, settings = settings)
+        vm.check()
+        assertEquals(6 * HOUR, store.lastThresholdMs)
+        settings.update { it.copy(staleHours = 2) }
+        vm.check()
+        assertEquals(2 * HOUR, store.lastThresholdMs)
+    }
+
+    @Test fun keepGoingSnoozesForTheConfiguredThreshold() = runTest {
+        val store = FakeWorkoutStore(stale = stale())
+        var now = 5 * HOUR
+        val vm = StaleWorkoutViewModel(store, now = { now }, settings = InMemorySettingsStore(TrainingSettings(staleHours = 2)))
+        vm.check()
+        vm.keepGoing()
+        now += 2 * HOUR - 1
+        vm.check()
+        assertNull(vm.stale.value)
+        now += 2
+        vm.check()
+        assertNotNull(vm.stale.value)
     }
 }

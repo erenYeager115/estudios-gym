@@ -2,6 +2,7 @@ package com.estudiosgym.app.domain.training
 
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.serialization.Serializable
@@ -29,6 +30,28 @@ data class Performance(
 )
 
 data class Suggestion(val weightKg: Double?, val reps: List<Int>, val reason: String)
+
+/**
+ * Lleva el peso sugerido de una barra a lo que se puede cargar: múltiplos de dos discos mínimos (uno a cada lado).
+ * Si sube respecto a [lastKg] se redondea hacia arriba (nunca se queda en el mismo peso), si baja, hacia abajo;
+ * si es el mismo peso de la última vez se deja tal cual (ya se cargó entonces). Sin peso o sin última marca, al más cercano.
+ */
+fun roundToPlates(weightKg: Double, lastKg: Double?, smallestPlateKg: Double): Double {
+    val step = 2 * smallestPlateKg
+    if (step <= 0 || weightKg <= 0) return weightKg
+    val units = weightKg / step
+    val rounded = when {
+        lastKg != null && abs(weightKg - lastKg) < EPSILON -> return weightKg
+        lastKg != null && weightKg > lastKg -> ceil(units - EPSILON)
+        lastKg != null -> floor(units + EPSILON)
+        else -> Math.round(units).toDouble()
+    }
+    return Math.round(rounded * step * 100) / 100.0
+}
+
+/** Aplica [roundToPlates] a una sugerencia de barra (si trae peso). */
+fun Suggestion.roundedToPlates(lastKg: Double?, smallestPlateKg: Double): Suggestion =
+    if (weightKg == null) this else copy(weightKg = roundToPlates(weightKg, lastKg, smallestPlateKg))
 
 private const val BREAK_DAYS = 21
 private const val EPSILON = 1e-9

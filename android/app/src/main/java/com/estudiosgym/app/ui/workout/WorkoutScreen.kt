@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import com.estudiosgym.app.ui.settings.LocalTrainingSettings
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -119,8 +120,10 @@ fun WorkoutScreen(
     val exercise = state.exercise
 
     val view = LocalView.current
-    DisposableEffect(view) {
-        view.keepScreenOn = true
+    // El ajuste se aplica al momento, también a mitad del entreno.
+    val keepOn = LocalTrainingSettings.current.keepScreenOn
+    DisposableEffect(view, keepOn) {
+        view.keepScreenOn = keepOn
         onDispose { view.keepScreenOn = false }
     }
 

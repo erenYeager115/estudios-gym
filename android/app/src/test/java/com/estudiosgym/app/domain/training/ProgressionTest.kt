@@ -85,4 +85,56 @@ class ProgressionTest {
         assertEquals(2.5, hold(60, 60, 60).weightKg!!, 0.0)
         assertEquals(listOf(20, 20, 20), hold(60, 60, 60).reps)
     }
+
+    // ── Redondeo a los discos ─────────────────────────────────────────────
+
+    @Test fun roundingUpGoesUpToTheNextLoadableWeight() {
+        // Subir 2,5 kg desde 60 con discos de 2,5 (se carga de 5 en 5): 65, nunca 62,5.
+        assertEquals(65.0, roundToPlates(62.5, 60.0, 2.5), 0.0)
+        // Con 1,25 (de 2,5 en 2,5) no cambia nada.
+        assertEquals(62.5, roundToPlates(62.5, 60.0, 1.25), 0.0)
+        // Con 1 kg se carga de 2 en 2: 62,5 sube a 64; con 0,5 (de 1 en 1) a 63.
+        assertEquals(64.0, roundToPlates(62.5, 60.0, 1.0), 0.0)
+        assertEquals(63.0, roundToPlates(62.5, 60.0, 0.5), 0.0)
+    }
+
+    @Test fun roundingDownGoesDown() {
+        assertEquals(50.0, roundToPlates(52.5, 60.0, 2.5), 0.0)
+        assertEquals(52.5, roundToPlates(53.0, 60.0, 1.25), 0.0)
+        assertEquals(52.0, roundToPlates(53.0, 60.0, 1.0), 0.0)
+        assertEquals(53.0, roundToPlates(53.0, 60.0, 0.5), 0.0)
+    }
+
+    @Test fun theSameWeightAsLastTimeIsLeftAlone() {
+        // Ya se cargó la última vez (quizá con otros discos): no se mueve.
+        assertEquals(62.5, roundToPlates(62.5, 62.5, 2.5), 0.0)
+    }
+
+    @Test fun withoutALastWeightRoundsToTheNearest() {
+        assertEquals(65.0, roundToPlates(63.0, null, 2.5), 0.0)
+        assertEquals(60.0, roundToPlates(61.0, null, 2.5), 0.0)
+        assertEquals(0.0, roundToPlates(0.0, null, 2.5), 0.0)
+    }
+
+    @Test fun roundedSuggestionKeepsRepsAndReason() {
+        val s = Suggestion(62.5, listOf(6, 6, 6), "sube el peso")
+        val r = s.roundedToPlates(60.0, 2.5)
+        assertEquals(Suggestion(65.0, listOf(6, 6, 6), "sube el peso"), r)
+        // Sin peso (primera vez) no hay nada que redondear.
+        val none = Suggestion(null, listOf(6), "primera vez")
+        assertEquals(none, none.roundedToPlates(null, 2.5))
+    }
+
+    @Test fun everyPlateProducesLoadableWeights() {
+        PLATE_OPTIONS_KG.forEach { plate ->
+            val step = 2 * plate
+            listOf(41.0, 57.5, 62.5, 100.0, 103.0).forEach { w ->
+                listOf(40.0, 80.0).forEach { last ->
+                    val r = roundToPlates(w, last, plate)
+                    val units = r / step
+                    assertEquals("$w con $plate", Math.rint(units), units, 1e-9)
+                }
+            }
+        }
+    }
 }

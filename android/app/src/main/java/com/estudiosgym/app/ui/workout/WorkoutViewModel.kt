@@ -2,10 +2,12 @@ package com.estudiosgym.app.ui.workout
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.estudiosgym.app.data.training.InMemorySettingsStore
 import com.estudiosgym.app.data.training.SessionDetail
 import com.estudiosgym.app.data.training.SessionExercise
 import com.estudiosgym.app.data.training.SessionSet
 import com.estudiosgym.app.data.training.SessionSummary
+import com.estudiosgym.app.data.training.SettingsStore
 import com.estudiosgym.app.data.training.ActiveClock
 import com.estudiosgym.app.data.training.WorkoutStore
 import com.estudiosgym.app.data.training.toggleClockPause
@@ -62,6 +64,10 @@ data class Finished(
 class WorkoutViewModel(
     private val repository: WorkoutStore,
     private val vibrate: () -> Unit,
+    /** Los ajustes se leen en el momento de usarlos: cambiarlos en mitad del entreno afecta solo a lo que viene después. */
+    private val settings: SettingsStore = InMemorySettingsStore(),
+    /** El tono de notificación del sistema (sin archivos nuevos); respeta el modo silencio como el resto de avisos. */
+    private val playSound: () -> Unit = {},
 ) : ViewModel() {
 
     private val position = MutableStateFlow<Int?>(null)
@@ -113,7 +119,7 @@ class WorkoutViewModel(
     /** Guarda una serie. Al marcarla por primera vez empieza el descanso. */
     fun save(exercise: SessionExercise, set: SessionSet, weightKg: Double?, reps: Int, warmup: Boolean, done: Boolean) {
         val marking = done && !set.done
-        if (marking && !warmup) startRest(exercise.restSeconds)
+        if (marking && !warmup && settings.current.autoStartRest) startRest(exercise.restSeconds)
         write {
             repository.updateSet(set.id, weightKg, reps, warmup, done)
             // La primera vez no hay sugerencia: el peso usado se copia a las series que quedan.
@@ -188,7 +194,10 @@ class WorkoutViewModel(
         _rest.value = RestTimer(Instant.now().plusSeconds(seconds.toLong()))
         restJob = viewModelScope.launch {
             delay(seconds * 1000L)
-            vibrate()
+            // Los avisos que valgan cuando acaba, no cuando empezó.
+            val now = settings.current
+            if (now.restVibrate) vibrate()
+            if (now.restSound) playSound()
             _rest.value = null
         }
     }
