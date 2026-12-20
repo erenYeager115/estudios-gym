@@ -21,7 +21,7 @@ import kotlinx.serialization.json.Json
         SetEntity::class, BodyWeightEntity::class, IncrementEntity::class,
         AnalysisEntity::class, MarkerEntity::class,
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
     exportSchema = true,
 )
@@ -32,7 +32,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "estudios.db").addMigrations(MIGRATION_3_4).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "estudios.db").addMigrations(MIGRATION_3_4, MIGRATION_4_5).build()
     }
 }
 
@@ -67,5 +67,16 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
             val converted = withRoutineIds(text)
             if (converted != text) db.execSQL("UPDATE `routine` SET `json` = ? WHERE `id` = ?", arrayOf<Any>(converted, id))
         }
+    }
+}
+
+/**
+ * 4 → 5: una nota de texto por entreno y por ejercicio del entreno. Solo añade dos columnas nulas:
+ * no toca ni borra ninguna fila.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `sessions` ADD COLUMN `note` TEXT")
+        db.execSQL("ALTER TABLE `session_exercises` ADD COLUMN `note` TEXT")
     }
 }

@@ -72,6 +72,23 @@ class SummaryViewModelTest {
         assertEquals("Torso A", content.title)
     }
 
+    @Test fun summaryCarriesTheNotes() = runTest {
+        val base = saved(5)
+        val withNotes = base.copy(
+            header = base.header.copy(note = "Dormí poco\nme molestó el hombro"),
+            exercises = base.exercises.map { it.copy(note = "agarre cerrado") },
+        )
+        val content = TestScopeVm(store(withNotes), 5).ready()
+        assertEquals("Dormí poco\nme molestó el hombro", content.sessionNote)
+        assertEquals(listOf(ExerciseNote("press-banca-barra", "agarre cerrado")), content.exerciseNotes)
+    }
+
+    @Test fun summaryWithoutNotesHasNone() = runTest {
+        val content = TestScopeVm(store(saved(5)), 5).ready()
+        assertNull(content.sessionNote)
+        assertEquals(emptyList<ExerciseNote>(), content.exerciseNotes)
+    }
+
     @Test fun comparesWithThePreviousWorkoutOfTheSameRoutine() = runTest {
         val s = store(saved(5, startedAt = start), saved(2, startedAt = start - 7 * 24 * 60 * minute, sets = 1, endMin = 50))
         s.previous[1] = 2

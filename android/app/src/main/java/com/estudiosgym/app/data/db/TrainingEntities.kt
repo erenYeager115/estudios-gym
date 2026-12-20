@@ -30,6 +30,8 @@ data class SessionEntity(
     val pausedAt: Long? = null,
     /** Milisegundos de pausas ya cerradas. */
     @ColumnInfo(defaultValue = "0") val pausedMs: Long = 0,
+    /** Nota de texto del usuario sobre el entreno (hasta 500 caracteres); null si no hay. */
+    val note: String? = null,
 )
 
 @Entity(
@@ -49,6 +51,8 @@ data class SessionExerciseEntity(
     val restSeconds: Int,
     val effort: String?,
     val skipped: Boolean,
+    /** Nota de texto del usuario sobre este ejercicio en este entreno; null si no hay. */
+    val note: String? = null,
 )
 
 /** Una serie. Sin `doneAt` es solo lo previsto y no cuenta. */

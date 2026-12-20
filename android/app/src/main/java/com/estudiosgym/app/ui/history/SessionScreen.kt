@@ -31,6 +31,7 @@ import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
+import com.estudiosgym.app.ui.workout.NoteSection
 import com.estudiosgym.app.ui.workout.SetRow
 
 @Composable
@@ -53,6 +54,7 @@ fun SessionScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(dayText(session.header.startedAt), style = MaterialTheme.typography.titleMedium)
+            NoteSection("del entreno", session.header.note, { viewModel.setSessionNote(session.header.id, it) })
             // Un entreno aún abierto no tiene resumen todavía.
             if (session.header.endedAt != null) {
                 Button(onClick = onSummary, modifier = Modifier.fillMaxWidth()) { Text("Ver resumen") }
@@ -66,6 +68,7 @@ fun SessionScreen(
                         if (exercise.measure == Measure.SECONDS) "kg · segundos" else "kg · repeticiones",
                         style = MaterialTheme.typography.labelMedium,
                     )
+                    NoteSection("del ejercicio", exercise.note, { viewModel.setExerciseNote(exercise.id, it) })
                     var number = 0
                     exercise.sets.forEach { set ->
                         val label = if (set.warmup) "C" else "${++number}"

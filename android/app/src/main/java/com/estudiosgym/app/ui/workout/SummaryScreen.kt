@@ -95,6 +95,19 @@ private fun SummaryBody(
 
         Metrics(stats)
 
+        if (content.sessionNote != null || content.exerciseNotes.isNotEmpty()) {
+            SectionHeader("Notas")
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    content.sessionNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    content.exerciseNotes.forEach {
+                        Text(catalog.name(it.exerciseId), style = MaterialTheme.typography.labelLarge)
+                        Text(it.note, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
         val bars = groupBars(stats.tonnageByGroup)
         if (bars.isNotEmpty()) {
             SectionHeader("Tonelaje por grupo")

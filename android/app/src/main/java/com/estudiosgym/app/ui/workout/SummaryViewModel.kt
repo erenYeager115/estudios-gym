@@ -43,7 +43,14 @@ data class SummaryContent(
     val figureSex: Sex,
     /** Se abre justo al terminar el entreno (no desde el historial). */
     val fresh: Boolean,
+    /** La nota del entreno, si la hay. */
+    val sessionNote: String? = null,
+    /** Las notas de los ejercicios, en el orden del entreno. */
+    val exerciseNotes: List<ExerciseNote> = emptyList(),
 )
+
+/** La nota que el usuario escribió sobre un ejercicio de este entreno. */
+data class ExerciseNote(val exerciseId: String, val note: String)
 
 sealed interface SummaryState {
     data object Loading : SummaryState
@@ -93,7 +100,11 @@ class SummaryViewModel(
             val stats = workoutStats(session, atTheTime, catalog, now())
             val comparison = previous?.let { compareWithPrevious(stats, workoutStats(it, log, catalog, now())) }
             val rankUps = if (fresh) rankUpsOf(log) else emptyList()
-            SummaryContent(sessionId, summaryTitle(header.dayName), header.startedAt, stats, comparison, rankUps, figureSex, fresh)
+            SummaryContent(
+                sessionId, summaryTitle(header.dayName), header.startedAt, stats, comparison, rankUps, figureSex, fresh,
+                sessionNote = header.note,
+                exerciseNotes = session.exercises.mapNotNull { e -> e.note?.let { ExerciseNote(e.exerciseId, it) } },
+            )
         }
     }
 

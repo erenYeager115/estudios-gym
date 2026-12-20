@@ -31,6 +31,12 @@ interface WorkoutStore {
     suspend fun setSkipped(sessionExerciseId: Long, skipped: Boolean)
     suspend fun setEffort(sessionExerciseId: Long, effort: Effort)
     suspend fun swapExercise(sessionExerciseId: Long, exerciseId: String)
+
+    /** Guarda la nota del entreno (recortada; vacía la quita). */
+    suspend fun setSessionNote(sessionId: Long, note: String?)
+
+    /** Guarda la nota de un ejercicio del entreno (recortada; vacía la quita). */
+    suspend fun setExerciseNote(sessionExerciseId: Long, note: String?)
     suspend fun addExerciseToSession(sessionId: Long, exerciseId: String): Long
     suspend fun removeExerciseFromSession(sessionExerciseId: Long)
 

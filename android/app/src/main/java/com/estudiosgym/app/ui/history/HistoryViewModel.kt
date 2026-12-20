@@ -49,5 +49,9 @@ class SessionViewModel(id: Long, private val repository: TrainingRepository) : V
 
     fun removeSet(setId: Long) = write { repository.removeSet(setId) }
 
+    fun setSessionNote(id: Long, note: String) = write { repository.setSessionNote(id, note) }
+
+    fun setExerciseNote(exerciseRowId: Long, note: String) = write { repository.setExerciseNote(exerciseRowId, note) }
+
     fun delete(id: Long) = write { repository.deleteSession(id) }
 }

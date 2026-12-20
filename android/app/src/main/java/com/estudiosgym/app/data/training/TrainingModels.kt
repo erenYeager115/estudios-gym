@@ -18,6 +18,8 @@ data class SessionHeader(
     val routineId: Long? = null,
     val pausedAt: Long? = null,
     val pausedMs: Long = 0,
+    /** La nota del usuario sobre el entreno; null si no hay. */
+    val note: String? = null,
 )
 
 data class HistoryEntry(val header: SessionHeader, val sets: Int)
@@ -40,6 +42,8 @@ data class SessionExercise(
     /** Solo en el entreno en curso: el mayor peso (la menor ayuda) de entrenos anteriores y el escalón de peso. */
     val previousBestKg: Double? = null,
     val increment: Double = 0.0,
+    /** La nota del usuario sobre este ejercicio en este entreno; null si no hay. */
+    val note: String? = null,
 )
 
 data class SessionDetail(val header: SessionHeader, val exercises: List<SessionExercise>)

@@ -189,6 +189,7 @@ fun WorkoutScreen(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                NoteSection("del entreno", session.header.note, viewModel::setSessionNote)
                 if (exercise == null) {
                     EmptyWorkout(onAdd = { picking = Picking.ADD })
                 } else key(exercise.id, exercise.exerciseId) {
@@ -353,6 +354,7 @@ private fun ExerciseBlock(
         }
         OutlinedButton(onClick = onRemove) { Text("Quitar") }
     }
+    NoteSection("del ejercicio", exercise.note, { viewModel.setExerciseNote(exercise.id, it) })
 }
 
 /** Un entreno libre empieza vacío: se añaden ejercicios del catálogo sobre la marcha. */

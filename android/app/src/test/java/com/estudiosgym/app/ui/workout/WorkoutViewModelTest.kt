@@ -80,6 +80,18 @@ class FakeWorkoutStore(
     override suspend fun setSkipped(sessionExerciseId: Long, skipped: Boolean) {}
     override suspend fun setEffort(sessionExerciseId: Long, effort: Effort) {}
     override suspend fun swapExercise(sessionExerciseId: Long, exerciseId: String) {}
+    var failNote = false
+    override suspend fun setSessionNote(sessionId: Long, note: String?) {
+        calls += "sessionNote:$note"
+        if (failNote) throw IllegalStateException("no se pudo guardar")
+        val s = sessionFlow.value ?: return
+        sessionFlow.value = s.copy(header = s.header.copy(note = com.estudiosgym.app.domain.training.cleanNote(note)))
+    }
+    override suspend fun setExerciseNote(sessionExerciseId: Long, note: String?) {
+        calls += "exerciseNote:$sessionExerciseId:$note"
+        if (failNote) throw IllegalStateException("no se pudo guardar")
+        edit { e -> if (e.id == sessionExerciseId) e.copy(note = com.estudiosgym.app.domain.training.cleanNote(note)) else e }
+    }
 
     override suspend fun addExerciseToSession(sessionId: Long, exerciseId: String): Long {
         val id = nextRow++
@@ -197,6 +209,28 @@ class WorkoutViewModelTest {
         vm.removeExercise(vm.state.value.exercise!!)
         assertNull(vm.state.value.exercise)
         assertEquals(0, vm.state.value.index)
+    }
+
+    @Test fun theWorkoutNoteAndTheExerciseNoteAreSavedAndShown() = runTest {
+        val store = FakeWorkoutStore(SessionDetail(header(), listOf(exercise(1, "a"), exercise(2, "b"))))
+        val vm = viewModel(store)
+        vm.setSessionNote("  Dormí poco\nme molestó el hombro ")
+        vm.setExerciseNote(2, "agarre cerrado")
+        assertEquals("Dormí poco\nme molestó el hombro", vm.state.value.session!!.header.note)
+        assertEquals(listOf(null, "agarre cerrado"), vm.state.value.session!!.exercises.map { it.note })
+        // Vaciarla la quita.
+        vm.setSessionNote("   ")
+        assertNull(vm.state.value.session!!.header.note)
+    }
+
+    @Test fun aFailedNoteSaveShowsTheErrorInsteadOfCrashing() = runTest {
+        val store = FakeWorkoutStore(SessionDetail(header(), listOf(exercise(1, "a")))).also { it.failNote = true }
+        val vm = viewModel(store)
+        vm.setSessionNote("algo")
+        assertEquals(SAVE_FAILED_TEXT, vm.error.value)
+        vm.clearError()
+        vm.setExerciseNote(1, "algo")
+        assertEquals(SAVE_FAILED_TEXT, vm.error.value)
     }
 
     @Test fun removingAMiddleExerciseKeepsThePositionOnTheNextOne() = runTest {

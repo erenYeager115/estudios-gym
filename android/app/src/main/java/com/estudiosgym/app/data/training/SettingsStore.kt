@@ -29,9 +29,9 @@ class InMemorySettingsStore(initial: TrainingSettings = TrainingSettings()) : Se
 }
 
 /** Guarda los ajustes en las preferencias del móvil (sin librerías nuevas). Un valor ilegible vuelve al de fábrica. */
-class SharedPrefsSettingsStore(context: Context) : SettingsStore {
+class SharedPrefsSettingsStore(context: Context, name: String = "training_settings") : SettingsStore {
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("training_settings", Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
     private val state = MutableStateFlow(read())
 
     override val training: Flow<TrainingSettings> = state.asStateFlow()
@@ -53,6 +53,7 @@ class SharedPrefsSettingsStore(context: Context) : SettingsStore {
         val plate = runCatching { prefs.getFloat("smallestPlateKg", d.smallestPlateKg.toFloat()).toDouble() }.getOrDefault(d.smallestPlateKg)
         return TrainingSettings(
             defaultRestSeconds = int("defaultRestSeconds", d.defaultRestSeconds),
+            restFollowsGoal = bool("restFollowsGoal", d.restFollowsGoal),
             autoStartRest = bool("autoStartRest", d.autoStartRest),
             restVibrate = bool("restVibrate", d.restVibrate),
             restSound = bool("restSound", d.restSound),
@@ -67,6 +68,7 @@ class SharedPrefsSettingsStore(context: Context) : SettingsStore {
     private fun write(s: TrainingSettings) {
         prefs.edit()
             .putInt("defaultRestSeconds", s.defaultRestSeconds)
+            .putBoolean("restFollowsGoal", s.restFollowsGoal)
             .putBoolean("autoStartRest", s.autoStartRest)
             .putBoolean("restVibrate", s.restVibrate)
             .putBoolean("restSound", s.restSound)

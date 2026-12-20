@@ -88,6 +88,12 @@ interface TrainingDao {
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun sessionRow(id: Long): SessionEntity?
 
+    @Query("UPDATE sessions SET note = :note WHERE id = :id")
+    suspend fun setSessionNote(id: Long, note: String?)
+
+    @Query("UPDATE session_exercises SET note = :note WHERE id = :id")
+    suspend fun setExerciseNote(id: Long, note: String?)
+
     /** Los entrenos sin terminar, el más reciente primero. */
     @Query("SELECT * FROM sessions WHERE endedAt IS NULL ORDER BY id DESC")
     suspend fun openSessions(): List<SessionEntity>

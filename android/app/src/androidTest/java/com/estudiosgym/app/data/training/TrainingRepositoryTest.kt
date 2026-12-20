@@ -18,6 +18,7 @@ import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.SetLog
+import com.estudiosgym.app.domain.training.TrainingSettings
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.find
@@ -726,5 +727,84 @@ class TrainingRepositoryTest {
         val id = repo.startFreeSession()
         repo.addExerciseToSession(id, "press-banca-barra")
         assertEquals(90, active().exercises.single().restSeconds)
+    }
+
+    // ── Notas ─────────────────────────────────────────────────────────────
+
+    @Test
+    fun notesAreSavedTrimmedAndSurviveFinishing() = runBlocking {
+        val id = repo.startSession(1L)
+        val row = active().exercises.single()
+        repo.setSessionNote(id, "  Dormí poco\n\nme molestó el hombro \n")
+        repo.setExerciseNote(row.id, "agarre cerrado")
+        assertEquals("Dormí poco\n\nme molestó el hombro", active().header.note)
+        assertEquals("agarre cerrado", active().exercises.single().note)
+        active().exercises.flatMap { it.sets }.forEach { repo.updateSet(it.id, 60.0, 8, false, true) }
+        repo.finishSession(id)
+        val saved = repo.session(id)!!
+        assertEquals("Dormí poco\n\nme molestó el hombro", saved.header.note)
+        assertEquals("agarre cerrado", saved.exercises.single().note)
+        // Vacía la quita; una muy larga se recorta.
+        repo.setSessionNote(id, "   ")
+        repo.setExerciseNote(saved.exercises.single().id, "x".repeat(900))
+        assertNull(repo.session(id)!!.header.note)
+        assertEquals(500, repo.session(id)!!.exercises.single().note!!.length)
+    }
+
+    @Test
+    fun swappingBeforeDoingAnySetKeepsTheExerciseNote() = runBlocking {
+        repo.startSession(1L)
+        repo.setExerciseNote(active().exercises.single().id, "me duele la muñeca")
+        repo.swapExercise(active().exercises.single().id, "press-inclinado-mancuernas")
+        assertEquals("me duele la muñeca", active().exercises.single().note)
+    }
+
+    @Test
+    fun notesTravelThroughExportAndImportAndNeverNeedSettings() = runBlocking {
+        val id = repo.startSession(1L)
+        repo.setSessionNote(id, "Buen día\ncon dos líneas")
+        repo.setExerciseNote(active().exercises.single().id, "codos pegados")
+        active().exercises.flatMap { it.sets }.forEach { repo.updateSet(it.id, 60.0, 8, false, true) }
+        repo.finishSession(id)
+        val text = repo.export()
+        repo.clearTraining()
+        repo.import((decodeBackup(text) as BackupResult.Ok).backup)
+        val restored = repo.session(repo.history.first().single().id)!!
+        assertEquals("Buen día\ncon dos líneas", restored.header.note)
+        assertEquals("codos pegados", restored.exercises.single().note)
+    }
+
+    @Test
+    fun exportCarriesTheSettingsAndImportRestoresThemOnlyWhenPresent() = runBlocking {
+        settings.update { it.copy(smallestPlateKg = 2.5, staleHours = 6, restSound = true, weekStartsMonday = false) }
+        val text = repo.export()
+        // Se cambian a mano y la copia los devuelve.
+        settings.update { TrainingSettings() }
+        repo.import((decodeBackup(text) as BackupResult.Ok).backup)
+        assertEquals(2.5, settings.current.smallestPlateKg, 0.0)
+        assertEquals(6, settings.current.staleHours)
+        assertTrue(settings.current.restSound)
+        assertFalse(settings.current.weekStartsMonday)
+        // Una copia anterior (sin ajustes) no toca los actuales.
+        settings.update { it.copy(staleHours = 2) }
+        val old = (decodeBackup(text) as BackupResult.Ok).backup.copy(trainingSettings = null)
+        repo.import(old)
+        assertEquals(2, settings.current.staleHours)
+    }
+
+    @Test
+    fun settingsPersistAcrossARestartIncludingRestFollowsGoal() {
+        val name = "training_settings_test"
+        context.deleteSharedPreferences(name)
+        try {
+            val first = SharedPrefsSettingsStore(context, name)
+            runBlocking { first.update { it.copy(restFollowsGoal = false, defaultRestSeconds = 90, showSuggestions = false) } }
+            val second = SharedPrefsSettingsStore(context, name)
+            assertFalse(second.current.restFollowsGoal)
+            assertEquals(90, second.current.defaultRestSeconds)
+            assertFalse(second.current.showSuggestions)
+        } finally {
+            context.deleteSharedPreferences(name)
+        }
     }
 }

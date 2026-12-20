@@ -8,7 +8,9 @@ import com.estudiosgym.app.domain.training.MAX_SECONDS
 import com.estudiosgym.app.domain.training.MAX_WEIGHT_KG
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.Routine
+import com.estudiosgym.app.domain.training.TrainingSettings
 import com.estudiosgym.app.domain.training.UserProfile
+import com.estudiosgym.app.domain.training.cleanNote
 import com.estudiosgym.app.domain.training.withIds
 import java.time.Instant
 import kotlinx.serialization.Serializable
@@ -18,7 +20,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 private const val APP = "estudios-gym"
-private const val FORMAT = 3
+private const val FORMAT = 4
+
+/** Hasta el formato 2 la rutina no tenía ids y los entrenos solo `dayIndex`. */
+private const val LAST_FORMAT_WITHOUT_ROUTINE_IDS = 2
 
 /** Copia de seguridad que el usuario guarda donde quiera. Las fechas van en ISO-8601. */
 @Serializable
@@ -34,6 +39,8 @@ data class Backup(
     val savedStudies: List<String>,
     /** Solo el resumen de cada análisis de técnica: ni vídeos ni puntos. Las copias del formato 1 no lo traen. */
     val techniqueAnalyses: List<BackupAnalysis> = emptyList(),
+    /** Los ajustes de entreno. Las copias anteriores al formato 4 no los traen: al importar se conservan los actuales. */
+    val trainingSettings: TrainingSettings? = null,
 )
 
 @Serializable
@@ -48,6 +55,8 @@ data class BackupSession(
     val routineId: Long? = null,
     /** Milisegundos en pausa explícita del cronómetro (se descuentan del tiempo de entreno). */
     val pausedMs: Long = 0,
+    /** Nota del usuario sobre el entreno. Las copias anteriores al formato 4 no la traen. */
+    val note: String? = null,
 )
 
 @Serializable
@@ -61,6 +70,8 @@ data class BackupExercise(
     val effort: Effort?,
     val skipped: Boolean,
     val sets: List<BackupSet>,
+    /** Nota del usuario sobre el ejercicio en ese entreno. Las copias anteriores al formato 4 no la traen. */
+    val note: String? = null,
 )
 
 @Serializable
@@ -126,10 +137,12 @@ fun decodeBackup(text: String): BackupResult = runCatching {
 /**
  * Las copias 1 y 2 traen la rutina como días sin id y los entrenos solo con `dayIndex`: se les da la misma
  * conversión que hace la migración de la base de datos (ids 1..n por posición, `routineId = dayIndex + 1`).
+ * Las notas se limpian y los ajustes se llevan a opciones válidas: un valor raro nunca rompe nada.
  */
 private fun upgraded(backup: Backup): Backup {
-    val old = backup.format < FORMAT
+    val old = backup.format <= LAST_FORMAT_WITHOUT_ROUTINE_IDS
     return backup.copy(
+        trainingSettings = backup.trainingSettings?.sanitized(),
         routine = if (old) backup.routine?.withIds() else backup.routine,
         sessions = backup.sessions.map { session ->
             // Las pausas no pueden pasar de la duración: un cierre en la última serie puede dejar pausas posteriores.
@@ -138,6 +151,8 @@ private fun upgraded(backup: Backup): Backup {
             session.copy(
                 routineId = if (old && session.routineId == null) session.dayIndex + 1L else session.routineId,
                 pausedMs = paused,
+                note = cleanNote(session.note),
+                exercises = session.exercises.map { it.copy(note = cleanNote(it.note)) },
             )
         },
     )

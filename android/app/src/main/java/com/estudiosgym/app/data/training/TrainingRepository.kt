@@ -30,6 +30,7 @@ import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.WorkoutClock
 import com.estudiosgym.app.domain.training.appendRoutines
+import com.estudiosgym.app.domain.training.cleanNote
 import com.estudiosgym.app.domain.training.find
 import com.estudiosgym.app.domain.training.indexOf
 import com.estudiosgym.app.domain.training.plannedSets
@@ -420,6 +421,12 @@ class TrainingRepository(
         Unit
     }
 
+    override suspend fun setSessionNote(sessionId: Long, note: String?) = write { dao.setSessionNote(sessionId, cleanNote(note)) }
+
+    override suspend fun setExerciseNote(sessionExerciseId: Long, note: String?) = write {
+        dao.setExerciseNote(sessionExerciseId, cleanNote(note))
+    }
+
     override suspend fun setEffort(sessionExerciseId: Long, effort: Effort) = write {
         dao.exercise(sessionExerciseId)?.let { dao.updateExercise(it.copy(effort = effort.name)) }
         Unit
@@ -532,6 +539,7 @@ class TrainingRepository(
                 increments = dao.increments().associate { it.exerciseId to it.kg },
                 savedStudies = db.dao().savedIdList(),
                 techniqueAnalyses = db.technique().allWithMarkers().map(::backupAnalysis),
+                trainingSettings = settings.current,
             ),
         )
     }
@@ -552,6 +560,9 @@ class TrainingRepository(
         val now = clock.millis()
         backup.savedStudies.forEachIndexed { i, id -> db.dao().insertSaved(SavedEntity(id, now - i)) }
         backup.techniqueAnalyses.forEach { insertAnalysis(it) }
+    }.also {
+        // Los ajustes solo se pisan si la copia los trae (las anteriores al formato 4 no); ya vienen corregidos.
+        backup.trainingSettings?.let { saved -> settings.update { saved } }
     }
 
     /** Borra los datos de entreno. Los estudios guardados y los análisis de técnica no se tocan. */
@@ -615,9 +626,10 @@ class TrainingRepository(
                     e.effort?.let(Effort::valueOf), e.skipped,
                     sets.filter { it.doneAt != null }.sortedBy { it.position }
                         .map { BackupSet(it.weightKg ?: 0.0, it.reps, it.warmup) },
+                    note = e.note,
                 )
             },
-            routineId = session.routineId, pausedMs = session.pausedMs,
+            routineId = session.routineId, pausedMs = session.pausedMs, note = session.note,
         )
     }
 
@@ -627,7 +639,7 @@ class TrainingRepository(
             SessionEntity(
                 startedAt = millis(session.startedAt), endedAt = endedAt, dayIndex = session.dayIndex,
                 dayName = session.dayName, bodyWeightKg = session.bodyWeightKg,
-                routineId = session.routineId, pausedMs = session.pausedMs,
+                routineId = session.routineId, pausedMs = session.pausedMs, note = session.note,
             ),
         )
         session.exercises.forEachIndexed { position, e ->
@@ -635,7 +647,7 @@ class TrainingRepository(
                 SessionExerciseEntity(
                     sessionId = sessionId, exerciseId = e.exerciseId, position = position, measure = e.measure.name,
                     repMin = e.repMin, repMax = e.repMax, plannedSets = e.plannedSets, restSeconds = e.restSeconds,
-                    effort = e.effort?.name, skipped = e.skipped,
+                    effort = e.effort?.name, skipped = e.skipped, note = e.note,
                 ),
             )
             e.sets.forEachIndexed { i, set ->
@@ -700,6 +712,7 @@ class TrainingRepository(
     private fun header(session: SessionEntity) = SessionHeader(
         session.id, Instant.ofEpochMilli(session.startedAt), session.endedAt?.let(Instant::ofEpochMilli),
         session.dayIndex, session.dayName, session.bodyWeightKg, session.routineId, session.pausedAt, session.pausedMs,
+        session.note,
     )
 
     private suspend fun detail(session: SessionWithExercises, suggestions: Boolean, showSuggestion: Boolean = true) = SessionDetail(
@@ -718,7 +731,7 @@ class TrainingRepository(
             e.id, e.exerciseId, Measure.valueOf(e.measure), e.repMin, e.repMax, e.plannedSets, e.restSeconds,
             e.effort?.let(Effort::valueOf), e.skipped, past?.suggestion?.takeIf { showSuggestion },
             row.sets.sortedBy { it.position }.map { SessionSet(it.id, it.weightKg, it.reps, it.warmup, it.doneAt != null) },
-            past?.previousBestKg, past?.increment ?: 0.0,
+            past?.previousBestKg, past?.increment ?: 0.0, e.note,
         )
     }
 

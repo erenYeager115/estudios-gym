@@ -6,6 +6,7 @@ import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.Sex
+import com.estudiosgym.app.domain.training.TrainingSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -57,8 +58,8 @@ class BackupTest {
 
     @Test fun truncatedFileIsNotABackup() = encodeBackup(backup()).let { assertRejected(it.take(it.length / 2)) }
 
-    @Test fun format4IsTooNew() {
-        assertEquals(BackupResult.TooNew, decodeBackup("""{"app":"estudios-gym","format":4,"otra":true}"""))
+    @Test fun format5IsTooNew() {
+        assertEquals(BackupResult.TooNew, decodeBackup("""{"app":"estudios-gym","format":5,"otra":true}"""))
     }
 
     @Test fun outOfRangeValuesAreRejected() {
@@ -140,7 +141,7 @@ class BackupTest {
         }
     }
 
-    @Test fun formatThreeRoundTrips() {
+    @Test fun formatFourRoundTrips() {
         val planned = RoutineExercise("press-banca-barra", 2, 5, 8, 90, listOf(PlannedSet(8, 60.0), PlannedSet(6, 62.5)))
         val original = backup(
             listOf(
@@ -149,8 +150,75 @@ class BackupTest {
             ),
         ).copy(routine = Routine(listOf(RoutineDay("A", listOf(planned), 7), RoutineDay("B", emptyList(), 9)), lastId = 9))
         val text = encodeBackup(original)
-        assertEquals(3, original.format)
+        assertEquals(4, original.format)
         assertEquals(BackupResult.Ok(original), decodeBackup(text))
+    }
+
+    private fun withNotes(sessionNote: String?, exerciseNote: String?): BackupSession {
+        val base = session(60.0, 8)
+        return base.copy(note = sessionNote, exercises = base.exercises.map { it.copy(note = exerciseNote) })
+    }
+
+    @Test fun notesTravelInTheBackup() {
+        val original = backup(listOf(withNotes("Me molestó el hombro\ny dormí poco", "agarre cerrado"), withNotes(null, null)))
+        val read = (decodeBackup(encodeBackup(original)) as BackupResult.Ok).backup
+        assertEquals(original, read)
+        assertEquals("Me molestó el hombro\ny dormí poco", read.sessions[0].note)
+        assertEquals("agarre cerrado", read.sessions[0].exercises.single().note)
+        assertNull(read.sessions[1].note)
+    }
+
+    @Test fun notesAreCleanedOnImport() {
+        val read = (decodeBackup(encodeBackup(backup(listOf(withNotes("  ${"x".repeat(900)}  ", "   "))))) as BackupResult.Ok).backup
+        assertEquals(500, read.sessions[0].note!!.length)
+        assertNull(read.sessions[0].exercises.single().note)
+    }
+
+    @Test fun trainingSettingsTravelInTheBackup() {
+        val settings = TrainingSettings(
+            defaultRestSeconds = 90, restFollowsGoal = false, autoStartRest = false, restVibrate = false, restSound = true,
+            keepScreenOn = false, showSuggestions = false, smallestPlateKg = 2.5, staleHours = 6, weekStartsMonday = false,
+        )
+        val read = (decodeBackup(encodeBackup(backup().copy(trainingSettings = settings))) as BackupResult.Ok).backup
+        assertEquals(settings, read.trainingSettings)
+    }
+
+    @Test fun strangeSettingsAreSanitizedOnImport() {
+        val text = encodeBackup(backup().copy(trainingSettings = TrainingSettings()))
+            .replace("\"defaultRestSeconds\":120", "\"defaultRestSeconds\":9999")
+            .replace("\"smallestPlateKg\":1.25", "\"smallestPlateKg\":7.0")
+            .replace("\"staleHours\":3", "\"staleHours\":99")
+        assertTrue(text.contains("9999") && text.contains("7.0") && text.contains("99"))
+        val settings = (decodeBackup(text) as BackupResult.Ok).backup.trainingSettings!!
+        assertEquals(300, settings.defaultRestSeconds)
+        assertEquals(1.25, settings.smallestPlateKg, 0.0)
+        assertEquals(3, settings.staleHours)
+    }
+
+    @Test fun backupWithoutSettingsReadsThemAsAbsent() {
+        val text = encodeBackup(backup()).replace(Regex(",\"trainingSettings\":null"), "")
+        assertTrue(!text.contains("trainingSettings"))
+        assertNull((decodeBackup(text) as BackupResult.Ok).backup.trainingSettings)
+    }
+
+    /** Una copia del formato 3 (sin notas ni ajustes) sigue importándose y no se le «arregla» nada. */
+    @Test fun formatThreeBackupsStillImportUntouched() {
+        val free = session(60.0, 8).copy(routineId = null, dayName = "Entreno libre", dayIndex = 0)
+        val linked = session(70.0, 5, dayIndex = 1).copy(routineId = 7, pausedMs = 120_000)
+        val routine = Routine(listOf(RoutineDay("A", listOf(ex(3)), 7), RoutineDay("B", emptyList(), 9)), lastId = 9)
+        val original = backup(listOf(free, linked)).copy(format = 3, routine = routine)
+        val text = encodeBackup(original)
+            .replace(Regex(",\"note\":null"), "").replace(Regex(",\"trainingSettings\":null"), "")
+        assertTrue(!text.contains("\"note\"") && !text.contains("trainingSettings"))
+        val read = (decodeBackup(text) as BackupResult.Ok).backup
+        assertEquals(3, read.format)
+        // Ni el entreno libre recibe una rutina por su dayIndex ni la rutina cambia de ids.
+        assertEquals(listOf<Long?>(null, 7L), read.sessions.map { it.routineId })
+        assertEquals(listOf(7L, 9L), read.routine!!.days.map { it.id })
+        assertEquals(9L, read.routine!!.lastId)
+        assertEquals(listOf(0L, 120_000L), read.sessions.map { it.pausedMs })
+        assertNull(read.sessions[0].note)
+        assertNull(read.trainingSettings)
     }
 
     @Test fun badSessionLinksAreRejected() {

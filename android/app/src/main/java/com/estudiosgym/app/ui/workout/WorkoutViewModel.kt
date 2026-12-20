@@ -176,6 +176,14 @@ class WorkoutViewModel(
 
     fun setEffort(exerciseRowId: Long, effort: Effort) = write { repository.setEffort(exerciseRowId, effort) }
 
+    /** La nota del entreno en curso; el almacén la recorta y, vacía, la quita. */
+    fun setSessionNote(note: String) {
+        val id = state.value.session?.header?.id ?: return
+        write { repository.setSessionNote(id, note) }
+    }
+
+    fun setExerciseNote(exerciseRowId: Long, note: String) = write { repository.setExerciseNote(exerciseRowId, note) }
+
     fun swap(exercise: SessionExercise, exerciseId: String) {
         stopHold()
         write {
