@@ -1,5 +1,6 @@
 package com.estudiosgym.app.domain.training
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,6 +65,13 @@ class QuestionnaireTest {
         val again = answersFrom(profile)
         assertFalse(again.accepted)
         assertEquals(profile, toProfile(again))
+    }
+
+    @Test fun editingStartsFromTheCurrentAge() {
+        val profile = toProfile(complete)!!.copy(age = 30, ageAnsweredAt = LocalDate.of(2025, 1, 1).toEpochDay())
+        assertEquals(31, answersFrom(profile, today = LocalDate.of(2026, 6, 1)).age)
+        // La rueda llega a 90: una edad calculada mayor no la rompe.
+        assertEquals(90, answersFrom(profile.copy(age = 90), today = LocalDate.of(2030, 1, 1)).age)
     }
 
     @Test fun editingUsesTheLatestBodyWeight() {

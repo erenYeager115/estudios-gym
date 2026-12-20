@@ -13,6 +13,7 @@ import com.estudiosgym.app.domain.progress.rate
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.WorkoutStatsAt
+import com.estudiosgym.app.domain.training.currentAge
 import com.estudiosgym.app.domain.training.sessionStatsByDay
 import com.estudiosgym.app.domain.training.tableSex
 import java.time.LocalDate
@@ -45,7 +46,7 @@ data class ProgressState(
 fun progressState(log: TrainingLog, standards: Standards, catalog: ExerciseCatalog, today: LocalDate): ProgressState {
     val profile = log.profile
     // Sin saber la tabla no se puntúa: nunca se supone una.
-    val rating = profile?.tableSex()?.let { rate(log.exercises, standards, it, profile.age, today, catalog) }
+    val rating = profile?.tableSex()?.let { rate(log.exercises, standards, it, profile.currentAge(today), today, catalog) }
     return ProgressState(true, log, today, rating)
 }
 

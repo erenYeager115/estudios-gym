@@ -39,6 +39,7 @@ import com.estudiosgym.app.domain.training.SetLog
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.Suggestion
 import com.estudiosgym.app.domain.training.UserProfile
+import com.estudiosgym.app.domain.training.stampedAt
 import com.estudiosgym.app.domain.training.isRecord
 import com.estudiosgym.app.domain.training.repScheme
 import com.estudiosgym.app.domain.training.suggest
@@ -46,6 +47,7 @@ import com.estudiosgym.app.domain.training.volumeKg
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
@@ -55,6 +57,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -86,7 +89,10 @@ class TrainingRepository(
     // Apuntar series no cambia lo que dice el historial: se calcula una vez por ejercicio.
     private val computed = ConcurrentHashMap<HistoryKey, FromHistory>()
 
-    override val profile: Flow<UserProfile?> = dao.profile().map(::decodeProfile).flowOn(io)
+    override val profile: Flow<UserProfile?> = dao.profile().map(::decodeProfile)
+        // Un perfil de antes de guardar la fecha de la respuesta la recibe en su primera lectura (y se guarda).
+        .onEach { if (it != null && it.ageAnsweredAt == null) stampStoredProfile() }
+        .flowOn(io)
     val routine: Flow<Routine?> = dao.routine().map(::decodeRoutine).flowOn(io)
     /** Las rutinas del usuario; vacío si aún no hay ninguna. */
     override val routines: Flow<Routine> = routine.map { it ?: Routine(emptyList()) }
@@ -117,7 +123,7 @@ class TrainingRepository(
         require(!routine.isEmpty) { "la rutina no tiene ejercicios" }
         // El cuestionario no pregunta la tabla de comparación: se conserva la ya elegida.
         val compareAs = profile.compareAs ?: decodeProfile(dao.profileJson())?.compareAs
-        dao.setProfile(ProfileEntity(1, json.encodeToString(profile.copy(compareAs = compareAs))))
+        dao.setProfile(ProfileEntity(1, json.encodeToString(profile.copy(compareAs = compareAs).stampedAt(today(), force = true))))
         dao.setRoutine(RoutineEntity(1, json.encodeToString(routine.withIds())))
         if (dao.bodyWeightList().firstOrNull()?.kg != profile.weightKg) {
             dao.insertBodyWeight(BodyWeightEntity(at = clock.millis(), kg = profile.weightKg))
@@ -141,10 +147,19 @@ class TrainingRepository(
     /** Perfil (conservando la tabla de comparación ya elegida) y peso corporal si cambió. */
     private suspend fun storeProfile(profile: UserProfile) {
         val compareAs = profile.compareAs ?: decodeProfile(dao.profileJson())?.compareAs
-        dao.setProfile(ProfileEntity(1, json.encodeToString(profile.copy(compareAs = compareAs))))
+        dao.setProfile(ProfileEntity(1, json.encodeToString(profile.copy(compareAs = compareAs).stampedAt(today(), force = true))))
         if (dao.bodyWeightList().firstOrNull()?.kg != profile.weightKg) {
             dao.insertBodyWeight(BodyWeightEntity(at = clock.millis(), kg = profile.weightKg))
         }
+    }
+
+    private fun today(): LocalDate = LocalDate.ofInstant(clock.instant(), zone)
+
+    /** Pone la fecha de la respuesta a un perfil guardado sin ella (la edad pasa a avanzar desde hoy). */
+    private suspend fun stampStoredProfile() = write {
+        decodeProfile(dao.profileJson())?.takeIf { it.ageAnsweredAt == null }
+            ?.let { dao.setProfile(ProfileEntity(1, json.encodeToString(it.stampedAt(today())))) }
+        Unit
     }
 
     suspend fun setCompareAs(sex: Sex) = write {
@@ -500,7 +515,7 @@ class TrainingRepository(
      */
     suspend fun import(backup: Backup) = write {
         deleteTraining()
-        backup.profile?.let { dao.setProfile(ProfileEntity(1, json.encodeToString(it))) }
+        backup.profile?.let { dao.setProfile(ProfileEntity(1, json.encodeToString(it.stampedAt(today())))) }
         backup.routine?.let { dao.setRoutine(RoutineEntity(1, json.encodeToString(it.withIds()))) }
         backup.sessions.forEach { insertSession(it) }
         backup.bodyWeights.forEach { dao.insertBodyWeight(BodyWeightEntity(at = millis(it.at), kg = it.kg)) }

@@ -57,6 +57,8 @@ fun ExerciseChart(exercise: Exercise, log: List<LoggedExercise>) {
     var grouping by rememberSaveable { mutableStateOf<StatsPeriod?>(null) }
     val series = remember(exercise, log, period) { exerciseSeries(exercise, log, period.since(LocalDate.now())) }
     val shown = remember(series) { shownPoints(series) }
+    // Lo que habría con todo el historial: si llega, lo que falta es ampliar el periodo.
+    val allPoints = remember(exercise, log) { shownPoints(exerciseSeries(exercise, log, null)).size }
     val points = remember(shown, grouping) { grouping?.let { groupedByPeriod(shown, it, series.kind) } ?: shown }
 
     SectionHeader(series.kind.title)
@@ -71,7 +73,7 @@ fun ExerciseChart(exercise: Exercise, log: List<LoggedExercise>) {
         Text("Con este agrupado solo hay un periodo con marcas: elige uno más corto o amplía los meses.")
     } else if (points.size < MIN_CHART_POINTS) {
         // En dominadas y fondos las series largas sí cuentan (como 12): la nota no vale para ellos.
-        Text(missingWorkoutsText(points.size, onlyShortSets = series.kind == SeriesKind.ONE_RM))
+        Text(missingWorkoutsText(points.size, onlyShortSets = series.kind == SeriesKind.ONE_RM, total = if (grouping == null) allPoints else points.size))
     } else {
         if (group == null) {
             LineChart(points, series.kind.unit, Modifier.fillMaxWidth())

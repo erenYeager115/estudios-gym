@@ -1,5 +1,7 @@
 package com.estudiosgym.app.domain.training
 
+import java.time.LocalDate
+
 enum class Step {
     NOTICE, SEX, AGE, HEIGHT, WEIGHT, GOAL, TARGET_WEIGHT, LEVEL, DAYS, MINUTES, GEAR, PULLUP_BAR, PRIORITIES, PAINS
 }
@@ -117,8 +119,8 @@ fun toProfile(answers: Answers): UserProfile? {
 }
 
 /** Para cambiar respuestas: parte de las guardadas, con el último peso apuntado. */
-fun answersFrom(profile: UserProfile, currentWeightKg: Double? = null) = Answers(
-    sex = profile.sex, age = profile.age, heightCm = profile.heightCm,
+fun answersFrom(profile: UserProfile, currentWeightKg: Double? = null, today: LocalDate = LocalDate.now()) = Answers(
+    sex = profile.sex, age = profile.currentAge(today).coerceIn(AGES), heightCm = profile.heightCm,
     // La rueda va de medio en medio kilo: el valor tiene que estar en ella.
     weightKg = (Math.round((currentWeightKg ?: profile.weightKg) * 2) / 2.0).coerceIn(MIN_WEIGHT_KG, MAX_BODY_KG),
     goal = profile.goal, targetWeightKg = profile.targetWeightKg, level = profile.level,

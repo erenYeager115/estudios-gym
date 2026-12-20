@@ -1,5 +1,7 @@
 package com.estudiosgym.app.domain.training
 
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
 import kotlinx.serialization.Serializable
 
@@ -34,7 +36,22 @@ data class UserProfile(
     val pains: Set<PainZone>,
     /** Con qué tabla comparar las marcas si no se ha querido decir el sexo. */
     val compareAs: Sex? = null,
+    /**
+     * Día (de época) en que se contestó la edad. Con él la edad avanza sola: [currentAge]. Null en los perfiles
+     * guardados antes de existir: se les pone el día de la primera lectura. Opcional en las copias de seguridad.
+     */
+    val ageAnsweredAt: Long? = null,
 )
+
+/** Pone el día de hoy como el de la respuesta si el perfil no tiene fecha (o siempre con [force], al contestar de nuevo). */
+fun UserProfile.stampedAt(today: LocalDate, force: Boolean = false): UserProfile =
+    if (force || ageAnsweredAt == null) copy(ageAnsweredAt = today.toEpochDay()) else this
+
+/** La edad de hoy: la contestada más los años cumplidos desde entonces (sin fecha, la contestada). */
+fun UserProfile.currentAge(today: LocalDate): Int {
+    val answered = ageAnsweredAt?.let(LocalDate::ofEpochDay) ?: return age
+    return age + ChronoUnit.YEARS.between(answered, today).toInt().coerceAtLeast(0)
+}
 
 /** El sexo de la tabla de comparación, o null si no se sabe: nunca se supone. */
 fun UserProfile.tableSex(): Sex? = listOfNotNull(sex, compareAs).firstOrNull { it != Sex.UNSPECIFIED }

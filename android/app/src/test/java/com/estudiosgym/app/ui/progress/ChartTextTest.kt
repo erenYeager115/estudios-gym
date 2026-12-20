@@ -16,6 +16,25 @@ class ChartTextTest {
     private val today = LocalDate.of(2026, 12, 11)
     private val zone = ZoneId.of("Europe/Madrid")
 
+    @Test fun missingTextCountsTheHistoryBeforeThePeriod() {
+        // Con 3 entrenos en total pero solo 1 en el periodo no «faltan 1»: hay que ampliar el periodo.
+        assertEquals(
+            "Hay más entrenos fuera de este periodo: elige uno más largo para ver la gráfica",
+            missingWorkoutsText(1, total = 3),
+        )
+        // Si en total tampoco llegan, sigue diciendo cuántos faltan.
+        assertEquals("Falta 1 entreno para ver la gráfica", missingWorkoutsText(1, total = 1))
+        assertEquals("Faltan 2 entrenos para ver la gráfica", missingWorkoutsText(0, total = 0))
+    }
+
+    @Test fun retiredExercisesAreNotListed() {
+        val log = listOf(
+            LoggedExercise(1, today, "sentadilla-barra", Measure.REPS, 80.0, emptyList()),
+            LoggedExercise(2, today, "ejercicio-que-ya-no-esta", Measure.REPS, 80.0, emptyList()),
+        )
+        assertEquals(listOf("sentadilla-barra" to today), exercisesByRecency(log, isInCatalog = { it == "sentadilla-barra" }))
+    }
+
     @Test fun saysHowManyAreMissing() {
         assertEquals("Faltan 2 entrenos para ver la gráfica", missingWorkoutsText(0))
         assertEquals("Falta 1 entreno para ver la gráfica", missingWorkoutsText(1))

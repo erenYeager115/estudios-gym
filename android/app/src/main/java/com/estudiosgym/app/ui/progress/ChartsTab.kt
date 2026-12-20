@@ -39,7 +39,14 @@ const val MIN_CHART_POINTS = 2
 
 // ── Textos y datos ───────────────────────────────────────────────────────────
 
-fun missingWorkoutsText(have: Int, onlyShortSets: Boolean = false): String {
+/**
+ * [have] cuenta lo que hay en el periodo elegido y [total] lo que hay en todo el historial: si con todo
+ * sí llegaría, no faltan entrenos, falta ampliar el periodo.
+ */
+fun missingWorkoutsText(have: Int, onlyShortSets: Boolean = false, total: Int = have): String {
+    if (total >= MIN_CHART_POINTS && have < total) {
+        return "Hay más entrenos fuera de este periodo: elige uno más largo para ver la gráfica"
+    }
     val missing = MIN_CHART_POINTS - have
     val workouts = if (missing == 1) "Falta 1 entreno" else "Faltan $missing entrenos"
     val note = if (onlyShortSets) " (cuentan las series de 12 repeticiones o menos)" else ""
@@ -60,9 +67,12 @@ fun bodyWeightPoints(weights: List<BodyWeight>, since: LocalDate?, zone: ZoneId)
         .map { (date, ofDay) -> Point(date, ofDay.maxBy { it.at }.kg) }
         .sortedBy { it.date }
 
-/** Los ejercicios con historial y la última vez que se hicieron, del más reciente al más antiguo. */
-fun exercisesByRecency(log: List<LoggedExercise>): List<Pair<String, LocalDate>> =
-    log.groupBy { it.exerciseId }
+/**
+ * Los ejercicios con historial y la última vez que se hicieron, del más reciente al más antiguo.
+ * Los que ya no están en el catálogo ([isInCatalog] falso) no salen: no se podría abrir su ficha ni su gráfica.
+ */
+fun exercisesByRecency(log: List<LoggedExercise>, isInCatalog: (String) -> Boolean = { true }): List<Pair<String, LocalDate>> =
+    log.filter { isInCatalog(it.exerciseId) }.groupBy { it.exerciseId }
         .map { (id, entries) -> id to entries.maxOf { it.date } }
         .sortedByDescending { it.second }
 
@@ -90,8 +100,9 @@ fun ChartsTab(state: ProgressState, catalog: ExerciseCatalog, onExercise: (Strin
     val since = period.since(state.today)
     val weeks = remember(log, bodyWeights, since, state.today) { weeklyTotals(log, since, state.today, catalog, bodyWeights) }
     val weights = remember(bodyWeights, since) { bodyWeightPoints(bodyWeights, since, ZoneId.systemDefault()) }
-    val exercises = remember(log) { exercisesByRecency(log) }
+    val exercises = remember(log) { exercisesByRecency(log) { catalog.find(it) != null } }
     val workouts = weeks.sumOf { it.sessions }
+    val allWorkouts = remember(log) { log.distinctBy { it.sessionId }.size }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -100,11 +111,11 @@ fun ChartsTab(state: ProgressState, catalog: ExerciseCatalog, onExercise: (Strin
         PeriodSelector(period) { period = it }
 
         SectionHeader("Entrenos por semana")
-        if (workouts < MIN_CHART_POINTS) Text(missingWorkoutsText(workouts))
+        if (workouts < MIN_CHART_POINTS) Text(missingWorkoutsText(workouts, total = allWorkouts))
         else BarChart(weeks.map { it.start to it.sessions.toDouble() }, "entrenos", Modifier.fillMaxWidth())
 
         SectionHeader("Volumen por semana")
-        if (workouts < MIN_CHART_POINTS) Text(missingWorkoutsText(workouts))
+        if (workouts < MIN_CHART_POINTS) Text(missingWorkoutsText(workouts, total = allWorkouts))
         else BarChart(weeks.map { it.start to Math.rint(it.volumeKg) }, "kg", Modifier.fillMaxWidth())
 
         SectionHeader("Peso corporal")

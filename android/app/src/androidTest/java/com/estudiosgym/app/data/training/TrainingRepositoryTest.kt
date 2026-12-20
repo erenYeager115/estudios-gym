@@ -317,7 +317,7 @@ class TrainingRepositoryTest {
         db.dao().deleteSaved("estudio-1")
 
         repo.import((decodeBackup(text) as BackupResult.Ok).backup)
-        assertEquals(profile, repo.profile.first())
+        assertEquals(profile, repo.profile.first()!!.copy(ageAnsweredAt = null))
         assertEquals(routine, repo.routine.first())
         assertEquals(before.map { it.copy(id = 0) }, repo.history.first().map { it.copy(id = 0) })
         assertEquals(sets, repo.performances("press-banca-barra"))
@@ -362,7 +362,7 @@ class TrainingRepositoryTest {
         assertEquals(75.0, entry.bodyWeightKg, 0.0)
         assertEquals(listOf(SetLog(20.0, 10, true), SetLog(60.0, 8, false)), entry.sets)
         assertEquals(listOf(75.0), log.bodyWeights.map { it.kg })
-        assertEquals(profile, log.profile)
+        assertEquals(profile, log.profile!!.copy(ageAnsweredAt = null))
     }
 
     @Test
@@ -398,9 +398,11 @@ class TrainingRepositoryTest {
         val unsaid = profile.copy(sex = Sex.UNSPECIFIED)
         repo.saveProfileAndRoutine(unsaid, routine)
         repo.setCompareAs(Sex.FEMALE)
-        assertEquals(unsaid.copy(compareAs = Sex.FEMALE), repo.profile.first())
+        assertEquals(unsaid.copy(compareAs = Sex.FEMALE), repo.profile.first()!!.copy(ageAnsweredAt = null))
+        // Al contestar se guarda el día para que la edad avance sola.
+        assertNotNull(repo.profile.first()!!.ageAnsweredAt)
         repo.saveProfileAndRoutine(unsaid.copy(age = 31), routine)
-        assertEquals(unsaid.copy(age = 31, compareAs = Sex.FEMALE), repo.profile.first())
+        assertEquals(unsaid.copy(age = 31, compareAs = Sex.FEMALE), repo.profile.first()!!.copy(ageAnsweredAt = null))
         repo.saveProfileAndRoutine(unsaid.copy(compareAs = Sex.MALE), routine)
         assertEquals(Sex.MALE, repo.profile.first()!!.compareAs)
 

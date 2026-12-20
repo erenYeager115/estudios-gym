@@ -40,6 +40,14 @@ class BackupTest {
         val read = (decodeBackup(text) as BackupResult.Ok).backup.profile!!
         assertEquals(Sex.UNSPECIFIED, read.sex)
         assertNull(read.compareAs)
+        // Las copias anteriores no traen la fecha de la respuesta: queda sin fecha y se pone al importar.
+        assertNull(read.ageAnsweredAt)
+    }
+
+    @Test fun theDateTheAgeWasAnsweredSurvivesABackup() {
+        val withDate = backup().copy(profile = com.estudiosgym.app.domain.training.profile().copy(ageAnsweredAt = 20_807L))
+        val read = (decodeBackup(encodeBackup(withDate)) as BackupResult.Ok).backup.profile!!
+        assertEquals(20_807L, read.ageAnsweredAt)
     }
 
     @Test fun randomJsonIsNotABackup() = listOf("{}", "[1,2]", "\"hola\"", "null", """{"app":"otra","format":1}""",
