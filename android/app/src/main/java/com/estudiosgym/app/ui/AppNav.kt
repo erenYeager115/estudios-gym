@@ -117,6 +117,7 @@ fun AppNav() {
                     TrainActions(
                         settings = openSettings,
                         questionnaire = { nav.navigate("questionnaire") { launchSingleTop = true } },
+                        answers = { nav.navigate("questionnaire/answers") { launchSingleTop = true } },
                         workout = openWorkout,
                         routine = { nav.navigate("routine/$it") { launchSingleTop = true } },
                         history = { nav.navigate("history") { launchSingleTop = true } },
@@ -128,6 +129,14 @@ fun AppNav() {
             composable("questionnaire") {
                 QuestionnaireScreen(
                     viewModel { QuestionnaireViewModel(app.training, app.exercises) },
+                    app.exercises,
+                    onSaved = { nav.popBackStack("train", inclusive = false) },
+                    onExit = { nav.popBackStack() },
+                )
+            }
+            composable("questionnaire/answers") {
+                QuestionnaireScreen(
+                    viewModel { QuestionnaireViewModel(app.training, app.exercises, editingAnswers = true) },
                     app.exercises,
                     onSaved = { nav.popBackStack("train", inclusive = false) },
                     onExit = { nav.popBackStack() },
@@ -200,7 +209,7 @@ fun AppNav() {
                     viewModel { ProgressViewModel(app.training, app.standards, app.exercises) },
                     app.exercises,
                     onBack = { nav.popBackStack() },
-                    onQuestionnaire = { nav.navigate("questionnaire") { launchSingleTop = true } },
+                    onQuestionnaire = { nav.navigate("questionnaire/answers") { launchSingleTop = true } },
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                     onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
                 )

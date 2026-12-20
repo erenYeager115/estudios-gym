@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -37,6 +38,8 @@ fun RoutinePreview(
     catalog: ExerciseCatalog,
     modifier: Modifier = Modifier,
     onSave: () -> Unit,
+    /** Solo al corregir las respuestas: guardarlas sin añadir rutinas. */
+    onSaveAnswersOnly: (() -> Unit)? = null,
 ) {
     val profile = preview.profile
     LazyColumn(
@@ -74,10 +77,19 @@ fun RoutinePreview(
                 Text("Series, repeticiones y descansos son orientativos.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (!preview.routine.isEmpty) item {
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Se añadirán a tus rutinas; no se borra ninguna.", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text("Añadir a mis rutinas") }
+                if (onSaveAnswersOnly != null) {
+                    OutlinedButton(onClick = onSaveAnswersOnly, modifier = Modifier.fillMaxWidth()) {
+                        Text("Guardar solo mis respuestas")
+                    }
+                }
+                if (!preview.routine.isEmpty) {
+                    Text("Las rutinas se añadirán a las tuyas; no se borra ninguna.", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (onSaveAnswersOnly != null) "Guardar y añadir rutinas nuevas" else "Añadir a mis rutinas")
+                    }
+                }
             }
         }
     }

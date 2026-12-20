@@ -1,6 +1,7 @@
 package com.estudiosgym.app.data.training
 
 import com.estudiosgym.app.domain.training.Routine
+import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.UserProfile
 import kotlinx.coroutines.flow.Flow
 
@@ -23,4 +24,16 @@ interface RoutineStore {
     suspend fun startSession(routineId: Long): Long
     suspend fun startFreeSession(): Long
     suspend fun discardSession(id: Long)
+}
+
+/** Lo que necesita el cuestionario del repositorio. */
+interface QuestionnaireStore {
+    val profile: Flow<UserProfile?>
+    val bodyWeights: Flow<List<BodyWeight>>
+
+    /** Guarda las respuestas (y el peso corporal si cambió) sin tocar las rutinas. */
+    suspend fun saveProfileOnly(profile: UserProfile)
+
+    /** Guarda las respuestas y AÑADE las rutinas generadas a las que ya hay. */
+    suspend fun saveProfileAndAppendRoutines(profile: UserProfile, generated: List<RoutineDay>)
 }

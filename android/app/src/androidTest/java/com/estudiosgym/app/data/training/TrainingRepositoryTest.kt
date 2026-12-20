@@ -88,6 +88,35 @@ class TrainingRepositoryTest {
     }
 
     @Test
+    fun appendingRoutinesKeepsTheExistingOnesAndTheComparisonTable() = runBlocking {
+        repo.setCompareAs(Sex.FEMALE)
+        val generated = listOf(RoutineDay("Día A", listOf(squat)), RoutineDay("Nueva", listOf(bench)), RoutineDay("Vacía", emptyList()))
+        repo.saveProfileAndAppendRoutines(profile.copy(weightKg = 80.0, compareAs = null), generated)
+        val days = repo.routines.first().days
+        // Las dos de antes siguen igual; se añaden las que tienen ejercicios, con ids nuevos y sin repetir nombres.
+        assertEquals(listOf("Día A", "Día B", "Día A (2)", "Nueva"), days.map { it.name })
+        assertEquals(routine.days, days.take(2))
+        assertEquals(listOf(1L, 2L, 3L, 4L), days.map { it.id })
+        assertEquals(Sex.FEMALE, repo.profile.first()!!.compareAs)
+        assertEquals(80.0, repo.bodyWeights.first().first().kg, 0.0)
+    }
+
+    @Test
+    fun savingOnlyTheAnswersLeavesTheRoutinesAlone() = runBlocking {
+        repo.saveProfileOnly(profile.copy(weightKg = 77.0))
+        assertEquals(routine, repo.routines.first())
+        assertEquals(77.0, repo.profile.first()!!.weightKg, 0.0)
+        assertEquals(77.0, repo.bodyWeights.first().first().kg, 0.0)
+    }
+
+    @Test
+    fun appendingWorksWithoutAnyRoutineYet() = runBlocking {
+        db.training().deleteRoutine()
+        repo.saveProfileAndAppendRoutines(profile, listOf(RoutineDay("Torso", listOf(bench))))
+        assertEquals(listOf("Torso"), repo.routines.first().days.map { it.name })
+    }
+
+    @Test
     fun onlyOneActiveSession() = runBlocking {
         val first = repo.startSession(1L)
         assertEquals(first, repo.startSession(2L))

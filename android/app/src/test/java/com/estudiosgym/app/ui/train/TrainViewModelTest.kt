@@ -99,4 +99,15 @@ class TrainViewModelTest {
         assertEquals(1L, id)
         assertFalse(vm.create("  ") {})
     }
+
+    @Test fun failingToStartShowsAMessageInsteadOfSwallowingIt() = runTest {
+        val store = FakeRoutineStore(routines).also { it.failStart = true }
+        val vm = viewModel(store)
+        var opened = false
+        vm.start(1) { opened = true }
+        assertFalse(opened)
+        assertTrue(vm.message.value!!.contains("no tiene ejercicios"))
+        vm.clearMessage()
+        assertEquals(null, vm.message.value)
+    }
 }

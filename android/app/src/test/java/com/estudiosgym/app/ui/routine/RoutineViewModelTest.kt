@@ -41,6 +41,7 @@ class FakeRoutineStore(initial: Routine = Routine(emptyList()), userProfile: Use
     val header = MutableStateFlow<SessionHeader?>(null)
     val started = mutableListOf<Long>()
     var freeStarted = 0
+    var failStart = false
     val discarded = mutableListOf<Long>()
 
     override val routines: Flow<Routine> get() = routinesFlow
@@ -54,7 +55,10 @@ class FakeRoutineStore(initial: Routine = Routine(emptyList()), userProfile: Use
         routinesFlow.value = change(routinesFlow.value).withIds()
     }
 
-    override suspend fun startSession(routineId: Long): Long = routineId.also { started += it }
+    override suspend fun startSession(routineId: Long): Long {
+        require(!failStart) { "la rutina no tiene ejercicios" }
+        return routineId.also { started += it }
+    }
     override suspend fun startFreeSession(): Long = 99L.also { freeStarted++ }
     override suspend fun discardSession(id: Long) { discarded += id }
 }

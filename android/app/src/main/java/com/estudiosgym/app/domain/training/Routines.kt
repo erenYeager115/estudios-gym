@@ -66,9 +66,18 @@ fun Routine.moveRoutine(id: Long, to: Int): Routine {
     return copy(days = days.toMutableList().also { it.add(to, it.removeAt(from)) })
 }
 
-/** Añade rutinas (p. ej. «Proponme una rutina») con ids nuevos, sin tocar las existentes. */
+/**
+ * Añade rutinas (p. ej. «Proponme una rutina») con ids nuevos, sin tocar las existentes.
+ * Si un nombre ya existe se distingue con «(2)», «(3)»…
+ */
 fun Routine.appendRoutines(days: List<RoutineDay>): Routine {
     var next = nextId()
-    val added = days.map { it.copy(id = next++) }
+    val taken = this.days.map { it.name }.toMutableSet()
+    val added = days.map { day ->
+        var name = day.name
+        var n = 2
+        while (!taken.add(name)) name = "${day.name} (${n++})"
+        day.copy(name = name, id = next++)
+    }
     return copy(this.days + added, lastId = maxOf(lastId, next - 1))
 }

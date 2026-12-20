@@ -16,8 +16,10 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -95,12 +97,19 @@ class TrainViewModel(
     }.combine(rank) { state, rank -> state.copy(rank = rank) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrainState())
 
+    private val _message = MutableStateFlow<String?>(null)
+    /** Un aviso para el snackbar (p. ej. la rutina elegida ya no tiene ejercicios). */
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun clearMessage() { _message.value = null }
+
     fun start(routineId: Long, onStarted: () -> Unit) {
         viewModelScope.launch {
             try {
                 store.startSession(routineId)
             } catch (e: IllegalArgumentException) {
-                return@launch // la rutina se quedó sin ejercicios mientras se elegía
+                _message.value = "No se pudo empezar: la rutina no tiene ejercicios."
+                return@launch
             }
             onStarted()
         }

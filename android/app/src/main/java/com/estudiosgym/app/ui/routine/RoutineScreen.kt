@@ -46,6 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -290,8 +292,8 @@ private fun SetField(
     onCommit: (String) -> Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var text by remember { mutableStateOf(stored) }
-    var invalid by remember { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf(stored) }
+    var invalid by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(stored) {
         if (canonical(text) != stored) {
             text = stored
@@ -304,7 +306,7 @@ private fun SetField(
             text = it
             invalid = !onCommit(it)
         },
-        modifier = modifier,
+        modifier = modifier.semantics { contentDescription = description },
         singleLine = true,
         isError = invalid,
         textStyle = MaterialTheme.typography.bodyLarge,

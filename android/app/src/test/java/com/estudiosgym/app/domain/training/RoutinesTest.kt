@@ -62,6 +62,13 @@ class RoutinesTest {
         assertEquals(listOf("A", "X", "Y"), out.days.map { it.name })
     }
 
+    @Test fun appendRoutinesDisambiguatesRepeatedNames() {
+        val r = Routine(listOf(day("Torso A", 1), day("Pierna A", 2)), lastId = 2)
+        val out = r.appendRoutines(listOf(day("Torso A", 0), day("Torso A", 0), day("Torso B", 0)))
+        assertEquals(listOf("Torso A", "Pierna A", "Torso A (2)", "Torso A (3)", "Torso B"), out.days.map { it.name })
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), out.days.map { it.id })
+    }
+
     @Test fun plannedEmptyMeansSetsTimesRepMax() {
         assertEquals(List(3) { PlannedSet(8) }, entry.plannedSets())
         val set = PlannedSet(5, 60.0)

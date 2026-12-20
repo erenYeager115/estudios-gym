@@ -46,7 +46,10 @@ fun ExercisePickerScreen(
     var search by rememberSaveable { mutableStateOf("") }
     val similar = remember(current, profile) { current?.let { alternatives(it, catalog, profile) }.orEmpty() }
     var wholeMuscle by rememberSaveable { mutableStateOf(false) }
-    val sameMuscle = remember(current) { current?.let { alternativesAnyEquipment(it, catalog) }.orEmpty() }
+    // Sin repetir las alternativas que ya se ven arriba.
+    val sameMuscle = remember(current, similar) {
+        current?.let { alternativesAnyEquipment(it, catalog) }.orEmpty().filter { it !in similar }
+    }
     val all = remember(search) {
         val words = normalize(search).split(' ').filter { it.isNotBlank() }
         catalog.all.filter { exercise -> normalize(exercise.name).let { name -> words.all { it in name } } }
@@ -74,7 +77,7 @@ fun ExercisePickerScreen(
                         )
                     }
                     items(similar, key = { "alt-${it.id}" }) { Option(it, profile, onPick) }
-                    if (sameMuscle.size > similar.size && !wholeMuscle) item {
+                    if (sameMuscle.isNotEmpty() && !wholeMuscle) item {
                         TextButton(onClick = { wholeMuscle = true }, Modifier.padding(horizontal = 8.dp)) {
                             Text("Ver todo el catálogo de ese músculo")
                         }

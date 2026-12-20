@@ -25,9 +25,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,6 +53,7 @@ import com.estudiosgym.app.ui.routine.NameDialog
 data class TrainActions(
     val settings: () -> Unit,
     val questionnaire: () -> Unit,
+    val answers: () -> Unit,
     val workout: () -> Unit,
     val routine: (Long) -> Unit,
     val history: () -> Unit,
@@ -63,8 +68,13 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
     var starting by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var addMenu by rememberSaveable { mutableStateOf(false) }
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(message) {
+        message?.let { snackbar.showSnackbar(it); viewModel.clearMessage() }
+    }
 
-    Scaffold(topBar = { SectionTopBar("Entreno", actions.settings) }) { padding ->
+    Scaffold(topBar = { SectionTopBar("Entreno", actions.settings) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         if (!state.loaded) return@Scaffold
         LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
@@ -127,7 +137,7 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
                 }
             }
             if (state.hasProfile) {
-                item { TextButton(onClick = actions.questionnaire) { Text("Cambiar mis respuestas") } }
+                item { TextButton(onClick = actions.answers) { Text("Cambiar mis respuestas") } }
             }
         }
     }

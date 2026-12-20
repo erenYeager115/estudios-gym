@@ -79,7 +79,7 @@ class TrainingRepository(
     private val clock: Clock = Clock.systemUTC(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val zone: ZoneId = ZoneId.systemDefault(),
-) : RoutineStore {
+) : RoutineStore, QuestionnaireStore {
     private val dao = db.training()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -124,13 +124,20 @@ class TrainingRepository(
      * «Proponme una rutina»: guarda el perfil y **añade** las rutinas generadas (solo las que tienen
      * ejercicios) a las que ya hay, sin tocarlas.
      */
-    suspend fun saveProfileAndAppendRoutines(profile: UserProfile, generated: List<RoutineDay>) = write {
+    override suspend fun saveProfileAndAppendRoutines(profile: UserProfile, generated: List<RoutineDay>) = write {
         val days = generated.filter { it.exercises.isNotEmpty() }
         require(days.isNotEmpty()) { "la rutina no tiene ejercicios" }
-        val compareAs = profile.compareAs ?: decodeProfile(dao.profileJson())?.compareAs
-        dao.setProfile(ProfileEntity(1, json.encodeToString(profile.copy(compareAs = compareAs))))
+        storeProfile(profile)
         val current = decodeRoutine(dao.routineJson()) ?: Routine(emptyList())
         dao.setRoutine(RoutineEntity(1, json.encodeToString(current.appendRoutines(days).withIds())))
+    }
+
+    override suspend fun saveProfileOnly(profile: UserProfile) = write { storeProfile(profile) }
+
+    /** Perfil (conservando la tabla de comparación ya elegida) y peso corporal si cambió. */
+    private suspend fun storeProfile(profile: UserProfile) {
+        val compareAs = profile.compareAs ?: decodeProfile(dao.profileJson())?.compareAs
+        dao.setProfile(ProfileEntity(1, json.encodeToString(profile.copy(compareAs = compareAs))))
         if (dao.bodyWeightList().firstOrNull()?.kg != profile.weightKg) {
             dao.insertBodyWeight(BodyWeightEntity(at = clock.millis(), kg = profile.weightKg))
         }

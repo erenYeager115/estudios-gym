@@ -3,7 +3,7 @@ package com.estudiosgym.app.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.estudiosgym.app.data.training.ExerciseCatalog
-import com.estudiosgym.app.data.training.TrainingRepository
+import com.estudiosgym.app.data.training.QuestionnaireStore
 import com.estudiosgym.app.domain.training.Answers
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineWarning
@@ -36,8 +36,10 @@ data class QuestionnaireState(
 }
 
 class QuestionnaireViewModel(
-    private val repository: TrainingRepository,
+    private val repository: QuestionnaireStore,
     private val catalog: ExerciseCatalog,
+    /** true si se abre para corregir las respuestas: al final se puede guardar solo ellas. */
+    val editingAnswers: Boolean = false,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(QuestionnaireState())
@@ -77,13 +79,24 @@ class QuestionnaireViewModel(
 
     private var saving = false
 
+    /** «Guardar y añadir rutinas nuevas» / «Proponme una rutina»: las rutinas propuestas se añaden a las que ya hay. */
     fun save(onSaved: () -> Unit) {
         val preview = _state.value.preview ?: return
         if (preview.routine.isEmpty || saving) return
         saving = true
         viewModelScope.launch {
-            // Las rutinas propuestas se añaden a las que ya hay; no se sustituye nada.
             repository.saveProfileAndAppendRoutines(preview.profile, preview.routine.days)
+            onSaved()
+        }
+    }
+
+    /** «Guardar solo mis respuestas»: perfil y peso corporal, sin tocar las rutinas. */
+    fun saveAnswersOnly(onSaved: () -> Unit) {
+        val preview = _state.value.preview ?: return
+        if (saving) return
+        saving = true
+        viewModelScope.launch {
+            repository.saveProfileOnly(preview.profile)
             onSaved()
         }
     }
