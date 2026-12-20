@@ -25,6 +25,8 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 | 2 | Rangos, mapa del cuerpo, gráficas, v2.1 | Hecha y revisada | `feat/progreso` (sale de `feat/entreno`) |
 | 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **Hecha a nivel técnico** (12 tareas, revisión final con opus y tanda de arreglos; versión 2.2). Falta la revisión del usuario | `feat/anatomia` (sale de `feat/progreso`) |
 | 4 | Análisis de técnica por vídeo en el móvil, v2.3 | **Hecha a nivel técnico** (13 tareas, revisión final con opus y tanda de arreglos; reglas versión 5). Falta la prueba y las decisiones del usuario | `feat/tecnica` (sale de `feat/anatomia`) |
+| 5 | **Revisión del usuario, bloque 1: entreno** (rutinas editables por id, entreno libre, cronómetro con pausa, burbuja flotante y notificación, resumen con comparación, estadísticas por semana/mes/trimestre), v2.4 | **Hecha a nivel técnico** (11 tareas en `feat/entreno2`, versión 2.4, versionCode 6, Room 4). Falta la prueba del usuario en su móvil | `feat/entreno2` (sale de `feat/tecnica`) |
+| 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | **Pendiente** (sin diseño aún) | — |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
 **Ramas (a 2026-12-18):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque).
@@ -67,6 +69,14 @@ T12 (versión 2.2, `AnatomyNavigationTest`, APK de release 17 170 532 B, +3,0 MB
 - **APK de release 79 053 983 B** (+61,9 MB sobre la 2.2: modelo heavy 30,7 MB y bibliotecas nativas de arm64 y armeabi-v7a; solo arm64 ahorraría ~11 MB). Análisis de un vídeo de 14 s en el emulador: ~32 s.
 - **Qué debe probar el usuario en su móvil:** grabar de lado, a la altura de la cadera, una serie de cada ejercicio y ver si las marcas y la nota le parecen razonables; vídeos desde la galería, girados y en horizontal; la velocidad del análisis en su móvil; que «Ajustes › Borrar análisis de técnica» y borrar uno solo funcionan; actualizar desde la 2.2 conservando sus entrenos.
 - **Limitación de la calibración:** los 11 vídeos de prueba (Wikimedia Commons, solo uso interno, no versionados; en el repo solo van los puntos) no incluyen ninguno de lado con fallos evidentes, así que la **sensibilidad a fallos reales no está comprobada**. Lo ideal es que el usuario grabe sus propios vídeos (con y sin fallos) para ajustar umbrales. Las reglas son conservadoras: en vista oblicua no se dan aciertos y la nota sale «poco fiable».
+
+## 4c. Revisión del usuario, bloque 1 (entreno) — rama `feat/entreno2`, v2.4
+
+- Diseño `docs/superpowers/specs/2026-12-19-entreno2-design.md`, plan `docs/superpowers/plans/2026-12-19-entreno2.md`; registro de decisiones y `Minor` aplazados de las 11 tareas en `.superpowers/sdd/2026-12-19-entreno2/progress.md` (no versionado; conviene copiarlo a `docs/historial-sdd/entreno2.md`).
+- **Cerrado el 2026-12-20:** 851 pruebas unitarias en verde; 78 instrumentadas en verde en el emulador (suite completa); APK de release 79 202 555 B (+148 552 B sobre la 2.3, 79 054 003 B).
+- **Actualizar de la 2.3 a la 2.4 comprobado en el emulador** con el perfil de prueba (42 entrenos): las 4 rutinas (Torso A, Pierna A, Torso B, Pierna B) se convierten con sus nombres y ejercicios, el historial sigue enlazado (el resumen de un entreno antiguo sale con su rutina), el rango sigue en Platino IV, Técnica funciona, un entreno con pausa (el tiempo total supera al activo) y la burbuja (congelada en pausa), el resumen con comparación y las estadísticas por semana, mes y trimestre. Capturas en `.superpowers/sdd/2026-12-19-entreno2/t11/`.
+- **Qué debe probar el usuario en su móvil:** (1) el flujo del **permiso de superposición** (aceptar, denegar y retirarlo a mitad de un entreno: no debe cerrarse nada; queda la notificación y el botón dentro de la app); (2) las **notificaciones** (permiso, cronómetro, pausar desde ella); (3) la **coma decimal con su teclado** (en el emulador, en inglés, no se pudo teclear la coma; `parseWeight` acepta «,» y «.»); (4) actualizar desde la 2.3 conservando sus entrenos y rutinas; (5) «Cambiar mis respuestas» (guardar solo respuestas o añadir rutinas).
+- **Pendiente de la revisión:** **bloque 2, biblioteca de ejercicios** y **bloque 3, Anatomía**. Ninguna rama está fusionada ni subida.
 
 ## 5. Entorno (Windows)
 
