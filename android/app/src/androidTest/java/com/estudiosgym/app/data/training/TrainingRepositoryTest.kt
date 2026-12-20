@@ -752,6 +752,21 @@ class TrainingRepositoryTest {
     }
 
     @Test
+    fun theNoteOfAnExerciseWithoutDoneSetsMovesToTheWorkoutNoteAtFinish() = runBlocking {
+        val id = repo.startFreeSession()
+        repo.addExerciseToSession(id, "press-banca-barra")
+        repo.addExerciseToSession(id, "remo-barra")
+        repo.setSessionNote(id, "Dormí poco")
+        val (done, skipped) = active().exercises
+        repo.setExerciseNote(skipped.id, "me duele el hombro")
+        repo.updateSet(done.sets.first().id, 60.0, 8, false, true)
+        repo.finishSession(id)
+        val saved = repo.session(id)!!
+        assertEquals(1, saved.exercises.size)
+        assertEquals("Dormí poco\nRemo con barra: me duele el hombro", saved.header.note)
+    }
+
+    @Test
     fun swappingBeforeDoingAnySetKeepsTheExerciseNote() = runBlocking {
         repo.startSession(1L)
         repo.setExerciseNote(active().exercises.single().id, "me duele la muñeca")

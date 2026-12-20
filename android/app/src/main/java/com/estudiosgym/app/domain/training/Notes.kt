@@ -17,3 +17,28 @@ fun cleanNote(text: String?): String? {
     }
     return note.ifEmpty { null }
 }
+
+/**
+ * Pasa a la nota del entreno las notas de ejercicios que se quedan sin series hechas (al terminar se borran
+ * esos ejercicios): cada una como «Nombre: nota» en su línea, detrás de la nota del entreno.
+ * La nota del entreno nunca se recorta; de las demás entra lo que quepa en [MAX_NOTE_LENGTH] (sin partir un emoji).
+ */
+fun withOrphanNotes(sessionNote: String?, orphans: List<Pair<String, String>>): String? {
+    var result = cleanNote(sessionNote)
+    for ((name, note) in orphans) {
+        val line = "$name: $note"
+        val prefix = result?.let { it + "\n" }.orEmpty()
+        val room = MAX_NOTE_LENGTH - prefix.length
+        if (room <= 0) break
+        if (line.length <= room) {
+            result = prefix + line
+        } else {
+            var partial = line.take(room)
+            if (partial.last().isHighSurrogate()) partial = partial.dropLast(1)
+            partial = partial.trimEnd()
+            if (partial.isNotEmpty()) result = prefix + partial
+            break
+        }
+    }
+    return result
+}

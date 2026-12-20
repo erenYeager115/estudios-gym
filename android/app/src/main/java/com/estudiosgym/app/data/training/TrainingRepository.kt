@@ -31,6 +31,7 @@ import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.WorkoutClock
 import com.estudiosgym.app.domain.training.appendRoutines
 import com.estudiosgym.app.domain.training.cleanNote
+import com.estudiosgym.app.domain.training.withOrphanNotes
 import com.estudiosgym.app.domain.training.find
 import com.estudiosgym.app.domain.training.indexOf
 import com.estudiosgym.app.domain.training.plannedSets
@@ -452,6 +453,12 @@ class TrainingRepository(
             isRecord(exercise.measure, exercise.load, rows.flatMap { row -> row.second.map(::log) }, before)
         }.keys.toList()
 
+        // Un ejercicio sin series hechas se borra: su nota no se pierde, pasa a la del entreno («Press banca: …»).
+        val orphanNotes = done.filter { it.second.isEmpty() }
+            .mapNotNull { (row, _) -> row.exercise.note?.let { catalog.name(row.exercise.exerciseId) to it } }
+        if (orphanNotes.isNotEmpty()) {
+            dao.setSessionNote(id, withOrphanNotes(session.session.note, orphanNotes))
+        }
         done.forEach { (row, sets) ->
             if (sets.isEmpty()) dao.deleteExercise(row.exercise.id)
             else row.sets.filter { it.doneAt == null }.forEach { dao.deleteSet(it.id) }

@@ -1,6 +1,7 @@
 package com.estudiosgym.app.domain.training
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,5 +40,45 @@ class NotesTest {
     @Test fun limitFitsAnEmojiExactly() {
         val text = "a".repeat(MAX_NOTE_LENGTH - 2) + "\uD83D\uDCAA"
         assertEquals(text, cleanNote(text))
+    }
+
+    // ── Notas de ejercicios sin series hechas ────────────────────────────
+
+    @Test fun orphanNotesGoAfterTheSessionNote() {
+        assertEquals(
+            "Dormí poco\nPress banca: me duele el hombro\nRemo: agarre cerrado",
+            withOrphanNotes("Dormí poco", listOf("Press banca" to "me duele el hombro", "Remo" to "agarre cerrado")),
+        )
+    }
+
+    @Test fun orphanNotesAloneBecomeTheNote() {
+        assertEquals("Press banca: dolor", withOrphanNotes(null, listOf("Press banca" to "dolor")))
+        assertEquals("Press banca: dolor", withOrphanNotes("  ", listOf("Press banca" to "dolor")))
+    }
+
+    @Test fun withoutOrphansTheSessionNoteIsUntouched() {
+        assertEquals("Buen día", withOrphanNotes("Buen día", emptyList()))
+        assertNull(withOrphanNotes(null, emptyList()))
+    }
+
+    @Test fun anOverflowKeepsTheWholeSessionNoteAndAsMuchAsFitsOfTheRest() {
+        val session = "s".repeat(480)
+        val result = withOrphanNotes(session, listOf("Press banca" to "x".repeat(300)))!!
+        assertEquals(MAX_NOTE_LENGTH, result.length)
+        assertTrue(result.startsWith(session + "\nPress banca: "))
+        // Y no se pierde nada de la nota del entreno aunque no quepa ni una palabra más.
+        val full = "s".repeat(MAX_NOTE_LENGTH)
+        assertEquals(full, withOrphanNotes(full, listOf("Press banca" to "dolor")))
+    }
+
+    @Test fun anOverflowNeverBreaksAnEmojiNorDropsALaterNoteWithRoom() {
+        val result = withOrphanNotes("s".repeat(MAX_NOTE_LENGTH - 5), listOf("A" to "\uD83D\uDCAA\uD83D\uDCAA"))!!
+        assertTrue(result.length <= MAX_NOTE_LENGTH)
+        // Sin un emoji partido al final.
+        assertFalse(result.last().isHighSurrogate())
+        // Cabe la primera entera y de la segunda lo que quepa.
+        val two = withOrphanNotes("", listOf("A" to "uno", "B" to "y".repeat(600)))!!
+        assertTrue(two.startsWith("A: uno\nB: yyy"))
+        assertEquals(MAX_NOTE_LENGTH, two.length)
     }
 }
