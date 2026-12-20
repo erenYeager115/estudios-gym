@@ -37,7 +37,8 @@ private const val TOO_NEW = "La copia es de una versión más nueva: actualiza l
 
 /** Lo que se avisa al importar; con un entreno en marcha, que también se descarta (con su cronómetro y su notificación). */
 fun importWarning(workoutInProgress: Boolean): String =
-    "Se sustituirán tus datos de entreno; los análisis de técnica se conservan." +
+    "Se sustituirán tus datos de entreno y, si la copia los trae, tus ajustes de entreno (descanso, barra, discos…); " +
+        "los análisis de técnica se conservan." +
         if (workoutInProgress) " El entreno en curso se descartará: se perderán sus series y se parará el cronómetro." else ""
 
 /** Exportar, importar y borrar los datos del usuario. */
