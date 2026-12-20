@@ -92,6 +92,8 @@ fun WorkoutScreen(
     catalog: ExerciseCatalog,
     onExit: () -> Unit,
     onExercise: (String) -> Unit,
+    /** El entreno se ha guardado: abre su resumen. [weightsNotSaved]: no se pudieron guardar los pesos en la rutina. */
+    onSummary: (sessionId: Long, weightsNotSaved: Boolean) -> Unit,
     /** «Terminar» del botón flotante: al abrir el entreno se pide terminar como con el botón de aquí. */
     finishRequested: Boolean = false,
     onFinishRequestHandled: () -> Unit = {},
@@ -99,8 +101,14 @@ fun WorkoutScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val finished by viewModel.finished.collectAsStateWithLifecycle()
 
-    finished?.let {
-        SummaryScreen(it.summary, it.rankUps, catalog, onExit, it.stats)
+    finished?.let { result ->
+        val saved = result.summary
+        if (saved == null) {
+            NothingToSummarizeScreen(onExit)
+        } else {
+            // Una sola vez: al volver atrás desde el resumen esta pantalla ya no está en la pila.
+            LaunchedEffect(saved.sessionId) { onSummary(saved.sessionId, result.weightsNotSaved) }
+        }
         return
     }
     LaunchedEffect(state.loaded, state.session == null) {

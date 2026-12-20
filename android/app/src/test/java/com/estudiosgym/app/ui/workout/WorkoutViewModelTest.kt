@@ -9,7 +9,6 @@ import com.estudiosgym.app.data.training.SessionSummary
 import com.estudiosgym.app.data.training.StaleSession
 import com.estudiosgym.app.data.training.TrainingLog
 import com.estudiosgym.app.data.training.WorkoutStore
-import com.estudiosgym.app.domain.progress.parseStandards
 import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.Performance
@@ -18,14 +17,12 @@ import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.Suggestion
 import com.estudiosgym.app.domain.training.UserProfile
-import com.estudiosgym.app.domain.training.realCatalog
-import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -60,7 +57,8 @@ class FakeWorkoutStore(
     }
     override val profile: Flow<UserProfile?> = MutableStateFlow(null)
     override val routines: Flow<Routine> get() = routinesFlow
-    override val trainingLog: Flow<TrainingLog> = emptyFlow()
+    var log = TrainingLog(emptyList(), emptyList(), null)
+    override val trainingLog: Flow<TrainingLog> get() = flow { emit(log) }
 
     override suspend fun performances(exerciseId: String, limit: Int): List<Performance> = emptyList()
     override suspend fun increment(exerciseId: String) = 2.5
@@ -100,9 +98,22 @@ class FakeWorkoutStore(
 
     var summary: SessionSummary? = SessionSummary(10, 3, 100.0, emptyList(), 5)
     override suspend fun finishSession(id: Long): SessionSummary? { calls += "finish"; sessionFlow.value = null; return summary }
-    override suspend fun saveWeightsToRoutine(sessionId: Long): Boolean { calls += "saveWeights"; return true }
+    var failSaveWeights = false
+    override suspend fun saveWeightsToRoutine(sessionId: Long): Boolean {
+        calls += "saveWeights"
+        if (failSaveWeights) throw IllegalStateException("no se pudo guardar")
+        return true
+    }
     override suspend fun discardSession(id: Long) { calls += "discard:$id"; sessionFlow.value = null }
-    override suspend fun session(id: Long): SessionDetail? = null
+    /** Entrenos ya guardados, para el resumen. */
+    val saved = mutableMapOf<Long, SessionDetail>()
+    val previous = mutableMapOf<Long, Long>()
+    var failLoading = false
+    override suspend fun session(id: Long): SessionDetail? {
+        if (failLoading) throw IllegalStateException("no se puede leer")
+        return saved[id]
+    }
+    override suspend fun previousSessionOf(routineId: Long, before: Long): Long? { calls += "previous:$routineId"; return previous[routineId] }
 
     override suspend fun staleSession(now: Long, thresholdMs: Long): StaleSession? { calls += "stale"; return stale }
     override suspend fun closeAtLastSet(sessionId: Long): SessionSummary? { calls += "close:$sessionId"; return summary }
@@ -124,15 +135,12 @@ fun exercise(
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkoutViewModelTest {
 
-    private val catalog = realCatalog()
-    private val standards = parseStandards(File("src/main/assets/rank_standards.json").readText())
-
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel(store: FakeWorkoutStore) =
-        WorkoutViewModel(store, standards, catalog, vibrate = {}).also { vm ->
+        WorkoutViewModel(store, vibrate = {}).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         }
 
@@ -207,6 +215,27 @@ class WorkoutViewModelTest {
         vm.finish(saveWeights = true)
         assertEquals(listOf("finish", "saveWeights"), store.calls)
         assertEquals(5L, vm.finished.value!!.summary!!.sessionId)
+    }
+
+    @Test fun finishStillShowsTheSummaryWhenSavingTheWeightsFails() = runTest {
+        val store = FakeWorkoutStore(
+            SessionDetail(header(), listOf(exercise(1, "press-banca-barra", listOf(SessionSet(10, 60.0, 8, false, true))))),
+        )
+        store.failSaveWeights = true
+        val vm = viewModel(store)
+        vm.finish(saveWeights = true)
+        val finished = vm.finished.value!!
+        assertEquals(5L, finished.summary!!.sessionId)
+        assertTrue(finished.weightsNotSaved)
+    }
+
+    @Test fun finishReportsNothingWhenTheWeightsAreSaved() = runTest {
+        val store = FakeWorkoutStore(
+            SessionDetail(header(), listOf(exercise(1, "press-banca-barra", listOf(SessionSet(10, 60.0, 8, false, true))))),
+        )
+        val vm = viewModel(store)
+        vm.finish(saveWeights = true)
+        assertFalse(vm.finished.value!!.weightsNotSaved)
     }
 
     @Test fun finishWithoutTheOptionLeavesTheRoutineAlone() = runTest {

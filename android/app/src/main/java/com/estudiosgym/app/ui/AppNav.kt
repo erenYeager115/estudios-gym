@@ -34,10 +34,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.estudiosgym.app.App
 import com.estudiosgym.app.data.training.toggleClockPause
 import com.estudiosgym.app.service.TimerPrefs
@@ -62,6 +64,8 @@ import com.estudiosgym.app.ui.history.HistoryViewModel
 import com.estudiosgym.app.ui.history.SessionScreen
 import com.estudiosgym.app.ui.history.SessionViewModel
 import com.estudiosgym.app.ui.workout.StaleWorkoutDialog
+import com.estudiosgym.app.ui.workout.SummaryScreen
+import com.estudiosgym.app.ui.workout.SummaryViewModel
 import com.estudiosgym.app.ui.workout.StaleWorkoutViewModel
 import com.estudiosgym.app.ui.workout.WorkoutScreen
 import com.estudiosgym.app.ui.workout.WorkoutViewModel
@@ -245,12 +249,41 @@ fun AppNav(
             }
             composable(WORKOUT_ROUTE) {
                 WorkoutScreen(
-                    viewModel { WorkoutViewModel(app.training, app.standards, app.exercises, app::vibrate) },
+                    viewModel { WorkoutViewModel(app.training, app::vibrate) },
                     app.exercises,
                     onExit = { nav.popBackStack("train", inclusive = false) },
+                    onSummary = { id, weightsNotSaved ->
+                        // El resumen sustituye al entreno: «Listo» o atrás llevan a Entreno.
+                        nav.navigate("summary/$id?fresh=true&weightsNotSaved=$weightsNotSaved") {
+                            popUpTo(WORKOUT_ROUTE) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                     finishRequested = finishRequested,
                     onFinishRequestHandled = { finishRequested = false },
+                )
+            }
+            composable(
+                "summary/{id}?fresh={fresh}&weightsNotSaved={weightsNotSaved}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("fresh") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("weightsNotSaved") { type = NavType.BoolType; defaultValue = false },
+                ),
+            ) { entry ->
+                val id = entry.arguments?.getLong("id") ?: 0L
+                val fresh = entry.arguments?.getBoolean("fresh") ?: false
+                val summary = viewModel(key = "summary-$id-$fresh") {
+                    SummaryViewModel(id, app.training, app.standards, app.exercises, fresh)
+                }
+                val summaryState by summary.state.collectAsStateWithLifecycle()
+                SummaryScreen(
+                    state = summaryState,
+                    catalog = app.exercises,
+                    // Recién terminado se vuelve a Entreno; desde el historial, a donde se estaba.
+                    onDone = { if (fresh) nav.popBackStack("train", inclusive = false) else nav.popBackStack() },
+                    weightsNotSaved = entry.arguments?.getBoolean("weightsNotSaved") ?: false,
                 )
             }
             composable("history") {
@@ -268,6 +301,7 @@ fun AppNav(
                     // Solo si sigue delante: el aviso de «borrado» puede llegar con otra pantalla encima.
                     onBack = { nav.popBackStack("session/{id}", inclusive = true) },
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
+                    onSummary = { nav.navigate("summary/$id") { launchSingleTop = true } },
                 )
             }
             composable("bodyweight") { BodyWeightScreen(app.training, onBack = { nav.popBackStack() }) }

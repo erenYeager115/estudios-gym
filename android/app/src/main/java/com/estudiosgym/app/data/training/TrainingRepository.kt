@@ -421,7 +421,7 @@ class TrainingRepository(
     }
 
     /** El entreno terminado anterior de la misma rutina (por id, no por nombre), o null si no lo hay. */
-    suspend fun previousSessionOf(routineId: Long, before: Long): Long? = withContext(io) { dao.previousSessionOf(routineId, before) }
+    override suspend fun previousSessionOf(routineId: Long, before: Long): Long? = withContext(io) { dao.previousSessionOf(routineId, before) }
 
     override suspend fun discardSession(id: Long) = write { dao.deleteSession(id) }
 

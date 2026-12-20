@@ -91,7 +91,7 @@ fun doneThisWeek(group: MuscleGroup, log: List<LoggedExercise>, today: LocalDate
 // ── Colores ──────────────────────────────────────────────────────────────────
 
 @Composable
-private fun noDataColor(): Color = if (isSystemInDarkTheme()) Color(0xFF4A5250) else Color(0xFFBBC2BF)
+internal fun noDataColor(): Color = if (isSystemInDarkTheme()) Color(0xFF4A5250) else Color(0xFFBBC2BF)
 
 /** Un solo azul de menos a más. En oscuro se invierte: lo cumplido es lo que más destaca. */
 @Composable
@@ -238,7 +238,7 @@ private fun explanation(mode: BodyMode, state: ProgressState): String = when (mo
 
 /** El dibujo se lee de los assets fuera del hilo de la interfaz. */
 @Composable
-private fun rememberFigure(sex: Sex): BodyFigure? {
+internal fun rememberFigure(sex: Sex): BodyFigure? {
     val assets = LocalContext.current.assets
     val figure by produceState<BodyFigure?>(null, sex) {
         val name = if (sex == Sex.FEMALE) "body_female.json" else "body_male.json"

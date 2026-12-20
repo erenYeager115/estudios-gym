@@ -2,7 +2,6 @@ package com.estudiosgym.app.ui.workout
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.SessionDetail
 import com.estudiosgym.app.data.training.SessionExercise
 import com.estudiosgym.app.data.training.SessionSet
@@ -10,8 +9,6 @@ import com.estudiosgym.app.data.training.SessionSummary
 import com.estudiosgym.app.data.training.ActiveClock
 import com.estudiosgym.app.data.training.WorkoutStore
 import com.estudiosgym.app.data.training.toggleClockPause
-import com.estudiosgym.app.domain.progress.RankUp
-import com.estudiosgym.app.domain.progress.Standards
 import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.HoldTimer
 import com.estudiosgym.app.domain.training.PREP_SECONDS
@@ -20,14 +17,9 @@ import com.estudiosgym.app.domain.training.RestTimer
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.WorkoutClock
-import com.estudiosgym.app.domain.training.WorkoutStats
 import com.estudiosgym.app.domain.training.find
-import com.estudiosgym.app.domain.training.workoutStats
-import com.estudiosgym.app.ui.progress.sessionRankUps
 import java.time.Instant
-import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +32,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 data class WorkoutState(
     val loaded: Boolean = false,
@@ -55,20 +46,18 @@ data class WorkoutState(
 
 data class RunningHold(val setId: Long, val target: Int, val timer: HoldTimer)
 
-/** Resultado de terminar; `summary` es null si no había ninguna serie hecha. */
+/**
+ * Resultado de terminar; `summary` es null si no había ninguna serie hecha. El resumen se abre aparte
+ * (`SummaryViewModel`) a partir de `summary.sessionId`. [weightsNotSaved]: se pidió guardar los pesos en la rutina y falló.
+ */
 data class Finished(
     val summary: SessionSummary?,
-    val rankUps: List<RankUp> = emptyList(),
-    /** Las cifras del entreno ya guardado (el tonelaje cuenta el peso corporal como en Progreso). */
-    val stats: WorkoutStats? = null,
+    val weightsNotSaved: Boolean = false,
 )
 
 class WorkoutViewModel(
     private val repository: WorkoutStore,
-    private val standards: Standards,
-    private val catalog: ExerciseCatalog,
     private val vibrate: () -> Unit,
-    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     private val position = MutableStateFlow<Int?>(null)
@@ -231,34 +220,23 @@ class WorkoutViewModel(
         viewModelScope.launch {
             // Detrás de cualquier escritura pendiente.
             // Primero se guarda: salir mientras se puntúa no puede dejar el entreno abierto.
+            var weightsNotSaved = false
             val summary = writes.withLock {
-                repository.finishSession(id).also { if (saveWeights && it != null) repository.saveWeightsToRoutine(id) }
+                repository.finishSession(id).also {
+                    if (saveWeights && it != null) {
+                        // El entreno ya está guardado: si la rutina no se puede actualizar se avisa, no se cierra la app.
+                        try {
+                            repository.saveWeightsToRoutine(id)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            weightsNotSaved = true
+                        }
+                    }
+                }
             }
-            // El resumen sale ya; las subidas de rango y las cifras se añaden cuando estén calculadas.
-            _finished.value = Finished(summary)
-            if (summary != null) _finished.value = Finished(summary, newRanks(id), stats(summary.sessionId))
+            _finished.value = Finished(summary, weightsNotSaved)
         }
-    }
-
-    /** Las cifras del entreno guardado. Si algo falla el resumen usa las básicas. */
-    private suspend fun stats(sessionId: Long): WorkoutStats? = try {
-        val saved = repository.session(sessionId)
-        val log = repository.trainingLog.first()
-        saved?.let { workoutStats(it, log, catalog, now()) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
-    }
-
-    /** Las subidas de rango del entreno ya guardado. Si algo falla no se avisa de nada. */
-    private suspend fun newRanks(sessionId: Long): List<RankUp> = try {
-        val log = repository.trainingLog.first()
-        withContext(Dispatchers.Default) { sessionRankUps(log, sessionId, standards, catalog, LocalDate.now()) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        emptyList()
     }
 
     /** La sesión ha desaparecido sin haberla terminado aquí. */

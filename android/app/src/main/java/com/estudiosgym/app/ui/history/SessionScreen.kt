@@ -4,11 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -37,6 +39,7 @@ fun SessionScreen(
     catalog: ExerciseCatalog,
     onBack: () -> Unit,
     onExercise: (String) -> Unit,
+    onSummary: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -50,6 +53,10 @@ fun SessionScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(dayText(session.header.startedAt), style = MaterialTheme.typography.titleMedium)
+            // Un entreno aún abierto no tiene resumen todavía.
+            if (session.header.endedAt != null) {
+                Button(onClick = onSummary, modifier = Modifier.fillMaxWidth()) { Text("Ver resumen") }
+            }
             Text("Toca el número de una serie para borrarla.", style = MaterialTheme.typography.bodySmall)
             session.exercises.forEach { exercise ->
                 key(exercise.id) {

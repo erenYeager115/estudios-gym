@@ -22,6 +22,8 @@ interface WorkoutStore {
     /** Un entreno ya guardado (para el resumen). */
     suspend fun session(id: Long): SessionDetail?
 
+    /** El entreno terminado anterior de la misma rutina (por id, no por nombre), o null si no lo hay. */
+    suspend fun previousSessionOf(routineId: Long, before: Long): Long?
 
     suspend fun updateSet(setId: Long, weightKg: Double?, reps: Int, warmup: Boolean, done: Boolean)
     suspend fun addSet(sessionExerciseId: Long)

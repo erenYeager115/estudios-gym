@@ -181,4 +181,54 @@ class WorkoutStatsTest {
         val old = periodStats(listOf(at(day(2025, 1, 1), 999.0)), StatsPeriod.WEEK, 12, today)
         assertEquals(0.0, old.sumOf { it.tonnageKg }, 1e-9)
     }
+
+    @Test fun workedGroupsIncludeThoseWithoutTonnage() {
+        val s = stats(
+            session(
+                exercise("plancha", set(null, 45), measure = Measure.SECONDS),
+                exercise("press-banca-barra", set(100.0, 5), set(60.0, 5, done = false)),
+                exercise("remo-barra", set(50.0, 8, done = false)),
+                bodyKg = 80.0,
+            ),
+        )
+        // La plancha no suma tonelaje pero el abdomen está trabajado; el remo sin series hechas no.
+        assertEquals(setOf(MuscleGroup.ABS, MuscleGroup.CHEST), s.workedGroups)
+        assertEquals(setOf(MuscleGroup.CHEST), s.tonnageByGroup.keys)
+    }
+
+    @Test fun lastBodyWeightIgnoresWeighInsAfterTheWorkout() {
+        val pullUps = exercise("dominada-pronacion", set(null, 10))
+        // Dos pesajes antes (el más reciente es 80) y uno posterior (60): manda el último anterior al entreno.
+        val weights = listOf(
+            BodyWeight(3, Instant.ofEpochMilli(start + 5 * minute), 60.0),
+            BodyWeight(2, Instant.ofEpochMilli(start - minute), 80.0),
+            BodyWeight(1, Instant.ofEpochMilli(start - 10 * minute), 99.0),
+        )
+        assertEquals(800.0, stats(session(pullUps), log(weights = weights)).tonnageKg, 1e-9)
+    }
+
+    @Test fun lastBodyWeightFallsBackToTheMostRecentWhenAllAreLater() {
+        val pullUps = exercise("dominada-pronacion", set(null, 10))
+        val weights = listOf(
+            BodyWeight(2, Instant.ofEpochMilli(start + 9 * minute), 70.0),
+            BodyWeight(1, Instant.ofEpochMilli(start + 5 * minute), 60.0),
+        )
+        assertEquals(700.0, stats(session(pullUps), log(weights = weights)).tonnageKg, 1e-9)
+    }
+
+    @Test fun recordsOfAnOldWorkoutIgnoreLaterTraining() {
+        fun logged(id: Long, date: LocalDate, kg: Double) =
+            LoggedExercise(id, date, "press-banca-barra", Measure.REPS, 80.0, listOf(SetLog(kg, 5)))
+        val old = logged(10, LocalDate.of(2026, 2, 1), 100.0)
+        val before = logged(5, LocalDate.of(2026, 1, 1), 90.0)
+        val later = logged(20, LocalDate.of(2026, 3, 1), 120.0)
+        val full = log(listOf(before, old, later))
+        val s = session(exercise("press-banca-barra", set(100.0, 5)))
+        // Con todo el historial, un entreno posterior más pesado quita la marca; recortado al día, vuelve a haberla.
+        assertTrue(stats(s, full).records.isEmpty())
+        assertEquals(listOf("press-banca-barra"), stats(s, full.upToSessionDay(10)).records)
+        // El resto del historial no cambia y un entreno que no está en él lo deja entero.
+        assertEquals(full.bodyWeights, full.upToSessionDay(10).bodyWeights)
+        assertEquals(full, full.upToSessionDay(999))
+    }
 }

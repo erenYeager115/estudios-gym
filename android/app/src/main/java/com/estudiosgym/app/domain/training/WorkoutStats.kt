@@ -26,6 +26,8 @@ data class WorkoutStats(
     val exercises: Int,
     val kgPerMinute: Double,
     val records: List<String>,
+    /** Grupos con alguna serie de trabajo hecha, aunque no sumen tonelaje (planchas, peso corporal sin peso conocido). */
+    val workedGroups: Set<MuscleGroup> = emptySet(),
 )
 
 /** Si el entreno sigue abierto, el tiempo llega hasta [now]. Solo cuentan las series marcadas y nunca los calentamientos. */
@@ -35,8 +37,9 @@ fun workoutStats(session: SessionDetail, history: TrainingLog, catalog: Exercise
     val end = header.endedAt?.toEpochMilli() ?: now
     val activeMs = WorkoutClock.elapsedMs(startedAt, if (header.endedAt == null) header.pausedAt else null, header.pausedMs, end)
     val totalMs = (end - startedAt).coerceAtLeast(0L)
-    // Peso corporal: el del día; si no, el último apuntado; si no hay, esos ejercicios no suman tonelaje.
-    val bodyKg = header.bodyWeightKg ?: history.bodyWeights.maxByOrNull { it.at }?.kg
+    // Peso corporal: el del día; si no, el último apuntado hasta el inicio del entreno (si todos son posteriores, el más
+    // reciente); si no hay ninguno, esos ejercicios no suman tonelaje.
+    val bodyKg = header.bodyWeightKg ?: lastBodyWeightKg(history, header.startedAt)
 
     var tonnage = 0.0
     val byGroup = mutableMapOf<MuscleGroup, Double>()
@@ -45,6 +48,7 @@ fun workoutStats(session: SessionDetail, history: TrainingLog, catalog: Exercise
     var hold = 0
     var exercises = 0
     val records = mutableListOf<String>()
+    val worked = mutableSetOf<MuscleGroup>()
 
     for (entry in session.exercises) {
         val work = entry.sets.filter { it.done && !it.warmup }
@@ -56,14 +60,30 @@ fun workoutStats(session: SessionDetail, history: TrainingLog, catalog: Exercise
         val kg = tonnageOf(entry, exercise, work, bodyKg)
         tonnage += kg
         // De un ejercicio retirado no se sabe el músculo: suma al total pero no a un grupo.
-        primaryGroup(exercise)?.let { group -> if (kg > 0) byGroup.merge(group, kg, Double::plus) }
+        primaryGroup(exercise)?.let { group ->
+            worked += group
+            if (kg > 0) byGroup.merge(group, kg, Double::plus)
+        }
         if (exercise != null && isRecordVsHistory(entry, exercise, history, header.id)) records += entry.exerciseId
     }
     val minutes = activeMs / MS_PER_MINUTE
     return WorkoutStats(
         activeMs, totalMs, tonnage, byGroup, workSets, reps, hold, exercises,
-        if (minutes > 0) tonnage / minutes else 0.0, records.distinct(),
+        if (minutes > 0) tonnage / minutes else 0.0, records.distinct(), worked,
     )
+}
+
+private fun lastBodyWeightKg(history: TrainingLog, startedAt: java.time.Instant): Double? =
+    history.bodyWeights.filter { it.at <= startedAt }.maxByOrNull { it.at }?.kg
+        ?: history.bodyWeights.maxByOrNull { it.at }?.kg
+
+/**
+ * El historial tal y como estaba el día del entreno [sessionId]: sin los entrenos de días posteriores, para que las
+ * marcas de un entreno antiguo no dependan de lo que se hizo después. Si el entreno no está en el historial, queda entero.
+ */
+fun TrainingLog.upToSessionDay(sessionId: Long): TrainingLog {
+    val day = exercises.firstOrNull { it.sessionId == sessionId }?.date ?: return this
+    return copy(exercises = exercises.filter { it.date <= day })
 }
 
 /** El músculo principal manda: el primero que cuenta para volumen; si ninguno, el primero. */
