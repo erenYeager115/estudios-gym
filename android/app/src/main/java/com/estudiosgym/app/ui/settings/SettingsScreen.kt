@@ -66,6 +66,7 @@ fun SettingsScreen(
     training: TrainingRepository,
     technique: TechniqueRepository,
     onBack: () -> Unit,
+    onOverlay: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -104,6 +105,10 @@ fun SettingsScreen(
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
             MyData(training, technique)
+
+            SectionHeader("Cronómetro del entreno")
+            Text("El tiempo del entreno puede verse en una burbuja encima de otras apps y en una notificación.")
+            OutlinedButton(onClick = onOverlay) { Text("Cronómetro sobre otras apps") }
 
             SectionHeader("Cómo se calcula la nota")
             ScoreExplanation()

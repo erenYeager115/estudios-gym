@@ -1,6 +1,9 @@
 package com.estudiosgym.app
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
+import com.estudiosgym.app.service.AppVisibility
 import com.estudiosgym.app.data.CatalogRepository
 import com.estudiosgym.app.data.MediaStorePdfSink
 import com.estudiosgym.app.data.PdfDownloader
@@ -68,6 +71,9 @@ class App : Application() {
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Si hay alguna pantalla de la app visible; el servicio del cronómetro dibuja la burbuja solo cuando no. */
+    val visibility = AppVisibility()
+
     /** Aviso del fin del descanso o del cronómetro. */
     fun vibrate() {
         getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(600, VibrationEffect.DEFAULT_AMPLITUDE))
@@ -75,7 +81,16 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        httpClient = OkHttpClient.Builder()
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) = visibility.onActivityStarted()
+            override fun onActivityStopped(activity: Activity) = visibility.onActivityStopped()
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+        httpClient =OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .build()

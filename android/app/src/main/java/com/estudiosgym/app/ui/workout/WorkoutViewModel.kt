@@ -9,6 +9,7 @@ import com.estudiosgym.app.data.training.SessionSet
 import com.estudiosgym.app.data.training.SessionSummary
 import com.estudiosgym.app.data.training.ActiveClock
 import com.estudiosgym.app.data.training.WorkoutStore
+import com.estudiosgym.app.data.training.toggleClockPause
 import com.estudiosgym.app.domain.progress.RankUp
 import com.estudiosgym.app.domain.progress.Standards
 import com.estudiosgym.app.domain.training.Effort
@@ -134,10 +135,7 @@ class WorkoutViewModel(
 
     /** Pausa el cronómetro si corre y lo reanuda si estaba en pausa. */
     fun togglePause() {
-        write {
-            val current = repository.activeClock.first() ?: return@write
-            if (current.pausedAt == null) repository.pause(current.sessionId) else repository.resume(current.sessionId)
-        }
+        write { repository.toggleClockPause() }
     }
 
     /** Añade un ejercicio del catálogo al final y salta a él. */

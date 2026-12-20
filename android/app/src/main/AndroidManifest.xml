@@ -10,6 +10,17 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!--
+        Cronómetro del entreno (servicio en primer plano + burbuja). Sin red ni sensores:
+        - FOREGROUND_SERVICE y FOREGROUND_SERVICE_SPECIAL_USE: el servicio que mantiene la notificación fija.
+        - POST_NOTIFICATIONS (Android 13+): para que se vea esa notificación; si se niega, el servicio corre igual.
+        - SYSTEM_ALERT_WINDOW: la burbuja sobre otras apps; el usuario la concede a mano en Ajustes y es opcional.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <application
         android:name=".App"
         android:allowBackup="true"
@@ -33,6 +44,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Tipo «specialUse»: ningún tipo estándar encaja con un cronómetro. mediaPlayback, location, health
+            y similares exigen permisos de sensores o de uso que la app no tiene ni quiere, y dataSync tiene un
+            límite de 6 h en Android 15 que cortaría entrenos largos. Para publicar en Google Play habría que
+            declarar este uso en la Play Console con el texto de la propiedad; la app es de uso personal.
+        -->
+        <service
+            android:name=".service.WorkoutTimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Stopwatch of a workout in progress: keeps an ongoing notification and an optional floating bubble with the elapsed time. No sensors, no network." />
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

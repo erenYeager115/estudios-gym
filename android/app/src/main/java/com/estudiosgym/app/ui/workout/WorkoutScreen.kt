@@ -92,6 +92,9 @@ fun WorkoutScreen(
     catalog: ExerciseCatalog,
     onExit: () -> Unit,
     onExercise: (String) -> Unit,
+    /** «Terminar» del botón flotante: al abrir el entreno se pide terminar como con el botón de aquí. */
+    finishRequested: Boolean = false,
+    onFinishRequestHandled: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val finished by viewModel.finished.collectAsStateWithLifecycle()
@@ -155,6 +158,14 @@ fun WorkoutScreen(
     /** Un peso mal escrito se propondría la próxima vez: se pregunta antes de guardarlo. */
     fun requestFinish() {
         if (odd.isEmpty()) finishAfterWeights() else checkingWeights = true
+    }
+
+    // Una sola vez por petición, con el entreno ya cargado; el estado de los diálogos es el de siempre.
+    LaunchedEffect(finishRequested) {
+        if (finishRequested) {
+            onFinishRequestHandled()
+            requestFinish()
+        }
     }
 
     Scaffold(topBar = { BackTopBar(session.header.dayName, onExit) }) { padding ->

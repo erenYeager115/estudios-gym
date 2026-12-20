@@ -5,6 +5,7 @@ import com.estudiosgym.app.domain.training.Performance
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.UserProfile
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /** Lo que necesita la pantalla del entreno (y el aviso de entrenos olvidados) del repositorio; permite probarlas sin Room. */
 interface WorkoutStore {
@@ -41,4 +42,13 @@ interface WorkoutStore {
     /** El entreno olvidado, si lo hay (escribe: cierra los abiertos más viejos). */
     suspend fun staleSession(now: Long, thresholdMs: Long = STALE_SESSION_MS): StaleSession?
     suspend fun closeAtLastSet(sessionId: Long): SessionSummary?
+}
+
+/**
+ * Pausa el cronómetro del entreno en curso si corre y lo reanuda si estaba en pausa. Lo usan la cabecera del
+ * entreno, el botón flotante, la notificación y la burbuja: una sola regla. No hace nada sin entreno en curso.
+ */
+suspend fun WorkoutStore.toggleClockPause() {
+    val current = activeClock.first() ?: return
+    if (current.pausedAt == null) pause(current.sessionId) else resume(current.sessionId)
 }

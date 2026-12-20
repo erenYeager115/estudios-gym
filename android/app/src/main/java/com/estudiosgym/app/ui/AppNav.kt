@@ -1,8 +1,14 @@
 package com.estudiosgym.app.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Accessibility
@@ -17,9 +23,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -28,6 +39,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.estudiosgym.app.App
+import com.estudiosgym.app.data.training.toggleClockPause
+import com.estudiosgym.app.service.TimerPrefs
+import com.estudiosgym.app.ui.components.FloatingTimer
+import com.estudiosgym.app.ui.components.WORKOUT_ROUTE
+import com.estudiosgym.app.ui.components.floatingTimerVisible
+import com.estudiosgym.app.ui.settings.OverlayPermissionScreen
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.anatomy.AnatomyScreen
 import com.estudiosgym.app.ui.anatomy.AnatomyViewModel
@@ -79,17 +99,54 @@ private val TABS = listOf(
 
 fun NavHostController.openStudy(id: String) = navigate("study/" + android.net.Uri.encode(id))
 
+/** Lleva al entreno en curso: si ya está en la pila vuelve a él (sin duplicarlo), si no lo abre. */
+private fun NavHostController.showWorkout() {
+    if (!popBackStack(WORKOUT_ROUTE, inclusive = false)) navigate(WORKOUT_ROUTE) { launchSingleTop = true }
+}
+
 @Composable
-fun AppNav() {
-    val app = LocalContext.current.applicationContext as App
+fun AppNav(
+    /** Peticiones de «Volver al entreno» que llegan de la notificación o de la burbuja. */
+    openWorkoutRequests: Flow<Unit> = emptyFlow(),
+    /** Se emite al empezar el primer entreno si aún no se ofreció la burbuja sobre otras apps. */
+    overlayOffers: Flow<Unit> = emptyFlow(),
+) {
+    val context = LocalContext.current
+    val app = context.applicationContext as App
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    val timerPrefs = remember { TimerPrefs(context) }
+    val clock by app.training.activeClock.collectAsStateWithLifecycle(initialValue = null)
+    var finishRequested by remember { mutableStateOf(false) }
+    var offeringOverlay by remember { mutableStateOf(false) }
+    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(openWorkoutRequests) { openWorkoutRequests.collect { nav.showWorkout() } }
+    LaunchedEffect(overlayOffers) { overlayOffers.collect { offeringOverlay = true } }
     // Se mira una sola vez al abrir la app; «Seguir» abre el entreno.
-    StaleWorkoutDialog(
-        viewModel { StaleWorkoutViewModel(app.training) },
-        onContinue = { nav.navigate("workout") { launchSingleTop = true } },
-    )
+    val staleViewModel = viewModel { StaleWorkoutViewModel(app.training) }
+    val stale by staleViewModel.stale.collectAsStateWithLifecycle()
+    StaleWorkoutDialog(staleViewModel, onContinue = { nav.showWorkout() })
+    if (offeringOverlay) {
+        AlertDialog(
+            onDismissRequest = { offeringOverlay = false },
+            title = { Text("Cronómetro sobre otras apps") },
+            text = {
+                Text(
+                    "Si quieres, el tiempo del entreno puede verse en una burbuja encima de las demás apps. " +
+                        "Es opcional: sin ella, el tiempo sigue en la notificación y en el botón de esta app. " +
+                        "Puedes cambiarlo cuando quieras en Ajustes.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    offeringOverlay = false
+                    nav.navigate("overlay") { launchSingleTop = true }
+                }) { Text("Ver cómo") }
+            },
+            dismissButton = { TextButton(onClick = { offeringOverlay = false }) { Text("Ahora no") } },
+        )
+    }
     Scaffold(
         bottomBar = {
             if (TABS.any { it.route == route }) {
@@ -114,7 +171,8 @@ fun AppNav() {
     ) { padding ->
         // Se marca como consumido para que las pantallas interiores no vuelvan a sumar el margen.
         val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
-        NavHost(nav, startDestination = "train", modifier = Modifier.padding(bottom).consumeWindowInsets(bottom)) {
+        Box(Modifier.padding(bottom).consumeWindowInsets(bottom)) {
+        NavHost(nav, startDestination = "train", modifier = Modifier.fillMaxSize()) {
             val openSettings = { nav.navigate("settings") { launchSingleTop = true } }
             val openWorkout: () -> Unit = { nav.navigate("workout") { launchSingleTop = true } }
             composable("train") {
@@ -185,12 +243,14 @@ fun AppNav() {
                     onOpenStudy = nav::openStudy,
                 )
             }
-            composable("workout") {
+            composable(WORKOUT_ROUTE) {
                 WorkoutScreen(
                     viewModel { WorkoutViewModel(app.training, app.standards, app.exercises, app::vibrate) },
                     app.exercises,
                     onExit = { nav.popBackStack("train", inclusive = false) },
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
+                    finishRequested = finishRequested,
+                    onFinishRequestHandled = { finishRequested = false },
                 )
             }
             composable("history") {
@@ -286,7 +346,14 @@ fun AppNav() {
             }
             composable("studies") { StudiesScreen(app.repository, nav::openStudy, openSettings) }
             composable("social") { SoonScreen("Social") }
-            composable("settings") { SettingsScreen(app.repository, app.training, app.technique, onBack = { nav.popBackStack() }) }
+            composable("settings") {
+                SettingsScreen(
+                    app.repository, app.training, app.technique,
+                    onBack = { nav.popBackStack() },
+                    onOverlay = { nav.navigate("overlay") { launchSingleTop = true } },
+                )
+            }
+            composable("overlay") { OverlayPermissionScreen(onBack = { nav.popBackStack() }) }
             composable("study/{id}") { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
                 StudyScreen(
@@ -295,6 +362,22 @@ fun AppNav() {
                     onOpenStudy = nav::openStudy,
                 )
             }
+        }
+        val visible = floatingTimerVisible(route, clock != null, keyboardOpen, dialogOpen = stale != null || offeringOverlay)
+        clock?.takeIf { visible }?.let { current ->
+            FloatingTimer(
+                clock = current,
+                initial = timerPrefs.buttonPosition,
+                onPositionChanged = { timerPrefs.buttonPosition = it },
+                onTogglePause = { app.scope.launch { app.training.toggleClockPause() } },
+                onOpenWorkout = { nav.showWorkout() },
+                onFinish = {
+                    // El flujo de terminar es el de la pantalla del entreno: se abre y se pide allí.
+                    finishRequested = true
+                    nav.showWorkout()
+                },
+            )
+        }
         }
     }
 }
