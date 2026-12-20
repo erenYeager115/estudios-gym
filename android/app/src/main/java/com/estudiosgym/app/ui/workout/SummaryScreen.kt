@@ -158,7 +158,7 @@ private fun Metrics(stats: WorkoutStats) {
 }
 
 @Composable
-private fun Metric(label: String, value: String, modifier: Modifier) {
+internal fun Metric(label: String, value: String, modifier: Modifier) {
     Card(modifier) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium)
@@ -168,7 +168,7 @@ private fun Metric(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun GroupBarRow(bar: GroupBar) {
+internal fun GroupBarRow(bar: GroupBar) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(bar.group.label, style = MaterialTheme.typography.bodyMedium)

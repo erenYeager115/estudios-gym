@@ -107,6 +107,10 @@ class TrainingRepository(
         TrainingLog(sessions.flatMap { logged(it, weights, profile?.weightKg) }, weights, profile)
     }.distinctUntilChanged().flowOn(io)
 
+    /** Todos los entrenos terminados con sus series, del más antiguo al más reciente (para las estadísticas por franja). */
+    val finishedSessions: Flow<List<SessionDetail>> =
+        dao.finishedSessions().map { list -> list.map { detail(it, suggestions = false) } }.flowOn(io)
+
     // ── Perfil y rutina ──────────────────────────────────────────────────────
 
     suspend fun saveProfileAndRoutine(profile: UserProfile, routine: Routine) = write {

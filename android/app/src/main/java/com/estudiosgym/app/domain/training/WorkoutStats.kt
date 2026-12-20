@@ -6,6 +6,7 @@ import com.estudiosgym.app.data.training.SessionExercise
 import com.estudiosgym.app.data.training.TrainingLog
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 private const val MS_PER_MINUTE = 60_000.0
@@ -163,3 +164,15 @@ fun periodStats(sessions: List<WorkoutStatsAt>, period: StatsPeriod, count: Int,
         )
     }
 }
+
+/**
+ * Las cifras de cada entreno terminado con su día en la zona [zone], midiendo cada uno con lo que había hasta su día
+ * (como el resumen del entreno): las marcas y el peso corporal no dependen de lo hecho después.
+ */
+fun sessionStatsByDay(sessions: List<SessionDetail>, log: TrainingLog, catalog: ExerciseCatalog, zone: ZoneId): List<WorkoutStatsAt> =
+    sessions.map { session ->
+        val header = session.header
+        val atTheTime = log.upToSessionDay(header.id)
+        // Terminado: el reloj de ahora no interviene.
+        WorkoutStatsAt(header.startedAt.atZone(zone).toLocalDate(), workoutStats(session, atTheTime, catalog, header.startedAt.toEpochMilli()))
+    }

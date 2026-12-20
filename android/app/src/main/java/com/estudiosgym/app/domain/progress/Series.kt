@@ -5,8 +5,10 @@ import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.domain.training.LoadType
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.MuscleGroup
+import com.estudiosgym.app.domain.training.StatsPeriod
 import com.estudiosgym.app.domain.training.contribution
 import com.estudiosgym.app.domain.training.estimatedOneRm
+import com.estudiosgym.app.domain.training.periodStart
 import com.estudiosgym.app.domain.training.volumeKg
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -63,6 +65,18 @@ fun exerciseSeries(exercise: Exercise, log: List<LoggedExercise>, since: LocalDa
         .sortedBy { it.date }
     return ExerciseSeries(kind, points)
 }
+
+/**
+ * La mejor marca de cada semana, mes o trimestre (la más baja con ayuda), puesta en el primer día de la franja.
+ * Las franjas sin datos no dan punto.
+ */
+fun groupedByPeriod(points: List<Point>, period: StatsPeriod, kind: SeriesKind): List<Point> =
+    points.groupBy { periodStart(it.date, period) }
+        .map { (start, inPeriod) ->
+            val values = inPeriod.map { it.value }
+            Point(start, (if (kind == SeriesKind.ASSISTANCE) values.minOrNull() else values.maxOrNull()) ?: 0.0)
+        }
+        .sortedBy { it.date }
 
 /** Una semana de lunes a domingo; [start] es el lunes. */
 data class Week(val start: LocalDate, val sessions: Int, val volumeKg: Double)

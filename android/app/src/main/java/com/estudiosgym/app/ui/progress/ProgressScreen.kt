@@ -19,7 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.ui.components.BackTopBar
 
-private val SECTIONS = listOf("Rango", "Cuerpo", "Gráficas")
+private val SECTIONS = listOf("Rango", "Cuerpo", "Gráficas", "Resumen")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,7 +48,11 @@ fun ProgressScreen(
                 when (section) {
                     0 -> RankTab(state, catalog, viewModel::compareAs, onQuestionnaire, onExercise)
                     1 -> BodyTab(state, catalog, onStudies)
-                    else -> ChartsTab(state, catalog, onExercise)
+                    2 -> ChartsTab(state, catalog, onExercise)
+                    else -> {
+                        val sessions by viewModel.periodSessions.collectAsStateWithLifecycle()
+                        PeriodStatsTab(sessions, state.today)
+                    }
                 }
             }
         }

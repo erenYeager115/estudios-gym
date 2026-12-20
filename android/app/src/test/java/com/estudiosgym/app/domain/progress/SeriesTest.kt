@@ -3,6 +3,7 @@ package com.estudiosgym.app.domain.progress
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.MuscleGroup
 import com.estudiosgym.app.domain.training.SetLog
+import com.estudiosgym.app.domain.training.StatsPeriod
 import com.estudiosgym.app.domain.training.estimatedOneRm
 import com.estudiosgym.app.domain.training.realCatalog
 import java.time.LocalDate
@@ -181,5 +182,42 @@ class SeriesTest {
         assertEquals(WorkLevel.ALMOST, workLevel(6.0, 12))
         assertEquals(WorkLevel.ALMOST, workLevel(11.5, 12))
         assertEquals(WorkLevel.DONE, workLevel(12.0, 12))
+    }
+
+    private fun point(date: LocalDate, value: Double) = Point(date, value)
+
+    @Test fun groupingKeepsTheBestMarkOfEachWeek() {
+        val points = listOf(
+            point(LocalDate.of(2026, 12, 7), 100.0), point(LocalDate.of(2026, 12, 10), 110.0), // misma semana
+            point(LocalDate.of(2026, 12, 15), 105.0),
+        )
+        assertEquals(
+            listOf(point(LocalDate.of(2026, 12, 7), 110.0), point(LocalDate.of(2026, 12, 14), 105.0)),
+            groupedByPeriod(points, StatsPeriod.WEEK, SeriesKind.ONE_RM),
+        )
+    }
+
+    @Test fun groupingByMonthAndQuarter() {
+        val points = listOf(
+            point(LocalDate.of(2026, 10, 5), 90.0), point(LocalDate.of(2026, 11, 20), 95.0), point(LocalDate.of(2026, 12, 2), 92.0),
+            point(LocalDate.of(2027, 1, 4), 100.0),
+        )
+        assertEquals(
+            listOf(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 1)),
+            groupedByPeriod(points, StatsPeriod.MONTH, SeriesKind.ONE_RM).map { it.date },
+        )
+        assertEquals(
+            listOf(point(LocalDate.of(2026, 10, 1), 95.0), point(LocalDate.of(2027, 1, 1), 100.0)),
+            groupedByPeriod(points, StatsPeriod.QUARTER, SeriesKind.ONE_RM),
+        )
+    }
+
+    @Test fun groupingAssistedKeepsTheLowestAssistance() {
+        val points = listOf(point(LocalDate.of(2026, 12, 7), 40.0), point(LocalDate.of(2026, 12, 9), 30.0))
+        assertEquals(listOf(point(LocalDate.of(2026, 12, 7), 30.0)), groupedByPeriod(points, StatsPeriod.WEEK, SeriesKind.ASSISTANCE))
+    }
+
+    @Test fun groupingNothingGivesNothing() {
+        assertTrue(groupedByPeriod(emptyList(), StatsPeriod.MONTH, SeriesKind.REPS).isEmpty())
     }
 }

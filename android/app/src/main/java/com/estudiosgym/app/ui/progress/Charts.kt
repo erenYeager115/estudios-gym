@@ -50,18 +50,24 @@ import kotlin.math.abs
 
 private val SPANISH = Locale.forLanguageTag("es-ES")
 private val FULL_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", SPANISH)
-private val DAY_OF_YEAR = DateTimeFormatter.ofPattern("d MMM", SPANISH)
-private val MONTH_OF_YEAR = DateTimeFormatter.ofPattern("MMM yyyy", SPANISH)
+internal val DAY_OF_YEAR = DateTimeFormatter.ofPattern("d MMM", SPANISH)
+internal val MONTH_OF_YEAR = DateTimeFormatter.ofPattern("MMM yyyy", SPANISH)
 
 /** «11 dic 2026». */
 fun fullDayText(date: LocalDate): String = FULL_DAY.format(date)
 
 fun valueText(value: Double, unit: String): String =
-    "${formatKg(value)} ${if (unit == "entrenos" && value == 1.0) "entreno" else unit}"
+    "${formatKg(value)} ${if (value == 1.0) singular(unit) else unit}"
+
+private fun singular(unit: String) = when (unit) {
+    "entrenos" -> "entreno"
+    "series" -> "serie"
+    else -> unit
+}
 
 /** Lo que oye quien no ve la gráfica: el primer y el último valor. */
-fun chartDescription(points: List<Point>, unit: String, target: Double?): String {
-    fun text(point: Point) = "${valueText(point.value, unit)} (${fullDayText(point.date)})"
+fun chartDescription(points: List<Point>, unit: String, target: Double?, dateText: (LocalDate) -> String = ::fullDayText): String {
+    fun text(point: Point) = "${valueText(point.value, unit)} (${dateText(point.date)})"
     val goal = target?.let { " Objetivo: ${valueText(it, unit)}." }.orEmpty()
     return "Gráfica. Primer valor: ${text(points.first())}. Último: ${text(points.last())}.$goal"
 }
@@ -83,7 +89,15 @@ private class Plot(val left: Float, val right: Float, val top: Float, val bottom
 
 /** Una línea en el tiempo: la distancia entre puntos es proporcional a los días que los separan. */
 @Composable
-fun LineChart(points: List<Point>, unit: String, modifier: Modifier, target: Double? = null) {
+fun LineChart(
+    points: List<Point>,
+    unit: String,
+    modifier: Modifier,
+    target: Double? = null,
+    /** Cómo se escribe cada fecha; al agrupar por franja, la franja y no el día. */
+    dateText: (LocalDate) -> String = ::fullDayText,
+    edgeText: ((LocalDate, LocalDate) -> Pair<String, String>)? = null,
+) {
     if (points.isEmpty()) return
     val line = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
@@ -96,9 +110,10 @@ fun LineChart(points: List<Point>, unit: String, modifier: Modifier, target: Dou
         ChartFrame(
             data = points,
             axis = axisRange(points.map { it.value } + listOfNotNull(target)),
-            readout = { "${fullDayText(dates[it])}: ${valueText(points[it].value, unit)}" },
-            description = chartDescription(points, unit, target),
+            readout = { "${dateText(dates[it])}: ${valueText(points[it].value, unit)}" },
+            description = chartDescription(points, unit, target, dateText),
             xOf = { index, plot -> x(index, plot, MARKER_ROOM.toPx()) },
+            edgeText = edgeText,
         ) { plot, selected ->
             val room = MARKER_ROOM.toPx()
             fun at(index: Int) = Offset(x(index, plot, room), plot.y(points[index].value))
@@ -135,9 +150,18 @@ fun LineChart(points: List<Point>, unit: String, modifier: Modifier, target: Dou
     }
 }
 
-/** Una barra por semana, desde cero. [values] va seguido, sin semanas saltadas. */
+/**
+ * Una barra por semana (o por la franja que sea), desde cero. [values] va seguido, sin franjas saltadas.
+ * [dateText] escribe cada franja al tocarla y [edgeText] los textos de debajo (primera y última).
+ */
 @Composable
-fun BarChart(values: List<Pair<LocalDate, Double>>, unit: String, modifier: Modifier) {
+fun BarChart(
+    values: List<Pair<LocalDate, Double>>,
+    unit: String,
+    modifier: Modifier,
+    dateText: (LocalDate) -> String = { "Semana del ${fullDayText(it)}" },
+    edgeText: ((LocalDate, LocalDate) -> Pair<String, String>)? = null,
+) {
     if (values.isEmpty()) return
     val bar = MaterialTheme.colorScheme.primary
     val points = values.map { (date, value) -> Point(date, value) }
@@ -146,9 +170,10 @@ fun BarChart(values: List<Pair<LocalDate, Double>>, unit: String, modifier: Modi
     ChartFrame(
         data = points,
         axis = axisRange(points.map { it.value }, includeZero = true),
-        readout = { "Semana del ${fullDayText(points[it].date)}: ${valueText(points[it].value, unit)}" },
-        description = chartDescription(points, unit, null),
+        readout = { "${dateText(points[it].date)}: ${valueText(points[it].value, unit)}" },
+        description = chartDescription(points, unit, null, dateText),
         xOf = { index, plot -> x(index, plot) },
+        edgeText = edgeText,
         modifier = modifier,
     ) { plot, _ ->
         val slot = plot.width / values.size
@@ -184,6 +209,7 @@ private fun ChartFrame(
     description: String,
     xOf: Density.(Int, Plot) -> Float,
     modifier: Modifier = Modifier,
+    edgeText: ((LocalDate, LocalDate) -> Pair<String, String>)? = null,
     draw: DrawScope.(Plot, Int) -> Unit,
 ) {
     var touched by remember(data) { mutableStateOf<Int?>(null) }
@@ -234,12 +260,13 @@ private fun ChartFrame(
         val first = dates.first()
         val last = dates.last()
         val format = if (first.year == last.year) DAY_OF_YEAR else MONTH_OF_YEAR
+        val edges = edgeText?.invoke(first, last) ?: (format.format(first) to format.format(last))
         Row(
             Modifier.fillMaxWidth().padding(start = gutter),
             horizontalArrangement = if (first == last) Arrangement.Center else Arrangement.SpaceBetween,
         ) {
-            Text(format.format(first), style = small)
-            if (first != last) Text(format.format(last), style = small)
+            Text(edges.first, style = small)
+            if (first != last) Text(edges.second, style = small)
         }
     }
 }

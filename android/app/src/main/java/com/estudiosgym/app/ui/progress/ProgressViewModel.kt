@@ -12,13 +12,21 @@ import com.estudiosgym.app.domain.progress.rankUps
 import com.estudiosgym.app.domain.progress.rate
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.UserProfile
+import com.estudiosgym.app.domain.training.WorkoutStatsAt
+import com.estudiosgym.app.domain.training.sessionStatsByDay
 import com.estudiosgym.app.domain.training.tableSex
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -69,6 +77,18 @@ class ProgressViewModel(
         .map { progressState(it, standards, catalog, LocalDate.now()) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgressState())
+
+    /**
+     * Las cifras de cada entreno terminado con su día, para «Resumen». Null mientras se calcula. Se calcula fuera del hilo
+     * principal solo cuando cambian los datos y solo mientras la pestaña está a la vista; al cambiar de franja o de
+     * periodo no se recalcula nada (eso son sumas sobre esta lista).
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val periodSessions: StateFlow<List<WorkoutStatsAt>?> =
+        combine(repository.finishedSessions, state.map { it.log }.filterNotNull().distinctUntilChanged()) { sessions, log -> sessions to log }
+            .mapLatest { (sessions, log) -> sessionStatsByDay(sessions, log, catalog, ZoneId.systemDefault()) }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun compareAs(sex: Sex) {
         viewModelScope.launch { repository.setCompareAs(sex) }
