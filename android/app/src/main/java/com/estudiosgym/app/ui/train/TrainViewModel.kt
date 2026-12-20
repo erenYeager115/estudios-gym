@@ -4,12 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.TrainingLog
-import com.estudiosgym.app.data.training.TrainingRepository
+import com.estudiosgym.app.data.training.RoutineStore
 import com.estudiosgym.app.domain.progress.Rank
 import com.estudiosgym.app.domain.progress.Standards
 import com.estudiosgym.app.domain.progress.rankFor
-import com.estudiosgym.app.domain.training.Routine
+import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.ui.progress.ProgressState
+import com.estudiosgym.app.ui.routine.createEmptyRoutine
 import com.estudiosgym.app.ui.progress.progressState
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -56,49 +57,67 @@ fun cardRanks(log: Flow<TrainingLog>, compute: (TrainingLog) -> ProgressState): 
 
 data class TrainState(
     val loaded: Boolean = false,
-    val routine: Routine? = null,
-    val nextDay: Int = 0,
+    val routines: List<RoutineDay> = emptyList(),
+    val hasProfile: Boolean = false,
     val activeSessionId: Long? = null,
     val activeDayName: String? = null,
     val bodyWeightKg: Double? = null,
     val hasHistory: Boolean = false,
     val rank: CardRank = CardRank(),
-)
+) {
+    /** Las rutinas con las que se puede empezar un entreno (las vacías no). */
+    val startable: List<RoutineDay> get() = routines.filter { it.exercises.isNotEmpty() }
+}
 
 class TrainViewModel(
-    private val repository: TrainingRepository,
+    private val store: RoutineStore,
     standards: Standards,
     catalog: ExerciseCatalog,
 ) : ViewModel() {
 
     // Con valor inicial para que la pantalla no espere a que se calcule el rango.
-    private val rank = cardRanks(repository.trainingLog) { progressState(it, standards, catalog, LocalDate.now()) }
+    private val rank = cardRanks(store.trainingLog) { progressState(it, standards, catalog, LocalDate.now()) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CardRank())
 
     val state: StateFlow<TrainState> = combine(
-        repository.routine, repository.history, repository.activeHeader, repository.bodyWeights, rank,
-    ) { routine, history, active, weights, rank ->
+        store.routines, store.profile, store.history, store.activeHeader, store.bodyWeights,
+    ) { routines, profile, history, active, weights ->
         TrainState(
             loaded = true,
-            routine = routine,
-            nextDay = repository.nextDayIndex(),
+            routines = routines.days,
+            hasProfile = profile != null,
             activeSessionId = active?.id,
             activeDayName = active?.dayName,
             bodyWeightKg = weights.firstOrNull()?.kg,
             hasHistory = history.isNotEmpty(),
-            rank = rank,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrainState())
+    }.combine(rank) { state, rank -> state.copy(rank = rank) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrainState())
 
     fun start(routineId: Long, onStarted: () -> Unit) {
         viewModelScope.launch {
-            repository.startSession(routineId)
+            try {
+                store.startSession(routineId)
+            } catch (e: IllegalArgumentException) {
+                return@launch // la rutina se quedó sin ejercicios mientras se elegía
+            }
             onStarted()
         }
     }
 
+    /** Entreno libre: sin rutina; los ejercicios se añaden sobre la marcha. */
+    fun startFree(onStarted: () -> Unit) {
+        viewModelScope.launch {
+            store.startFreeSession()
+            onStarted()
+        }
+    }
+
+    /** Crea una rutina vacía; false si el nombre no vale. */
+    fun create(name: String, onCreated: (Long) -> Unit): Boolean = viewModelScope.createEmptyRoutine(store, name, onCreated)
+
     fun discard(sessionId: Long) {
-        viewModelScope.launch { repository.discardSession(sessionId) }
+        viewModelScope.launch { store.discardSession(sessionId) }
     }
 }

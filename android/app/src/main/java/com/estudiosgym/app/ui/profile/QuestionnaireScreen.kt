@@ -81,7 +81,7 @@ fun QuestionnaireScreen(viewModel: QuestionnaireViewModel, catalog: ExerciseCata
         val step = state.step
         if (step == null) {
             state.preview?.let { preview ->
-                RoutinePreview(preview, catalog, state.replacesRoutine, Modifier.padding(padding)) { viewModel.save(onSaved) }
+                RoutinePreview(preview, catalog, Modifier.padding(padding)) { viewModel.save(onSaved) }
             }
             return@Scaffold
         }

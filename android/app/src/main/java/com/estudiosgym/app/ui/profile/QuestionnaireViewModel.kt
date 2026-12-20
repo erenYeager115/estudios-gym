@@ -26,7 +26,6 @@ data class Preview(val profile: UserProfile, val routine: Routine, val warnings:
 data class QuestionnaireState(
     val answers: Answers = Answers(),
     val index: Int = 0,
-    val replacesRoutine: Boolean = false,
     val preview: Preview? = null,
 ) {
     /** null cuando ya se han contestado todas y toca ver la rutina. */
@@ -47,12 +46,10 @@ class QuestionnaireViewModel(
     init {
         viewModelScope.launch {
             val saved = repository.profile.first()
-            val routine = repository.routine.first()
             val weight = repository.bodyWeights.first().firstOrNull()?.kg
             _state.update {
                 it.copy(
                     answers = if (saved != null && it.index == 0) answersFrom(saved, weight) else it.answers,
-                    replacesRoutine = routine != null,
                 )
             }
         }
@@ -85,7 +82,8 @@ class QuestionnaireViewModel(
         if (preview.routine.isEmpty || saving) return
         saving = true
         viewModelScope.launch {
-            repository.saveProfileAndRoutine(preview.profile, preview.routine)
+            // Las rutinas propuestas se añaden a las que ya hay; no se sustituye nada.
+            repository.saveProfileAndAppendRoutines(preview.profile, preview.routine.days)
             onSaved()
         }
     }

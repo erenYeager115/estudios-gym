@@ -26,8 +26,10 @@ import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.Performance
 import com.estudiosgym.app.domain.training.PlannedSet
 import com.estudiosgym.app.domain.training.Routine
+import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.WorkoutClock
+import com.estudiosgym.app.domain.training.appendRoutines
 import com.estudiosgym.app.domain.training.find
 import com.estudiosgym.app.domain.training.indexOf
 import com.estudiosgym.app.domain.training.plannedSets
@@ -77,31 +79,31 @@ class TrainingRepository(
     private val clock: Clock = Clock.systemUTC(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val zone: ZoneId = ZoneId.systemDefault(),
-) {
+) : RoutineStore {
     private val dao = db.training()
     private val json = Json { ignoreUnknownKeys = true }
 
     // Apuntar series no cambia lo que dice el historial: se calcula una vez por ejercicio.
     private val computed = ConcurrentHashMap<HistoryKey, FromHistory>()
 
-    val profile: Flow<UserProfile?> = dao.profile().map(::decodeProfile).flowOn(io)
+    override val profile: Flow<UserProfile?> = dao.profile().map(::decodeProfile).flowOn(io)
     val routine: Flow<Routine?> = dao.routine().map(::decodeRoutine).flowOn(io)
     /** Las rutinas del usuario; vacío si aún no hay ninguna. */
-    val routines: Flow<Routine> = routine.map { it ?: Routine(emptyList()) }
+    override val routines: Flow<Routine> = routine.map { it ?: Routine(emptyList()) }
     val activeSession: Flow<SessionDetail?> = dao.activeSession().map { it?.let { s -> detail(s, suggestions = true) } }.flowOn(io)
     /** Para saber si hay un entreno en curso sin cargarlo entero. */
-    val activeHeader: Flow<SessionHeader?> = dao.activeHeader().map { it?.let(::header) }
+    override val activeHeader: Flow<SessionHeader?> = dao.activeHeader().map { it?.let(::header) }
     /** El cronómetro del entreno en curso; el tiempo se calcula con `WorkoutClock`. */
     val activeClock: Flow<ActiveClock?> = dao.activeHeader()
         .map { it?.let { s -> ActiveClock(s.id, s.startedAt, s.pausedAt, s.pausedMs, s.dayName) } }
         .distinctUntilChanged()
-    val history: Flow<List<SessionHeader>> = dao.history().map { list -> list.map(::header) }
+    override val history: Flow<List<SessionHeader>> = dao.history().map { list -> list.map(::header) }
     val historyEntries: Flow<List<HistoryEntry>> =
         dao.historyWithCounts().map { list -> list.map { HistoryEntry(header(it.session), it.workingSets) } }
-    val bodyWeights: Flow<List<BodyWeight>> =
+    override val bodyWeights: Flow<List<BodyWeight>> =
         dao.bodyWeights().map { list -> list.map { BodyWeight(it.id, Instant.ofEpochMilli(it.at), it.kg) } }
     /** Las series hechas de los entrenos terminados. Apuntar series del entreno en curso no lo cambia. */
-    val trainingLog: Flow<TrainingLog> = combine(dao.finishedSessions(), bodyWeights, profile) { sessions, weights, profile ->
+    override val trainingLog: Flow<TrainingLog> = combine(dao.finishedSessions(), bodyWeights, profile) { sessions, weights, profile ->
         TrainingLog(sessions.flatMap { logged(it, weights, profile?.weightKg) }, weights, profile)
     }.distinctUntilChanged().flowOn(io)
 
@@ -118,6 +120,22 @@ class TrainingRepository(
         }
     }
 
+    /**
+     * «Proponme una rutina»: guarda el perfil y **añade** las rutinas generadas (solo las que tienen
+     * ejercicios) a las que ya hay, sin tocarlas.
+     */
+    suspend fun saveProfileAndAppendRoutines(profile: UserProfile, generated: List<RoutineDay>) = write {
+        val days = generated.filter { it.exercises.isNotEmpty() }
+        require(days.isNotEmpty()) { "la rutina no tiene ejercicios" }
+        val compareAs = profile.compareAs ?: decodeProfile(dao.profileJson())?.compareAs
+        dao.setProfile(ProfileEntity(1, json.encodeToString(profile.copy(compareAs = compareAs))))
+        val current = decodeRoutine(dao.routineJson()) ?: Routine(emptyList())
+        dao.setRoutine(RoutineEntity(1, json.encodeToString(current.appendRoutines(days).withIds())))
+        if (dao.bodyWeightList().firstOrNull()?.kg != profile.weightKg) {
+            dao.insertBodyWeight(BodyWeightEntity(at = clock.millis(), kg = profile.weightKg))
+        }
+    }
+
     suspend fun setCompareAs(sex: Sex) = write {
         require(sex == Sex.MALE || sex == Sex.FEMALE) { "hay que elegir una tabla" }
         decodeProfile(dao.profileJson())?.let { dao.setProfile(ProfileEntity(1, json.encodeToString(it.copy(compareAs = sex)))) }
@@ -127,9 +145,9 @@ class TrainingRepository(
     suspend fun saveRoutine(routine: Routine) = write { dao.setRoutine(RoutineEntity(1, json.encodeToString(routine.withIds()))) }
 
     /** Cambia la rutina guardada en una sola operación, sin pisar un cambio anterior. */
-    suspend fun editRoutine(change: (Routine) -> Routine) = write {
-        decodeRoutine(dao.routineJson())?.let { dao.setRoutine(RoutineEntity(1, json.encodeToString(change(it).withIds()))) }
-        Unit
+    override suspend fun editRoutine(change: (Routine) -> Routine) = write {
+        val current = decodeRoutine(dao.routineJson()) ?: Routine(emptyList())
+        dao.setRoutine(RoutineEntity(1, json.encodeToString(change(current).withIds())))
     }
 
     /** El día que sigue al último entrenado, saltando los que no tienen ejercicios. */
@@ -146,7 +164,7 @@ class TrainingRepository(
      * Empieza un entreno con una rutina. Cada serie sale con lo previsto en la rutina (peso y repeticiones);
      * si no hay peso previsto, con la sugerencia actual. `dayIndex` guarda la posición actual de la rutina.
      */
-    suspend fun startSession(routineId: Long): Long = write {
+    override suspend fun startSession(routineId: Long): Long = write {
         dao.activeSessionId()?.let { return@write it }
         // La sugerencia depende de la fecha: cada entreno la calcula de nuevo.
         computed.clear()
@@ -164,7 +182,7 @@ class TrainingRepository(
     }
 
     /** Un entreno sin ejercicios ni rutina; los ejercicios se añaden sobre la marcha. */
-    suspend fun startFreeSession(): Long = write {
+    override suspend fun startFreeSession(): Long = write {
         dao.activeSessionId()?.let { return@write it }
         computed.clear()
         dao.insertSession(
@@ -406,7 +424,7 @@ class TrainingRepository(
     /** El entreno terminado anterior de la misma rutina (por id, no por nombre), o null si no lo hay. */
     suspend fun previousSessionOf(routineId: Long, before: Long): Long? = withContext(io) { dao.previousSessionOf(routineId, before) }
 
-    suspend fun discardSession(id: Long) = write { dao.deleteSession(id) }
+    override suspend fun discardSession(id: Long) = write { dao.deleteSession(id) }
 
     suspend fun deleteSession(id: Long) = write {
         dao.deleteSession(id)

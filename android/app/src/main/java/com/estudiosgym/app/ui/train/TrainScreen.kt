@@ -2,7 +2,6 @@ package com.estudiosgym.app.ui.train
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,10 +11,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -37,13 +43,14 @@ import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.components.SectionTopBar
 import com.estudiosgym.app.ui.progress.RankEmblem
+import com.estudiosgym.app.ui.routine.NameDialog
 
 /** Todo lo que se puede abrir desde la pantalla de Entreno. */
 data class TrainActions(
     val settings: () -> Unit,
     val questionnaire: () -> Unit,
     val workout: () -> Unit,
-    val day: (Long) -> Unit,
+    val routine: (Long) -> Unit,
     val history: () -> Unit,
     val bodyWeight: () -> Unit,
     val progress: () -> Unit,
@@ -53,24 +60,17 @@ data class TrainActions(
 fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: TrainActions) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var discarding by rememberSaveable { mutableStateOf<Long?>(null) }
+    var starting by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var addMenu by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(topBar = { SectionTopBar("Entreno", actions.settings) }) { padding ->
-        val routine = state.routine
         if (!state.loaded) return@Scaffold
-        val withoutRoutine = routine == null && state.activeSessionId == null
-        if (withoutRoutine && !state.hasHistory) {
-            Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) { NoRoutine(actions.questionnaire) }
-            return@Scaffold
-        }
         LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Con historial pero sin rutina (datos importados) se ve el progreso y se ofrece crearla.
-            if (withoutRoutine) {
-                item { Box(Modifier.fillMaxWidth(), Alignment.Center) { NoRoutine(actions.questionnaire) } }
-            }
             val active = state.activeSessionId
             if (active != null) {
                 item {
@@ -80,21 +80,37 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
                     }
                 }
             } else {
-                routine?.days?.getOrNull(state.nextDay)?.takeIf { it.exercises.isNotEmpty() }?.let { day ->
-                    item {
-                        Highlight("Siguiente: ${day.name}", summary(day, catalog)) {
-                            Button(onClick = { viewModel.start(day.id, actions.workout) }) { Text("Empezar") }
-                        }
+                item {
+                    Button(onClick = { starting = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, Modifier.padding(end = 8.dp))
+                        Text("Empezar entreno")
                     }
                 }
             }
-            if (routine != null || state.hasHistory) {
+            if (state.hasProfile || state.hasHistory || state.routines.isNotEmpty()) {
                 item { RankCard(state.rank, actions.progress) }
             }
-            if (routine != null) {
-                item { SectionHeader("Tu rutina") }
-                items(routine.days, key = { it.id }) { day ->
-                    Card(Modifier.fillMaxWidth().clickable { actions.day(day.id) }) {
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { SectionHeader("Mis rutinas") }
+                    IconButton(onClick = { addMenu = true }) { Icon(Icons.Filled.Add, contentDescription = "Añadir rutina") }
+                    DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Crear rutina vacía") },
+                            onClick = { addMenu = false; creating = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Proponme una rutina") },
+                            onClick = { addMenu = false; actions.questionnaire() },
+                        )
+                    }
+                }
+            }
+            if (state.routines.isEmpty()) {
+                item { NoRoutines(onCreate = { creating = true }, onPropose = actions.questionnaire) }
+            } else {
+                items(state.routines, key = { it.id }) { day ->
+                    Card(Modifier.fillMaxWidth().clickable { actions.routine(day.id) }) {
                         Column(Modifier.padding(12.dp)) {
                             Text(day.name, style = MaterialTheme.typography.titleMedium)
                             Text(summary(day, catalog), style = MaterialTheme.typography.bodySmall)
@@ -110,11 +126,25 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
                     }
                 }
             }
-            if (!withoutRoutine) {
+            if (state.hasProfile) {
                 item { TextButton(onClick = actions.questionnaire) { Text("Cambiar mis respuestas") } }
             }
         }
     }
+
+    if (starting) StartDialog(
+        routines = state.startable,
+        onRoutine = { id -> starting = false; viewModel.start(id, actions.workout) },
+        onFree = { starting = false; viewModel.startFree(actions.workout) },
+        onDismiss = { starting = false },
+    )
+
+    if (creating) NameDialog(
+        title = "Crear rutina vacía",
+        initial = "",
+        confirm = "Crear",
+        onDismiss = { creating = false },
+    ) { name -> viewModel.create(name, actions.routine).also { if (it) creating = false } }
 
     discarding?.let { id ->
         AlertDialog(
@@ -127,11 +157,38 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
     }
 }
 
+/** Elegir con qué empezar: una de las rutinas o un entreno libre. */
 @Composable
-private fun NoRoutine(onCreate: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Todavía no tienes rutina.")
-        Button(onClick = onCreate) { Text("Crear mi rutina") }
+private fun StartDialog(
+    routines: List<RoutineDay>,
+    onRoutine: (Long) -> Unit,
+    onFree: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Empezar entreno") },
+        text = {
+            Column {
+                routines.forEach { day ->
+                    TextButton(onClick = { onRoutine(day.id) }, Modifier.fillMaxWidth()) {
+                        Text(day.name, Modifier.fillMaxWidth())
+                    }
+                }
+                TextButton(onClick = onFree, Modifier.fillMaxWidth()) { Text("Entreno libre", Modifier.fillMaxWidth()) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun NoRoutines(onCreate: () -> Unit, onPropose: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Todavía no tienes rutinas.")
+        Button(onClick = onCreate, modifier = Modifier.fillMaxWidth()) { Text("Crear rutina vacía") }
+        OutlinedButton(onClick = onPropose, modifier = Modifier.fillMaxWidth()) { Text("Proponme una rutina") }
     }
 }
 

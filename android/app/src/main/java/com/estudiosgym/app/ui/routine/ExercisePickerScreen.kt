@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import com.estudiosgym.app.domain.normalize
 import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.alternatives
+import com.estudiosgym.app.domain.training.alternativesAnyEquipment
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
 
@@ -43,6 +45,8 @@ fun ExercisePickerScreen(
     BackHandler(onBack = onBack)
     var search by rememberSaveable { mutableStateOf("") }
     val similar = remember(current, profile) { current?.let { alternatives(it, catalog, profile) }.orEmpty() }
+    var wholeMuscle by rememberSaveable { mutableStateOf(false) }
+    val sameMuscle = remember(current) { current?.let { alternativesAnyEquipment(it, catalog) }.orEmpty() }
     val all = remember(search) {
         val words = normalize(search).split(' ').filter { it.isNotBlank() }
         catalog.all.filter { exercise -> normalize(exercise.name).let { name -> words.all { it in name } } }
@@ -60,9 +64,25 @@ fun ExercisePickerScreen(
                 singleLine = true,
             )
             LazyColumn {
-                if (similar.isNotEmpty() && search.isBlank()) {
+                if (current != null && search.isBlank()) {
                     item { SectionHeader("Alternativas", Modifier.padding(horizontal = 16.dp)) }
+                    if (similar.isEmpty()) item {
+                        Text(
+                            "No hay alternativas con tu material y tus molestias.",
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     items(similar, key = { "alt-${it.id}" }) { Option(it, profile, onPick) }
+                    if (sameMuscle.size > similar.size && !wholeMuscle) item {
+                        TextButton(onClick = { wholeMuscle = true }, Modifier.padding(horizontal = 8.dp)) {
+                            Text("Ver todo el catálogo de ese músculo")
+                        }
+                    }
+                    if (wholeMuscle) {
+                        item { SectionHeader("Mismo músculo, cualquier material", Modifier.padding(horizontal = 16.dp)) }
+                        items(sameMuscle, key = { "muscle-${it.id}" }) { Option(it, profile, onPick) }
+                    }
                 }
                 item { SectionHeader("Todos los ejercicios", Modifier.padding(horizontal = 16.dp)) }
                 items(all, key = { it.id }) { Option(it, profile, onPick) }

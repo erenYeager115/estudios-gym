@@ -32,7 +32,7 @@ import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.anatomy.AnatomyScreen
 import com.estudiosgym.app.ui.anatomy.AnatomyViewModel
 import com.estudiosgym.app.ui.anatomy.MuscleScreen
-import com.estudiosgym.app.ui.routine.DayScreen
+import com.estudiosgym.app.ui.routine.RoutineScreen
 import com.estudiosgym.app.ui.routine.ExerciseScreen
 import com.estudiosgym.app.ui.routine.RoutineViewModel
 import com.estudiosgym.app.ui.studies.CategoryStudiesScreen
@@ -118,7 +118,7 @@ fun AppNav() {
                         settings = openSettings,
                         questionnaire = { nav.navigate("questionnaire") { launchSingleTop = true } },
                         workout = openWorkout,
-                        day = { nav.navigate("day/$it") { launchSingleTop = true } },
+                        routine = { nav.navigate("routine/$it") { launchSingleTop = true } },
                         history = { nav.navigate("history") { launchSingleTop = true } },
                         bodyWeight = { nav.navigate("bodyweight") { launchSingleTop = true } },
                         progress = { nav.navigate("progress") { launchSingleTop = true } },
@@ -133,15 +133,22 @@ fun AppNav() {
                     onExit = { nav.popBackStack() },
                 )
             }
-            composable("day/{id}") { entry ->
+            composable("routine/{id}") { entry ->
                 val routineId = entry.arguments?.getString("id")?.toLongOrNull() ?: 0L
-                DayScreen(
-                    viewModel { RoutineViewModel(app.training) },
+                RoutineScreen(
+                    viewModel { RoutineViewModel(app.training, app.exercises) },
                     routineId,
                     app.exercises,
                     onBack = { nav.popBackStack() },
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                     onStarted = openWorkout,
+                    // Duplicar abre la copia en lugar de la original.
+                    onOpenRoutine = { id ->
+                        nav.navigate("routine/$id") {
+                            popUpTo("routine/{id}") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable("exercise/{id}") { entry ->

@@ -8,17 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.data.training.ExerciseCatalog
@@ -41,11 +35,9 @@ fun warningText(warning: RoutineWarning): String = when (warning) {
 fun RoutinePreview(
     preview: Preview,
     catalog: ExerciseCatalog,
-    replacesRoutine: Boolean,
     modifier: Modifier = Modifier,
     onSave: () -> Unit,
 ) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
     val profile = preview.profile
     LazyColumn(
         modifier.fillMaxSize(),
@@ -83,17 +75,10 @@ fun RoutinePreview(
             }
         }
         if (!preview.routine.isEmpty) item {
-            Button(
-                onClick = { if (replacesRoutine) confirming = true else onSave() },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Guardar rutina") }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Se añadirán a tus rutinas; no se borra ninguna.", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text("Añadir a mis rutinas") }
+            }
         }
     }
-    if (confirming) AlertDialog(
-        onDismissRequest = { confirming = false },
-        title = { Text("Guardar rutina") },
-        text = { Text("Se sustituirá tu rutina actual. El historial se conserva.") },
-        confirmButton = { TextButton(onClick = { confirming = false; onSave() }) { Text("Sustituir") } },
-        dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancelar") } },
-    )
 }
