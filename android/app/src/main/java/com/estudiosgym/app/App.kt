@@ -2,7 +2,10 @@ package com.estudiosgym.app
 
 import android.app.Activity
 import android.app.Application
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.RingtoneManager
+import android.os.Build
 import android.os.Bundle
 import com.estudiosgym.app.service.AppVisibility
 import com.estudiosgym.app.data.CatalogRepository
@@ -85,12 +88,24 @@ class App : Application() {
         getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(600, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
-    /** Tono de notificación del sistema al acabar el descanso: sin archivos propios; el sistema respeta el modo silencio. */
+    /** Tono de notificación del sistema al acabar el descanso: sin archivos propios; con uso de notificación, así que respeta el modo silencio. */
     fun playRestSound() {
         runCatching {
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
             // Se guarda para que no lo recoja el recolector a mitad del tono.
-            restRingtone = RingtoneManager.getRingtone(this, uri)?.also { it.play() }
+            restRingtone = RingtoneManager.getRingtone(this, uri)?.also { ringtone ->
+                // Como una notificación: sigue su volumen y el modo silencio. Hasta la API 27 `streamType` hace lo mismo.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    ringtone.audioAttributes = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                } else {
+                    @Suppress("DEPRECATION")
+                    ringtone.streamType = AudioManager.STREAM_NOTIFICATION
+                }
+                ringtone.play()
+            }
         }
     }
     private var restRingtone: android.media.Ringtone? = null

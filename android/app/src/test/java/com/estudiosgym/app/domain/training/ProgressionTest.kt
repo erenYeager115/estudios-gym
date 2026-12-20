@@ -105,6 +105,15 @@ class ProgressionTest {
         assertEquals(53.0, roundToPlates(53.0, 60.0, 0.5), 0.0)
     }
 
+    @Test fun roundingDownNeverReachesZero() {
+        // 4 kg bajando con discos de 2,5 (paso de 5) daría 0: se conserva la sugerencia.
+        assertEquals(4.0, roundToPlates(4.0, 10.0, 2.5), 0.0)
+        assertEquals(2.0, roundToPlates(2.0, 5.0, 1.25), 0.0)
+        // Justo un paso sí vale.
+        assertEquals(5.0, roundToPlates(5.0, 10.0, 2.5), 0.0)
+        assertEquals(4.0, Suggestion(4.0, listOf(8), "x").roundedToPlates(10.0, 2.5).weightKg!!, 0.0)
+    }
+
     @Test fun theSameWeightAsLastTimeIsLeftAlone() {
         // Ya se cargó la última vez (quizá con otros discos): no se mueve.
         assertEquals(62.5, roundToPlates(62.5, 62.5, 2.5), 0.0)

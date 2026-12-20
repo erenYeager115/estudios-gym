@@ -92,7 +92,7 @@ fun RoutineScreen(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    val defaultRest = LocalTrainingSettings.current.defaultRestSeconds
+    val defaultRest = LocalTrainingSettings.current.newExerciseRestSeconds
 
     LaunchedEffect(notice) {
         val current = notice ?: return@LaunchedEffect

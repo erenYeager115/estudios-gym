@@ -56,9 +56,22 @@ class TrainingSettingsTest {
         assertEquals(TrainingSettings(staleHours = 4), json.decodeFromString<TrainingSettings>("""{"staleHours":4,"futuro":1}"""))
     }
 
-    @Test fun factoryRestKeepsTheGoalSchemeAndAnotherOverridesIt() {
+    @Test fun followingTheGoalIsTheDefaultAndOffUsesTheValueLiterally() {
+        val s = TrainingSettings()
+        assertEquals(true, s.restFollowsGoal)
+        assertEquals(null, s.newExerciseRestSeconds)
+        // Con el interruptor apagado, 120 s es 120 s (no «según objetivo»).
+        assertEquals(120, s.copy(restFollowsGoal = false).newExerciseRestSeconds)
+        assertEquals(90, s.copy(restFollowsGoal = false, defaultRestSeconds = 90).newExerciseRestSeconds)
+        // Una copia sin el campo lo trae encendido.
+        val json = Json { ignoreUnknownKeys = true }
+        assertEquals(true, json.decodeFromString<TrainingSettings>("""{"defaultRestSeconds":90}""").restFollowsGoal)
+    }
+
+    @Test fun restOverridesTheGoalSchemeOnlyWhenChosen() {
         val strength = repScheme(Goal.STRENGTH, compound = true)
-        assertEquals(180, strength.withDefaultRest(DEFAULT_REST_SECONDS).restSeconds)
+        assertEquals(180, strength.withDefaultRest(null).restSeconds)
+        assertEquals(120, strength.withDefaultRest(120).restSeconds)
         assertEquals(90, strength.withDefaultRest(90).restSeconds)
         assertEquals(strength.repMin, strength.withDefaultRest(90).repMin)
     }

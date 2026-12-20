@@ -17,7 +17,7 @@ private fun Routine.editDay(routineId: Long, change: (MutableList<RoutineExercis
     return copy(days = days.mapIndexed { i, d -> if (i == day) d.copy(exercises = exercises) else d })
 }
 
-private fun entryFor(exercise: Exercise, goal: Goal, sets: Int, defaultRestSeconds: Int): RoutineExercise {
+private fun entryFor(exercise: Exercise, goal: Goal, sets: Int, defaultRestSeconds: Int?): RoutineExercise {
     val scheme = repScheme(goal, exercise.compound, exercise.measure).withDefaultRest(defaultRestSeconds)
     return RoutineExercise(exercise.id, sets, scheme.repMin, scheme.repMax, scheme.restSeconds)
 }
@@ -26,7 +26,7 @@ fun Routine.addExercise(
     routineId: Long,
     exercise: Exercise,
     goal: Goal,
-    defaultRestSeconds: Int = DEFAULT_REST_SECONDS,
+    defaultRestSeconds: Int? = null,
 ): Routine = editDay(routineId) { it.add(entryFor(exercise, goal, ADDED_SETS, defaultRestSeconds)) }
 
 fun Routine.removeExercise(routineId: Long, position: Int): Routine =
@@ -42,7 +42,7 @@ fun Routine.replaceExercise(
     exercise: Exercise,
     goal: Goal,
     catalog: ExerciseCatalog,
-    defaultRestSeconds: Int = DEFAULT_REST_SECONDS,
+    defaultRestSeconds: Int? = null,
 ): Routine =
     editDay(routineId) { list ->
         val old = list.getOrNull(position) ?: return@editDay

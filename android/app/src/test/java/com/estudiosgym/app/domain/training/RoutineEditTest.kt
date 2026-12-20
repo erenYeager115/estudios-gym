@@ -71,8 +71,8 @@ class RoutineEditTest {
     }
 
     @Test fun newExercisesUseTheChosenDefaultRest() {
-        // Con el descanso de fábrica manda el del objetivo.
-        val factory = routine.addExercise(2L, laterals, Goal.MUSCLE, DEFAULT_REST_SECONDS).days[1].exercises.single()
+        // Sin descanso elegido (según objetivo) manda el del objetivo.
+        val factory = routine.addExercise(2L, laterals, Goal.MUSCLE, null).days[1].exercises.single()
         assertEquals(repScheme(Goal.MUSCLE, false).restSeconds, factory.restSeconds)
         // Con otro, el elegido; el rango de repeticiones sigue el objetivo.
         val custom = routine.addExercise(2L, laterals, Goal.MUSCLE, 75).days[1].exercises.single()

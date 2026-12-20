@@ -297,6 +297,12 @@ private fun ExerciseBlock(
         )
         Text(counter, style = MaterialTheme.typography.labelLarge)
     }
+    // Sin descanso automático, un botón pequeño lo arranca a mano con el descanso de este ejercicio.
+    if (!LocalTrainingSettings.current.autoStartRest && exercise.restSeconds > 0) {
+        TextButton(onClick = { viewModel.startRestFor(exercise) }) {
+            Text("Empezar descanso (${formatClock(exercise.restSeconds)})")
+        }
+    }
     last?.let { Text("La última vez: ${describeSets(it.sets, exercise.measure)}") }
     exercise.suggestion?.let { suggestion ->
         if (suggestionDiffers(exercise)) {

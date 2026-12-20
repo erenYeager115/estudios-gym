@@ -30,6 +30,7 @@ class TrainingSettingsViewModel(private val store: SettingsStore) : ViewModel() 
         it.copy(defaultRestSeconds = (it.defaultRestSeconds + direction * REST_SECONDS_STEP).coerceIn(REST_SECONDS_OPTIONS))
     }
 
+    fun setRestFollowsGoal(value: Boolean) = change { it.copy(restFollowsGoal = value) }
     fun setAutoStartRest(value: Boolean) = change { it.copy(autoStartRest = value) }
     fun setRestVibrate(value: Boolean) = change { it.copy(restVibrate = value) }
     fun setRestSound(value: Boolean) = change { it.copy(restSound = value) }

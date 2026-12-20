@@ -3,7 +3,7 @@ package com.estudiosgym.app.domain.training
 import java.time.DayOfWeek
 import kotlinx.serialization.Serializable
 
-/** Descanso de fábrica: con él se conserva el descanso según el objetivo del usuario (ver [RepScheme.withDefaultRest]). */
+/** Descanso por defecto de fábrica (solo cuenta si el usuario desmarca «según mi objetivo»). */
 const val DEFAULT_REST_SECONDS = 120
 
 /** Opciones de cada ajuste de la pantalla Ajustes › Entreno. */
@@ -18,8 +18,10 @@ val STALE_HOURS_OPTIONS = listOf(2, 3, 4, 6)
  */
 @Serializable
 data class TrainingSettings(
-    /** Descanso de los ejercicios nuevos (60–300 s). */
+    /** Descanso de los ejercicios nuevos (60–300 s); solo se usa con [restFollowsGoal] desactivado. */
     val defaultRestSeconds: Int = DEFAULT_REST_SECONDS,
+    /** Los ejercicios nuevos descansan lo que corresponde a su objetivo (por defecto); si no, [defaultRestSeconds] tal cual. */
+    val restFollowsGoal: Boolean = true,
     /** Empezar el descanso solo al marcar una serie. */
     val autoStartRest: Boolean = true,
     val restVibrate: Boolean = true,
@@ -36,6 +38,9 @@ data class TrainingSettings(
     /** El primer día de la semana en las estadísticas. */
     val firstDayOfWeek: DayOfWeek get() = if (weekStartsMonday) DayOfWeek.MONDAY else DayOfWeek.SUNDAY
 
+    /** El descanso literal de los ejercicios nuevos; null = el que corresponde al objetivo. */
+    val newExerciseRestSeconds: Int? get() = if (restFollowsGoal) null else defaultRestSeconds
+
     /** El umbral del aviso de entreno olvidado en milisegundos. */
     val staleMs: Long get() = staleHours * 60L * 60 * 1000
 
@@ -51,6 +56,6 @@ data class TrainingSettings(
     )
 }
 
-/** El descanso de un ejercicio nuevo: el elegido por el usuario; con el de fábrica se conserva el del objetivo. */
-fun RepScheme.withDefaultRest(defaultRestSeconds: Int): RepScheme =
-    if (defaultRestSeconds == DEFAULT_REST_SECONDS) this else copy(restSeconds = defaultRestSeconds)
+/** El descanso de un ejercicio nuevo: [restSeconds] tal cual si hay uno elegido; con null, el del objetivo. */
+fun RepScheme.withDefaultRest(restSeconds: Int?): RepScheme =
+    if (restSeconds == null) this else copy(restSeconds = restSeconds)

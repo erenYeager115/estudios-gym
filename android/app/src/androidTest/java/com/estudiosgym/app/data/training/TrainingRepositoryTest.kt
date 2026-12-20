@@ -722,7 +722,7 @@ class TrainingRepositoryTest {
 
     @Test
     fun exercisesAddedToAWorkoutUseTheDefaultRest() = runBlocking {
-        settings.update { it.copy(defaultRestSeconds = 90) }
+        settings.update { it.copy(restFollowsGoal = false, defaultRestSeconds = 90) }
         val id = repo.startFreeSession()
         repo.addExerciseToSession(id, "press-banca-barra")
         assertEquals(90, active().exercises.single().restSeconds)

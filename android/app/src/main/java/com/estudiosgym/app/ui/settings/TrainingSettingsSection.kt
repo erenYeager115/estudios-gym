@@ -32,20 +32,25 @@ fun TrainingSettingsSection(viewModel: TrainingSettingsViewModel) {
     val s by viewModel.settings.collectAsStateWithLifecycle()
 
     SectionHeader("Entreno")
-    Stepper(
-        "Descanso por defecto (ejercicios nuevos)", formatClock(s.defaultRestSeconds),
-        { viewModel.stepRest(-1) }, { viewModel.stepRest(1) },
-    )
-    Text(
-        "Entre 1:00 y 5:00. Solo cuenta para los ejercicios que añadas a partir de ahora; con 2:00 se mantiene el descanso según tu objetivo.",
-        style = MaterialTheme.typography.bodySmall,
-    )
+    SwitchRow("Descanso según mi objetivo (recomendado)", s.restFollowsGoal, viewModel::setRestFollowsGoal)
+    if (s.restFollowsGoal) {
+        Text(
+            "Los ejercicios nuevos descansan lo que corresponde a tu objetivo. Desmárcalo para elegir tú el tiempo.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    } else {
+        Stepper(
+            "Descanso de los ejercicios nuevos", formatClock(s.defaultRestSeconds),
+            { viewModel.stepRest(-1) }, { viewModel.stepRest(1) },
+        )
+        Text("Entre 1:00 y 5:00. Solo cuenta para los ejercicios que añadas a partir de ahora.", style = MaterialTheme.typography.bodySmall)
+    }
     SwitchRow("Empezar el descanso al marcar una serie", s.autoStartRest, viewModel::setAutoStartRest)
     SwitchRow("Vibrar al acabar el descanso", s.restVibrate, viewModel::setRestVibrate)
     SwitchRow("Sonar al acabar el descanso", s.restSound, viewModel::setRestSound)
     if (s.restSound) {
         Text(
-            "Usa el tono de notificación de tu móvil; no suena si el móvil está en silencio.",
+            "Usa el tono de notificación de tu móvil; sigue su volumen y no suena en silencio.",
             style = MaterialTheme.typography.bodySmall,
         )
     }

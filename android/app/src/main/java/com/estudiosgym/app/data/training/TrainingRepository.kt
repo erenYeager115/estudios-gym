@@ -73,6 +73,20 @@ const val FREE_SESSION_NAME = "Entreno libre"
 const val STALE_SESSION_MS = 3L * 60 * 60 * 1000
 val BODY_WEIGHT_RANGE = 20.0..300.0
 
+/**
+ * Ejecuta [block] y se traga sus fallos (una escritura secundaria que no debe romper un flujo), pero nunca la cancelación.
+ * Sin sellar, el perfil sigue válido y se reintenta en la siguiente lectura.
+ */
+internal suspend fun ignoringFailures(block: suspend () -> Unit) {
+    try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Ignorado a propósito.
+    }
+}
+
 /** Lo que se saca del historial para un ejercicio del entreno en curso. */
 private data class FromHistory(val suggestion: Suggestion?, val previousBestKg: Double?, val increment: Double)
 
@@ -171,15 +185,7 @@ class TrainingRepository(
     }
 
     /** Sellar la edad es secundario: si el disco falla, el perfil se sigue leyendo (se reintenta en la siguiente lectura). */
-    private suspend fun stampStoredProfileSafely() {
-        try {
-            stampStoredProfile()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Sin sellar: el perfil sigue válido y la edad solo se quedará sin avanzar hasta el próximo intento.
-        }
-    }
+    private suspend fun stampStoredProfileSafely() = ignoringFailures { stampStoredProfile() }
 
     suspend fun setCompareAs(sex: Sex) = write {
         require(sex == Sex.MALE || sex == Sex.FEMALE) { "hay que elegir una tabla" }
@@ -235,7 +241,7 @@ class TrainingRepository(
         require(dao.isFinished(sessionId) == false) { "el entreno no está en curso" }
         val exercise = requireNotNull(catalog.find(exerciseId)) { "ejercicio desconocido" }
         val goal = decodeProfile(dao.profileJson())?.goal ?: Goal.MUSCLE
-        val scheme = repScheme(goal, exercise.compound, exercise.measure).withDefaultRest(settings.current.defaultRestSeconds)
+        val scheme = repScheme(goal, exercise.compound, exercise.measure).withDefaultRest(settings.current.newExerciseRestSeconds)
         val entry = RoutineExercise(exerciseId, ADDED_SETS, scheme.repMin, scheme.repMax, scheme.restSeconds)
         insertExercise(sessionId, dao.lastExercisePosition(sessionId) + 1, entry)
     }
@@ -385,7 +391,7 @@ class TrainingRepository(
 
         val sameKind = catalog.find(old.exerciseId)?.compound == replacement.compound && old.measure == replacement.measure.name
         val goal = decodeProfile(dao.profileJson())?.goal ?: Goal.MUSCLE
-        val scheme = repScheme(goal, replacement.compound, replacement.measure).withDefaultRest(settings.current.defaultRestSeconds)
+        val scheme = repScheme(goal, replacement.compound, replacement.measure).withDefaultRest(settings.current.newExerciseRestSeconds)
         val entry = RoutineExercise(
             exerciseId,
             sets = (old.plannedSets - done).coerceAtLeast(1),

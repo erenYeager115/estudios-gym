@@ -185,6 +185,9 @@ class WorkoutViewModel(
         }
     }
 
+    /** «Empezar descanso» a mano (con el descanso automático desactivado): usa el descanso del ejercicio. */
+    fun startRestFor(exercise: SessionExercise) = startRest(exercise.restSeconds)
+
     private fun startRest(seconds: Int) {
         restJob?.cancel()
         if (seconds <= 0) {

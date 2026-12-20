@@ -530,6 +530,19 @@ class WorkoutViewModelTest {
         assertNull(vm.rest.value)
     }
 
+    @Test fun manualRestStartsWithTheExerciseRestEvenWithAutoStartOff() = runTest {
+        val store = oneSetWorkout()
+        val vm = settingsViewModel(store, InMemorySettingsStore(TrainingSettings(autoStartRest = false)))
+        val e = store.sessionFlow.value!!.exercises.first()
+        vm.startRestFor(e)
+        val timer = vm.rest.value
+        assertNotNull(timer)
+        // El reloj es real: unos milisegundos de margen.
+        assertTrue(timer!!.remainingSeconds(java.time.Instant.now()) in (e.restSeconds - 1L)..(e.restSeconds + 1L))
+        vm.skipRest()
+        assertNull(vm.rest.value)
+    }
+
     @Test fun vibrateAndSoundCanBothBeOff() = runTest {
         val store = oneSetWorkout()
         val alerts = mutableListOf<String>()

@@ -46,7 +46,9 @@ fun roundToPlates(weightKg: Double, lastKg: Double?, smallestPlateKg: Double): D
         lastKg != null -> floor(units + EPSILON)
         else -> Math.round(units).toDouble()
     }
-    return Math.round(rounded * step * 100) / 100.0
+    val result = Math.round(rounded * step * 100) / 100.0
+    // Bajar nunca deja en cero (ni por debajo de una carga mínima): ahí se conserva la sugerencia original.
+    return if (result < step - EPSILON) weightKg else result
 }
 
 /** Aplica [roundToPlates] a una sugerencia de barra (si trae peso). */
