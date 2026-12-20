@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.data.training.BodyWeight
 import com.estudiosgym.app.data.training.ExerciseCatalog
+import com.estudiosgym.app.data.training.TrainingLog
+import com.estudiosgym.app.domain.training.LoadType
 import com.estudiosgym.app.domain.progress.LoggedExercise
 import com.estudiosgym.app.domain.progress.Period
 import com.estudiosgym.app.domain.progress.Point
@@ -58,6 +60,14 @@ fun missingWeighInsText(have: Int): String {
     val days = if (missing == 1) "Falta 1 día" else "Faltan $missing días"
     return "$days con el peso apuntado para ver la gráfica"
 }
+
+/**
+ * Sin ningún peso corporal apuntado, los ejercicios de peso corporal (dominadas, fondos…) no suman volumen:
+ * entonces conviene invitar a apuntarlo. Solo si hay alguno de esos ejercicios en el historial.
+ */
+fun needsBodyWeight(log: TrainingLog?, catalog: ExerciseCatalog): Boolean =
+    log != null && log.bodyWeights.isEmpty() &&
+        log.exercises.any { catalog.find(it.exerciseId)?.load == LoadType.BODYWEIGHT }
 
 /** Un punto por día con el último peso apuntado, del más antiguo al más reciente. */
 fun bodyWeightPoints(weights: List<BodyWeight>, since: LocalDate?, zone: ZoneId): List<Point> =

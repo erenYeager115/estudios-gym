@@ -1,6 +1,8 @@
 package com.estudiosgym.app.ui.progress
 
 import com.estudiosgym.app.data.training.BodyWeight
+import com.estudiosgym.app.data.training.TrainingLog
+import com.estudiosgym.app.domain.training.realCatalog
 import com.estudiosgym.app.domain.progress.ExerciseSeries
 import com.estudiosgym.app.domain.progress.LoggedExercise
 import com.estudiosgym.app.domain.progress.Point
@@ -25,6 +27,21 @@ class ChartTextTest {
         // Si en total tampoco llegan, sigue diciendo cuántos faltan.
         assertEquals("Falta 1 entreno para ver la gráfica", missingWorkoutsText(1, total = 1))
         assertEquals("Faltan 2 entrenos para ver la gráfica", missingWorkoutsText(0, total = 0))
+    }
+
+    @Test fun asksForTheBodyWeightOnlyWhenBodyweightExercisesNeedIt() {
+        val catalog = realCatalog()
+        fun entry(id: String) = LoggedExercise(1, today, id, Measure.REPS, 80.0, emptyList())
+        val weight = BodyWeight(1, today.atStartOfDay(zone).toInstant(), 80.0)
+        val pullups = entry("dominada-pronacion")
+        assertEquals("dominada-pronacion", catalog.find("dominada-pronacion")?.id)
+        // Sin peso apuntado y con dominadas: hay que invitar a apuntarlo.
+        assertEquals(true, needsBodyWeight(TrainingLog(listOf(pullups), emptyList(), null), catalog))
+        // Con peso apuntado, no.
+        assertEquals(false, needsBodyWeight(TrainingLog(listOf(pullups), listOf(weight), null), catalog))
+        // Sin ejercicios de peso corporal, tampoco hace falta.
+        assertEquals(false, needsBodyWeight(TrainingLog(listOf(entry("press-banca-barra")), emptyList(), null), catalog))
+        assertEquals(false, needsBodyWeight(null, catalog))
     }
 
     @Test fun retiredExercisesAreNotListed() {

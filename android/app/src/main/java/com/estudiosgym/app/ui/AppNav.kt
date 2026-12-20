@@ -318,6 +318,7 @@ fun AppNav(
                     onQuestionnaire = { nav.navigate("questionnaire/answers") { launchSingleTop = true } },
                     onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                     onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
+                    onBodyWeight = { nav.navigate("bodyweight") { launchSingleTop = true } },
                 )
             }
             composable("anatomy") {
