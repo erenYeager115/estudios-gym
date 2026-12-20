@@ -50,6 +50,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -91,7 +92,7 @@ class TrainingRepository(
 
     override val profile: Flow<UserProfile?> = dao.profile().map(::decodeProfile)
         // Un perfil de antes de guardar la fecha de la respuesta la recibe en su primera lectura (y se guarda).
-        .onEach { if (it != null && it.ageAnsweredAt == null) stampStoredProfile() }
+        .onEach { if (it != null && it.ageAnsweredAt == null) stampStoredProfileSafely() }
         .flowOn(io)
     val routine: Flow<Routine?> = dao.routine().map(::decodeRoutine).flowOn(io)
     /** Las rutinas del usuario; vacío si aún no hay ninguna. */
@@ -160,6 +161,17 @@ class TrainingRepository(
         decodeProfile(dao.profileJson())?.takeIf { it.ageAnsweredAt == null }
             ?.let { dao.setProfile(ProfileEntity(1, json.encodeToString(it.stampedAt(today())))) }
         Unit
+    }
+
+    /** Sellar la edad es secundario: si el disco falla, el perfil se sigue leyendo (se reintenta en la siguiente lectura). */
+    private suspend fun stampStoredProfileSafely() {
+        try {
+            stampStoredProfile()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Sin sellar: el perfil sigue válido y la edad solo se quedará sin avanzar hasta el próximo intento.
+        }
     }
 
     suspend fun setCompareAs(sex: Sex) = write {
