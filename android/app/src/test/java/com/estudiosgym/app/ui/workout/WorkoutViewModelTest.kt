@@ -19,15 +19,19 @@ import com.estudiosgym.app.domain.training.Suggestion
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.ui.SAVE_FAILED_TEXT
 import java.time.Instant
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -102,9 +106,12 @@ class FakeWorkoutStore(
 
     var summary: SessionSummary? = SessionSummary(10, 3, 100.0, emptyList(), 5)
     var failFinish = false
+    /** Lo que tarda en guardar (tiempo virtual): da margen para cancelar a mitad. */
+    var finishDelayMs = 0L
     override suspend fun finishSession(id: Long): SessionSummary? {
         calls += "finish"
         if (failFinish) throw IllegalStateException("no se pudo guardar")
+        if (finishDelayMs > 0) delay(finishDelayMs)
         sessionFlow.value = null
         return summary
     }
@@ -251,6 +258,20 @@ class WorkoutViewModelTest {
         val vm = viewModel(store)
         vm.finish(saveWeights = true)
         assertFalse(vm.finished.value!!.weightsNotSaved)
+    }
+
+    @Test fun leavingWhileTheWorkoutIsBeingSavedDoesNotLeaveItHalfDone() = runTest {
+        val store = FakeWorkoutStore(
+            SessionDetail(header(), listOf(exercise(1, "press-banca-barra", listOf(SessionSet(10, 60.0, 8, false, true))))),
+        )
+        store.finishDelayMs = 1_000
+        val vm = viewModel(store)
+        vm.finish(saveWeights = true)
+        // Pulsar «atrás» destruye el ViewModel y cancela su ámbito mientras se guarda.
+        vm.viewModelScope.cancel()
+        advanceUntilIdle()
+        assertNull("el entreno ha quedado guardado", store.sessionFlow.value)
+        assertEquals(listOf("finish", "saveWeights"), store.calls)
     }
 
     @Test fun finishWithoutTheOptionLeavesTheRoutineAlone() = runTest {

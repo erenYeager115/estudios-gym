@@ -23,6 +23,8 @@ import com.estudiosgym.app.ui.launchSafely
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -233,7 +235,8 @@ class WorkoutViewModel(
             // Detrás de cualquier escritura pendiente.
             // Primero se guarda: salir mientras se puntúa no puede dejar el entreno abierto.
             var weightsNotSaved = false
-            val summary = writes.withLock {
+            // NonCancellable: pulsar «atrás» (que cancela este ámbito) no deja el guardado a medias.
+            val summary = withContext(NonCancellable) { writes.withLock {
                 repository.finishSession(id).also {
                     if (saveWeights && it != null) {
                         // El entreno ya está guardado: si la rutina no se puede actualizar se avisa, no se cierra la app.
@@ -246,7 +249,7 @@ class WorkoutViewModel(
                         }
                     }
                 }
-            }
+            } }
             _finished.value = Finished(summary, weightsNotSaved)
         }
     }

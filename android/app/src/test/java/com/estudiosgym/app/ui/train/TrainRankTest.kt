@@ -40,6 +40,7 @@ class TrainRankTest {
 
     private val unspecified = profile().copy(sex = Sex.UNSPECIFIED)
     private val noRank = CardRank("Tu rango: sin clasificar")
+    private val failed = CardRank("Tu rango: no se pudo calcular")
 
     @Test fun withoutProfileTheCardAsksForTheQuestionnaire() {
         assertEquals(CardRank("Tu rango: contesta el cuestionario"), card(log(null, "press-banca-barra")))
@@ -66,12 +67,12 @@ class TrainRankTest {
         val cards = cardRanks(flowOf(log(profile()), log(null))) {
             if (calls++ == 0) throw IllegalStateException("tabla rota") else compute(it)
         }.toList()
-        assertEquals(listOf(noRank, CardRank("Tu rango: contesta el cuestionario")), cards)
+        assertEquals(listOf(failed, CardRank("Tu rango: contesta el cuestionario")), cards)
     }
 
     @Test fun aFailureReadingTheLogDoesNotReachTheScreen() = runTest {
         val cards = cardRanks(flow<TrainingLog> { throw IllegalStateException("base rota") }, ::compute).toList()
-        assertEquals(listOf(noRank), cards)
+        assertEquals(listOf(failed), cards)
     }
 
     @Test fun cancellationIsNotSwallowed() = runTest {

@@ -33,6 +33,9 @@ data class CardRank(val title: String = "Tu rango", val rank: Rank? = null)
 
 private val NO_RANK = CardRank("Tu rango: sin clasificar")
 
+/** Si el cálculo falla no se dice «sin clasificar» (sería un dato falso): se dice que no se pudo. */
+private val FAILED_RANK = CardRank("Tu rango: no se pudo calcular")
+
 /** Si falta algo para estimar el rango, la tarjeta dice el qué. */
 fun cardRank(state: ProgressState): CardRank {
     val rank = state.rating?.overall?.let(::rankFor)
@@ -52,11 +55,11 @@ fun cardRanks(log: Flow<TrainingLog>, compute: (TrainingLog) -> ProgressState): 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            NO_RANK
+            FAILED_RANK
         }
     }
     // Lo que falle al leer el historial.
-    .catch { if (it is Exception && it !is CancellationException) emit(NO_RANK) else throw it }
+    .catch { if (it is Exception && it !is CancellationException) emit(FAILED_RANK) else throw it }
 
 data class TrainState(
     val loaded: Boolean = false,
