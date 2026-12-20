@@ -21,7 +21,7 @@ class ToolsTextTest {
     @Test fun exactResultListsPlatesAndTheTotalBreakdown() {
         val t = text(100.0)
         assertEquals("Por cada lado", t.title)
-        assertEquals(listOf("1 × 25 kg", "1 × 15 kg"), t.perSide)
+        assertEquals(listOf("2 × 20 kg"), t.perSide)
         assertEquals("Total: 100 kg = barra de 20 kg + 2 × 40 kg.", t.note)
     }
 

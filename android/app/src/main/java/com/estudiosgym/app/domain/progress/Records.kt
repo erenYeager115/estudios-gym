@@ -19,6 +19,8 @@ data class ExerciseRecords(
     val oneRm: RecordMark<Double>?,
     val maxReps: RecordMark<Int>?,
     val bestSeconds: RecordMark<Int>?,
+    /** Ejercicio de barra: solo con esos tiene sentido la tabla de porcentajes (cuenta el peso de la barra). */
+    val barbell: Boolean = false,
 )
 
 private const val EPSILON = 1e-9
@@ -53,5 +55,5 @@ fun personalRecords(log: List<LoggedExercise>, catalog: ExerciseCatalog): List<E
             firstDayReaching(own.mapNotNull(reps).maxOrNull(), reps, { v, t -> v >= t })
         }
         if (oneRm == null && maxReps == null && seconds == null) null
-        else ExerciseRecords(id, exercise.name, oneRm, maxReps, seconds)
+        else ExerciseRecords(id, exercise.name, oneRm, maxReps, seconds, exercise.load == LoadType.BARBELL)
     }.sortedBy { it.name.lowercase() }

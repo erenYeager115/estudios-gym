@@ -53,18 +53,29 @@ data class TrainingSettings(
     val staleMs: Long get() = staleHours * 60L * 60 * 1000
 
     /** Lo que se carga como mínimo en una barra: un disco a cada lado. */
-    val barbellStepKg: Double get() = 2 * smallestPlateKg
+    val barbellStepKg: Double get() = 2 * smallestAvailableKg
+
+    /** El disco más pequeño de los que se tienen: una sola fuente para el redondeo y los porcentajes. */
+    val smallestAvailableKg: Double get() = availablePlates.lastOrNull() ?: smallestPlateKg
 
     /** Lleva cada valor a una opción válida (el descanso al múltiplo de 15 s más cercano dentro del rango). */
-    fun sanitized(): TrainingSettings = copy(
-        defaultRestSeconds = (Math.round(defaultRestSeconds.toDouble() / REST_SECONDS_STEP).toInt() * REST_SECONDS_STEP)
-            .coerceIn(REST_SECONDS_OPTIONS),
-        smallestPlateKg = PLATE_OPTIONS_KG.firstOrNull { it == smallestPlateKg } ?: TrainingSettings().smallestPlateKg,
-        barKg = BAR_OPTIONS_KG.firstOrNull { it == barKg } ?: DEFAULT_BAR_KG,
-        // Solo discos conocidos, sin repetir y de mayor a menor; sin ninguno válido, los de fábrica.
-        availablePlates = PLATE_CHOICES_KG.filter { it in availablePlates }.ifEmpty { DEFAULT_PLATES_KG },
-        staleHours = if (staleHours in STALE_HOURS_OPTIONS) staleHours else TrainingSettings().staleHours,
-    )
+    fun sanitized(): TrainingSettings {
+        val validSmallest = PLATE_OPTIONS_KG.firstOrNull { it == smallestPlateKg } ?: TrainingSettings().smallestPlateKg
+        val cleaned = PLATE_CHOICES_KG.filter { it in availablePlates }.ifEmpty { DEFAULT_PLATES_KG }
+        // Ajustes antiguos (o una copia vieja) solo traían el disco más pequeño: con los discos de fábrica se parte de él.
+        val plates = if (cleaned == DEFAULT_PLATES_KG && validSmallest != TrainingSettings().smallestPlateKg) {
+            PLATE_CHOICES_KG.filter { it == validSmallest || (it in DEFAULT_PLATES_KG && it >= validSmallest) }
+        } else cleaned
+        return copy(
+            defaultRestSeconds = (Math.round(defaultRestSeconds.toDouble() / REST_SECONDS_STEP).toInt() * REST_SECONDS_STEP)
+                .coerceIn(REST_SECONDS_OPTIONS),
+            // El disco de ajuste sigue siempre al más pequeño que se tiene (si es de los que admite).
+            smallestPlateKg = plates.last().takeIf { it in PLATE_OPTIONS_KG } ?: validSmallest,
+            barKg = BAR_OPTIONS_KG.firstOrNull { it == barKg } ?: DEFAULT_BAR_KG,
+            availablePlates = plates,
+            staleHours = if (staleHours in STALE_HOURS_OPTIONS) staleHours else TrainingSettings().staleHours,
+        )
+    }
 }
 
 /** El descanso de un ejercicio nuevo: [restSeconds] tal cual si hay uno elegido; con null, el del objetivo. */

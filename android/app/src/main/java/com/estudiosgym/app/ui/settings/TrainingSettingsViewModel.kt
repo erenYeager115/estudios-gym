@@ -38,7 +38,13 @@ class TrainingSettingsViewModel(private val store: SettingsStore) : ViewModel() 
     fun setRestSound(value: Boolean) = change { it.copy(restSound = value) }
     fun setKeepScreenOn(value: Boolean) = change { it.copy(keepScreenOn = value) }
     fun setShowSuggestions(value: Boolean) = change { it.copy(showSuggestions = value) }
-    fun setSmallestPlateKg(value: Double) = change { it.copy(smallestPlateKg = value) }
+    /** Los discos mínimos de los ajustes: se quedan los que no son más pequeños y se añade el elegido. */
+    fun setSmallestPlateKg(value: Double) = change {
+        it.copy(
+            availablePlates = PLATE_CHOICES_KG.filter { p -> p == value || (p in it.availablePlates && p > value) },
+            smallestPlateKg = value,
+        )
+    }
     fun setBarKg(value: Double) = change { it.copy(barKg = value) }
 
     /**

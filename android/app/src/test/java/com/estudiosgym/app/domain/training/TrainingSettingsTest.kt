@@ -42,7 +42,7 @@ class TrainingSettingsTest {
     }
 
     @Test fun validValuesAreKept() {
-        val s = TrainingSettings(defaultRestSeconds = 90, smallestPlateKg = 0.5, staleHours = 6, weekStartsMonday = false)
+        val s = TrainingSettings(defaultRestSeconds = 90, smallestPlateKg = 1.25, staleHours = 6, weekStartsMonday = false)
         assertEquals(s, s.sanitized())
         PLATE_OPTIONS_KG.forEach { assertEquals(it, TrainingSettings(smallestPlateKg = it).sanitized().smallestPlateKg, 0.0) }
         STALE_HOURS_OPTIONS.forEach { assertEquals(it, TrainingSettings(staleHours = it).sanitized().staleHours) }
@@ -76,12 +76,35 @@ class TrainingSettingsTest {
         assertEquals(DEFAULT_PLATES_KG, TrainingSettings(availablePlates = listOf(3.3, 0.0)).sanitized().availablePlates)
         assertEquals(DEFAULT_PLATES_KG, TrainingSettings(availablePlates = emptyList()).sanitized().availablePlates)
         // Lo ya válido no cambia.
-        val ok = TrainingSettings(availablePlates = listOf(20.0, 10.0, 1.0, 0.5))
+        val ok = TrainingSettings(availablePlates = listOf(20.0, 10.0, 1.0, 0.5), smallestPlateKg = 0.5)
         assertEquals(ok, ok.sanitized())
         val json = Json { ignoreUnknownKeys = true }
         assertEquals(ok, json.decodeFromString<TrainingSettings>(json.encodeToString(ok)))
         // Una copia sin el campo trae los de fábrica.
         assertEquals(DEFAULT_PLATES_KG, json.decodeFromString<TrainingSettings>("""{"staleHours":4}""").availablePlates)
+    }
+
+    @Test fun oldSettingsWithOnlyTheSmallestPlateKeepTheirStep() {
+        // Una copia o unas preferencias viejas: solo traen el disco más pequeño.
+        val old = TrainingSettings(smallestPlateKg = 2.5).sanitized()
+        assertEquals(listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5), old.availablePlates)
+        assertEquals(5.0, old.barbellStepKg, 0.0)
+        assertEquals(2.5, old.smallestAvailableKg, 0.0)
+        val fine = TrainingSettings(smallestPlateKg = 0.5).sanitized()
+        assertEquals(0.5, fine.smallestAvailableKg, 0.0)
+        assertEquals(listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25, 0.5), fine.availablePlates)
+        // Ya sanitizado no cambia más.
+        assertEquals(old, old.sanitized())
+        assertEquals(fine, fine.sanitized())
+    }
+
+    @Test fun theSmallestPlateAlwaysFollowsTheAvailableOnes() {
+        val s = TrainingSettings(availablePlates = listOf(20.0, 10.0, 1.0), smallestPlateKg = 2.5).sanitized()
+        assertEquals(1.0, s.smallestPlateKg, 0.0)
+        assertEquals(2.0, s.barbellStepKg, 0.0)
+        // Si el más pequeño es de los grandes, el paso sale de él.
+        val big = TrainingSettings(availablePlates = listOf(25.0, 20.0, 5.0)).sanitized()
+        assertEquals(10.0, big.barbellStepKg, 0.0)
     }
 
     @Test fun followingTheGoalIsTheDefaultAndOffUsesTheValueLiterally() {

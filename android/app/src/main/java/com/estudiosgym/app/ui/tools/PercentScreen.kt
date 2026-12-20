@@ -54,7 +54,7 @@ fun PercentScreen(settings: TrainingSettingsViewModel, records: RecordsViewModel
         ) {
             Text(ESTIMATE_NOTICE, style = MaterialTheme.typography.titleSmall)
             Text(
-                "Elige un ejercicio con un 1RM estimado de tu historial o escribe uno.",
+                "Elige un ejercicio de barra con 1RM estimado de tu historial o escribe uno (la tabla cuenta el peso de la barra).",
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (state.withOneRm.isNotEmpty()) {
@@ -76,7 +76,7 @@ fun PercentScreen(settings: TrainingSettingsViewModel, records: RecordsViewModel
                 }
             } else if (state.loaded) {
                 Text(
-                    "Todavía no hay ejercicios con 1RM estimado (hace falta alguna serie de 1 a 12 repeticiones con peso). Escribe uno.",
+                    "Todavía no hay ejercicios de barra con 1RM estimado (hace falta alguna serie de 1 a 12 repeticiones con peso). Escribe uno.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

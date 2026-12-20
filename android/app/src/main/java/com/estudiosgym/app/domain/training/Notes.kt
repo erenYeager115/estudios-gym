@@ -18,6 +18,9 @@ fun cleanNote(text: String?): String? {
     return note.ifEmpty { null }
 }
 
+/** Lo menos que se añade de una nota de ejercicio cuando no cabe entera. */
+const val MIN_ORPHAN_FRAGMENT = 20
+
 /**
  * Pasa a la nota del entreno las notas de ejercicios que se quedan sin series hechas (al terminar se borran
  * esos ejercicios): cada una como «Nombre: nota» en su línea, detrás de la nota del entreno.
@@ -36,7 +39,8 @@ fun withOrphanNotes(sessionNote: String?, orphans: List<Pair<String, String>>): 
             var partial = line.take(room)
             if (partial.last().isHighSurrogate()) partial = partial.dropLast(1)
             partial = partial.trimEnd()
-            if (partial.isNotEmpty()) result = prefix + partial
+            // Un trozo diminuto no sirve de nada: si no cabe algo con sentido, no se añade.
+            if (partial.length >= MIN_ORPHAN_FRAGMENT) result = prefix + partial
             break
         }
     }

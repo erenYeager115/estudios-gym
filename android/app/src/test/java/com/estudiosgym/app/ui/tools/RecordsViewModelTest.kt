@@ -64,4 +64,14 @@ class RecordsViewModelTest {
         assertEquals(2, state.records.size)
         assertEquals(listOf("press-banca-barra"), state.withOneRm.map { it.exerciseId })
     }
+
+    @Test fun machineExercisesAreNotOfferedForPercentages() = runTest(UnconfinedTestDispatcher()) {
+        val machine = catalog.all.first { it.load == com.estudiosgym.app.domain.training.LoadType.MACHINE && it.measure == Measure.REPS }
+        val entry = LoggedExercise(1, day, machine.id, Measure.REPS, 80.0, listOf(SetLog(100.0, 8)))
+        val vm = RecordsViewModel(MutableStateFlow(log(bench(80.0, 5), entry)), catalog)
+        backgroundScope.launch { vm.state.collect {} }
+        val state = vm.state.first { it.loaded }
+        assertEquals(2, state.records.size)
+        assertEquals(listOf("press-banca-barra"), state.withOneRm.map { it.exerciseId })
+    }
 }

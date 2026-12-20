@@ -692,7 +692,7 @@ class TrainingRepository(
         if (exercise.load == LoadType.BARBELL && dao.increment(exerciseId) == null) {
             val lastKg = past.firstOrNull()?.sets?.filter { !it.warmup }?.maxOfOrNull { it.weightKg }
             // Se redondea lo que va en los discos (peso − barra): la barra no se puede partir.
-            suggestion = suggestion.roundedToPlates(lastKg, settings.current.smallestPlateKg, settings.current.barKg)
+            suggestion = suggestion.roundedToPlates(lastKg, settings.current.smallestAvailableKg, settings.current.barKg)
         }
         val weights = past.flatMap { it.sets }.filter { !it.warmup }.map { it.weightKg }
         val best = if (exercise.load == LoadType.ASSISTED) weights.minOrNull() else weights.maxOrNull()
@@ -734,7 +734,7 @@ class TrainingRepository(
     private suspend fun exercise(row: SessionExerciseWithSets, suggestions: Boolean, showSuggestion: Boolean = true): SessionExercise {
         val e = row.exercise
         val past = if (!suggestions) null else {
-            val key = HistoryKey(e.exerciseId, e.repMin, e.repMax, e.plannedSets, settings.current.smallestPlateKg, settings.current.barKg)
+            val key = HistoryKey(e.exerciseId, e.repMin, e.repMax, e.plannedSets, settings.current.smallestAvailableKg, settings.current.barKg)
             computed[key] ?: fromHistory(e.exerciseId, e.repMin, e.repMax, e.plannedSets).also { computed[key] = it }
         }
         return SessionExercise(

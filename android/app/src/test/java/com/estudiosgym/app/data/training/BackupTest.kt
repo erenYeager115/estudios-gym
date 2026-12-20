@@ -178,7 +178,7 @@ class BackupTest {
         val settings = TrainingSettings(
             defaultRestSeconds = 90, restFollowsGoal = false, autoStartRest = false, restVibrate = false, restSound = true,
             keepScreenOn = false, showSuggestions = false, smallestPlateKg = 2.5, staleHours = 6, weekStartsMonday = false,
-        )
+        ).sanitized()
         val read = (decodeBackup(encodeBackup(backup().copy(trainingSettings = settings))) as BackupResult.Ok).backup
         assertEquals(settings, read.trainingSettings)
     }

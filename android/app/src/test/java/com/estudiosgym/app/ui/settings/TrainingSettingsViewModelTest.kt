@@ -36,7 +36,7 @@ class TrainingSettingsViewModelTest {
         val expected = TrainingSettings(
             autoStartRest = false, restVibrate = false, restSound = true, keepScreenOn = false,
             showSuggestions = false, smallestPlateKg = 2.5, staleHours = 6, weekStartsMonday = false,
-        )
+        ).sanitized()
         assertEquals(expected, store.current)
         assertEquals(expected, vm.settings.value)
     }
@@ -88,5 +88,17 @@ class TrainingSettingsViewModelTest {
         listOf(1.0, 2.5).forEach { vm.setPlateAvailable(it, false) }
         assertEquals(5.0, vm.settings.value.availablePlates.last(), 0.0)
         assertEquals(2.5, store.current.smallestPlateKg, 0.0)
+    }
+
+    @Test fun theSettingsPlateChoiceAdjustsTheAvailablePlates() = runTest {
+        val store = InMemorySettingsStore()
+        val vm = TrainingSettingsViewModel(store)
+        vm.setSmallestPlateKg(2.5)
+        assertEquals(listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5), store.current.availablePlates)
+        vm.setSmallestPlateKg(0.5)
+        assertEquals(0.5, store.current.smallestAvailableKg, 0.0)
+        assertEquals(0.5, store.current.smallestPlateKg, 0.0)
+        vm.setSmallestPlateKg(1.25)
+        assertEquals(listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25), store.current.availablePlates)
     }
 }

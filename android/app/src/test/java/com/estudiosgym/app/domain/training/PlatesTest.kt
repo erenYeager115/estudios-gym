@@ -14,12 +14,13 @@ class PlatesTest {
 
     // ── Calculadora de discos ────────────────────────────────────────────
 
+    // A igualdad de discos se prefiere el menor número de tipos distintos (40 → 20 + 20, no 25 + 15).
     @Test fun exactWeightsGiveThePlatesOfOneSideBiggestFirst() {
-        assertEquals(PlateResult.Exact(listOf(25.0, 15.0)), platesPerSide(100.0, 20.0, plates))
+        assertEquals(PlateResult.Exact(listOf(20.0, 20.0)), platesPerSide(100.0, 20.0, plates))
         assertEquals(PlateResult.Exact(listOf(20.0)), platesPerSide(60.0, 20.0, plates))
         assertEquals(PlateResult.Exact(listOf(20.0, 1.25)), platesPerSide(62.5, 20.0, plates))
         // Los discos se repiten: no hay límite de existencias.
-        assertEquals(PlateResult.Exact(listOf(25.0, 25.0, 25.0, 10.0)), platesPerSide(190.0, 20.0, plates))
+        assertEquals(PlateResult.Exact(listOf(25.0, 20.0, 20.0, 20.0)), platesPerSide(190.0, 20.0, plates))
     }
 
     @Test fun theBarAloneIsExactWithNoPlates() {
@@ -28,8 +29,8 @@ class PlatesTest {
     }
 
     @Test fun otherBarsChangeWhatIsLeftForThePlates() {
-        assertEquals(PlateResult.Exact(listOf(25.0, 5.0)), platesPerSide(75.0, 15.0, plates))
-        assertEquals(PlateResult.Exact(listOf(25.0, 5.0)), platesPerSide(70.0, 10.0, plates))
+        assertEquals(PlateResult.Exact(listOf(15.0, 15.0)), platesPerSide(75.0, 15.0, plates))
+        assertEquals(PlateResult.Exact(listOf(15.0, 15.0)), platesPerSide(70.0, 10.0, plates))
     }
 
     @Test fun anUnreachableWeightGivesTheClosestOneWithItsTotal() {
@@ -66,6 +67,26 @@ class PlatesTest {
         // Discos diminutos tampoco hacen listas enormes.
         val tiny = platesPerSide(500.0, 20.0, listOf(0.001)) as PlateResult.Closest
         assertEquals(MAX_PLATES_PER_SIDE, tiny.perSide.size)
+    }
+
+    @Test fun exactSearchFindsLoadsThatGreedyMisses() {
+        // 3 kg por lado con 2,5 y 1: tres discos de 1 (el voraz pondría 2,5 y se quedaría corto).
+        assertEquals(PlateResult.Exact(listOf(1.0, 1.0, 1.0)), platesPerSide(26.0, 20.0, listOf(2.5, 1.0)))
+        assertEquals(PlateResult.Exact(listOf(2.5, 1.0)), platesPerSide(27.0, 20.0, listOf(2.5, 1.0)))
+        // 45 kg por lado con 20, 15 y 10: tres de 15.
+        assertEquals(PlateResult.Exact(listOf(15.0, 15.0, 15.0)), platesPerSide(110.0, 20.0, listOf(20.0, 15.0, 10.0)))
+    }
+
+    @Test fun exactSearchUsesTheFewestPlates() {
+        // 30 por lado: dos discos (nunca 10 + 10 + 10) y, a igualdad, de un solo tipo: 15 + 15.
+        assertEquals(PlateResult.Exact(listOf(15.0, 15.0)), platesPerSide(80.0, 20.0, listOf(20.0, 15.0, 10.0)))
+        assertEquals(PlateResult.Exact(listOf(20.0, 15.0)), platesPerSide(90.0, 20.0, listOf(25.0, 20.0, 15.0, 10.0)))
+    }
+
+    @Test fun nearestWhenEvenTheSearchCannotReachIt() {
+        // 113 kg: 46,5 por lado; con 20, 15 y 10 el más cercano es 45 (110) o 50 (120): gana 110.
+        val r = platesPerSide(113.0, 20.0, listOf(20.0, 15.0, 10.0))
+        assertEquals(PlateResult.Closest(listOf(15.0, 15.0, 15.0), 110.0), r)
     }
 
     @Test fun noPlatesLeavesOnlyTheBar() {

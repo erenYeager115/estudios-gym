@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.stateIn
 
 /** Los récords por ejercicio. [loaded] es falso hasta que llega el historial. */
 data class RecordsState(val loaded: Boolean = false, val records: List<ExerciseRecords> = emptyList()) {
-    /** Los ejercicios con 1RM estimado: los que se pueden elegir en la calculadora de porcentajes. */
-    val withOneRm: List<ExerciseRecords> get() = records.filter { it.oneRm != null }
+    /** Los ejercicios de barra con 1RM estimado: los que se pueden elegir en la calculadora de porcentajes. */
+    val withOneRm: List<ExerciseRecords> get() = records.filter { it.oneRm != null && it.barbell }
 }
 
 /** Mis récords y, de ahí, los 1RM estimados de la calculadora de porcentajes: una sola definición de «marca». */

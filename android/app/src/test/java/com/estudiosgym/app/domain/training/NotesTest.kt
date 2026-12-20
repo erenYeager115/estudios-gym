@@ -62,7 +62,7 @@ class NotesTest {
     }
 
     @Test fun anOverflowKeepsTheWholeSessionNoteAndAsMuchAsFitsOfTheRest() {
-        val session = "s".repeat(480)
+        val session = "s".repeat(470)
         val result = withOrphanNotes(session, listOf("Press banca" to "x".repeat(300)))!!
         assertEquals(MAX_NOTE_LENGTH, result.length)
         assertTrue(result.startsWith(session + "\nPress banca: "))
@@ -80,5 +80,14 @@ class NotesTest {
         val two = withOrphanNotes("", listOf("A" to "uno", "B" to "y".repeat(600)))!!
         assertTrue(two.startsWith("A: uno\nB: yyy"))
         assertEquals(MAX_NOTE_LENGTH, two.length)
+    }
+
+    @Test fun aTinyFragmentIsNotAppended() {
+        val session = "s".repeat(MAX_NOTE_LENGTH - 10)
+        assertEquals(session, withOrphanNotes(session, listOf("Press banca" to "me duele el hombro")))
+        // Con sitio para un trozo con sentido sí se añade.
+        val roomy = "s".repeat(MAX_NOTE_LENGTH - 40)
+        val result = withOrphanNotes(roomy, listOf("Press banca" to "me duele el hombro y la muñeca derecha"))!!
+        assertTrue(result.length > roomy.length + MIN_ORPHAN_FRAGMENT)
     }
 }
