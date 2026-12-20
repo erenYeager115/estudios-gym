@@ -1,6 +1,7 @@
 package com.estudiosgym.app.ui.tools
 
 import com.estudiosgym.app.domain.training.DEFAULT_PLATES_KG
+import com.estudiosgym.app.domain.training.TrainingSettings
 import com.estudiosgym.app.domain.training.platesPerSide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -90,5 +91,24 @@ class ToolsTextTest {
 
     @Test fun theEstimateNoticeIsExact() {
         assertEquals("Estimación: no hace falta probar tu máximo.", ESTIMATE_NOTICE)
+    }
+
+    @Test fun noCoarseStepNoteWithTheDefaultPlates() {
+        assertNull(coarseStepNote(TrainingSettings()))
+        assertNull(coarseStepNote(TrainingSettings(availablePlates = listOf(25.0, 20.0, 10.0, 2.5)).sanitized()))
+    }
+
+    @Test fun coarseStepNoteWhenTheSmallestPlateIsFiveOrMore() {
+        val s = TrainingSettings(availablePlates = listOf(25.0, 20.0, 15.0, 10.0, 5.0)).sanitized()
+        assertEquals(5.0, s.smallestAvailableKg, 0.0)
+        assertEquals(
+            "Con tu disco más pequeño de 5 kg, las sugerencias de barra suben de 10 en 10 kg.",
+            coarseStepNote(s),
+        )
+        val ten = TrainingSettings(availablePlates = listOf(20.0, 10.0)).sanitized()
+        assertEquals(
+            "Con tu disco más pequeño de 10 kg, las sugerencias de barra suben de 20 en 20 kg.",
+            coarseStepNote(ten),
+        )
     }
 }

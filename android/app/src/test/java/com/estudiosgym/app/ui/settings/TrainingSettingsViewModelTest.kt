@@ -88,6 +88,9 @@ class TrainingSettingsViewModelTest {
         listOf(1.0, 2.5).forEach { vm.setPlateAvailable(it, false) }
         assertEquals(5.0, vm.settings.value.availablePlates.last(), 0.0)
         assertEquals(2.5, store.current.smallestPlateKg, 0.0)
+        // Lo que se enseña y lo que se usa para redondear es siempre el más pequeño de los discos marcados.
+        assertEquals(5.0, vm.settings.value.smallestAvailableKg, 0.0)
+        assertEquals(10.0, vm.settings.value.barbellStepKg, 0.0)
     }
 
     @Test fun theSettingsPlateChoiceAdjustsTheAvailablePlates() = runTest {

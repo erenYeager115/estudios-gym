@@ -689,7 +689,8 @@ class TrainingRepository(
             clock.instant().atZone(zone).toLocalDate(), exercise.harder?.let(catalog::find)?.name,
         )
         // Barra: se redondea a lo que se puede cargar con el disco mínimo, salvo que el usuario haya fijado su propio incremento.
-        if (exercise.load == LoadType.BARBELL && dao.increment(exerciseId) == null) {
+        // El remo en barra T se carga de un solo lado: ni la barra ni el paso de dos discos valen.
+        if (exercise.load == LoadType.BARBELL && exerciseId != "remo-t" && dao.increment(exerciseId) == null) {
             val lastKg = past.firstOrNull()?.sets?.filter { !it.warmup }?.maxOfOrNull { it.weightKg }
             // Se redondea lo que va en los discos (peso − barra): la barra no se puede partir.
             suggestion = suggestion.roundedToPlates(lastKg, settings.current.smallestAvailableKg, settings.current.barKg)

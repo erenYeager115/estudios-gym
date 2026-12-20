@@ -162,6 +162,7 @@ fun WorkoutScreen(
 
     // Sin ninguna serie marcada, terminar borra el entreno: se pregunta antes, también en uno libre con pesos tecleados.
     val nothingDone = session.exercises.none { e -> e.sets.any { it.done } }
+    val hasNotes = !session.header.note.isNullOrBlank() || session.exercises.any { !it.note.isNullOrBlank() }
 
     fun finishAfterWeights() {
         if (pending || canSave || nothingDone) confirmingFinish = true else leave(FINISH)
@@ -262,6 +263,7 @@ fun WorkoutScreen(
             FinishOptions(
                 pending = pending,
                 nothingDone = nothingDone,
+                hasNotes = hasNotes,
                 canSave = canSave,
                 saveWeights = saveWeights,
                 onSaveWeights = { saveWeights = it },
@@ -379,6 +381,7 @@ private fun EmptyWorkout(onAdd: () -> Unit) {
 private fun FinishOptions(
     pending: Boolean,
     nothingDone: Boolean,
+    hasNotes: Boolean,
     canSave: Boolean,
     saveWeights: Boolean,
     onSaveWeights: (Boolean) -> Unit,
@@ -387,7 +390,7 @@ private fun FinishOptions(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (pending) Text("Quedan series sin marcar. No se guardarán.")
-        if (nothingDone) Text("No has marcado ninguna serie: si terminas, este entreno se descarta y no se guarda nada.")
+        if (nothingDone) Text("No has marcado ninguna serie: si terminas, este entreno se descarta y no se guarda nada" + if (hasNotes) ", ni tus notas." else ".")
         if (canSave) {
             Row(
                 Modifier.fillMaxWidth().toggleable(saveWeights, role = Role.Checkbox, onValueChange = onSaveWeights),

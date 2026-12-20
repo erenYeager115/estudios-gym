@@ -2,6 +2,7 @@ package com.estudiosgym.app.ui.tools
 
 import com.estudiosgym.app.domain.training.MAX_WEIGHT_KG
 import com.estudiosgym.app.domain.training.PlateResult
+import com.estudiosgym.app.domain.training.TrainingSettings
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.domain.training.parseWeight
 
@@ -9,6 +10,16 @@ import com.estudiosgym.app.domain.training.parseWeight
 data class PlatesText(val title: String, val perSide: List<String>, val note: String)
 
 fun kgText(value: Double) = "${formatKg(value)} kg"
+
+/** El paso de redondeo es de dos discos (uno por lado): con el disco más pequeño de 5 kg o más es de 10 kg o más. */
+const val COARSE_STEP_KG = 10.0
+
+/** Aviso cuando el disco más pequeño real hace que las sugerencias de barra suban a saltos grandes; null si no hace falta. */
+fun coarseStepNote(settings: TrainingSettings): String? {
+    val step = settings.barbellStepKg
+    if (step < COARSE_STEP_KG) return null
+    return "Con tu disco más pequeño de ${kgText(settings.smallestAvailableKg)}, las sugerencias de barra suben de ${formatKg(step)} en ${formatKg(step)} kg."
+}
 
 fun percentLabel(percent: Int) = "$percent %"
 

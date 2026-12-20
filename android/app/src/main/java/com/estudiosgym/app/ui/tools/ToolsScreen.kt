@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -108,10 +109,14 @@ fun PlatesScreen(settings: TrainingSettingsViewModel, onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
             )
 
+            coarseStepNote(s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+
             if (target == null) {
                 Text(error.orEmpty(), style = MaterialTheme.typography.bodyMedium)
             } else {
-                val result = platesText(platesPerSide(target, s.barKg, s.availablePlates), target, s.barKg)
+                val result = remember(target, s.barKg, s.availablePlates) {
+                    platesText(platesPerSide(target, s.barKg, s.availablePlates), target, s.barKg)
+                }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(result.title, style = MaterialTheme.typography.titleMedium)

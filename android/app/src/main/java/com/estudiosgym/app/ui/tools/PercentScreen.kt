@@ -111,9 +111,10 @@ fun PercentScreen(settings: TrainingSettingsViewModel, records: RecordsViewModel
                 }
                 Text(
                     "Pesos redondeados a lo que puedes cargar con una barra de ${kgText(s.barKg)} y discos de " +
-                        "${kgText(s.smallestPlateKg)} como mínimo. Cambia la barra en la calculadora de discos.",
+                        "${kgText(s.smallestAvailableKg)} como mínimo. Cambia la barra en la calculadora de discos.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                coarseStepNote(s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
         }
     }

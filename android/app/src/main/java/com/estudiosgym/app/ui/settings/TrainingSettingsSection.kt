@@ -24,6 +24,7 @@ import com.estudiosgym.app.domain.training.formatClock
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.components.Stepper
+import com.estudiosgym.app.ui.tools.coarseStepNote
 
 /** Ajustes › Entreno: descanso, avisos, pantalla, sugerencias, disco mínimo, entreno olvidado y primer día de la semana. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -63,7 +64,12 @@ fun TrainingSettingsSection(viewModel: TrainingSettingsViewModel) {
         )
     }
 
-    ChoiceRow("Disco más pequeño que tienes", PLATE_OPTIONS_KG, s.smallestPlateKg, { "${formatKg(it)} kg" }, viewModel::setSmallestPlateKg)
+    // Una sola fuente: el más pequeño de los discos marcados en la calculadora.
+    ChoiceRow("Disco más pequeño que tienes", PLATE_OPTIONS_KG, s.smallestAvailableKg, { "${formatKg(it)} kg" }, viewModel::setSmallestPlateKg)
+    if (s.smallestAvailableKg !in PLATE_OPTIONS_KG) {
+        Text("Según tus discos: ${formatKg(s.smallestAvailableKg)} kg (se cambian en la calculadora).", style = MaterialTheme.typography.bodySmall)
+    }
+    coarseStepNote(s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     Text(
         "Las sugerencias de barra se redondean a lo que puedes cargar con ese disco a cada lado.",
         style = MaterialTheme.typography.bodySmall,
