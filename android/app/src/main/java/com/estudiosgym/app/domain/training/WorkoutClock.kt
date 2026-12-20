@@ -14,3 +14,14 @@ object WorkoutClock {
         return (now - startedAt - pausedMs - currentPause).coerceAtLeast(0L)
     }
 }
+
+/** 754_000 -> "12:34"; pasada una hora, "1:02:03". */
+fun formatElapsed(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    val hours = total / 3600
+    val minutes = total % 3600 / 60
+    val seconds = total % 60
+    val mm = minutes.toString().padStart(2, '0')
+    val ss = seconds.toString().padStart(2, '0')
+    return if (hours > 0) "$hours:$mm:$ss" else "$mm:$ss"
+}

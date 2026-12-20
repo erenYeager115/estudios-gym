@@ -41,6 +41,8 @@ import com.estudiosgym.app.ui.history.HistoryScreen
 import com.estudiosgym.app.ui.history.HistoryViewModel
 import com.estudiosgym.app.ui.history.SessionScreen
 import com.estudiosgym.app.ui.history.SessionViewModel
+import com.estudiosgym.app.ui.workout.StaleWorkoutDialog
+import com.estudiosgym.app.ui.workout.StaleWorkoutViewModel
 import com.estudiosgym.app.ui.workout.WorkoutScreen
 import com.estudiosgym.app.ui.workout.WorkoutViewModel
 import com.estudiosgym.app.ui.settings.SettingsScreen
@@ -83,6 +85,11 @@ fun AppNav() {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    // Se mira una sola vez al abrir la app; «Seguir» abre el entreno.
+    StaleWorkoutDialog(
+        viewModel { StaleWorkoutViewModel(app.training) },
+        onContinue = { nav.navigate("workout") { launchSingleTop = true } },
+    )
     Scaffold(
         bottomBar = {
             if (TABS.any { it.route == route }) {

@@ -22,4 +22,12 @@ class WorkoutClockTest {
         // Un reloj que va hacia atrás no suma tiempo por la pausa abierta.
         assertEquals(10_000L, WorkoutClock.elapsedMs(startedAt = 0, pausedAt = 50_000, pausedMs = 0, now = 10_000))
     }
+
+    @Test fun formatsMinutesAndHours() {
+        assertEquals("00:00", formatElapsed(0))
+        assertEquals("12:34", formatElapsed(754_000))
+        assertEquals("59:59", formatElapsed(3_599_999))
+        assertEquals("1:02:03", formatElapsed(3_723_000))
+        assertEquals("00:00", formatElapsed(-5))
+    }
 }

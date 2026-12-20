@@ -18,11 +18,18 @@ import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.data.training.SessionSummary
 import com.estudiosgym.app.domain.progress.RankUp
+import com.estudiosgym.app.domain.training.WorkoutStats
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.ui.components.BackTopBar
 
 @Composable
-fun SummaryScreen(summary: SessionSummary?, rankUps: List<RankUp>, catalog: ExerciseCatalog, onDone: () -> Unit) {
+fun SummaryScreen(
+    summary: SessionSummary?,
+    rankUps: List<RankUp>,
+    catalog: ExerciseCatalog,
+    onDone: () -> Unit,
+    stats: WorkoutStats? = null,
+) {
     BackHandler(onBack = onDone)
     Scaffold(topBar = { BackTopBar("Resumen", onDone) }) { padding ->
         Column(
@@ -32,9 +39,11 @@ fun SummaryScreen(summary: SessionSummary?, rankUps: List<RankUp>, catalog: Exer
             if (summary == null) {
                 Text("No has marcado ninguna serie: no se guarda el entreno.")
             } else {
-                Text("Duración: ${summary.minutes} min", style = MaterialTheme.typography.titleLarge)
+                // El tonelaje sale de las cifras del entreno (cuenta el peso corporal como Progreso), no de `summary.volumeKg`.
+                val minutes = stats?.let { (it.activeMs / 60_000).toInt() } ?: summary.minutes
+                Text("Duración: $minutes min", style = MaterialTheme.typography.titleLarge)
                 Text("Series: ${summary.sets}", style = MaterialTheme.typography.titleLarge)
-                Text("Volumen: ${formatKg(summary.volumeKg)} kg", style = MaterialTheme.typography.titleLarge)
+                Text("Volumen: ${formatKg(stats?.tonnageKg ?: summary.volumeKg)} kg", style = MaterialTheme.typography.titleLarge)
                 if (summary.recordExerciseIds.isNotEmpty()) {
                     Text(
                         "Nuevas marcas: " + summary.recordExerciseIds.joinToString { catalog.name(it) },

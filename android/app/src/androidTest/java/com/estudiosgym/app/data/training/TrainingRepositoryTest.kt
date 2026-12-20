@@ -212,18 +212,6 @@ class TrainingRepositoryTest {
     }
 
     @Test
-    fun nextDayRotatesAndSkipsEmptyDays() = runBlocking {
-        assertEquals(0, repo.nextDayIndex())
-        train(1L, 60.0, 8)
-        assertEquals(1, repo.nextDayIndex())
-        train(2L, 60.0, 8)
-        assertEquals(0, repo.nextDayIndex())
-        train(1L, 60.0, 8)
-        repo.saveRoutine(Routine(listOf(routine.days[0], RoutineDay("Vacío", emptyList()))))
-        assertEquals(0, repo.nextDayIndex())
-    }
-
-    @Test
     fun summaryCountsVolumeAndRecords() = runBlocking {
         assertEquals(emptyList<String>(), train(1L, 60.0, 8)!!.recordExerciseIds)
         val summary = train(1L, 62.5, 8)!!
@@ -497,8 +485,6 @@ class TrainingRepositoryTest {
         clock.pass(Duration.ofMinutes(30))
         assertEquals(id, repo.finishSession(id)!!.sessionId)
         assertEquals(1, repo.history.first().size)
-        // Un entreno libre no mueve la rotación de rutinas.
-        assertEquals(0, repo.nextDayIndex())
     }
 
     @Test

@@ -79,7 +79,7 @@ class TrainingRepository(
     private val clock: Clock = Clock.systemUTC(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val zone: ZoneId = ZoneId.systemDefault(),
-) : RoutineStore, QuestionnaireStore {
+) : RoutineStore, QuestionnaireStore, WorkoutStore {
     private val dao = db.training()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -90,11 +90,11 @@ class TrainingRepository(
     val routine: Flow<Routine?> = dao.routine().map(::decodeRoutine).flowOn(io)
     /** Las rutinas del usuario; vacío si aún no hay ninguna. */
     override val routines: Flow<Routine> = routine.map { it ?: Routine(emptyList()) }
-    val activeSession: Flow<SessionDetail?> = dao.activeSession().map { it?.let { s -> detail(s, suggestions = true) } }.flowOn(io)
+    override val activeSession: Flow<SessionDetail?> = dao.activeSession().map { it?.let { s -> detail(s, suggestions = true) } }.flowOn(io)
     /** Para saber si hay un entreno en curso sin cargarlo entero. */
     override val activeHeader: Flow<SessionHeader?> = dao.activeHeader().map { it?.let(::header) }
     /** El cronómetro del entreno en curso; el tiempo se calcula con `WorkoutClock`. */
-    val activeClock: Flow<ActiveClock?> = dao.activeHeader()
+    override val activeClock: Flow<ActiveClock?> = dao.activeHeader()
         .map { it?.let { s -> ActiveClock(s.id, s.startedAt, s.pausedAt, s.pausedMs, s.dayName) } }
         .distinctUntilChanged()
     override val history: Flow<List<SessionHeader>> = dao.history().map { list -> list.map(::header) }
@@ -157,14 +157,6 @@ class TrainingRepository(
         dao.setRoutine(RoutineEntity(1, json.encodeToString(change(current).withIds())))
     }
 
-    /** El día que sigue al último entrenado, saltando los que no tienen ejercicios. */
-    suspend fun nextDayIndex(): Int = withContext(io) {
-        val days = decodeRoutine(dao.routineJson())?.days.orEmpty()
-        if (days.isEmpty()) return@withContext 0
-        val start = dao.lastDayIndex()?.let { (it + 1) % days.size } ?: 0
-        days.indices.map { (start + it) % days.size }.firstOrNull { days[it].exercises.isNotEmpty() } ?: start
-    }
-
     // ── Entreno en curso ─────────────────────────────────────────────────────
 
     /**
@@ -201,7 +193,7 @@ class TrainingRepository(
     }
 
     /** Añade al final un ejercicio del catálogo con series por defecto. Devuelve el id de su fila. */
-    suspend fun addExerciseToSession(sessionId: Long, exerciseId: String): Long = write {
+    override suspend fun addExerciseToSession(sessionId: Long, exerciseId: String): Long = write {
         require(dao.isFinished(sessionId) == false) { "el entreno no está en curso" }
         val exercise = requireNotNull(catalog.find(exerciseId)) { "ejercicio desconocido" }
         val goal = decodeProfile(dao.profileJson())?.goal ?: Goal.MUSCLE
@@ -211,22 +203,22 @@ class TrainingRepository(
     }
 
     /** Quita un ejercicio, con sus series, de un entreno en curso. */
-    suspend fun removeExerciseFromSession(sessionExerciseId: Long) = write {
+    override suspend fun removeExerciseFromSession(sessionExerciseId: Long) = write {
         val exercise = dao.exercise(sessionExerciseId) ?: return@write
         if (dao.isFinished(exercise.sessionId) == false) dao.deleteExercise(sessionExerciseId)
     }
 
     /** Para el cronómetro. Si ya estaba en pausa o el entreno terminó, no hace nada. */
-    suspend fun pause(sessionId: Long) = write { dao.pause(sessionId, clock.millis()) }
+    override suspend fun pause(sessionId: Long) = write { dao.pause(sessionId, clock.millis()) }
 
     /** Reanuda el cronómetro y suma la pausa a las anteriores. */
-    suspend fun resume(sessionId: Long) = write { dao.resume(sessionId, clock.millis()) }
+    override suspend fun resume(sessionId: Long) = write { dao.resume(sessionId, clock.millis()) }
 
     /**
      * El entreno sin actividad (inicio o última serie) desde hace más de [thresholdMs], para preguntar al usuario. Si hubiera varios
      * abiertos (datos antiguos) los más viejos se cierran en su última serie. Nunca cierra el más reciente.
      */
-    suspend fun staleSession(now: Long, thresholdMs: Long = STALE_SESSION_MS): StaleSession? = write {
+    override suspend fun staleSession(now: Long, thresholdMs: Long): StaleSession? = write {
         val open = dao.openSessions()
         val newest = open.firstOrNull() ?: return@write null
         open.drop(1).forEach { finish(it.id, endedAtLastSet(it)) }
@@ -238,7 +230,7 @@ class TrainingRepository(
     }
 
     /** Termina un entreno olvidado con la hora de su última serie marcada. Sin series, no guarda nada. */
-    suspend fun closeAtLastSet(sessionId: Long): SessionSummary? = write {
+    override suspend fun closeAtLastSet(sessionId: Long): SessionSummary? = write {
         val session = dao.sessionRow(sessionId) ?: return@write null
         finish(sessionId, endedAtLastSet(session))
     }
@@ -250,7 +242,7 @@ class TrainingRepository(
      * Copia las repeticiones y el peso de las series de trabajo hechas a las series previstas de la rutina,
      * para que la próxima vez salgan los de hoy. Devuelve si la rutina cambió.
      */
-    suspend fun saveWeightsToRoutine(sessionId: Long): Boolean = write {
+    override suspend fun saveWeightsToRoutine(sessionId: Long): Boolean = write {
         val session = dao.session(sessionId) ?: return@write false
         val routineId = session.session.routineId ?: return@write false
         val stored = decodeRoutine(dao.routineJson()) ?: return@write false
@@ -301,7 +293,7 @@ class TrainingRepository(
         }
     }
 
-    suspend fun updateSet(setId: Long, weightKg: Double?, reps: Int, warmup: Boolean, done: Boolean) = write {
+    override suspend fun updateSet(setId: Long, weightKg: Double?, reps: Int, warmup: Boolean, done: Boolean) = write {
         val set = dao.set(setId) ?: return@write
         val exercise = dao.exercise(set.sessionExerciseId)
         val measure = exercise?.measure
@@ -315,7 +307,7 @@ class TrainingRepository(
         if (exercise != null && dao.isFinished(exercise.sessionId) == true) computed.clear()
     }
 
-    suspend fun addSet(sessionExerciseId: Long) = write {
+    override suspend fun addSet(sessionExerciseId: Long) = write {
         val exercise = dao.exercise(sessionExerciseId) ?: return@write
         val last = dao.setsOf(sessionExerciseId).lastOrNull()
         dao.insertSet(
@@ -328,7 +320,7 @@ class TrainingRepository(
     }
 
     /** En un entreno ya terminado, quedarse sin series borra el ejercicio y, si no queda ninguno, el entreno. */
-    suspend fun removeSet(setId: Long) = write {
+    override suspend fun removeSet(setId: Long) = write {
         val exercise = dao.set(setId)?.let { dao.exercise(it.sessionExerciseId) }
         dao.deleteSet(setId)
         if (exercise != null && dao.isFinished(exercise.sessionId) == true) {
@@ -344,7 +336,7 @@ class TrainingRepository(
      * Cambia un ejercicio solo en este entreno. Las series ya hechas se quedan con el ejercicio
      * con el que se hicieron y el nuevo se añade a continuación.
      */
-    suspend fun swapExercise(sessionExerciseId: Long, exerciseId: String) = write {
+    override suspend fun swapExercise(sessionExerciseId: Long, exerciseId: String) = write {
         val old = dao.exercise(sessionExerciseId) ?: return@write
         val replacement = catalog.find(exerciseId) ?: return@write
         val sets = dao.setsOf(sessionExerciseId)
@@ -377,18 +369,18 @@ class TrainingRepository(
         }
     }
 
-    suspend fun setSkipped(sessionExerciseId: Long, skipped: Boolean) = write {
+    override suspend fun setSkipped(sessionExerciseId: Long, skipped: Boolean) = write {
         dao.exercise(sessionExerciseId)?.let { dao.updateExercise(it.copy(skipped = skipped)) }
         Unit
     }
 
-    suspend fun setEffort(sessionExerciseId: Long, effort: Effort) = write {
+    override suspend fun setEffort(sessionExerciseId: Long, effort: Effort) = write {
         dao.exercise(sessionExerciseId)?.let { dao.updateExercise(it.copy(effort = effort.name)) }
         Unit
     }
 
     /** Termina el entreno ahora. Sin ninguna serie hecha no se guarda nada y devuelve null. */
-    suspend fun finishSession(id: Long): SessionSummary? = write { finish(id, clock.millis()) }
+    override suspend fun finishSession(id: Long): SessionSummary? = write { finish(id, clock.millis()) }
 
     /** Cierra el entreno con `endedAt`; una pausa en curso se suma a las anteriores hasta ese momento. */
     private suspend fun finish(id: Long, endedAt: Long): SessionSummary? {
@@ -440,13 +432,13 @@ class TrainingRepository(
 
     // ── Historial ────────────────────────────────────────────────────────────
 
-    suspend fun session(id: Long): SessionDetail? = withContext(io) { dao.session(id)?.let { detail(it, suggestions = false) } }
+    override suspend fun session(id: Long): SessionDetail? = withContext(io) { dao.session(id)?.let { detail(it, suggestions = false) } }
 
     fun sessionUpdates(id: Long): Flow<SessionDetail?> =
         dao.sessionFlow(id).map { it?.let { s -> detail(s, suggestions = false) } }.flowOn(io)
 
     /** Lo hecho en un ejercicio, lo más reciente primero. Solo con la forma de medirlo actual. */
-    suspend fun performances(exerciseId: String, limit: Int = -1): List<Performance> = withContext(io) {
+    override suspend fun performances(exerciseId: String, limit: Int): List<Performance> = withContext(io) {
         val measure = catalog.find(exerciseId)?.measure
         dao.sessionsWith(exerciseId, limit).flatMap { session ->
             val date = Instant.ofEpochMilli(session.session.startedAt).atZone(zone).toLocalDate()
@@ -463,7 +455,7 @@ class TrainingRepository(
         }
     }
 
-    suspend fun increment(exerciseId: String): Double = withContext(io) {
+    override suspend fun increment(exerciseId: String): Double = withContext(io) {
         dao.increment(exerciseId) ?: catalog.find(exerciseId)?.increment ?: DEFAULT_INCREMENT
     }
 

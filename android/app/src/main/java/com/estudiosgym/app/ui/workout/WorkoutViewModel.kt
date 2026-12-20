@@ -7,7 +7,8 @@ import com.estudiosgym.app.data.training.SessionDetail
 import com.estudiosgym.app.data.training.SessionExercise
 import com.estudiosgym.app.data.training.SessionSet
 import com.estudiosgym.app.data.training.SessionSummary
-import com.estudiosgym.app.data.training.TrainingRepository
+import com.estudiosgym.app.data.training.ActiveClock
+import com.estudiosgym.app.data.training.WorkoutStore
 import com.estudiosgym.app.domain.progress.RankUp
 import com.estudiosgym.app.domain.progress.Standards
 import com.estudiosgym.app.domain.training.Effort
@@ -15,7 +16,12 @@ import com.estudiosgym.app.domain.training.HoldTimer
 import com.estudiosgym.app.domain.training.PREP_SECONDS
 import com.estudiosgym.app.domain.training.Performance
 import com.estudiosgym.app.domain.training.RestTimer
+import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.UserProfile
+import com.estudiosgym.app.domain.training.WorkoutClock
+import com.estudiosgym.app.domain.training.WorkoutStats
+import com.estudiosgym.app.domain.training.find
+import com.estudiosgym.app.domain.training.workoutStats
 import com.estudiosgym.app.ui.progress.sessionRankUps
 import java.time.Instant
 import java.time.LocalDate
@@ -39,6 +45,8 @@ data class WorkoutState(
     val loaded: Boolean = false,
     val session: SessionDetail? = null,
     val profile: UserProfile? = null,
+    /** La rutina de la que sale el entreno, si sigue existiendo. */
+    val routine: RoutineDay? = null,
     val index: Int = 0,
 ) {
     val exercise: SessionExercise? get() = session?.exercises?.getOrNull(index)
@@ -47,23 +55,31 @@ data class WorkoutState(
 data class RunningHold(val setId: Long, val target: Int, val timer: HoldTimer)
 
 /** Resultado de terminar; `summary` es null si no había ninguna serie hecha. */
-data class Finished(val summary: SessionSummary?, val rankUps: List<RankUp> = emptyList())
+data class Finished(
+    val summary: SessionSummary?,
+    val rankUps: List<RankUp> = emptyList(),
+    /** Las cifras del entreno ya guardado (el tonelaje cuenta el peso corporal como en Progreso). */
+    val stats: WorkoutStats? = null,
+)
 
 class WorkoutViewModel(
-    private val repository: TrainingRepository,
+    private val repository: WorkoutStore,
     private val standards: Standards,
     private val catalog: ExerciseCatalog,
     private val vibrate: () -> Unit,
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     private val position = MutableStateFlow<Int?>(null)
 
     val state: StateFlow<WorkoutState> =
-        combine(repository.activeSession, repository.profile, position) { session, profile, chosen ->
+        combine(repository.activeSession, repository.profile, repository.routines, position) { session, profile, routines, chosen ->
             val exercises = session?.exercises.orEmpty()
             val index = chosen ?: exercises.indexOfFirst { e -> !e.skipped && e.sets.any { !it.done } }.coerceAtLeast(0)
             if (chosen == null && session != null) position.value = index
-            WorkoutState(true, session, profile, index.coerceIn(0, (exercises.size - 1).coerceAtLeast(0)))
+            val routine = session?.header?.routineId?.let { routines.find(it) }
+            // Un entreno libre empieza sin ejercicios: el índice nunca se sale de la lista.
+            WorkoutState(true, session, profile, routine, index.coerceIn(0, (exercises.size - 1).coerceAtLeast(0)))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutState())
 
     private val _rest = MutableStateFlow<RestTimer?>(null)
@@ -106,6 +122,43 @@ class WorkoutViewModel(
                     .filter { !it.done && it.weightKg == null }
                     .forEach { repository.updateSet(it.id, weightKg, it.reps, it.warmup, false) }
             }
+        }
+    }
+
+    /** El cronómetro del entreno en curso; el tiempo se calcula con [elapsedMs]. */
+    val clock: StateFlow<ActiveClock?> = repository.activeClock
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun elapsedMs(clock: ActiveClock, nowMs: Long): Long =
+        WorkoutClock.elapsedMs(clock.startedAt, clock.pausedAt, clock.pausedMs, nowMs)
+
+    /** Pausa el cronómetro si corre y lo reanuda si estaba en pausa. */
+    fun togglePause() {
+        write {
+            val current = repository.activeClock.first() ?: return@write
+            if (current.pausedAt == null) repository.pause(current.sessionId) else repository.resume(current.sessionId)
+        }
+    }
+
+    /** Añade un ejercicio del catálogo al final y salta a él. */
+    fun addExercise(exerciseId: String) {
+        val session = state.value.session ?: return
+        val newIndex = session.exercises.size
+        stopHold()
+        write {
+            repository.addExerciseToSession(session.header.id, exerciseId)
+            position.value = newIndex
+        }
+    }
+
+    /** Quita un ejercicio con sus series; la posición se queda en el siguiente (o en el último que quede). */
+    fun removeExercise(exercise: SessionExercise) {
+        stopHold()
+        val size = state.value.session?.exercises?.size ?: return
+        val keep = state.value.index.coerceAtMost(size - 2).coerceAtLeast(0)
+        write {
+            repository.removeExerciseFromSession(exercise.id)
+            position.value = keep
         }
     }
 
@@ -170,7 +223,8 @@ class WorkoutViewModel(
         return running.timer.heldSeconds(Instant.now()).toInt()
     }
 
-    fun finish() {
+    /** [saveWeights]: copiar los pesos de hoy a la rutina (la UI avisa antes si la dejaría con menos series). */
+    fun finish(saveWeights: Boolean = false) {
         val id = state.value.session?.header?.id ?: return
         if (finishing) return
         finishing = true
@@ -179,11 +233,24 @@ class WorkoutViewModel(
         viewModelScope.launch {
             // Detrás de cualquier escritura pendiente.
             // Primero se guarda: salir mientras se puntúa no puede dejar el entreno abierto.
-            val summary = writes.withLock { repository.finishSession(id) }
-            // El resumen sale ya; las subidas de rango se añaden cuando estén calculadas.
+            val summary = writes.withLock {
+                repository.finishSession(id).also { if (saveWeights && it != null) repository.saveWeightsToRoutine(id) }
+            }
+            // El resumen sale ya; las subidas de rango y las cifras se añaden cuando estén calculadas.
             _finished.value = Finished(summary)
-            if (summary != null) _finished.value = Finished(summary, newRanks(id))
+            if (summary != null) _finished.value = Finished(summary, newRanks(id), stats(summary.sessionId))
         }
+    }
+
+    /** Las cifras del entreno guardado. Si algo falla el resumen usa las básicas. */
+    private suspend fun stats(sessionId: Long): WorkoutStats? = try {
+        val saved = repository.session(sessionId)
+        val log = repository.trainingLog.first()
+        saved?.let { workoutStats(it, log, catalog, now()) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /** Las subidas de rango del entreno ya guardado. Si algo falla no se avisa de nada. */

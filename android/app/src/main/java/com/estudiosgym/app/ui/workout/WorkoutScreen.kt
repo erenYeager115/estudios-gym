@@ -1,8 +1,11 @@
 package com.estudiosgym.app.ui.workout
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -24,15 +28,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,12 +56,15 @@ import com.estudiosgym.app.domain.training.SetLog
 import com.estudiosgym.app.domain.training.describeSets
 import com.estudiosgym.app.domain.training.effortLabel
 import com.estudiosgym.app.domain.training.formatClock
+import com.estudiosgym.app.domain.training.formatElapsed
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.domain.training.mistypedWeight
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.routine.ExercisePickerScreen
 import java.time.Instant
 import kotlinx.coroutines.delay
+
+private enum class Picking { NONE, SWAP, ADD }
 
 /** Qué hacer después de preguntar por el esfuerzo. */
 private const val FINISH = -1
@@ -85,14 +97,15 @@ fun WorkoutScreen(
     val finished by viewModel.finished.collectAsStateWithLifecycle()
 
     finished?.let {
-        SummaryScreen(it.summary, it.rankUps, catalog, onExit)
+        SummaryScreen(it.summary, it.rankUps, catalog, onExit, it.stats)
         return
     }
     LaunchedEffect(state.loaded, state.session == null) {
         if (state.loaded && state.session == null && viewModel.gone()) onExit()
     }
     val session = state.session ?: return
-    val exercise = state.exercise ?: return
+    // Un entreno libre empieza sin ejercicios.
+    val exercise = state.exercise
 
     val view = LocalView.current
     DisposableEffect(view) {
@@ -100,32 +113,41 @@ fun WorkoutScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    var picking by rememberSaveable { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(Picking.NONE) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    var saveWeights by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
     var confirmingFinish by rememberSaveable { mutableStateOf(false) }
     var checkingWeights by rememberSaveable { mutableStateOf(false) }
 
-    if (picking) {
-        ExercisePickerScreen(catalog.find(exercise.exerciseId), catalog, state.profile, onBack = { picking = false }) {
-            viewModel.swap(exercise, it.id)
-            picking = false
+    if (picking != Picking.NONE) {
+        val swapping = picking == Picking.SWAP && exercise != null
+        ExercisePickerScreen(
+            if (swapping) catalog.find(exercise.exerciseId) else null,
+            catalog, state.profile, onBack = { picking = Picking.NONE },
+        ) {
+            if (swapping) viewModel.swap(exercise, it.id) else viewModel.addExercise(it.id)
+            picking = Picking.NONE
         }
         return
     }
 
+    val pending = session.exercises.any { e -> !e.skipped && e.sets.any { !it.done } } &&
+        session.exercises.any { e -> e.sets.any { it.done } }
+    val canSave = canSaveWeights(session, state.routine)
+
     fun proceed(target: Int) {
-        if (target == FINISH) viewModel.finish() else viewModel.goTo(target)
+        if (target == FINISH) viewModel.finish(saveWeights && canSave) else viewModel.goTo(target)
     }
 
     /** Antes de dejar un ejercicio con series hechas se pregunta una vez por el esfuerzo. */
     fun leave(target: Int) {
-        val unanswered = exercise.effort == null && exercise.sets.any { it.done && !it.warmup }
+        val unanswered = exercise != null && exercise.effort == null && exercise.sets.any { it.done && !it.warmup }
         if (unanswered) asking = target else proceed(target)
     }
 
     fun finishAfterWeights() {
-        val pending = session.exercises.any { e -> !e.skipped && e.sets.any { !it.done } }
-        if (pending && session.exercises.any { e -> e.sets.any { it.done } }) confirmingFinish = true else leave(FINISH)
+        if (pending || canSave) confirmingFinish = true else leave(FINISH)
     }
 
     val odd = oddWeights(session.exercises, catalog)
@@ -137,15 +159,21 @@ fun WorkoutScreen(
 
     Scaffold(topBar = { BackTopBar(session.header.dayName, onExit) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
+            ClockHeader(viewModel)
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                key(exercise.id, exercise.exerciseId) {
+                if (exercise == null) {
+                    EmptyWorkout(onAdd = { picking = Picking.ADD })
+                } else key(exercise.id, exercise.exerciseId) {
                     ExerciseBlock(
                         viewModel, catalog, exercise, "${state.index + 1} de ${session.exercises.size}",
-                        onExercise, onSwap = { picking = true },
+                        onExercise, onSwap = { picking = Picking.SWAP }, onRemove = { removing = true },
                     )
+                    OutlinedButton(onClick = { picking = Picking.ADD }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Añadir ejercicio")
+                    }
                 }
             }
             RestCard(viewModel)
@@ -162,7 +190,14 @@ fun WorkoutScreen(
         }
     }
 
-    asking?.let { target ->
+    if (removing && exercise != null) AlertDialog(
+        onDismissRequest = { removing = false },
+        title = { Text("Quitar ejercicio") },
+        text = { Text("Se quitará ${catalog.name(exercise.exerciseId)} de este entreno, con sus series.") },
+        confirmButton = { TextButton(onClick = { removing = false; viewModel.removeExercise(exercise) }) { Text("Quitar") } },
+        dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancelar") } },
+    )
+    if (asking != null && exercise != null) asking?.let { target ->
         EffortDialog(
             exercise.measure,
             onAnswer = { effort ->
@@ -188,12 +223,22 @@ fun WorkoutScreen(
     if (confirmingFinish) AlertDialog(
         onDismissRequest = { confirmingFinish = false },
         title = { Text("Terminar entreno") },
-        text = { Text("Quedan series sin marcar. No se guardarán.") },
+        text = {
+            FinishOptions(
+                pending = pending,
+                canSave = canSave,
+                saveWeights = saveWeights,
+                onSaveWeights = { saveWeights = it },
+                shortenings = if (canSave) routineShortenings(session, state.routine!!) else emptyList(),
+                catalog = catalog,
+            )
+        },
         confirmButton = { TextButton(onClick = { confirmingFinish = false; leave(FINISH) }) { Text("Terminar") } },
         dismissButton = { TextButton(onClick = { confirmingFinish = false }) { Text("Seguir") } },
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExerciseBlock(
     viewModel: WorkoutViewModel,
@@ -202,6 +247,7 @@ private fun ExerciseBlock(
     counter: String,
     onExercise: (String) -> Unit,
     onSwap: () -> Unit,
+    onRemove: () -> Unit,
 ) {
     val info = catalog.find(exercise.exerciseId)
     val timed = exercise.measure == Measure.SECONDS
@@ -218,7 +264,12 @@ private fun ExerciseBlock(
     }
     last?.let { Text("La última vez: ${describeSets(it.sets, exercise.measure)}") }
     exercise.suggestion?.let { suggestion ->
-        Text("Hoy prueba: ${target(exercise, info)}", style = MaterialTheme.typography.titleMedium)
+        if (suggestionDiffers(exercise)) {
+            // Las series vienen de los pesos previstos de la rutina: la sugerencia se enseña aparte.
+            Text("La app sugiere ${target(exercise, info)}", style = MaterialTheme.typography.titleMedium)
+        } else {
+            Text("Hoy prueba: ${target(exercise, info)}", style = MaterialTheme.typography.titleMedium)
+        }
         Text(suggestion.reason, style = MaterialTheme.typography.bodySmall)
     }
     if (exercise.skipped) Text("Saltado hoy.", color = MaterialTheme.colorScheme.error)
@@ -253,12 +304,96 @@ private fun ExerciseBlock(
             )
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { viewModel.addSet(exercise.id) }) { Text("+ serie") }
         OutlinedButton(onClick = onSwap) { Text("Cambiar") }
         OutlinedButton(onClick = { viewModel.setSkipped(exercise.id, !exercise.skipped) }) {
             Text(if (exercise.skipped) "Recuperar" else "Saltar")
         }
+        OutlinedButton(onClick = onRemove) { Text("Quitar") }
+    }
+}
+
+/** Un entreno libre empieza vacío: se añaden ejercicios del catálogo sobre la marcha. */
+@Composable
+private fun EmptyWorkout(onAdd: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Todavía no has añadido ejercicios.", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Añade el primero y apunta tus series; puedes seguir añadiendo más durante el entreno.",
+            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+        )
+        Button(onClick = onAdd) { Text("Añadir ejercicio") }
+    }
+}
+
+/** Qué se guarda al terminar: avisos de series sin marcar y «Guardar estos pesos en la rutina». */
+@Composable
+private fun FinishOptions(
+    pending: Boolean,
+    canSave: Boolean,
+    saveWeights: Boolean,
+    onSaveWeights: (Boolean) -> Unit,
+    shortenings: List<Shortening>,
+    catalog: ExerciseCatalog,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (pending) Text("Quedan series sin marcar. No se guardarán.")
+        if (canSave) {
+            Row(
+                Modifier.fillMaxWidth().toggleable(saveWeights, role = Role.Checkbox, onValueChange = onSaveWeights),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = saveWeights, onCheckedChange = null)
+                Text("Guardar estos pesos en la rutina", Modifier.padding(start = 8.dp))
+            }
+            Text(
+                "Así la próxima vez saldrán los pesos y repeticiones de hoy.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (saveWeights) shortenings.forEach {
+                Text(
+                    "La rutina quedará con ${seriesText(it.done)} en ${catalog.name(it.exerciseId)} (ahora tiene ${it.planned}).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+private fun seriesText(count: Int) = if (count == 1) "1 serie" else "$count series"
+
+/** Tiempo del entreno con Pausar/Reanudar. Solo avanza mientras la pantalla se ve y no hay pausa. */
+@Composable
+private fun ClockHeader(viewModel: WorkoutViewModel) {
+    val clock by viewModel.clock.collectAsStateWithLifecycle()
+    val current = clock ?: return
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val running = current.pausedAt == null
+    LaunchedEffect(running, current.sessionId) {
+        nowMs = System.currentTimeMillis()
+        if (running) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1000)
+            }
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(formatElapsed(viewModel.elapsedMs(current, nowMs)), style = MaterialTheme.typography.headlineMedium)
+            if (!running) Text("En pausa", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+        }
+        OutlinedButton(onClick = viewModel::togglePause) { Text(if (running) "Pausar" else "Reanudar") }
     }
 }
 

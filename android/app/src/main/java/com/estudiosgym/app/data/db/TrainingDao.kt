@@ -58,9 +58,6 @@ interface TrainingDao {
     @Query("SELECT COUNT(*) FROM session_exercises WHERE sessionId = :sessionId")
     suspend fun exerciseCount(sessionId: Long): Int
 
-    @Query("SELECT dayIndex FROM sessions WHERE endedAt IS NOT NULL AND routineId IS NOT NULL ORDER BY startedAt DESC LIMIT 1")
-    suspend fun lastDayIndex(): Int?
-
     @Transaction
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun session(id: Long): SessionWithExercises?
