@@ -1,6 +1,6 @@
 # Diseño · Revisión 1, base común: cuerpo nuevo y esqueleto completo
 
-Fecha: 2026-12-20. Estado: **borrador para aprobar** (preguntas del revisor respondidas por el usuario el 2026-12-20).
+Fecha: 2026-12-20. Estado: **aprobado por el usuario el 2026-12-20.**
 Rama prevista: `feat/cuerpo` (sale de `feat/mejoras`). Versión prevista: 2.6.
 
 Lo marcado **(usuario)** lo decidió el usuario en la conversación del 2026-12-20; **(propuesta)** lo propone Claude y el usuario puede corregirlo. La petición original está en [`docs/revision-1-peticion.md`](../../revision-1-peticion.md).
