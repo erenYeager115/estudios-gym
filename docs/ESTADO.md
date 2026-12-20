@@ -78,6 +78,25 @@ T12 (versión 2.2, `AnatomyNavigationTest`, APK de release 17 170 532 B, +3,0 MB
 - **Qué debe probar el usuario en su móvil:** (1) el flujo del **permiso de superposición** (aceptar, denegar y retirarlo a mitad de un entreno: no debe cerrarse nada; queda la notificación y el botón dentro de la app); (2) las **notificaciones** (permiso, cronómetro, pausar desde ella); (3) la **coma decimal con su teclado** (en el emulador, en inglés, no se pudo teclear la coma; `parseWeight` acepta «,» y «.»); (4) actualizar desde la 2.3 conservando sus entrenos y rutinas; (5) «Cambiar mis respuestas» (guardar solo respuestas o añadir rutinas).
 - **Pendiente de la revisión:** **bloque 2, biblioteca de ejercicios** y **bloque 3, Anatomía**. Ninguna rama está fusionada ni subida.
 
+## 4d. Mejoras nocturnas — rama `feat/mejoras` (sale de `feat/entreno2`), v2.5
+
+Hechas el 2026-12-20 por delegación del usuario («busca errores, busca mejoras o incrementa cosas como las opciones de personalización») mientras dormía. Diseño `docs/superpowers/specs/2026-12-20-mejoras-design.md`, plan `docs/superpowers/plans/2026-12-20-mejoras.md`; registro de decisiones en `.superpowers/sdd/2026-12-20-mejoras/progress.md` (no versionado). **versionCode 7, versión 2.5; Room 5; copia de seguridad formato 4.** El diseño no tuvo aprobación previa: todo va en commits por bloque para poder quitar lo que no guste.
+
+| Bloque | Contenido | Commits (orden cronológico) |
+|---|---|---|
+| A. Arreglos | «Atrás» no cancela terminar un entreno; fallo del rango ≠ «sin clasificar»; la edad del perfil avanza sola; retirados fuera de «Por ejercicio»; «Faltan N entrenos» con todo el historial; aviso de peso corporal en Progreso | `d885311`, `519a4d6`, `5f8e3b1` |
+| B. Ajustes de entreno | Ajustes › Entreno: descanso según objetivo o fijo, descanso automático o botón manual, vibración y sonido, pantalla encendida, sugerencias de peso, disco más pequeño, aviso de entreno olvidado, primer día de la semana | `4c09620`, `98524cb`, `b5a3c4d` |
+| C. Notas + DB 5 + copia 4 | Notas del entreno y de cada ejercicio (editables también desde el historial y visibles en el resumen); Room 4 → 5; copia de seguridad formato 4 con notas y ajustes de entreno (los formatos 1–3 siguen importando) | `9172bca`, `6bfb6dd` (la nota de un ejercicio sin series se conserva), `9b40d32` (el aviso de importar menciona los ajustes) |
+| D. Herramientas | Calculadora de discos (búsqueda exacta, barra y discos propios), Porcentajes del 1RM estimado y Mis récords; el redondeo de sugerencias cuenta la barra | `a4c6794`, `951caab`, `be5901a` |
+
+**Cómo quitar un bloque:** `git revert` de sus commits, del más reciente al más antiguo y **empezando por los bloques posteriores** (D → C → B → A), porque hay dependencias: D usa el disco más pequeño de B (`a4c6794` y `be5901a` tocan los ajustes de B); C guarda los ajustes de B en la copia (formato 4) y `9b40d32` habla de ellos; `6bfb6dd` y `9b40d32` pertenecen a C aunque se hicieron después. Quitar B sin C deja la copia 4 sin ajustes (hay que rehacer a mano la parte de la copia). Esperar conflictos en `Settings*`/`TrainingRepository`.
+
+**Aviso importante sobre C (base de datos 5):** C cambia el esquema de Room (4 → 5, columnas de notas). Una vez el usuario instale la 2.5 en su móvil, **revertir C ya no es posible sin una migración hacia abajo** (Room no baja de versión: la app 2.4 se cerraría o tendría que borrar la base). **El usuario debe decidir si quiere C antes de instalar la 2.5 en su móvil.** Si no lo quiere, revertir C (y lo que dependa) antes de instalar, o seguir en la 2.4. Las copias de formato 4 tampoco las lee la 2.4.
+
+**Comprobado el 2026-12-20:** 989 pruebas unitarias en verde; 92 instrumentadas en verde en el emulador (suite completa; incluye `MigrationTest` 4→5 y 1→5); APK de release 79 300 859 B (+98 304 B sobre la 2.4, 79 202 555 B). **Actualizar de la 2.4 a la 2.5 comprobado en el emulador** con el perfil de prueba: rutinas, historial (42 entrenos) y rango (Platino IV) intactos; Ajustes › Entreno; un entreno con nota de ejercicio y un ejercicio saltado con nota (la nota se conserva y sale en el resumen); las tres herramientas; exportar e importar una copia de formato 4 con notas. Capturas en `.superpowers/sdd/2026-12-20-mejoras/t5/` (no versionado).
+
+**Qué debe probar el usuario:** que le gusten los ajustes y su valor por defecto (el descanso «según objetivo» es el defecto), la calculadora con sus discos reales, y actualizar desde la 2.4 conservando sus datos. Siguen pendientes: bloques 2 y 3 de la revisión (biblioteca de ejercicios, Anatomía) y la ronda estética final. La rama no está fusionada ni subida.
+
 ## 5. Entorno (Windows)
 
 - Android SDK en `%LOCALAPPDATA%\Android\Sdk`; emulador: `emulator.exe -avd Medium_Phone_API_37.0` (1080×2400). **Móvil real conectado: no tocar.** `adb -s emulator-5554 …` siempre.
