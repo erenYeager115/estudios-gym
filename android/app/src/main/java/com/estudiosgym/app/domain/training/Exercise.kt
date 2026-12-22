@@ -1,5 +1,6 @@
 package com.estudiosgym.app.domain.training
 
+import com.estudiosgym.app.domain.normalize
 import kotlinx.serialization.Serializable
 
 enum class Equipment(val label: String) {
@@ -42,4 +43,13 @@ data class Exercise(
     val measure: Measure = Measure.REPS,
     /** Ejercicio básico: el generador lo prefiere a una alternativa parecida. */
     val staple: Boolean = false,
-)
+) {
+    // Se calculan una vez por ejercicio y no en cada letra que se escribe (no van en el JSON: son delegados).
+    /** El nombre sin tildes ni mayúsculas, para buscar y ordenar. */
+    val searchName: String by lazy { normalize(name) }
+
+    /** Nombre, músculos principales y sus grupos, sin tildes ni mayúsculas. */
+    val searchText: String by lazy {
+        normalize((listOf(name) + primary.flatMap { listOf(it.label, it.group.label) }).joinToString(" "))
+    }
+}

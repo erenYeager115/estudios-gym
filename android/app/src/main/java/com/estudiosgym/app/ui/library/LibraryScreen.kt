@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -73,66 +74,72 @@ fun LibraryScreen(
     onExercise: (String) -> Unit,
 ) {
     // null hasta leer las notas: así no parpadea un «sin resultados» con «Con mi nota» puesto.
-    val ratings by viewModel.ratings.collectAsStateWithLifecycle(initialValue = null)
+    val ratings by viewModel.ratings.collectAsStateWithLifecycle()
     val filter = viewModel.filter
     var choosing by rememberSaveable { mutableStateOf(false) }
     val results = remember(filter, ratings) { ratings?.let { searchExercises(catalog.all, filter, it) } }
+    // Fuera de la condición de abajo: la posición guardada no se toca mientras no haya lista.
+    val list = rememberLazyListState()
+    // Solo al cambiar la búsqueda o los filtros (no al restaurarlos): se vuelve arriba, donde están los mejores.
+    fun change(new: LibraryFilter) {
+        if (new == viewModel.filter) return
+        viewModel.update(new)
+        list.requestScrollToItem(0)
+    }
+    val clear = {
+        viewModel.clear()
+        list.requestScrollToItem(0)
+    }
 
     Scaffold(topBar = { BackTopBar("Biblioteca de ejercicios", onBack) }) { padding ->
         Column(Modifier.padding(padding).imePadding().fillMaxSize()) {
             OutlinedTextField(
                 value = filter.query,
-                onValueChange = { viewModel.update(filter.copy(query = it)) },
+                onValueChange = { change(filter.copy(query = it)) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Nombre o músculo") },
+                // Etiqueta y no texto de ayuda: se sigue viendo y leyendo con algo escrito.
+                label = { Text("Nombre o músculo") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
             )
-            LazyColumn(Modifier.fillMaxSize()) {
-                item { Summary(results?.size, filter, onFilters = { choosing = true }, onClear = viewModel::clear) }
-                item { ActiveFilters(filter, viewModel::update) }
-                if (results?.isEmpty() == true) item {
+            Summary(results?.size, onFilters = { choosing = true })
+            if (results != null) LazyColumn(Modifier.fillMaxSize(), state = list) {
+                if (filter.narrows) item(key = "filtros") { ActiveFilters(filter, ::change, clear) }
+                if (results.isEmpty()) item(key = "vacio") {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Ningún ejercicio coincide.")
                     }
                 }
-                items(results.orEmpty(), key = { it.id }) { ExerciseRow(it, ratings?.get(it.id), onExercise) }
+                items(results, key = { it.id }) { ExerciseRow(it, ratings?.get(it.id), onExercise) }
             }
         }
     }
 
-    if (choosing) FilterSheet(filter, results?.size, viewModel::update, viewModel::clear, onDismiss = { choosing = false })
+    if (choosing) FilterSheet(filter, results?.size, ::change, clear, onDismiss = { choosing = false })
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Siempre a la vista, bajo el buscador: cuántos hay y el botón de los filtros. */
 @Composable
-private fun Summary(count: Int?, filter: LibraryFilter, onFilters: () -> Unit, onClear: () -> Unit) {
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.Center,
-    ) {
+private fun Summary(count: Int?, onFilters: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             count?.let(::countText).orEmpty(),
-            Modifier.align(Alignment.CenterVertically).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleSmall,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (filter.narrows) TextButton(onClick = onClear) { Text("Quitar filtros") }
-            OutlinedButton(onClick = onFilters) {
-                Icon(Icons.Filled.FilterList, contentDescription = null, Modifier.padding(end = 6.dp))
-                Text("Filtros")
-            }
+        OutlinedButton(onClick = onFilters) {
+            Icon(Icons.Filled.FilterList, contentDescription = null, Modifier.padding(end = 6.dp))
+            Text("Filtros")
         }
     }
 }
 
 private fun countText(count: Int) = if (count == 1) "1 ejercicio" else "$count ejercicios"
 
-/** Los filtros puestos, cada uno como una etiqueta que se quita al tocarla. */
+/** Los filtros puestos, cada uno como una etiqueta que se quita al tocarla, y «Quitar filtros». */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ActiveFilters(filter: LibraryFilter, onChange: (LibraryFilter) -> Unit) {
+private fun ActiveFilters(filter: LibraryFilter, onChange: (LibraryFilter) -> Unit, onClear: () -> Unit) {
     val chosen = buildList<Pair<String, LibraryFilter>> {
         filter.groups.forEach { add(it.label to filter.copy(groups = filter.groups - it)) }
         if (filter.noEquipment) add(NO_EQUIPMENT to filter.copy(noEquipment = false))
@@ -140,7 +147,6 @@ private fun ActiveFilters(filter: LibraryFilter, onChange: (LibraryFilter) -> Un
         filter.levels.forEach { add(it.label to filter.copy(levels = filter.levels - it)) }
         if (filter.ratedOnly) add(RATED_ONLY to filter.copy(ratedOnly = false))
     }
-    if (chosen.isEmpty()) return
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         chosen.forEach { (label, without) ->
             InputChip(
@@ -151,6 +157,7 @@ private fun ActiveFilters(filter: LibraryFilter, onChange: (LibraryFilter) -> Un
                 modifier = Modifier.semantics { contentDescription = "Quitar filtro $label" },
             )
         }
+        TextButton(onClick = onClear) { Text("Quitar filtros") }
     }
 }
 

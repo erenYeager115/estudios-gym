@@ -23,12 +23,12 @@ data class LibraryFilter(
 /** Las palabras buscadas, sin tildes ni mayúsculas. */
 private fun words(query: String) = normalize(query).split(' ').filter { it.isNotBlank() }
 
-private fun containsAll(text: String, words: List<String>) = normalize(text).let { haystack -> words.all { it in haystack } }
+private fun containsAll(haystack: String, words: List<String>) = words.all { it in haystack }
 
 /** Por nombre y ordenados por nombre: la búsqueda del selector de la rutina. */
 fun searchByName(all: List<Exercise>, query: String): List<Exercise> {
     val words = words(query)
-    return all.filter { containsAll(it.name, words) }.sortedBy { normalize(it.name) }
+    return all.filter { containsAll(it.searchName, words) }.sortedBy { it.searchName }
 }
 
 /**
@@ -39,14 +39,12 @@ fun searchExercises(all: List<Exercise>, filter: LibraryFilter, ratings: Map<Str
     val words = words(filter.query)
     val anyGear = filter.equipment.isEmpty() && !filter.noEquipment
     val found = all.filter { exercise ->
-        (words.isEmpty() || containsAll(
-            (listOf(exercise.name) + exercise.primary.flatMap { listOf(it.label, it.group.label) }).joinToString(" "), words,
-        )) &&
+        containsAll(exercise.searchText, words) &&
             (filter.groups.isEmpty() || exercise.primary.any { it.group in filter.groups }) &&
             (anyGear || exercise.equipment.any { it in filter.equipment } || (filter.noEquipment && exercise.equipment.isEmpty())) &&
             (filter.levels.isEmpty() || exercise.level in filter.levels) &&
             (!filter.ratedOnly || exercise.id in ratings)
-    }.sortedBy { normalize(it.name) }
+    }.sortedBy { it.searchName }
     // La ordenación es estable: los empates y los que no tienen nota se quedan por nombre.
     return if (filter.order == LibraryOrder.RATING) found.sortedByDescending { ratings[it.id] ?: 0 } else found
 }
