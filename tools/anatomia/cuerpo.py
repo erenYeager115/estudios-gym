@@ -14,12 +14,15 @@ No necesita el zip de BodyParts3D: todo sale del anatomy.bin v1. Pasos:
   4. Sustituye los huesecillos de manos y pies por una mano y un pie lisos (mismo id:
      `hand_bones_L/R`, `foot_bones_L/R`), hechos con vóxeles más finos.
      También se rehacen con vóxeles el cráneo, la mandíbula y los oblicuos.
-  5. Si no cabe en el presupuesto, simplifica primero los músculos de la capa 2, después vértebras
-     y costillas, después los de la capa 1 y al final los de la capa 0.
-  6. Escribe la v2 (formato en el README) e imprime el informe.
+  5. Para caber en el presupuesto, simplifica (colapso de aristas) lo rehecho con vóxeles y los
+     cuerpos base y, si hace falta, los músculos de la capa 2, de la 1 y al final de la 0.
+  6. Mide cada pieza contra la v1 en los dos sentidos y, si todas cumplen los límites, escribe la v2
+     (formato en el README) e imprime el informe.
+Las operaciones con mallas y vóxeles están en malla.py.
 """
 
 import json
+import math
 import re
 import struct
 import sys
@@ -29,6 +32,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I no añade la carpeta del script
 import convertir  # noqa: E402
+from malla import (  # noqa: E402,F401
+    aristas, colapsar_cortas, difuminar, dilatar, dentro_de_malla, distancia_a_malla, erosionar,
+    quitar_trocitos, rasterizar, rejilla, rellenar, rellenar_cortes, remallar, simplificar_aristas,
+    soldar, surface_nets, taubin,
+)
 
 VERSION = 2
 BYTES_VERTICE = 10
@@ -80,6 +88,7 @@ BASE_DENTRO_MM = 2.5
 # Tórax y vientre bajo tienen aberturas demasiado anchas para el cierre (entre costillas, sobre la ingle): se
 # rellenan aparte (envolvente convexa de cada corte horizontal) y se meten estos pasos hacia dentro.
 BASE_EROSION_CAVIDAD = 3
+BASE_EROSION_VIENTRE = 1  # menos: si no, sobre la ingle queda un foso oscuro
 BASE_TROZO_MINIMO_MM3 = 3_000.0
 # Manos y pies: vóxeles de 1,5 mm, campo cada 3 (malla de 4,5 mm), 3 mm de «carne» sobre los huesos.
 MANO_VOXEL_MM = 1.5
@@ -92,11 +101,26 @@ ARISTA_MINIMA_MM = 0.5
 CRANEO_VOXEL_MM = 1.5
 CRANEO_SUB = 3
 # Oblicuos: su malla v1 son láminas finas que se atraviesan (de ahí las manchas). Se rehacen con vóxeles
-# de 3 mm (malla de 6 mm), 1 paso de grosor extra y ese grosor de vuelta hacia dentro.
-OBLICUOS_VOXEL_MM = 3.0
+# de 2 mm (malla de 4 mm), 1 paso de grosor extra y casi todo ese grosor de vuelta hacia dentro.
+OBLICUOS_VOXEL_MM = 2.0
 OBLICUOS_SUB = 2
-OBLICUOS_DENTRO_MM = 1.5
-OBJETIVO_TRIANGULOS = 347_000  # se apunta algo por debajo del máximo (la agrupación no es exacta)
+OBLICUOS_DENTRO_MM = 1.6
+OBLICUOS_SUAVIZADO = 30
+# Presupuesto
+OBJETIVO_TRIANGULOS = 349_000
+# Triángulos con los que se quedan las piezas hechas con vóxeles (salen con 2 a 5 veces más, repartidos por igual)
+TRIANGULOS_REHECHAS = {"skull_C": 7_000, "mandible_C": 1_200, "obliques_L": 5_200, "obliques_R": 5_200,
+                       "hand_bones_L": 2_800, "hand_bones_R": 2_800, "foot_bones_L": 3_400, "foot_bones_R": 3_400,
+                       "body_base_0_C": 8_000, "body_base_1_C": 2_800, "body_base_2_C": 2_800}
+MINIMO_FRACCION = 0.6           # ninguna otra pieza baja de esta parte de sus triángulos de la v1
+# Fidelidad con la v1 (en los dos sentidos; ver limites_fidelidad): por encima no se escribe nada
+MEDIA_MAXIMA_MM = {"muscle": 1.5, "bone": 2.5}
+DISTANCIA_MAXIMA_MM = 6.0
+AREA_PERDIDA_MAXIMA = 0.15
+AREA_TRAS_SUAVIZAR = 0.88
+# Piezas que pueden pasarse de un límite: {id: {medida: tope propio, "motivo": por qué}}. Solo para defectos
+# que ya están en la v1 (p. ej. trozos sueltos), nunca para tapar superficie perdida.
+EXCEPCIONES_FIDELIDAD = {}
 
 
 def grupo_de(pieza_id):
@@ -106,539 +130,6 @@ def grupo_de(pieza_id):
         if patron.fullmatch(clave):
             return g
     raise ValueError(f"{pieza_id}: músculo sin grupo (no encaja en ninguna fila de GRUPOS)")
-
-
-# ---------------------------------------------------------------------------------------------
-# Mallas: soldar, vecinos, suavizado de Taubin
-# ---------------------------------------------------------------------------------------------
-def soldar(pos, tri, tol=0.05):
-    """Junta los vértices que están en la misma posición (a `tol` mm). Devuelve (posiciones
-    soldadas, índice soldado de cada vértice, triángulos con índices soldados)."""
-    clave = np.round(pos / tol).astype(np.int64)
-    _, primero, inv = np.unique(clave, axis=0, return_index=True, return_inverse=True)
-    inv = inv.reshape(-1)
-    return pos[primero].copy(), inv, inv[tri]
-
-
-def aristas(tri):
-    """(aristas únicas (a < b), cuántos triángulos tiene cada una)."""
-    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
-    e = np.sort(e, axis=1)
-    return np.unique(e, axis=0, return_counts=True)
-
-
-def taubin(pos, tri, iteraciones, lam=0.5, mu=-0.53, fijos=None, solo_normal=True, tope=None):
-    """Suavizado de Taubin (un paso λ y otro μ por iteración, pesos uniformes). Suelda antes los
-    vértices que comparten posición; los vértices de bordes abiertos (aristas de un solo triángulo)
-    no se mueven. Devuelve las posiciones nuevas, una por vértice de entrada."""
-    pos = np.asarray(pos, np.float64)
-    if iteraciones <= 0 or not len(tri):
-        return pos.copy()
-    P, inv, tw = soldar(pos, np.asarray(tri, np.int64))
-    tw = tw[(tw[:, 0] != tw[:, 1]) & (tw[:, 1] != tw[:, 2]) & (tw[:, 0] != tw[:, 2])]
-    e, cuenta = aristas(tw)
-    m = len(P)
-    quieto = np.zeros(m, bool)
-    quieto[e[cuenta == 1].reshape(-1)] = True
-    if fijos is not None:
-        quieto[inv[np.asarray(fijos)]] = True
-    a = np.concatenate([e[:, 0], e[:, 1]])
-    b = np.concatenate([e[:, 1], e[:, 0]])
-    grado = np.bincount(a, minlength=m).astype(np.float64)
-    mueve = (~quieto) & (grado > 0)
-    g = np.maximum(grado, 1)[:, None]
-    P0 = P.copy()
-    for _ in range(iteraciones):
-        for f in (lam, mu):
-            suma = np.zeros_like(P)
-            for d in range(3):
-                suma[:, d] = np.bincount(a, P[b, d], m)
-            delta = suma / g - P
-            if solo_normal:
-                # Solo la componente normal: el vértice no resbala por la superficie (en mallas con
-                # triángulos largos, p. ej. la diáfisis de la tibia, el Laplaciano uniforme lo
-                # arrastraría decenas de mm a lo largo del hueso).
-                nor = convertir.calcular_normales(P, tw)
-                delta = nor * np.einsum("ij,ij->i", delta, nor)[:, None]
-            P = P + f * delta * mueve[:, None]
-            if tope is not None:  # ningún vértice se aleja más de `tope` mm de donde estaba
-                desv = P - P0
-                largo = np.linalg.norm(desv, axis=1, keepdims=True)
-                P = P0 + desv * np.minimum(1.0, tope / np.maximum(largo, 1e-12))
-    return P[inv]
-
-
-# ---------------------------------------------------------------------------------------------
-# Vóxeles
-# ---------------------------------------------------------------------------------------------
-# Una rejilla es (origen, lado, forma): el punto (i, j, k) está en origen + (i, j, k) · lado.
-def rejilla(lo, hi, lado, margen):
-    origen = np.asarray(lo, np.float64) - margen
-    forma = tuple(int(x) for x in np.ceil((np.asarray(hi) + margen - origen) / lado) + 1)
-    return origen, float(lado), forma
-
-
-def rasterizar(rej, pos, tri, g=None):
-    """Marca los puntos de la rejilla más cercanos a la superficie de los triángulos (muestreo con
-    paso ≤ lado/2, así la superficie queda sin agujeros)."""
-    origen, lado, forma = rej
-    if g is None:
-        g = np.zeros(forma, bool)
-    p = np.asarray(pos, np.float64)[np.asarray(tri, np.int64)]
-    if not len(p):
-        return g
-    largo = np.max(np.linalg.norm(p - np.roll(p, 1, axis=1), axis=2), axis=1)
-    k = np.maximum(1, np.ceil(largo / (0.5 * lado))).astype(np.int64)
-    for kk in np.unique(k):
-        sel = p[k == kk]
-        i, j = np.meshgrid(np.arange(kk + 1), np.arange(kk + 1), indexing="ij")
-        ok = i + j <= kk
-        u, w = i[ok] / kk, j[ok] / kk  # baricéntricas
-        for ini in range(0, len(sel), max(1, 200_000 // len(u))):
-            q = sel[ini:ini + max(1, 200_000 // len(u))]
-            pts = (q[:, None, 0] * (1 - u - w)[None, :, None] + q[:, None, 1] * u[None, :, None]
-                   + q[:, None, 2] * w[None, :, None]).reshape(-1, 3)
-            idx = np.rint((pts - origen) / lado).astype(np.int64)
-            dentro = np.all((idx >= 0) & (idx < np.array(forma)), axis=1)
-            idx = idx[dentro]
-            g[idx[:, 0], idx[:, 1], idx[:, 2]] = True
-    return g
-
-
-def _desplazar(g, eje, paso):
-    """g desplazado `paso` puntos a lo largo de `eje` (lo que entra por el borde es False)."""
-    out = np.zeros_like(g)
-    a = [slice(None)] * 3
-    b = [slice(None)] * 3
-    if paso > 0:
-        a[eje], b[eje] = slice(paso, None), slice(None, -paso)
-    else:
-        a[eje], b[eje] = slice(None, paso), slice(-paso, None)
-    out[tuple(a)] = g[tuple(b)]
-    return out
-
-
-def dilatar(g, n):
-    """n pasos de dilatación, alternando vecindad de 6 y de 18 (más redondo que solo una)."""
-    for it in range(n):
-        h = g.copy()
-        for eje in range(3):
-            for paso in (1, -1):
-                h |= _desplazar(g, eje, paso)
-        if it % 2:
-            for e1 in range(3):
-                e2 = (e1 + 1) % 3
-                for p1 in (1, -1):
-                    for p2 in (1, -1):
-                        h |= _desplazar(_desplazar(g, e1, p1), e2, p2)
-        g = h
-    return g
-
-
-def erosionar(g, n):
-    return ~dilatar(~g, n)
-
-
-def exterior(g):
-    """Puntos libres conectados (vecindad de 6) con el borde de la rejilla."""
-    libre = ~g
-    fuera = np.zeros_like(g)
-    for eje in range(3):  # semillas: las caras de la rejilla
-        a = [slice(None)] * 3
-        for borde in (0, -1):
-            a[eje] = borde
-            fuera[tuple(a)] = libre[tuple(a)]
-    while True:
-        antes = int(fuera.sum())
-        for eje in range(3):
-            for invertir in (False, True):
-                f = np.flip(fuera, eje) if invertir else fuera
-                s = np.flip(g, eje) if invertir else g
-                forma = [1, 1, 1]
-                forma[eje] = g.shape[eje]
-                idx = np.arange(g.shape[eje]).reshape(forma)
-                ult_fuera = np.maximum.accumulate(np.where(f, idx, -1), axis=eje)
-                ult_solido = np.maximum.accumulate(np.where(s, idx, -1), axis=eje)
-                nuevo = (ult_fuera > ult_solido) & ~s
-                fuera |= np.flip(nuevo, eje) if invertir else nuevo
-        if int(fuera.sum()) == antes:
-            return fuera
-
-
-def rellenar(g):
-    """g con los huecos interiores rellenos (todo lo que no se alcanza desde fuera)."""
-    return ~exterior(g)
-
-
-def difuminar(g, pasos=1):
-    """Campo en [0, 1]: media binomial 1-2-1 en los tres ejes (`pasos` veces)."""
-    f = g.astype(np.float32)
-    for _ in range(pasos):
-        for eje in range(3):
-            f = 0.5 * f + 0.25 * (np.roll(f, 1, eje) + np.roll(f, -1, eje))
-    return f
-
-
-# ---------------------------------------------------------------------------------------------
-# Superficie: surface nets sin aristas raras
-# ---------------------------------------------------------------------------------------------
-def _esquina(d, dx, dy, dz):
-    """Máscara de la esquina (dx, dy, dz) de cada celda: valor de d en p + (dx, dy, dz)."""
-    for eje, desp in ((0, dx), (1, dy), (2, dz)):
-        if desp:
-            d = _desplazar(d, eje, -1)
-    return d
-
-
-def _a_esquina(m, dx, dy, dz):
-    """Lleva una máscara de celdas a los puntos de su esquina (dx, dy, dz)."""
-    for eje, desp in ((0, dx), (1, dy), (2, dz)):
-        if desp:
-            m = _desplazar(m, eje, 1)
-    return m
-
-
-def _quitar_ambiguos(dentro):
-    """Añade puntos a `dentro` hasta que ninguna cara de celda tenga dos esquinas dentro en
-    diagonal (y las otras dos fuera) y ninguna celda tenga solo dos esquinas opuestas por el centro
-    dentro (o solo dos fuera). Así cada arista de la malla queda en exactamente dos triángulos y
-    cada vértice en un solo abanico. Devuelve la máscara nueva."""
-    d = dentro.copy()
-    for _ in range(200):
-        cambio = False
-        for a in range(3):
-            b = (a + 1) % 3
-            off = [0, 0, 0]
-            off[a] = 1
-            c10 = _esquina(d, *off)
-            off2 = [0, 0, 0]
-            off2[b] = 1
-            c01 = _esquina(d, *off2)
-            off3 = [x + y for x, y in zip(off, off2)]
-            c11 = _esquina(d, *off3)
-            amb1 = d & c11 & ~c10 & ~c01
-            amb2 = ~d & ~c11 & c10 & c01
-            if amb1.any():
-                d |= _a_esquina(amb1, *off)  # se mete dentro la esquina (1, 0) de la cara
-                cambio = True
-            if amb2.any():
-                d |= amb2  # se mete dentro la esquina (0, 0)
-                cambio = True
-        offs = [((i >> 2) & 1, (i >> 1) & 1, i & 1) for i in range(8)]
-        esq = [_esquina(d, *o) for o in offs]
-        n = sum(e.astype(np.int8) for e in esq)
-        for i in range(4):  # diagonales del cubo: esquinas i y 7 - i
-            solas = (n == 2) & esq[i] & esq[7 - i]
-            if solas.any():  # se mete dentro la vecina en x de la esquina i
-                dx, dy, dz = offs[i]
-                d |= _a_esquina(solas, 1 - dx, dy, dz)
-                cambio = True
-            huecos = (n == 6) & ~esq[i] & ~esq[7 - i]
-            if huecos.any():  # se mete dentro la propia esquina i
-                d |= _a_esquina(huecos, *offs[i])
-                cambio = True
-        if not cambio:
-            return d
-    raise RuntimeError("no se han podido quitar las configuraciones ambiguas")
-
-
-def surface_nets(campo, origen, lado, nivel=0.5):
-    """Malla cerrada de la superficie {campo = nivel} (dentro: campo > nivel). Un vértice por celda
-    cortada, en la media de los cortes de sus aristas; un cuadrilátero (dos triángulos, por la
-    diagonal más corta) por arista de la rejilla cortada. Triángulos antihorarios vistos desde fuera.
-    Devuelve (pos, tri)."""
-    f = np.pad(np.asarray(campo, np.float64), 1, constant_values=nivel - 1.0)
-    origen = np.asarray(origen, np.float64) - lado
-    d0 = f > nivel
-    d = _quitar_ambiguos(d0)
-    # los puntos añadidos quedan justo por encima del nivel
-    f = np.where(d & ~d0, nivel + 1e-3, f)
-    forma_c = tuple(x - 1 for x in f.shape)
-    suma = np.zeros(forma_c + (3,))
-    cuenta = np.zeros(forma_c)
-    cortes = []
-    for a in range(3):
-        sl0 = [slice(None)] * 3
-        sl1 = [slice(None)] * 3
-        sl0[a], sl1[a] = slice(None, -1), slice(1, None)
-        f0, f1 = f[tuple(sl0)], f[tuple(sl1)]
-        corte = d[tuple(sl0)] != d[tuple(sl1)]
-        idx = np.argwhere(corte)
-        t = (nivel - f0[corte]) / (f1[corte] - f0[corte])
-        p = idx.astype(np.float64)
-        p[:, a] += np.clip(t, 0.0, 1.0)
-        punto = origen + p * lado
-        b, c = (a + 1) % 3, (a + 2) % 3
-        for db in (0, -1):
-            for dc in (0, -1):
-                cel = idx.copy()
-                cel[:, b] += db
-                cel[:, c] += dc
-                ok = np.all((cel >= 0) & (cel < np.array(forma_c)), axis=1)
-                for k in range(3):
-                    np.add.at(suma[..., k], tuple(cel[ok].T), punto[ok, k])
-                np.add.at(cuenta, tuple(cel[ok].T), 1)
-        cortes.append((a, idx, d[tuple(sl0)][corte]))
-    activa = cuenta > 0
-    num = np.full(forma_c, -1, np.int64)
-    num[activa] = np.arange(int(activa.sum()))
-    pos = suma[activa] / cuenta[activa][:, None]
-    quads = []
-    for a, idx, dentro_abajo in cortes:
-        b, c = (a + 1) % 3, (a + 2) % 3
-        q = []
-        for db, dc in ((-1, -1), (0, -1), (0, 0), (-1, 0)):  # antihorario visto desde +a
-            cel = idx.copy()
-            cel[:, b] += db
-            cel[:, c] += dc
-            q.append(num[tuple(cel.T)])
-        q = np.stack(q, axis=1)
-        q[~dentro_abajo] = q[~dentro_abajo][:, ::-1]  # la normal apunta de dentro a fuera
-        quads.append(q)
-    q = np.concatenate(quads)
-    if (q < 0).any():
-        raise RuntimeError("surface nets: cuadrilátero con una celda sin vértice")
-    d02 = np.linalg.norm(pos[q[:, 0]] - pos[q[:, 2]], axis=1)
-    d13 = np.linalg.norm(pos[q[:, 1]] - pos[q[:, 3]], axis=1)
-    corta02 = d02 <= d13
-    tri = np.concatenate([
-        np.where(corta02[:, None], q[:, [0, 1, 2]], q[:, [0, 1, 3]]),
-        np.where(corta02[:, None], q[:, [0, 2, 3]], q[:, [1, 2, 3]]),
-    ])
-    return pos, tri
-
-
-def rellenar_cortes(g, eje=2):
-    """Rellena, corte a corte perpendicular a `eje`, lo que no se alcanza desde el borde del corte
-    (en el tronco el corte horizontal es un anillo de músculos: se rellena aunque el volumen esté
-    abierto por arriba o por abajo, p. ej. la salida de la pelvis)."""
-    h = np.moveaxis(g, eje, 0)
-    libre = ~h
-    fuera = np.zeros_like(h)
-    fuera[:, 0, :], fuera[:, -1, :] = libre[:, 0, :], libre[:, -1, :]
-    fuera[:, :, 0], fuera[:, :, -1] = libre[:, :, 0], libre[:, :, -1]
-    while True:
-        antes = int(fuera.sum())
-        for e in (1, 2):
-            for invertir in (False, True):
-                f = np.flip(fuera, e) if invertir else fuera
-                s = np.flip(h, e) if invertir else h
-                forma = [1, 1, 1]
-                forma[e] = h.shape[e]
-                idx = np.arange(h.shape[e]).reshape(forma)
-                nuevo = (np.maximum.accumulate(np.where(f, idx, -1), axis=e)
-                         > np.maximum.accumulate(np.where(s, idx, -1), axis=e)) & ~s
-                fuera |= np.flip(nuevo, e) if invertir else nuevo
-        if int(fuera.sum()) == antes:
-            return np.moveaxis(~fuera, 0, eje)
-
-
-def remallar(mallas, lado, cierre=2, carne=0, sub=1, recorte=None, rellenar_huecos=True, difuminado=2,
-             suavizado=10, caja=None, cortes=(), cierre_cortes=4):
-    """Malla cerrada nueva a partir de la unión de `mallas` [(pos, tri)]: vóxeles de `lado` mm,
-    cierre de `cierre` pasos (tapa agujeros y rendijas de hasta ~2·cierre·lado), relleno del
-    interior, `carne` pasos de dilatación, recorte opcional (`recorte(puntos) -> bool`, True = se
-    queda), campo difuminado y muestreado cada `sub` puntos, surface nets y Taubin. `cortes`: ejes
-    en los que además se rellena corte a corte lo que queda encerrado tras un cierre de
-    `cierre_cortes` pasos (cráneo: la bóveda queda maciza aunque tenga el agujero occipital).
-    Devuelve (pos, tri)."""
-    if caja is None:
-        todos = np.concatenate([m[0] for m in mallas])
-        caja = (todos.min(axis=0), todos.max(axis=0))
-    rej = rejilla(caja[0], caja[1], lado, (cierre + carne + 3) * lado)
-    g = np.zeros(rej[2], bool)
-    for pos, tri in mallas:
-        rasterizar(rej, pos, tri, g)
-    mascara = None
-    if recorte is not None:
-        puntos = rej[0] + np.indices(rej[2]).reshape(3, -1).T * lado
-        mascara = recorte(puntos).reshape(rej[2])
-        g &= mascara
-    crudo = g
-    if cierre:
-        g = erosionar(dilatar(g, cierre), cierre)
-    if rellenar_huecos:
-        g = rellenar(g)
-    if cortes:
-        cerrado = erosionar(dilatar(crudo, cierre_cortes), cierre_cortes)
-        for eje in cortes:
-            g |= rellenar_cortes(cerrado, eje)
-    if carne:
-        g = dilatar(g, carne)
-    if mascara is not None:
-        g &= mascara
-    f = difuminar(g, difuminado)[::sub, ::sub, ::sub]
-    pos, tri = surface_nets(f, rej[0], lado * sub)
-    pos = taubin(pos, tri, suavizado, solo_normal=False)
-    return pos, tri
-
-
-def colapsar_cortas(pos, tri, minimo):
-    """Junta los extremos de las aristas de menos de `minimo` mm (en su punto medio) mientras la
-    malla siga siendo una superficie cerrada: solo si los dos extremos comparten exactamente dos
-    vecinos. Devuelve (pos, tri) compactados."""
-    pos = pos.copy()
-    tri = tri.copy()
-    for _ in range(50):
-        e, _ = aristas(tri)
-        largo = np.linalg.norm(pos[e[:, 0]] - pos[e[:, 1]], axis=1)
-        cortas = e[largo < minimo]
-        if not len(cortas):
-            break
-        usados = set()
-        hecho = False
-        for a, b in cortas[np.argsort(largo[largo < minimo])]:
-            if a in usados or b in usados:
-                continue
-            va = set(e[(e == a).any(axis=1)].reshape(-1).tolist()) - {a}
-            vb = set(e[(e == b).any(axis=1)].reshape(-1).tolist()) - {b}
-            if len(va & vb) != 2:
-                continue
-            pos[a] = (pos[a] + pos[b]) / 2
-            tri[tri == b] = a
-            usados.update(va | vb | {a, b})
-            hecho = True
-        tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]
-        if not hecho:
-            break
-    pos, tri = convertir.compactar(pos, tri)
-    # Las que no se pueden juntar sin romper la superficie (cuellos muy finos): se separan sus extremos.
-    for _ in range(20):
-        e, _ = aristas(tri)
-        d = pos[e[:, 1]] - pos[e[:, 0]]
-        largo = np.linalg.norm(d, axis=1)
-        for i in np.flatnonzero(largo < minimo):
-            u = d[i] / largo[i] if largo[i] > 1e-9 else np.array([1.0, 0.0, 0.0])
-            falta = (1.2 * minimo - largo[i]) / 2
-            pos[e[i, 0]] -= u * falta
-            pos[e[i, 1]] += u * falta
-        if not (largo < minimo).any():
-            break
-    return pos, tri
-
-
-def quitar_trocitos(pos, tri, volumen_minimo):
-    """Quita los trozos sueltos de una malla cerrada con menos de `volumen_minimo` mm³ (o al revés)."""
-    etiqueta = np.arange(len(pos))
-    e, _ = aristas(tri)
-    while True:  # cada vértice toma la menor etiqueta de sus vecinos, saltando por punteros
-        nueva = etiqueta.copy()
-        np.minimum.at(nueva, e[:, 0], etiqueta[e[:, 1]])
-        np.minimum.at(nueva, e[:, 1], etiqueta[e[:, 0]])
-        nueva = nueva[nueva]
-        if (nueva == etiqueta).all():
-            break
-        etiqueta = nueva
-    q = pos[tri]
-    vol = np.einsum("ij,ij->i", q[:, 0], np.cross(q[:, 1], q[:, 2])) / 6
-    trozo = etiqueta[tri[:, 0]]
-    bueno = np.bincount(trozo, vol, len(pos)) >= volumen_minimo
-    return convertir.compactar(pos, tri[bueno[trozo]])
-
-
-# ---------------------------------------------------------------------------------------------
-# Dentro / fuera de una malla cerrada
-# ---------------------------------------------------------------------------------------------
-def dentro_de_malla(puntos, pos, tri, celda=10.0):
-    """True para los puntos que están dentro de la malla cerrada (paridad de cortes de un rayo
-    hacia +z, ligeramente desviado para no dar en aristas)."""
-    puntos = np.asarray(puntos, np.float64) + np.array([1.3e-4, 0.7e-4, 0.0])
-    p = pos[tri]
-    lo = np.floor(p[:, :, :2].min(axis=1) / celda).astype(np.int64)
-    hi = np.floor(p[:, :, :2].max(axis=1) / celda).astype(np.int64)
-    nx = hi[:, 0] - lo[:, 0] + 1
-    ny = hi[:, 1] - lo[:, 1] + 1
-    n = nx * ny
-    cual = np.repeat(np.arange(len(tri)), n)
-    k = np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)
-    cx = lo[cual, 0] + k % nx[cual]
-    cy = lo[cual, 1] + k // nx[cual]
-    base = 1 << 20
-    clave_t = (cx + base // 2) * base + (cy + base // 2)
-    orden = np.argsort(clave_t, kind="stable")
-    clave_t, cual = clave_t[orden], cual[orden]
-    cp = np.floor(puntos[:, :2] / celda).astype(np.int64)
-    clave_p = (cp[:, 0] + base // 2) * base + (cp[:, 1] + base // 2)
-    ini = np.searchsorted(clave_t, clave_p, "left")
-    fin = np.searchsorted(clave_t, clave_p, "right")
-    cortes = np.zeros(len(puntos), np.int64)
-    trozo = 20_000
-    for a in range(0, len(puntos), trozo):
-        cuantos = fin[a:a + trozo] - ini[a:a + trozo]
-        ip = np.repeat(np.arange(a, a + len(cuantos)), cuantos)
-        j = np.arange(cuantos.sum()) - np.repeat(np.cumsum(cuantos) - cuantos, cuantos)
-        it = cual[np.repeat(ini[a:a + trozo], cuantos) + j]
-        q = p[it]
-        x, y = puntos[ip, 0], puntos[ip, 1]
-        x0, y0 = q[:, 0, 0], q[:, 0, 1]
-        x1, y1 = q[:, 1, 0] - x0, q[:, 1, 1] - y0
-        x2, y2 = q[:, 2, 0] - x0, q[:, 2, 1] - y0
-        det = x1 * y2 - x2 * y1
-        ok = np.abs(det) > 1e-12
-        det = np.where(ok, det, 1.0)
-        u = ((x - x0) * y2 - (y - y0) * x2) / det
-        w = ((y - y0) * x1 - (x - x0) * y1) / det
-        dentro = ok & (u >= 0) & (w >= 0) & (u + w <= 1)
-        z = q[:, 0, 2] + u * (q[:, 1, 2] - q[:, 0, 2]) + w * (q[:, 2, 2] - q[:, 0, 2])
-        corta = dentro & (z > puntos[ip, 2])
-        cortes += np.bincount(ip[corta], minlength=len(puntos))
-    return cortes % 2 == 1
-
-
-def _distancia_punto_triangulo(pt, a, b, c):
-    """Distancia de cada punto pt[i] al triángulo (a[i], b[i], c[i]) (Ericson, vectorizado)."""
-    ab, ac, ap = b - a, c - a, pt - a
-    d1, d2 = np.einsum("ij,ij->i", ab, ap), np.einsum("ij,ij->i", ac, ap)
-    bp = pt - b
-    d3, d4 = np.einsum("ij,ij->i", ab, bp), np.einsum("ij,ij->i", ac, bp)
-    cp = pt - c
-    d5, d6 = np.einsum("ij,ij->i", ab, cp), np.einsum("ij,ij->i", ac, cp)
-    va = d3 * d6 - d5 * d4
-    vb = d5 * d2 - d1 * d6
-    vc = d1 * d4 - d3 * d2
-    den = np.where(np.abs(va + vb + vc) > 1e-30, va + vb + vc, 1e-30)
-    v = vb / den
-    w = vc / den
-    res = a + ab * v[:, None] + ac * w[:, None]  # dentro de la cara
-    casos = [
-        ((d1 <= 0) & (d2 <= 0), a),
-        ((d3 >= 0) & (d4 <= d3), b),
-        ((d6 >= 0) & (d5 <= d6), c),
-    ]
-    t_ab = d1 / np.where(np.abs(d1 - d3) > 1e-30, d1 - d3, 1e-30)
-    t_ac = d2 / np.where(np.abs(d2 - d6) > 1e-30, d2 - d6, 1e-30)
-    t_bc = (d4 - d3) / np.where(np.abs((d4 - d3) + (d5 - d6)) > 1e-30, (d4 - d3) + (d5 - d6), 1e-30)
-    en_ab = (vc <= 0) & (d1 >= 0) & (d3 <= 0)
-    en_ac = (vb <= 0) & (d2 >= 0) & (d6 <= 0)
-    en_bc = (va <= 0) & ((d4 - d3) >= 0) & ((d5 - d6) >= 0)
-    res = np.where(en_bc[:, None], b + (c - b) * t_bc[:, None], res)
-    res = np.where(en_ac[:, None], a + ac * t_ac[:, None], res)
-    res = np.where(en_ab[:, None], a + ab * t_ab[:, None], res)
-    for m, q in reversed(casos):
-        res = np.where(m[:, None], q, res)
-    return np.linalg.norm(pt - res, axis=1)
-
-
-def distancia_a_malla(puntos, pos, tri, hasta):
-    """Distancia de cada punto a la malla, exacta hasta `hasta` mm (más allá devuelve inf)."""
-    puntos = np.asarray(puntos, np.float64)
-    out = np.full(len(puntos), np.inf)
-    p = pos[tri]
-    lo, hi = p.min(axis=1) - hasta, p.max(axis=1) + hasta
-    # Puntos vecinos juntos (celdas de 20 mm): cada tanda solo mira los triángulos de su caja.
-    c = np.floor(puntos / 20.0).astype(np.int64)
-    orden = np.lexsort((c[:, 1], c[:, 0], c[:, 2]))
-    for i in range(0, len(puntos), 64):
-        cuales = orden[i:i + 64]
-        q = puntos[cuales]
-        cand = np.flatnonzero(np.all((lo <= q.max(axis=0)) & (hi >= q.min(axis=0)), axis=1))
-        ip, it = np.nonzero(np.all((q[:, None, :] >= lo[cand][None]) & (q[:, None, :] <= hi[cand][None]), axis=2))
-        if not len(ip):
-            continue
-        it = cand[it]
-        d = _distancia_punto_triangulo(q[ip], p[it, 0], p[it, 1], p[it, 2])
-        np.minimum.at(out, cuales[ip], d)
-    return out
 
 
 # ---------------------------------------------------------------------------------------------
@@ -677,14 +168,23 @@ def asignar_grupos(piezas):
     return piezas
 
 
+def area_de(pos, tri):
+    q = pos[tri]
+    return float(np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1).sum() / 2)
+
+
 def suavizar_pieza(p):
     """Posiciones suavizadas de una pieza (Taubin normal; más en huesos, poco en las generadas, que
-    ya son lisas)."""
-    if p.get("generated"):
-        it = ITERACIONES["generated"]
-    else:
-        it = ITERACIONES[p["kind"]]
-    return taubin(p["v"], p["t"], it, tope=TOPE_SUAVIZADO_MM)
+    ya son lisas). Las piezas pequeñas y finas de la v1 (costillas, vértebras) tienen tan pocos
+    triángulos que el suavizado las adelgaza: ahí se hacen menos iteraciones, hasta que la pieza
+    conserve AREA_TRAS_SUAVIZAR de su área."""
+    it = ITERACIONES["generated"] if p.get("generated") else ITERACIONES[p["kind"]]
+    area = area_de(p["v"], p["t"])
+    while True:
+        w = taubin(p["v"], p["t"], it, tope=TOPE_SUAVIZADO_MM)
+        if it == 0 or area_de(w, p["t"]) >= AREA_TRAS_SUAVIZAR * area:
+            return w
+        it -= 1
 
 
 def _por_id(piezas):
@@ -747,10 +247,13 @@ def mano_y_pie(piezas, pid):
         sel = en_zona(q, zona, holgura=5).reshape(-1, 3).any(axis=1)
         if sel.any():
             mallas.append((p["v"], p["t"][sel]))
-    pos, tri = remallar(mallas, MANO_VOXEL_MM, cierre=2 if pid.startswith("hand") else 4, carne=MANO_CARNE, sub=MANO_SUB,
-                        recorte=lambda x: x @ eje > corte, caja=(lo, hi))
-    pos, tri = colapsar_cortas(pos, tri, ARISTA_MINIMA_MM)
-    return pos, tri
+    for cierre in (2, 1, 0) if pid.startswith("hand") else (4, 5, 6, 7, 8):
+        pos, tri = remallar(mallas, MANO_VOXEL_MM, cierre=cierre, carne=MANO_CARNE, sub=MANO_SUB,
+                            recorte=lambda x: x @ eje > corte, caja=(lo, hi))
+        pos, tri = quitar_trocitos(pos, tri, 1_000.0)  # burbujas de dentro
+        if len(pos) - len(aristas(tri)[0]) + len(tri) == 2:
+            break  # sin anillos (Euler). Los dedos de la mano se separan cerrando menos; los del pie, juntándolos más
+    return colapsar_cortas(pos, tri, ARISTA_MINIMA_MM)
 
 
 def craneo(p):
@@ -764,7 +267,8 @@ def craneo(p):
 
 def oblicuos(p):
     """Oblicuos rehechos como una sola lámina lisa y cerrada. Devuelve (pos, tri)."""
-    pos, tri = remallar([(p["v"], p["t"])], OBLICUOS_VOXEL_MM, cierre=2, carne=1, sub=OBLICUOS_SUB)
+    pos, tri = remallar([(p["v"], p["t"])], OBLICUOS_VOXEL_MM, cierre=2, carne=1, sub=OBLICUOS_SUB,
+                        suavizado=OBLICUOS_SUAVIZADO)
     pos = pos - convertir.calcular_normales(pos, tri) * OBLICUOS_DENTRO_MM
     pos, tri = quitar_trocitos(pos, tri, 1_000.0)
     return colapsar_cortas(pos, tri, ARISTA_MINIMA_MM)
@@ -817,9 +321,9 @@ def _envolvente(puntos):
     return media(pts) + media(pts[::-1])
 
 
-def _relleno_convexo(rej, piezas, patron, z0, z1):
+def _relleno_convexo(rej, piezas, patron, z0, z1, erosion):
     """Vóxeles dentro de la envolvente convexa de cada corte horizontal de las piezas de `patron`, entre las
-    alturas z0 y z1, BASE_EROSION_CAVIDAD pasos hacia dentro."""
+    alturas z0 y z1, `erosion` pasos hacia dentro."""
     origen, lado, forma = rej
     g = np.zeros(forma, bool)
     for p in piezas:
@@ -836,7 +340,7 @@ def _relleno_convexo(rej, piezas, patron, z0, z1):
         for (ax, ay), (bx, by) in zip(h, h[1:] + h[:1]):
             dentro &= (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0
         lleno[:, :, k] = dentro
-    return erosionar(lleno, BASE_EROSION_CAVIDAD)
+    return erosionar(lleno, erosion)
 
 
 def cavidades(rej, piezas):
@@ -845,10 +349,10 @@ def cavidades(rej, piezas):
     ilíaca)."""
     ids = _por_id(piezas)
     z = ids["sternum_C"]["v"][:, 2]
-    g = _relleno_convexo(rej, piezas, _CAJA_TORACICA, z.min(), z.max())
+    g = _relleno_convexo(rej, piezas, _CAJA_TORACICA, z.min(), z.max(), BASE_EROSION_CAVIDAD)
     if "rectus_abdominis_R" in ids:
         g |= _relleno_convexo(rej, piezas, _VIENTRE, ids["rectus_abdominis_R"]["v"][:, 2].min(),
-                              ids["hip_bone_R"]["v"][:, 2].max())
+                              ids["hip_bone_R"]["v"][:, 2].max(), BASE_EROSION_VIENTRE)
     return g
 
 
@@ -895,9 +399,6 @@ def cuerpo_base(piezas, capa_min, voxel_mm=BASE_VOXEL_MM, hacia_dentro_mm=BASE_D
 # ---------------------------------------------------------------------------------------------
 # Presupuesto
 # ---------------------------------------------------------------------------------------------
-_VERTEBRA_COSTILLA = re.compile(r"(atlas|axis|c\d|t\d+|l\d|sacrum|sternum|rib_\d+|costal_cartilages)_[LRC]")
-
-
 def triangulos_por_capa(piezas):
     """{capa: músculos con layer ≥ capa + huesos + cuerpo base de esa capa}."""
     huesos = sum(len(p["t"]) for p in piezas if p["kind"] == "bone")
@@ -908,44 +409,91 @@ def triangulos_por_capa(piezas):
 
 
 def _tandas_simplificar(piezas):
-    """Grupos de piezas que se pueden simplificar, en orden: músculos de la capa 2, vértebras y
-    costillas, músculos de la capa 1 y, si no queda otra, los de la capa 0."""
-    return [
-        [p for p in piezas if p["kind"] == "muscle" and p["layer"] == 2],
-        [p for p in piezas if p["kind"] == "bone" and _VERTEBRA_COSTILLA.fullmatch(p["id"])],
-        [p for p in piezas if p["kind"] == "muscle" and p["layer"] == 1],
-        [p for p in piezas if p["kind"] == "muscle" and p["layer"] == 0 and not p.get("generated")
-         and p["id"] not in REMALLADAS],
-    ]
+    """Grupos de piezas que se pueden simplificar, en orden: músculos de la capa 2, de la capa 1 y, si
+    no queda otra, de la capa 0. Los huesos no: en la v1 ya tienen muy pocos triángulos."""
+    return [[p for p in piezas if p["kind"] == "muscle" and p["layer"] == k and p["id"] not in REMALLADAS]
+            for k in (2, 1, 0)]
 
 
-def ajustar_presupuesto(piezas, originales, objetivo=OBJETIVO_TRIANGULOS, minimo_fraccion=0.5):
-    """Simplifica (convertir.simplificar, desde la malla v1 original) y vuelve a suavizar piezas por
-    tandas hasta que la capa más cargada quede por debajo de `objetivo`. Cada pieza conserva al menos
-    `minimo_fraccion` de sus triángulos. Devuelve {id: (triángulos antes, después)}."""
+def simplificar_fiel(p, original, meta):
+    """Simplifica la pieza `p` (ya suavizada) hacia `meta` triángulos sin pasarse de los límites de
+    fidelidad con su malla v1: si se pasa, lo intenta con más triángulos, y si no hay manera la deja
+    como estaba. Devuelve si ha cambiado."""
+    n = len(p["t"])
+    for intento in range(4):
+        objetivo = n - (n - meta) // 2 ** intento
+        v, t = simplificar_aristas(p["v"], p["t"], objetivo)
+        nueva = dict(p, v=v, t=t)
+        if len(t) < n and not errores_fidelidad({p["id"]: medir_fidelidad(original, nueva)}):
+            p["v"], p["t"] = v, t
+            return True
+    return False
+
+
+def ajustar_presupuesto(piezas, originales, objetivo=OBJETIVO_TRIANGULOS):
+    """Simplifica por tandas, con el mismo factor para toda la tanda, hasta que la capa más cargada
+    quede por debajo de `objetivo`. Cada pieza conserva al menos MINIMO_FRACCION de sus triángulos y
+    cumple los límites de fidelidad. Devuelve {id: (triángulos v1, después)}."""
     cambios = {}
     for tanda in _tandas_simplificar(piezas):
-        for _ in range(6):
+        for _ in range(4):
             exceso = max(triangulos_por_capa(piezas).values()) - objetivo
             if exceso <= 0:
                 return cambios
-            total = sum(len(p["t"]) for p in tanda)
-            if not total:
-                break
-            orig = {p["id"]: len(originales[p["id"]]["t"]) for p in tanda}
-            suelo = sum(int(minimo_fraccion * orig[p["id"]]) for p in tanda)
-            if total <= suelo + 1:
-                break
-            f = max((total - exceso * 1.05) / total, suelo / total)
+            f = 1 - exceso * 1.05 / sum(len(p["t"]) for p in tanda)
+            antes = exceso
             for p in tanda:
                 o = originales[p["id"]]
-                meta = max(int(len(p["t"]) * f), int(minimo_fraccion * len(o["t"])), 100)
-                if meta >= len(p["t"]):
-                    continue
-                v, t = convertir.simplificar(o["v"], o["t"], np.zeros(len(o["v"]), np.int64), meta)
-                p["v"], p["t"] = taubin(v, t, ITERACIONES[p["kind"]], tope=TOPE_SUAVIZADO_MM), t
-                cambios[p["id"]] = (len(o["t"]), len(t))
+                # + 1: un colapso quita dos triángulos y podría pasarse por uno
+                meta = max(int(len(p["t"]) * f), math.ceil(MINIMO_FRACCION * len(o["t"])) + 1)
+                if meta < len(p["t"]) and simplificar_fiel(p, o, meta):
+                    cambios[p["id"]] = (len(o["t"]), len(p["t"]))
+            if max(triangulos_por_capa(piezas).values()) - objetivo == antes:
+                break  # esta tanda no da más
     return cambios
+
+
+# ---------------------------------------------------------------------------------------------
+# Fidelidad con la v1
+# ---------------------------------------------------------------------------------------------
+def medir_fidelidad(antes, despues):
+    """Compara una pieza con su malla v1, con todos los vértices de las dos: «v1->v2» es lo que se ha
+    perdido y «v2->v1» lo que se ha movido o inventado (mm); «área perdida», la fracción de área."""
+    m = {}
+    for sentido, a, b in (("v1->v2", antes, despues), ("v2->v1", despues, antes)):
+        d = np.minimum(distancia_a_malla(a["v"], b["v"], b["t"], hasta=20.0), 20.0)
+        m[f"{sentido} media"] = float(d.mean())
+        m[f"{sentido} p95"] = float(np.percentile(d, 95))
+        m[f"{sentido} máx"] = float(d.max())
+    m["área perdida"] = 1 - area_de(despues["v"], despues["t"]) / area_de(antes["v"], antes["t"])
+    m["kind"] = antes["kind"]
+    return m
+
+
+def limites_fidelidad(pid, kind):
+    """{medida: tope} de una pieza, con sus excepciones (EXCEPCIONES_FIDELIDAD) ya aplicadas."""
+    media = MEDIA_MAXIMA_MM[kind]
+    lim = {"v2->v1 media": media, "v2->v1 máx": DISTANCIA_MAXIMA_MM}
+    if pid in OBLICUOS:
+        # En la v1 son láminas que se atraviesan; al rehacerlas se funden y las de dentro desaparecen.
+        lim.update({"v1->v2 media": 3.0, "v1->v2 p95": 6.0})
+    else:
+        lim.update({"v1->v2 media": media, "v1->v2 máx": DISTANCIA_MAXIMA_MM, "área perdida": AREA_PERDIDA_MAXIMA})
+    lim.update({k: x for k, x in EXCEPCIONES_FIDELIDAD.get(pid, {}).items() if k != "motivo"})
+    return lim
+
+
+def errores_fidelidad(medidas):
+    """Medidas ({id: medir_fidelidad(...)}) que se pasan de su límite, como lista de textos."""
+    return [f"{pid}: {k} {m[k]:.2f}, el límite es {tope}"
+            for pid, m in medidas.items() for k, tope in limites_fidelidad(pid, m["kind"]).items() if m[k] > tope]
+
+
+def fidelidad(originales, piezas):
+    """{id: medir_fidelidad} de todas las piezas que vienen de la v1, salvo las que se rehacen a propósito
+    con otra forma (manos, pies, cráneo y mandíbula)."""
+    return {p["id"]: medir_fidelidad(originales[p["id"]], p) for p in piezas
+            if p["id"] in originales and p["id"] not in MANOS_PIES + CRANEO}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1082,8 +630,8 @@ def _pieza_base(k, pos, tri):
 
 def convertir_v1(entrada, salida, imprimir=True):
     """Convierte un anatomy.bin v1 en v2 (pasos en la cabecera del módulo). Devuelve el informe
-    {desplazamiento, triangulos_capa, simplificadas, remalladas, bytes}. No escribe nada si no cabe
-    en el presupuesto o la comprobación falla (SystemExit)."""
+    {fidelidad, triangulos_capa, simplificadas, remalladas, bytes}. No escribe nada si no cabe
+    en el presupuesto, si una pieza se aleja demasiado de la v1 o si la comprobación falla (SystemExit)."""
     def say(*a):
         if imprimir:
             print(*a, flush=True)
@@ -1099,15 +647,10 @@ def convertir_v1(entrada, salida, imprimir=True):
             raise SystemExit(f"{entrada}: falta la pieza {pid}")
 
     # 1. Suavizado
-    desplazamiento = {}
     for p in piezas:
-        if p["id"] in REMALLADAS:
-            continue
-        w = suavizar_pieza(p)
-        d = np.linalg.norm(w - p["v"], axis=1)
-        desplazamiento[p["id"]] = (float(d.mean()), float(d.max()), p["kind"])
-        p["v"] = w
-    say(f"Suavizado: {len(desplazamiento)} piezas")
+        if p["id"] not in REMALLADAS:
+            p["v"] = suavizar_pieza(p)
+    say(f"Suavizado: {len(piezas) - len(REMALLADAS)} piezas")
 
     # 2. Cráneo, oblicuos, manos y pies (con las piezas ya suavizadas alrededor)
     remalladas = {}
@@ -1116,23 +659,25 @@ def convertir_v1(entrada, salida, imprimir=True):
     nuevas.update({pid: oblicuos(ids[pid]) for pid in OBLICUOS})
     nuevas.update({pid: mano_y_pie(piezas, pid) for pid in MANOS_PIES})
     for pid, (pos, tri) in nuevas.items():
-        remalladas[pid] = (len(ids[pid]["t"]), len(tri))
-        ids[pid]["v"], ids[pid]["t"] = pos, tri
-        say(f"  {pid}: {remalladas[pid][0]:,} -> {len(tri):,} triángulos")
+        remalladas[pid] = [len(ids[pid]["t"]), len(tri)]
+        ids[pid]["v"], ids[pid]["t"] = pos, tri  # sin simplificar: los cuerpos base se hacen con estas
 
     # 3. Cuerpos base
     for k in CAPAS:
         pos, tri = cuerpo_base(piezas, k, recortes=recortes)
-        piezas.append(_pieza_base(k, pos, tri))
-        say(f"  {ID_BASE.format(k)}: {len(tri):,} triángulos")
+        remalladas[ID_BASE.format(k)] = [0, len(tri)]
+        nuevas[ID_BASE.format(k)] = (pos, tri)
+    piezas += [_pieza_base(k, *nuevas[ID_BASE.format(k)]) for k in CAPAS]
+    ids = _por_id(piezas)
 
-    # 4. Presupuesto
+    # 4. Presupuesto: primero lo rehecho con vóxeles (mallas regulares, a las que les sobran triángulos en lo
+    # plano); después, si hace falta, músculos de dentro afuera.
+    for pid, (pos, tri) in nuevas.items():
+        pos, tri = simplificar_aristas(pos, tri, TRIANGULOS_REHECHAS[pid], arista_minima=2 * ARISTA_MINIMA_MM)
+        ids[pid]["v"], ids[pid]["t"] = pos, tri
+        remalladas[pid].append(len(tri))
+        say(f"  {pid}: " + " -> ".join(f"{n:,}" for n in remalladas[pid]) + " triángulos")
     simplificadas = ajustar_presupuesto(piezas, originales)
-    # Las simplificadas ya no tienen los vértices de la v1: se mide la distancia de los nuevos a su malla.
-    for pid in simplificadas:
-        o = originales[pid]
-        d = np.minimum(distancia_a_malla(ids[pid]["v"], o["v"], o["t"], hasta=10.0), 10.0)
-        desplazamiento[pid] = (float(d.mean()), float(d.max()), o["kind"])
     por_capa = triangulos_por_capa(piezas)
     if max(por_capa.values()) > MAX_TRIANGULOS_CAPA:
         raise SystemExit(f"No cabe en el presupuesto: {por_capa}. No se escribe nada.")
@@ -1142,11 +687,13 @@ def convertir_v1(entrada, salida, imprimir=True):
     tmp = salida.with_name(salida.name + ".tmp")
     escribir_v2(piezas, tmp)
     errores = comprobar_v2(tmp)
+    medidas = fidelidad(originales, leer_piezas(tmp))  # lo escrito, no lo que hay en memoria
+    errores += errores_fidelidad(medidas)
     if errores:
         tmp.unlink()
         raise SystemExit("La v2 no pasa la comprobación:\n  " + "\n  ".join(errores))
     tmp.replace(salida)
-    informe = dict(desplazamiento=desplazamiento, triangulos_capa=por_capa, simplificadas=simplificadas,
+    informe = dict(fidelidad=medidas, triangulos_capa=por_capa, simplificadas=simplificadas,
                    remalladas=remalladas, bytes=salida.stat().st_size)
     if imprimir:
         imprimir_informe(informe, piezas)
@@ -1156,12 +703,15 @@ def convertir_v1(entrada, salida, imprimir=True):
 def imprimir_informe(inf, piezas):
     print("\n== Informe ==")
     for kind in ("muscle", "bone"):
-        d = [(pid, m) for pid, m in inf["desplazamiento"].items() if m[2] == kind]
-        medio = np.array([m[0] for _, m in d])
-        peor = max(d, key=lambda x: x[1][1])
-        print(f"Suavizado y simplificación, {kind}: desplazamiento medio por pieza {medio.mean():.2f} mm (máx. de las medias "
-              f"{medio.max():.2f} mm); máximo {peor[1][1]:.2f} mm ({peor[0]})")
-    print("Rehechas con vóxeles: " + ", ".join(f"{pid} {a:,}->{b:,}" for pid, (a, b) in inf["remalladas"].items()))
+        d = {pid: m for pid, m in inf["fidelidad"].items() if m["kind"] == kind}
+        print(f"Fidelidad con la v1, {kind} ({len(d)} piezas; peores tres de cada medida):")
+        for k in ("v1->v2 media", "v1->v2 máx", "v2->v1 media", "v2->v1 máx", "área perdida"):
+            peores = sorted(d, key=lambda pid: -d[pid][k])[:3]
+            print(f"  {k}: " + ", ".join(f"{pid} {d[pid][k]:.2f}" for pid in peores))
+    for pid, ex in EXCEPCIONES_FIDELIDAD.items():
+        print(f"  Excepción: {pid} " + ", ".join(f"{k} ≤ {x}" for k, x in ex.items() if k != "motivo")
+              + f" ({ex['motivo']})")
+    print("Rehechas con vóxeles: " + ", ".join(f"{pid} " + "->".join(f"{n:,}" for n in ns) for pid, ns in inf["remalladas"].items()))
     if inf["simplificadas"]:
         antes = sum(a for a, _ in inf["simplificadas"].values())
         despues = sum(b for _, b in inf["simplificadas"].values())

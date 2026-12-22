@@ -51,11 +51,12 @@ python -I cuerpo.py --check ../../android/app/src/main/assets/anatomy.bin
 python -I test_cuerpo.py -v
 ```
 
-Convierte el `anatomy.bin` v1 en v2 sin el zip de BodyParts3D (tarda unos minutos; solo numpy). No
-escribe nada si un músculo no tiene grupo, si no cabe en el presupuesto o si la comprobación falla.
+Convierte el `anatomy.bin` v1 en v2 sin el zip de BodyParts3D (tarda unos minutos; solo numpy; las operaciones
+con mallas y vóxeles están en `malla.py`). No escribe nada si un músculo no tiene grupo, si no cabe en el presupuesto o si la comprobación falla.
 
 - **Suavizado**: Taubin solo en la dirección de la normal (en los huesos largos, el normal arrastraba vértices
-  decenas de mm), con bordes abiertos fijos y 4 mm de tope por vértice.
+  decenas de mm), con bordes abiertos fijos y 4 mm de tope por vértice. Las piezas que perderían más del 12 % del
+  área (costillas, vértebras) se suavizan menos.
 - **Grupos**: tabla `GRUPOS`, 16 grupos de músculos; huesos `bone`, cuerpos base `base`.
 - **Piezas rehechas con vóxeles** (mismo id, mallas cerradas): `hand_bones_*` y `foot_bones_*` (huesecillos y
   tendones con 3 mm de «carne», cortados en la muñeca y el tobillo), `skull_C` y `mandible_C` (agujeros pequeños
@@ -64,8 +65,14 @@ escribe nada si un músculo no tiene grupo, si no cabe en el presupuesto o si la
   brazos y piernas), sin lo que ocupan sus piezas y 2,5 mm hacia dentro. El tórax
   y, en la capa 0, el vientre bajo se rellenan corte a corte (`cavidades`). La cabeza no lleva.
 - **Presupuesto**: ≤ 350 000 triángulos por capa visible (músculos con `layer` ≥ capa + huesos + su cuerpo base) y
-  ≤ 12 MB. Si no cabe, simplifica por orden: músculos de la capa 2, vértebras y costillas, capa 1, capa 0
-  (ninguna pieza baja de la mitad).
+  ≤ 12 MB. Se simplifica por colapso de aristas (`simplificar_aristas`, cuádricas de error): primero lo rehecho con
+  vóxeles y los cuerpos base (`TRIANGULOS_REHECHAS`) y, si no basta, los músculos de la capa 2, la 1 y la 0. Ninguna
+  pieza que no se rehace baja del 60 % de sus triángulos de la v1; los huesos que no se rehacen no se simplifican.
+- **Fidelidad**: cada pieza se compara con su malla v1 en los dos sentidos, con todos los vértices (v1→v2, lo perdido;
+  v2→v1, lo movido). Límites: media ≤ 1,5 mm en músculos y 2,5 mm en huesos, máximo 6 mm, y al menos el 85 % del área.
+  Si una se pasa, no se escribe nada. Manos, pies, cráneo y mandíbula quedan fuera (se rehacen a propósito) y los
+  oblicuos tienen límites propios en v1→v2 (media 3 mm, percentil 95 de 6 mm). `EXCEPCIONES_FIDELIDAD` está vacía: solo
+  admite defectos de la v1, con motivo y tope. `--check` no mide esto, porque no tiene la v1 delante.
 - **Formato**: el de la v1 (más abajo) con `version` 2, `group` en cada pieza y `kind` también `base` (su `layer`
   es la única capa visible en la que se dibuja). `vertexStride` sigue en 10.
 - `visor.html`: abre un `anatomy.bin` v2 en el navegador con el estilo de la app (líneas por grupos y capas).

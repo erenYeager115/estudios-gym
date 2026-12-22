@@ -1,7 +1,7 @@
 """Pruebas de cuerpo.py (anatomy.bin v2). Desde tools/anatomia:  python -I test_cuerpo.py -v
 
 Usan el anatomy.bin v1 de la rama feat/mejoras (`git show feat/mejoras:android/app/src/main/assets/anatomy.bin`),
-guardado en un temporal, y lo convierten una sola vez (tarda alrededor de un minuto).
+guardado en un temporal, y lo convierten una sola vez (todo tarda unos cinco minutos).
 """
 
 import shutil
@@ -82,6 +82,11 @@ def _diedros(pos, tri):
     return np.degrees(np.arccos(np.clip(c, -1, 1)))
 
 
+def _area(p):
+    q = p["v"][p["t"]]
+    return np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1).sum() / 2
+
+
 class PruebasCuerpo(unittest.TestCase):
     def test_taubin_no_encoge(self):
         v, t = _esfera()
@@ -93,6 +98,25 @@ class PruebasCuerpo(unittest.TestCase):
         # y suaviza de verdad: el ruido radial baja
         self.assertLess(np.linalg.norm(w, axis=1).std(), 0.6 * np.linalg.norm(v, axis=1).std())
 
+    def test_simplificar_aristas(self):
+        v, t = _esfera(ruido=0.0)
+        w, s = cuerpo.simplificar_aristas(v, t, 800)
+        self.assertLessEqual(len(s), 800)
+        self.assertGreaterEqual(len(s), 798)
+        _, cuenta = cuerpo.aristas(s)
+        self.assertTrue((cuenta == 2).all())
+        self.assertEqual(convertir.aristas_incoherentes(s), (0, 0))
+        self.assertLess(cuerpo.distancia_a_malla(v, w, s, hasta=20.0).max(), 2.0)
+        self.assertGreater(_area(dict(v=w, t=s)), 0.97 * _area(dict(v=v, t=t)))
+        # una tira de un triángulo de ancho y un triángulo suelto: ni se acorta ni desaparece
+        x = np.arange(41) * 2.0
+        tira = np.stack([x, np.where(np.arange(41) % 2, 2.0, 0.0), np.zeros(41)], axis=1)
+        tt = np.array([[i, i + 1, i + 2] if i % 2 else [i + 1, i, i + 2] for i in range(39)])
+        tira = np.vstack([tira, [[0, 0, 50.0], [3, 0, 50.0], [0, 3, 50.0]]])
+        tt = np.vstack([tt, [[41, 42, 43]]])
+        w, s = cuerpo.simplificar_aristas(tira, tt, 1)
+        self.assertLess(cuerpo.distancia_a_malla(tira, w, s, hasta=20.0).max(), 2.0)
+
     def test_suavizado_no_mueve_piezas(self):
         for p in _piezas_v1():
             if p["id"] in cuerpo.REMALLADAS:
@@ -102,10 +126,30 @@ class PruebasCuerpo(unittest.TestCase):
             tope_medio = 1.5 if p["kind"] == "muscle" else 2.5
             self.assertLessEqual(d.mean(), tope_medio, f"{p['id']}: desplazamiento medio {d.mean():.2f} mm")
             self.assertLessEqual(d.max(), 6.0, f"{p['id']}: desplazamiento máximo {d.max():.2f} mm")
-        # y las piezas escritas, también las simplificadas (distancia a la malla v1)
-        for pid, (medio, maximo, kind) in _informe["desplazamiento"].items():
-            self.assertLessEqual(medio, 1.5 if kind == "muscle" else 2.5, f"{pid}: media {medio:.2f} mm")
-            self.assertLessEqual(maximo, 6.0, f"{pid}: máximo {maximo:.2f} mm")
+
+    def test_fidelidad_en_los_dos_sentidos(self):
+        """Cada pieza escrita frente a su malla v1, con todos los vértices: v1 -> v2 (lo que se ha
+        perdido) y v2 -> v1 (lo que se ha movido o inventado), y el área que conserva."""
+        antes, despues = (cuerpo._por_id(f()) for f in (_piezas_v1, _piezas_v2))
+        fallos = []
+        for pid, a in antes.items():
+            if pid in cuerpo.MANOS_PIES + cuerpo.CRANEO:
+                continue  # rehechas a propósito
+            b = despues[pid]
+            ida = np.minimum(cuerpo.distancia_a_malla(a["v"], b["v"], b["t"], hasta=20.0), 20.0)
+            vuelta = np.minimum(cuerpo.distancia_a_malla(b["v"], a["v"], a["t"], hasta=20.0), 20.0)
+            medio = 1.5 if a["kind"] == "muscle" else 2.5
+            medidas = [("v2->v1 media", vuelta.mean(), medio), ("v2->v1 máx", vuelta.max(), 6.0)]
+            if pid in cuerpo.OBLICUOS:  # las láminas de la v1 se atraviesan: al rehacerlas se funden
+                medidas += [("v1->v2 media", ida.mean(), 3.0), ("v1->v2 p95", np.percentile(ida, 95), 6.0)]
+            else:
+                medidas += [("v1->v2 media", ida.mean(), medio), ("v1->v2 máx", ida.max(), 6.0),
+                            ("área perdida", 1 - _area(b) / _area(a), 0.15)]
+            topes = getattr(cuerpo, "EXCEPCIONES_FIDELIDAD", {}).get(pid, {})
+            for nombre, valor, tope in medidas:
+                if valor > topes.get(nombre, tope):
+                    fallos.append(f"{pid}: {nombre} {valor:.2f} > {topes.get(nombre, tope)}")
+        self.assertEqual(fallos, [], f"{len(fallos)} medidas fuera de límite")
 
     def test_grupos_completos(self):
         piezas = _piezas_v2()
@@ -164,14 +208,25 @@ class PruebasCuerpo(unittest.TestCase):
             fuera = 1 - hondo.mean()
             self.assertGreaterEqual(fuera, 0.98, f"capa {k}: {hondo.sum()} vértices de músculo tapados ({1 - fuera:.2%})")
 
-    def test_oblicuos_siguen_en_su_sitio(self):
-        antes, despues = (cuerpo._por_id(f()) for f in (_piezas_v1, _piezas_v2))
-        for pid in cuerpo.OBLICUOS:
-            a, b = antes[pid], despues[pid]
-            d = np.minimum(cuerpo.distancia_a_malla(b["v"][::5], a["v"], a["t"], hasta=10.0), 10.0)
-            self.assertLessEqual(d.mean(), 3.0, pid)  # lámina algo más gruesa que la v1
-            self.assertLessEqual(np.abs(a["v"].min(axis=0) - b["v"].min(axis=0)).max(), 8.0, pid)
-            self.assertLessEqual(np.abs(a["v"].max(axis=0) - b["v"].max(axis=0)).max(), 8.0, pid)
+    def test_ninguna_pieza_baja_del_minimo_de_triangulos(self):
+        despues = cuerpo._por_id(_piezas_v2())
+        for a in _piezas_v1():
+            if a["id"] not in cuerpo.REMALLADAS:
+                n = len(despues[a["id"]]["t"])
+                self.assertGreaterEqual(n, 0.6 * len(a["t"]), f"{a['id']}: {len(a['t'])} -> {n}")
+
+    def test_excepciones_de_fidelidad_con_motivo(self):
+        for pid, ex in cuerpo.EXCEPCIONES_FIDELIDAD.items():
+            self.assertTrue(ex.get("motivo"), pid)
+
+    def test_la_herramienta_ve_la_superficie_perdida(self):
+        v, t = _esfera(ruido=0.0)
+        entera = dict(id="lats_L", kind="muscle", v=v, t=t)
+        mordida = dict(entera, t=t[(v[t][:, :, 2] < 60).all(axis=1)])  # sin el casquete de arriba
+        errores = cuerpo.errores_fidelidad({"lats_L": cuerpo.medir_fidelidad(entera, mordida)})
+        self.assertTrue(any("v1->v2 máx" in e for e in errores), errores)
+        self.assertFalse(any("v2->v1" in e for e in errores), errores)
+        self.assertEqual(cuerpo.errores_fidelidad({"lats_L": cuerpo.medir_fidelidad(entera, entera)}), [])
 
     def test_presupuesto(self):
         piezas = _piezas_v2()
@@ -192,6 +247,8 @@ class PruebasCuerpo(unittest.TestCase):
             self.assertGreaterEqual(largo.min(), 0.3, f"{pid}: arista de {largo.min():.3f} mm")
             self.assertLess(_diedros(p["v"], p["t"]).mean(), 25.0, pid)
             self.assertTrue((cuenta == 2).all(), f"{pid}: no es cerrada")
+            # Euler: una sola pieza sin agujeros (dos dedos pegados solo por la punta harían un anillo)
+            self.assertEqual(len(p["v"]) - len(e) + len(p["t"]), 2, pid)
 
     def test_v2_ida_y_vuelta(self):
         piezas = _piezas_v2()
