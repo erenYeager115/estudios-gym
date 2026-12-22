@@ -1,6 +1,8 @@
 package com.estudiosgym.app.ui.anatomy
 
 import androidx.compose.ui.unit.dp
+import com.estudiosgym.app.domain.anatomy.MeasuredSkeleton
+import com.estudiosgym.app.domain.anatomy.parseClips
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,6 +16,13 @@ class ClipPlayerTest {
         assertEquals("vuelve a empezar", 0.05f, advanceClip(2.95f, 0.1f, 1f, 3f), 1e-5f)
         assertEquals("tras volver de segundo plano", 1.1f, advanceClip(1f, 40f, 1f, 3f), 1e-6f)
         assertEquals("reloj hacia atrás", 1f, advanceClip(1f, -5f, 1f, 3f), 0f)
+    }
+
+    /** Un clip compartido se anuncia con el nombre del ejercicio que se está viendo, no con el suyo. */
+    @Test fun theSpokenDescriptionSaysTheExerciseName() {
+        val clip = parseClips("""[{"id":"c","nameEs":"Curl con mancuernas","durationS":1,"keys":[{"t":0}]}]""", MeasuredSkeleton.body).single()
+        assertTrue(clipDescription(clip, "Curl martillo").startsWith("Animación en 3D: Curl martillo."))
+        assertTrue(clipDescription(clip).startsWith("Animación en 3D: Curl con mancuernas."))
     }
 
     @Test fun theTimeIsWrittenWithAComma() {

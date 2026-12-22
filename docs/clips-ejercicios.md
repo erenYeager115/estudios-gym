@@ -7,6 +7,9 @@ que dice qué clip usa. Los que no la tienen salen sin animación (y sin cargar 
 
 - **Propio:** el ejercicio tiene su clip, con su mismo id. Para escribirlo se puede partir de una copia de otro parecido.
 - **Variante:** usa el clip de otro cambiando material o ángulos fijos. Solo cuando el resto del movimiento es idéntico.
+- **Material esquemático:** cualquier pieza puede colgar de cualquier articulación (`attachTo`; una barra lisa corta,
+  `lengthMm` desde 300 y `plates` 0, sirve de almohadilla), girarse y moverse con `move`; un `FLOOR` pequeño e inclinado
+  hace de plataforma. Con eso se intentan las máquinas que no existen como pieza.
 - **Difícil:** con el material o el esqueleto actuales saldría una técnica engañosa. Se publica sin animación y se lista
   al usuario; si se amplía el material, se revisa.
 
@@ -14,7 +17,7 @@ que dice qué clip usa. Los que no la tienen salen sin animación (y sin cargar 
 (`curl-polea`) solo usa `equipment`. No hay parámetros de agarre ni de ritmo: cambiar el agarre o los codos cambia polos y
 objetivos, y entonces es un clip propio. El ancho de agarre de una barra ya es un parámetro de la pieza (`gripMm`).
 
-Total: 136 con clip propio, 2 variantes y 10 difíciles con el material o el esqueleto actuales.
+Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqueleto actuales.
 
 ### Tarea 5 — Sentadilla y zancada (15)
 
@@ -24,8 +27,8 @@ Total: 136 con clip propio, 2 variantes y 10 difíciles con el material o el esq
 | `sentadilla-frontal` — Sentadilla frontal | Propio | Barra delante, codos altos y torso casi vertical. |
 | `sentadilla-goblet` — Sentadilla goblet | Propio | Una mancuerna en vertical ante el pecho, sujeta con las dos manos. |
 | `sentadilla-mancuernas` — Sentadilla con dos mancuernas | Propio | Brazos colgando con dos mancuernas; el tronco se inclina más que en goblet. |
-| `prensa` — Prensa de piernas | Difícil | No hay carro ni plataforma inclinada: los pies empujarían al aire. |
-| `sentadilla-hack` — Sentadilla hack | Difícil | No hay carro con hombreras sobre carril. |
+| `prensa` — Prensa de piernas | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Plataforma: un `FLOOR` pequeño (`widthMm`/`lengthMm` desde 100) inclinado, que se mueve con `move` bajo los pies. |
+| `sentadilla-hack` — Sentadilla hack | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Respaldo y plataforma con `FLOOR` inclinados; hombreras: barras lisas cortas en los hombros. |
 | `sentadilla-multipower` — Sentadilla en multipower | Propio | Barra que baja recta y pies adelantados; el soporte hace de guías. |
 | `zancada-mancuernas` — Zancadas con mancuernas | Propio | Paso al frente y vuelta. |
 | `zancada-caminando` — Zancadas caminando | Propio | En el sitio (los pies se deslizan hacia atrás): un bucle no puede avanzar sin saltar. |
@@ -41,13 +44,13 @@ Total: 136 con clip propio, 2 variantes y 10 difíciles con el material o el esq
 | Ejercicio | Reparto | Por qué |
 |---|---|---|
 | `peso-muerto` — Peso muerto | Propio | Desde el suelo, agarre por fuera de las piernas. |
-| `hiperextensiones` — Extensiones de espalda en banco romano | Difícil | No hay banco romano: no se puede sujetar la cadera y los tobillos. |
+| `hiperextensiones` — Extensiones de espalda en banco romano | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Apoyo de cadera: banco inclinado o barra lisa corta; otra barra sujeta los tobillos. |
 | `peso-muerto-rumano` — Peso muerto rumano con barra | Propio | Rodillas algo dobladas y fijas, hasta media espinilla. |
 | `peso-muerto-rumano-mancuernas` — Peso muerto rumano con mancuernas | Propio | Dos mancuernas: las manos ya no van a una barra. |
 | `peso-muerto-piernas-rigidas` — Peso muerto con piernas rígidas | Propio | Piernas casi rectas y menos recorrido; la rodilla la decide la raíz, no un parámetro. |
 | `buenos-dias` — Buenos días | Propio | Barra a la espalda, bisagra de cadera. |
 | `hip-thrust-barra` — Hip thrust con barra | Propio | Espalda en el banco y barra en la cadera (declarar el contacto). |
-| `hip-thrust-mancuerna` — Hip thrust con mancuerna | Propio | Una mancuerna atravesada en la cadera. |
+| `hip-thrust-mancuerna` — Hip thrust con mancuerna | Propio | Una mancuerna atravesada en la cadera. Candidato a variante de `hip-thrust-barra` (cambiar `barra` por una de ~450 mm con discos pequeños), sin probar. |
 | `hip-thrust-maquina` — Hip thrust en máquina | Propio | La palanca con rodillo va sobre la cadera; el banco hace de respaldo. |
 | `peso-muerto-sumo` — Peso muerto sumo | Propio | Pies muy abiertos y manos entre las piernas. |
 | `pull-through` — Pull-through en polea | Propio | Cable bajo por detrás, entre las piernas. |
@@ -89,7 +92,7 @@ Total: 136 con clip propio, 2 variantes y 10 difíciles con el material o el esq
 | Ejercicio | Reparto | Por qué |
 |---|---|---|
 | `remo-barra` — Remo con barra | Propio | Tronco inclinado, barra al ombligo. |
-| `remo-t` — Remo en barra T | Difícil | No hay agarre en V ni pivote de barra en el suelo (landmine). |
+| `remo-t` — Remo en barra T | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Barra girada con un extremo en el suelo (`move` para subirla); como agarre, una barra lisa corta en las manos. |
 | `remo-mancuerna-una-mano` — Remo con una mancuerna | Propio | Hecho. |
 | `remo-mancuernas-inclinado` — Remo inclinado con dos mancuernas | Propio | Dos mancuernas, agarre neutro. |
 | `remo-banco-inclinado` — Remo con el pecho en banco inclinado | Propio | Boca abajo en el banco inclinado. |
@@ -111,7 +114,7 @@ Total: 136 con clip propio, 2 variantes y 10 difíciles con el material o el esq
 |---|---|---|
 | `aperturas-mancuernas` — Aperturas con mancuernas | Propio | Arco con codos fijos en banco plano. |
 | `aperturas-polea` — Cruce de poleas | Propio | Dos cables altos. |
-| `contractora-pecho` — Contractora de pecho | Difícil | La palanca de la máquina solo gira de delante atrás, no en cruz. |
+| `contractora-pecho` — Contractora de pecho | Difícil | La palanca de la máquina solo gira de delante atrás, no en cruz. Opción: brazos sin palanca y asas cortas en las manos, si no engaña. |
 | `cruce-polea-baja` — Cruce de poleas desde abajo | Propio | Dos cables bajos, sube en arco. |
 | `jalon-brazos-rectos` — Jalón con brazos rectos | Propio | Cable alto, brazos rectos. |
 | `elevaciones-y-t` — Elevaciones en Y y T tumbado | Propio | Boca abajo; alterna Y y T (`loop`). |
@@ -120,10 +123,10 @@ Total: 136 con clip propio, 2 variantes y 10 difíciles con el material o el esq
 | `encogimientos-mancuernas` — Encogimientos con mancuernas | Propio | Igual, con los brazos a los lados y dos mancuernas. |
 | `elevaciones-laterales` — Elevaciones laterales con mancuernas | Propio | Brazos en cruz. |
 | `elevaciones-laterales-polea` — Elevaciones laterales en polea | Propio | Un brazo y un cable cruzado. |
-| `elevaciones-laterales-maquina` — Elevaciones laterales en máquina | Difícil | No hay almohadillas que suban hacia los lados. |
+| `elevaciones-laterales-maquina` — Elevaciones laterales en máquina | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Almohadillas: barras lisas cortas unidas a `elbow_R` y `elbow_L`. |
 | `pajaros-mancuernas` — Pájaros con mancuernas | Propio | Tronco muy inclinado, de pie. |
 | `pajaros-banco` — Pájaros apoyado en banco inclinado | Propio | Boca abajo en el banco a 30°. |
-| `contractora-inversa` — Contractora inversa | Difícil | La palanca no puede abrirse en horizontal. |
+| `contractora-inversa` — Contractora inversa | Difícil | La palanca no puede abrirse en horizontal. Opción: brazos sin palanca y asas cortas en las manos, si no engaña. |
 | `pajaros-polea` — Pájaros en polea | Propio | Cables cruzados. |
 | `elevaciones-frontales` — Elevaciones frontales con mancuernas | Propio | Brazos al frente. |
 | `rotacion-externa-polea` — Rotación externa en polea | Propio | Codo al costado, gira el antebrazo. |
@@ -152,13 +155,13 @@ Total: 136 con clip propio, 2 variantes y 10 difíciles con el material o el esq
 | `curl-nordico` — Curl nórdico | Propio | La raíz gira alrededor de las rodillas (varios fotogramas). |
 | `patada-gluteo-polea` — Patada de glúteo en polea | Propio | Cable en el tobillo. |
 | `patada-gluteo-suelo` — Patada de glúteo en cuadrupedia | Propio | Cuadrupedia. |
-| `maquina-abductora` — Máquina de abductores | Difícil | No hay almohadillas que se abran junto a las rodillas. |
+| `maquina-abductora` — Máquina de abductores | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Sentado, con barras lisas cortas por fuera de `knee_R` y `knee_L`. |
 | `abduccion-polea` — Abducción de cadera en polea | Propio | Cable en el tobillo, pierna al lado. |
 | `abduccion-tumbado` — Abducción de cadera tumbado | Propio | De lado en el suelo (postura solo por ángulos). |
-| `maquina-aductora` — Máquina de aductores | Difícil | No hay almohadillas que se cierren junto a las rodillas. |
+| `maquina-aductora` — Máquina de aductores | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Sentado, con barras lisas cortas por dentro de `knee_R` y `knee_L`. |
 | `gemelos-pie-maquina` — Elevación de talones de pie en máquina | Propio | Hombreras con la palanca; escalón (banco bajo). |
 | `gemelos-sentado-maquina` — Elevación de talones sentado en máquina | Propio | Sentado, rodillo sobre los muslos. |
-| `gemelos-prensa` — Elevación de talones en prensa | Difícil | No hay prensa (carro ni plataforma). |
+| `gemelos-prensa` — Elevación de talones en prensa | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. La plataforma de `prensa`; solo giran los tobillos y la acompañan. |
 | `gemelos-mancuernas` — Elevación de talones con mancuernas | Propio | Escalón y mancuernas a los lados. |
 | `gemelos-barra` — Elevación de talones con barra | Propio | Barra a la espalda. |
 | `gemelos-sentado-mancuerna` — Elevación de talones sentado con mancuerna | Propio | Sentado, mancuerna sobre el muslo. |
@@ -212,7 +215,9 @@ Total: 136 con clip propio, 2 variantes y 10 difíciles con el material o el esq
 - `params.angles`: el ángulo vale eso en **todo** el clip (se quita de los demás fotogramas). Con `mirror` basta el lado `_R`.
   Por eso `curl-mancuernas` tiene que mover los brazos **por ángulos**, con las mancuernas en las manos.
 - La clave es el id del catálogo (`exercises.json`); `clip` es el id de un elemento de `clips`.
-- Una variante conserva el `nameEs` del clip base (lo lee TalkBack).
+- TalkBack anuncia el nombre del ejercicio que se está viendo, aunque comparta clip o sea una variante.
+- Todo clip de `clips` tiene que usarlo algún ejercicio.
+- Una variante no puede **quitar** piezas: no hay `remove`. Se añadirá cuando una familia lo necesite.
 - Al añadir un ejercicio, quítalo de `WITHOUT_CLIP` en `ClipCatalogTest.kt`.
 
 ## Comprobar y mirar
@@ -227,7 +232,7 @@ Desde `android/`: `./gradlew testDebugUnitTest --tests '*ClipCatalogTest'` repas
   de muestra; no se ensancha el margen ni se recorta el recorrido para taparlo.
 
 Desde `tools/anatomia/`: `python -I clips/hoja.py <id...>` deja un PNG por clip en `android/app/build/clip-sheets/png/`
-(columnas: principio, mitad y final; arriba de frente, abajo desde la derecha del cuerpo). **Mira todos:** la prueba no
+(columnas: principio, mitad y final, o los cuatro cuartos en un `loop`; arriba de frente, abajo desde la derecha del cuerpo). **Mira todos:** la prueba no
 sabe si la postura es la del ejercicio ni si la trayectoria de la barra es razonable. Lo que no quede bien vuelve a
 `WITHOUT_CLIP` y se apunta en `sin-animacion.md` con el motivo.
 

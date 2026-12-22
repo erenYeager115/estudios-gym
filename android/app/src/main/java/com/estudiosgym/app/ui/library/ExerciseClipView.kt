@@ -51,7 +51,7 @@ fun exerciseStyles(pieces: List<Piece>, exercise: Exercise): Array<PieceStyle> =
 @Composable
 fun ExerciseClipView(model: AnatomyModel, clip: Clip, exercise: Exercise, onUnavailable: (String) -> Unit, modifier: Modifier) {
     val styles = remember(model, exercise) { exerciseStyles(model.pieces, exercise) }
-    ClipPlayer(model, clip, modifier, embedded = true, styles = styles, onUnavailable = onUnavailable)
+    ClipPlayer(model, clip, modifier, embedded = true, styles = styles, onUnavailable = onUnavailable, name = exercise.name)
 }
 
 private sealed interface ClipState {

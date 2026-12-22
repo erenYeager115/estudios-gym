@@ -245,7 +245,7 @@ id empieza por esos prefijos (p. ej. para ver la axila sin el brazo).
 
 ## Hoja de contactos de los clips
 
-Un PNG por animación para mirarla sin móvil: principio, mitad y final del esfuerzo, de frente y de lado.
+Un PNG por animación para mirarla sin móvil: principio, mitad y final del esfuerzo (cuatro cuartos en un `loop`), de frente y de lado.
 
 ```
 python -I clips/hoja.py [id de clip o de ejercicio...] [--out CARPETA]

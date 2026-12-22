@@ -25,6 +25,13 @@ class ClipCatalogTest {
     /** Cada animación distinta: los clips base y las variantes que cambian material o ángulos. */
     private val everyClip by lazy { (library.clips + library.exerciseIds.map { library.forExercise(it)!! }).distinct() }
 
+    /** Clips de `clips` que ningún ejercicio usa: se prepararían al abrir sin verse nunca. */
+    private fun orphanClips(json: String): List<String> {
+        val file = Json.parseToJsonElement(json).jsonObject
+        val used = (file.getValue("exercises") as JsonObject).values.map { it.jsonObject.getValue("clip").jsonPrimitive.content }.toSet()
+        return (file.getValue("clips") as JsonArray).map { it.jsonObject.getValue("id").jsonPrimitive.content }.filterNot { it in used }
+    }
+
     private fun table() = Json.parseToJsonElement(text).jsonObject.getValue("exercises") as JsonObject
 
     @Test fun everyExerciseOfTheTableIsInTheCatalogue() = assertEquals(emptySet<String>(), table().keys - catalogue)
@@ -34,6 +41,13 @@ class ClipCatalogTest {
         val clips = (file.getValue("clips") as JsonArray).map { it.jsonObject.getValue("id").jsonPrimitive.content }
         assertEquals(emptyList<String>(), table().values.map { it.jsonObject.getValue("clip").jsonPrimitive.content }.filter { it !in clips })
     }
+
+    @Test fun noClipIsLeftWithoutAnExercise() = assertEquals(emptyList<String>(), orphanClips(text))
+
+    @Test fun anOrphanClipIsFound() = assertEquals(
+        listOf("suelto"),
+        orphanClips("""{"clips":[{"id":"curl"},{"id":"suelto"}],"exercises":{"a":{"clip":"curl"}}}"""),
+    )
 
     @Test fun theExercisesWithoutClipAreExactlyTheListedOnes() {
         assertEquals(148, catalogue.size)
