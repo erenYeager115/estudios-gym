@@ -85,7 +85,7 @@ class EmbeddedAnatomyTest {
     }
 
     /** Arrastre de uno o más dedos, cada uno de su principio a su final, en pasos pequeños como los de verdad. */
-    private fun drag(vararg fingers: Pair<Pair<Float, Float>, Pair<Float, Float>>) {
+    private fun drag(vararg fingers: Pair<Pair<Float, Float>, Pair<Float, Float>>, hold: Long = 0) {
         val down = SystemClock.uptimeMillis()
         val properties = Array(fingers.size) { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }
         fun send(action: Int, count: Int, t: Float) {
@@ -100,6 +100,7 @@ class EmbeddedAnatomyTest {
             event.recycle()
         }
         send(MotionEvent.ACTION_DOWN, 1, 0f)
+        Thread.sleep(hold)
         for (k in 1 until fingers.size) send(MotionEvent.ACTION_POINTER_DOWN or (k shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), k + 1, 0f)
         for (k in 1..40) { send(MotionEvent.ACTION_MOVE, fingers.size, k / 40f); Thread.sleep(8) }
         Thread.sleep(150) // sin inercia
@@ -138,7 +139,8 @@ class EmbeddedAnatomyTest {
         val x = r.exactCenterX(); val y = r.exactCenterY()
         drag((x to y - 60) to (x to y - 330), (x to y + 60) to (x to y + 330))
         assertEquals("la página se movió", 0, scroll.value)
-        assertTrue("no se acercó: $distance → ${camera.distance}", camera.distance < distance * 0.7f)
+        // Android no cuenta el pellizco hasta que los dedos están separados unos 27 mm: del recorrido solo vale el último tercio.
+        assertTrue("no se acercó: $distance → ${camera.distance}", camera.distance < distance * 0.8f)
     }
 
     @Test fun aBodyThatIsNotEmbeddedKeepsEveryGesture() = body(embedded = false) { r, camera ->
@@ -147,6 +149,14 @@ class EmbeddedAnatomyTest {
         drag((x to y + 250) to (x to y - 250))
         assertEquals("la página se movió", 0, scroll.value)
         assertTrue("la cámara no subió ni bajó: $pitch → ${camera.pitch}, giro ${camera.yaw}, vista $r", abs(camera.pitch - pitch) > 0.5f)
+    }
+
+    /** El dedo quieto más de lo que dura una pulsación larga y después arrastrando: tiene que girar igual. */
+    @Test fun holdingStillBeforeDraggingStillTurnsTheBody() = body(embedded = false) { r, camera ->
+        val yaw = camera.yaw
+        val x = r.exactCenterX(); val y = r.exactCenterY()
+        drag((x - 250 to y) to (x + 250 to y), hold = 700)
+        assertTrue("el cuerpo no giró", abs(camera.yaw - yaw) > 1f)
     }
 
     /** En una tarjeta de 328 × 300 dp el cuerpo ocupa todo el ancho, y fuera de la vista no queda ninguna vista de OpenGL. */

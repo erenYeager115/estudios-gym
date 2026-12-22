@@ -223,6 +223,8 @@ private fun createGlView(
             return true
         }
     })
+    // Si no, dejar el dedo quieto un momento antes de arrastrar (o ir la pantalla lenta) cuenta como pulsación larga y ya no gira.
+    gestures.setIsLongpressEnabled(false)
     val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             camera.zoom(detector.scaleFactor)
@@ -233,9 +235,8 @@ private fun createGlView(
     scale.isQuickScaleEnabled = false // el doble toque es de reiniciar la vista
     view.setOnTouchListener { v, event ->
         if (event.actionMasked == MotionEvent.ACTION_DOWN) claim.down(event.x, event.y) else claim.move(event.x, event.y, event.pointerCount)
-        // Sin esto, lo que contiene la vista se queda el gesto en cuanto le parece un desplazamiento. Dura hasta levantar los dedos. Con el
-        // primer movimiento y no al apoyar el dedo: pedido ahí, Compose deja de mandar a la vista el resto del gesto.
-        if (claim.isBody && event.actionMasked != MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
+        // Sin esto, lo que contiene la vista se queda el gesto en cuanto le parece un desplazamiento. Dura hasta levantar los dedos.
+        if (claim.isBody) v.parent?.requestDisallowInterceptTouchEvent(true)
         scale.onTouchEvent(event)
         gestures.onTouchEvent(event)
         true
