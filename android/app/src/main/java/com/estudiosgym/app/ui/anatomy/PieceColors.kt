@@ -33,8 +33,12 @@ internal object PieceColors {
         PieceStyle.SYNERGIST -> SYNERGIST
         PieceStyle.ANTAGONIST -> ANTAGONIST
         // Desaturado y algo más claro: se distingue de lo vivo sin hacerse transparente.
-        PieceStyle.DIMMED -> mix(mix(base, gray(base), 0.85f), floatArrayOf(0.75f, 0.75f, 0.75f), 0.35f)
+        PieceStyle.DIMMED -> dimmed(base)
+        // El tono suave de los músculos secundarios: entre apagado y resaltado.
+        PieceStyle.SECONDARY -> mix(dimmed(base), SELECTED, 0.5f)
     }
+
+    private fun dimmed(base: FloatArray) = mix(mix(base, gray(base), 0.85f), floatArrayOf(0.75f, 0.75f, 0.75f), 0.35f)
 
     private val EQUIPMENT = rgb(0x8A8D91)
     private val FLOOR = rgb(0xD0D2D4)

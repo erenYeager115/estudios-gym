@@ -93,12 +93,15 @@ fun ClipPlayer(
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
     styles: Array<PieceStyle> = remember(model) { sceneStyles(model, null, null, 0) },
+    onUnavailable: (String) -> Unit = {},
 ) {
-    key(clip.id) { Player(model, clip, modifier, embedded, styles) } // otro clip empieza de cero
+    key(clip.id) { Player(model, clip, modifier, embedded, styles, onUnavailable) } // otro clip empieza de cero
 }
 
 @Composable
-private fun Player(model: AnatomyModel, clip: Clip, modifier: Modifier, embedded: Boolean, styles: Array<PieceStyle>) {
+private fun Player(
+    model: AnatomyModel, clip: Clip, modifier: Modifier, embedded: Boolean, styles: Array<PieceStyle>, onUnavailable: (String) -> Unit,
+) {
     val context = LocalContext.current
     var unavailable by rememberSaveable { mutableStateOf<String?>(null) }
     var playing by rememberSaveable { mutableStateOf(!systemAnimationsOff(context)) }
@@ -137,7 +140,7 @@ private fun Player(model: AnatomyModel, clip: Clip, modifier: Modifier, embedded
                 TimeText(seconds, clip.periodS, playing)
             }
         }
-        val body = @Composable { area: Modifier -> ClipBody(model, clip, seconds, visible, embedded, styles, area) { unavailable = it } }
+        val body = @Composable { area: Modifier -> ClipBody(model, clip, seconds, visible, embedded, styles, area) { unavailable = it; onUnavailable(it) } }
         if (controlsBeside(maxWidth, maxHeight)) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 body(Modifier.weight(1f).fillMaxSize())

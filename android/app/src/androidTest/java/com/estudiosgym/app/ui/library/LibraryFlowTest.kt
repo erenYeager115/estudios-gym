@@ -15,6 +15,8 @@ import com.estudiosgym.app.MainActivity
 import com.estudiosgym.app.domain.training.LibraryFilter
 import com.estudiosgym.app.domain.training.MuscleGroup
 import com.estudiosgym.app.domain.training.searchExercises
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -127,14 +129,48 @@ class LibraryFlowTest {
             val row = seen[1]
 
             click(row)
-            waitFor("la ficha") { "Volver" in it && row in it && "Filtros" !in it }
+            waitFor("la ficha") { RATING_CAPTION in it && row in it && "Filtros" !in it }
             click("Volver")
-            waitFor("la misma fila al volver") { "Filtros" in it && row in it }
+            waitFor("la misma fila al volver") { RATING_CAPTION !in it && "Filtros" in it && row in it }
 
             rotate(UiAutomation.ROTATION_FREEZE_90, landscape = true)
             waitFor("la misma fila en horizontal") { "Filtros" in it && row in it }
             rotate(UiAutomation.ROTATION_FREEZE_0, landscape = false)
             waitFor("la misma fila en vertical") { "Filtros" in it && row in it }
+        }
+    }
+
+    /** Ordenada por nota, al cambiarla en la ficha la lista no se va detrás de la fila que se ha movido. */
+    @Test fun changingARatingDoesNotDragTheListAlong() {
+        val previous = runBlocking { app.training.ratings.first() }
+        val rated = listOf("curl-barra" to 5, "peso-muerto" to 4, "press-banca-barra" to 3)
+        val names = rated.map { (id, _) -> app.exercises.name(id) }
+        runBlocking {
+            previous.keys.forEach { app.training.setRating(it, null) }
+            rated.forEach { (id, stars) -> app.training.setRating(id, stars) }
+        }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                waitFor("Entreno") { "Entreno" in it }
+                click("Biblioteca de ejercicios")
+                click("Filtros")
+                click("Ordenar por: Mi nota")
+                instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                waitFor("ordenada por nota") { visibleExercises().take(3) == names }
+                click(names[0])
+                waitFor("la ficha") { RATING_CAPTION in it }
+                click("1 de 5 estrellas")
+                waitFor("guardada") { runBlocking { app.training.ratings.first()["curl-barra"] } == 1 }
+                click("Volver")
+                waitFor("arriba sigue lo que ahora es lo primero") {
+                    RATING_CAPTION !in it && "Filtros" in it && visibleExercises().take(3) == listOf(names[1], names[2], names[0])
+                }
+            }
+        } finally {
+            runBlocking {
+                rated.forEach { (id, _) -> app.training.setRating(id, null) }
+                previous.forEach { (id, stars) -> app.training.setRating(id, stars) }
+            }
         }
     }
 
@@ -156,11 +192,11 @@ class LibraryFlowTest {
             instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             val filtered = LibraryFilter("press banca", groups = setOf(MuscleGroup.CHEST))
             fun kept(seen: List<String>) =
-                "press banca" in seen && "Quitar filtro Pecho" in seen && count(filtered) in seen && "Press banca con barra" in seen
+                RATING_CAPTION !in seen && "press banca" in seen && "Quitar filtro Pecho" in seen && count(filtered) in seen && "Press banca con barra" in seen
             waitFor("el filtro puesto", ::kept)
 
             click("Press banca con barra")
-            waitFor("la ficha") { "Volver" in it && "press banca" !in it }
+            waitFor("la ficha") { RATING_CAPTION in it && "press banca" !in it }
             click("Volver")
             waitFor("búsqueda y filtros conservados al volver", ::kept)
 

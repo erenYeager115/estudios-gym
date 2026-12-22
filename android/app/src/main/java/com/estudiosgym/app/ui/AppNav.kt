@@ -49,8 +49,8 @@ import com.estudiosgym.app.data.training.toggleClockPause
 import com.estudiosgym.app.service.TimerPrefs
 import com.estudiosgym.app.ui.components.FloatingTimer
 import com.estudiosgym.app.ui.launchSafely
-import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.WORKOUT_ROUTE
+import com.estudiosgym.app.ui.library.ExerciseInfoScreen
 import com.estudiosgym.app.ui.library.LibraryScreen
 import com.estudiosgym.app.ui.library.LibraryViewModel
 import com.estudiosgym.app.ui.components.floatingTimerVisible
@@ -260,21 +260,26 @@ fun AppNav(
                     onExercise = { nav.navigate("library/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                 )
             }
-            // PROVISIONAL (tarea 3 de la biblioteca): sustituir por la ficha completa del ejercicio.
             composable("library/{id}") { entry ->
-                val name = app.exercises.name(entry.arguments?.getString("id").orEmpty())
-                Scaffold(topBar = { BackTopBar(name, onBack = { nav.popBackStack() }) }) { padding ->
-                    Box(Modifier.padding(padding))
-                }
+                ExerciseInfoScreen(
+                    entry.arguments?.getString("id").orEmpty(),
+                    app,
+                    onBack = { nav.popBackStack() },
+                    // Sin launchSingleTop: de una ficha se pasa a otra (misma ruta, otro argumento) y atrás vuelve.
+                    onMuscle = { nav.navigate("anatomy/${it.name}") },
+                    onExercise = { nav.navigate("library/" + android.net.Uri.encode(it)) },
+                )
             }
             composable("exercise/{id}") { entry ->
+                val exerciseId = entry.arguments?.getString("id").orEmpty()
                 ExerciseScreen(
-                    entry.arguments?.getString("id").orEmpty(),
+                    exerciseId,
                     app.exercises,
                     app.training,
                     onBack = { nav.popBackStack() },
                     onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
                     onMuscle = { nav.navigate("anatomy/${it.name}") },
+                    onHowTo = { nav.navigate("library/" + android.net.Uri.encode(exerciseId)) },
                 )
             }
             composable("category/{code}") { entry ->
@@ -399,7 +404,7 @@ fun AppNav(
                         onBack = { nav.popBackStack() },
                         // Sin launchSingleTop: de una ficha se puede ir a la de otro músculo (misma ruta, otro argumento).
                         onMuscle = { nav.navigate("anatomy/${it.name}") },
-                        onExercise = { nav.navigate("exercise/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
+                        onExercise = { nav.navigate("library/" + android.net.Uri.encode(it)) },
                     )
                 }
             }
