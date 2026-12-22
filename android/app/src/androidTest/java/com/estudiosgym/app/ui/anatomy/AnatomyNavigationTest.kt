@@ -33,8 +33,14 @@ class AnatomyNavigationTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+    /** La ventana de ahora: sin vaciar el caché del árbol a veces sale la pantalla anterior. */
+    private fun freshRoot(): AccessibilityNodeInfo? {
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+        return instrumentation.uiAutomation.rootInActiveWindow
+    }
+
     private fun visibleTexts(): List<String> {
-        val root = instrumentation.uiAutomation.rootInActiveWindow ?: return emptyList()
+        val root = freshRoot() ?: return emptyList()
         val found = ArrayList<String>()
         fun walk(node: AccessibilityNodeInfo) {
             node.text?.toString()?.let(found::add)
@@ -61,7 +67,7 @@ class AnatomyNavigationTest {
             for (i in 0 until node.childCount) node.getChild(i)?.let { child -> walk(child)?.let { return it } }
             return null
         }
-        return instrumentation.uiAutomation.rootInActiveWindow?.let(::walk)
+        return freshRoot()?.let(::walk)
     }
 
     /** Toca el elemento con ese texto (o su primer ascendente tocable). */
@@ -207,17 +213,18 @@ class AnatomyNavigationTest {
         }
     }
 
-    /** Baja por la pantalla hasta que aparezca ese texto (Compose no publica lo que queda fuera). */
+    /** Recorre la pantalla hasta que aparezca ese texto (Compose no publica lo que queda fuera). */
     private fun scrollTo(label: String) {
         fun scrollable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             if (node.isScrollable) return node
             for (i in 0 until node.childCount) node.getChild(i)?.let { child -> scrollable(child)?.let { return it } }
             return null
         }
-        repeat(30) {
+        // Hasta abajo y de vuelta.
+        for (action in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) repeat(12) {
             if (findNode(label) != null) return
-            instrumentation.uiAutomation.rootInActiveWindow?.let(::scrollable)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-            Thread.sleep(300)
+            instrumentation.uiAutomation.rootInActiveWindow?.let(::scrollable)?.performAction(action)
+            Thread.sleep(700)
         }
         assertTrue("no aparece «$label» al bajar. En pantalla: ${visibleTexts()}", findNode(label) != null)
     }
@@ -238,7 +245,8 @@ class AnatomyNavigationTest {
                 click(clip.nameEs)
                 waitForClip(clip)
                 if (i == 0) {
-                    if ("Pausar" in visibleTexts()) click("Pausar")
+                    waitFor("los mandos del reproductor") { "Pausar" in it || "Reproducir" in it }
+                    if ("Pausar" in visibleTexts()) click("Pausar") // con las animaciones del sistema apagadas ya empieza en pausa
                     waitFor("el reproductor en pausa") { "Reproducir" in it }
                     scenario.recreate()
                     waitForClip(clip)
