@@ -45,7 +45,7 @@ pide la tabla, se para con un error. Las etiquetas y la lista de músculos váli
 ## Cuerpo nuevo (v2) (`cuerpo.py`)
 
 ```
-git show feat/mejoras:android/app/src/main/assets/anatomy.bin > <v1.bin>
+git show aacc621:android/app/src/main/assets/anatomy.bin > <v1.bin>
 python -I cuerpo.py <v1.bin> ../../android/app/src/main/assets/anatomy.bin
 python -I cuerpo.py --check ../../android/app/src/main/assets/anatomy.bin
 python -I test_cuerpo.py
@@ -60,17 +60,21 @@ con mallas y vóxeles están en `malla.py`). No escribe nada si un músculo no t
 - **Grupos**: tabla `GRUPOS`, 16 grupos de músculos; huesos `bone`, cuerpos base `base`.
 - **Piezas rehechas con vóxeles** (mismo id, mallas cerradas): `hand_bones_*` y `foot_bones_*` (huesecillos y
   tendones con 3 mm de «carne», cortados en la muñeca y el tobillo), `skull_C` y `mandible_C` (agujeros pequeños
-  cerrados, órbitas abiertas) y `obliques_*` (la malla v1 eran láminas que se atravesaban y salían manchas).
+  cerrados, órbitas abiertas pero con el fondo liso) y `obliques_*` (la malla v1 eran láminas que se atravesaban y salían manchas).
 - **Láminas** (`LAMINAS`): romboides, serratos, erectores, semiespinosos, esplenios, elevador de la escápula,
   escalenos, esternocleidomastoideo, pectoral menor, subclavio, antebrazos, trapecio medio y escápula. En la v1 son
   láminas de dos caras casi pegadas que se cruzan: salían manchas, agujeros y motas. `lamina` rehace con vóxeles
   cada trozo suelto (cada músculo) por separado, engordándolo lo justo (`LAMINA_GROSORES`) y sin cruzar el centro,
   porque la app une ahí las dos mitades. Los romboides menor y mayor se rehacen
   juntos, y erectores y esplenios se apartan un poco de lo que los tapa (`BAJO_OTRA`, `hundir_bajo`).
+- **Normales**: las de la malla, salvo en los músculos grandes y planos (`RADIO_NORMALES_MM`: trapecios, dorsal y recto
+  abdominal), donde son la media de las de alrededor en la misma cara, sin mover los vértices. Con los tres tonos de la app, los bultos
+  pequeños salían como manchas; en el recto el radio es corto para que se sigan leyendo los segmentos.
 - **Cuerpos base** `body_base_0_C`, `_1_C`, `_2_C`: el interior del cuerpo que ve cada capa (por partes: tronco,
-  brazos y piernas), sin lo que ocupan sus piezas y 2,5 mm hacia dentro. El tórax
-  y, en la capa 0, el vientre bajo se rellenan corte a corte (`cavidades`); en las capas 1 y 2 también la parte de
-  atrás del tórax bajo, para que no se vea el fondo entre las costillas. La cabeza no lleva.
+  brazos y piernas), sin lo que ocupan sus piezas y 2,5 mm hacia dentro. El tórax y,
+  en la capa 0, el vientre bajo se rellenan corte a corte (`cavidades`); en las capas 1 y 2 el tórax acaba por debajo
+  en una cúpula que sigue el arco costal, como el diafragma (`_torax_con_cupula`), para que no se vea el fondo entre
+  las costillas ni un corte recto de frente. La cabeza no lleva.
 - **Presupuesto**: ≤ 350 000 triángulos por capa visible (músculos con `layer` ≥ capa + huesos + su cuerpo base) y
   ≤ 12 MB; la herramienta apunta a 343 000 (`OBJETIVO_TRIANGULOS`) para dejar sitio al material de gimnasio.
   Se simplifica por colapso de aristas (`simplificar_aristas`, cuádricas de error): primero lo rehecho con
@@ -80,8 +84,11 @@ con mallas y vóxeles están en `malla.py`). No escribe nada si un músculo no t
   v2→v1, lo movido). Límites: media ≤ 1,5 mm en músculos y 2,5 mm en huesos, máximo 6 mm, y al menos el 85 % del área.
   Si una se pasa, no se escribe nada. Manos, pies, cráneo y mandíbula quedan fuera (se rehacen a propósito) y los
   oblicuos y las láminas tienen límites propios en v1→v2 (media 3 mm, percentil 95 de 6 mm, sin medir el área porque
-  las dos caras se funden) y su caja no puede variar más de 6 mm («contorno»). `EXCEPCIONES_FIDELIDAD` está vacía: solo
-  admite defectos de la v1, con motivo y tope. `--check` no mide esto, porque no tiene la v1 delante.
+  las dos caras se funden; la escápula, que es hueso, conserva además el máximo de 6 mm y el 85 % del área) y su caja
+  no puede variar más de 6 mm («contorno»). `EXCEPCIONES_FIDELIDAD` está vacía: solo admite defectos de la v1, con
+  motivo y tope. `--check` no mide esto, porque no tiene la v1 delante.
+- **Regenerar**: tras cambiar la herramienta hay que volver a escribir el `anatomy.bin` de la app; la conversión sale
+  igual byte a byte y `test_cuerpo.py` falla si el archivo de la app no es el suyo.
 - **Formato**: el de la v1 (más abajo) con `version` 2, `group` en cada pieza y `kind` también `base` (su `layer`
   es la única capa visible en la que se dibuja). `vertexStride` sigue en 10.
 - `visor.html`: abre un `anatomy.bin` v2 en el navegador con el estilo de la app (líneas por grupos, capas, unión de las

@@ -102,6 +102,14 @@ BASE_DENTRO_MM = 2.5
 # rellenan aparte (envolvente convexa de cada corte horizontal) y se meten estos pasos hacia dentro.
 BASE_EROSION_CAVIDAD = 3
 BASE_EROSION_VIENTRE = 1  # menos: si no, sobre la ingle queda un foso oscuro
+# Cúpula del tórax en las capas 1 y 2 (_torax_con_cupula)
+CUPULA_CENTRO_MM = 20.0          # eje de los ángulos: por delante de la D12
+# mm que queda el borde por encima del filo de las costillas, según los grados (0 = atrás): junto a la columna, poco,
+# para tapar por detrás; a los lados, más, para que las costillas flotantes lo escondan de frente.
+CUPULA_SOBRE_COSTILLA = ((20.0, 40.0, 60.0, 80.0, 110.0), (10.0, 18.0, 45.0, 62.0, 14.0))
+CUPULA_PARED_MM = 30.0           # hasta esta hondura baja del todo (junto a la columna la pared queda honda)
+CUPULA_CUERDA_MM = 50.0          # lado de la envolvente que mira adelante y mide más que esto: es el hueco del arco
+CUPULA_FONDO_MM = 45.0           # y en estos mm más ya ha subido a la altura del esternón
 BASE_TROZO_MINIMO_MM3 = 3_000.0
 # Manos y pies: vóxeles de 1,5 mm, campo cada 3 (malla de 4,5 mm), 3 mm de «carne» sobre los huesos.
 MANO_VOXEL_MM = 1.5
@@ -113,6 +121,7 @@ ARISTA_MINIMA_MM = 0.5
 # Cráneo y mandíbula: vóxeles de 1,5 mm, cierre de 2 pasos (tapa agujeros de hasta ~6 mm)
 CRANEO_VOXEL_MM = 1.5
 CRANEO_SUB = 3
+ORBITA_CIERRE = 6  # pasos de cierre en el fondo de las órbitas: la fisura salía como dos agujeritos
 # Oblicuos: su malla v1 son láminas finas que se atraviesan (de ahí las manchas). Se rehacen con vóxeles
 # de 2 mm (malla de 4 mm), 1 paso de grosor extra y casi todo ese grosor de vuelta hacia dentro.
 OBLICUOS_VOXEL_MM = 2.0
@@ -132,6 +141,8 @@ BAJO_OTRA = (("erectors", "serratus_posterior_inferior", 5.0), ("erectors", "ser
              ("splenius_cervicis", "rhomboids", 2.0))
 TOPE_BAJO_MM = 4.5  # lo más que se mueve un vértice
 CONTORNO_MAXIMO_MM = 6.0  # cuánto puede moverse un extremo de la caja de una lámina rehecha
+# Radio de la media de las normales guardadas (normales); el del recto abdominal, corto, para que se lean sus segmentos
+RADIO_NORMALES_MM = {"traps_upper": 25.0, "traps_mid": 25.0, "lats": 25.0, "rectus_abdominis": 10.0}
 # Presupuesto
 OBJETIVO_TRIANGULOS = 343_000  # deja sitio en la capa 0 para el material del gimnasio
 # Triángulos con los que se quedan las piezas hechas con vóxeles (salen con 2 a 5 veces más, repartidos por igual)
@@ -283,12 +294,19 @@ def mano_y_pie(piezas, pid):
     return colapsar_cortas(pos, tri, ARISTA_MINIMA_MM)
 
 
+def _fondo_orbitas(q):
+    """Puntos del fondo de las dos órbitas (mm del modelo)."""
+    x = np.abs(q[:, 0])
+    return (x > 12) & (x < 40) & (q[:, 1] < -95) & (q[:, 2] > 1497) & (q[:, 2] < 1522)
+
+
 def craneo(p):
     """Cráneo o mandíbula rehechos: vóxeles finos, cierre que tapa los agujeros pequeños (las órbitas
     y la nariz, más grandes, se quedan), bóveda maciza (relleno por cortes horizontales y sagitales) y
     Taubin. Devuelve (pos, tri)."""
     cortes = (2, 0) if p["id"] == "skull_C" else ()
-    pos, tri = remallar([(p["v"], p["t"])], CRANEO_VOXEL_MM, cierre=2, sub=CRANEO_SUB, cortes=cortes)
+    orbitas = (ORBITA_CIERRE, _fondo_orbitas) if p["id"] == "skull_C" else None
+    pos, tri = remallar([(p["v"], p["t"])], CRANEO_VOXEL_MM, cierre=2, sub=CRANEO_SUB, cortes=cortes, cierre_en=orbitas)
     return colapsar_cortas(pos, tri, ARISTA_MINIMA_MM)
 
 
@@ -447,20 +465,63 @@ def _relleno_convexo(rej, piezas, patron, z0, z1, erosion):
 
 def cavidades(rej, piezas):
     """Interior del tórax a la altura del esternón y, si se ve la pared abdominal, del vientre bajo (del pubis
-    a la cresta ilíaca). Si no se ve, más abajo del esternón se rellena solo la parte de atrás del tórax: por
-    detrás se veía el fondo entre las costillas, y por delante taparía el psoas y la columna."""
+    a la cresta ilíaca). Si no se ve, el tórax acaba por debajo en una cúpula (`_torax_con_cupula`)."""
     ids = _por_id(piezas)
+    if "rectus_abdominis_R" not in ids:
+        return _torax_con_cupula(rej, piezas)
     z = ids["sternum_C"]["v"][:, 2]
-    g = _relleno_convexo(rej, piezas, _CAJA_TORACICA, z.min(), z.max(), BASE_EROSION_CAVIDAD)
-    if "rectus_abdominis_R" in ids:
-        g |= _relleno_convexo(rej, piezas, _VIENTRE, ids["rectus_abdominis_R"]["v"][:, 2].min(),
-                              ids["hip_bone_R"]["v"][:, 2].max(), BASE_EROSION_VIENTRE)
-    else:
-        t12 = ids["t12_C"]["v"]
-        atras = _relleno_convexo(rej, piezas, _CAJA_TORACICA, t12[:, 2].min(), z.max(), BASE_EROSION_CAVIDAD)
-        atras[:, :int(round((t12[:, 1].mean() - rej[0][1]) / rej[1]))] = False
-        g |= atras
-    return g
+    return (_relleno_convexo(rej, piezas, _CAJA_TORACICA, z.min(), z.max(), BASE_EROSION_CAVIDAD)
+            | _relleno_convexo(rej, piezas, _VIENTRE, ids["rectus_abdominis_R"]["v"][:, 2].min(),
+                               ids["hip_bone_R"]["v"][:, 2].max(), BASE_EROSION_VIENTRE))
+
+
+def _torax_con_cupula(rej, piezas):
+    """Interior del tórax, para que no se vea el fondo entre las costillas. El borde de abajo sigue el arco costal
+    (costillas y cartílagos) y por dentro sube como el diafragma, sin tapar el psoas ni la columna lumbar: un corte
+    recto se veía de frente como dos placas oscuras."""
+    origen, lado, forma = rej
+    ids = _por_id(piezas)
+    esternon, t12 = ids["sternum_C"]["v"][:, 2], ids["t12_C"]["v"]
+    costillas = np.concatenate([p["v"] for p in piezas if re.fullmatch(r"(rib_\d+|costal_cartilages)_[LR]", p["id"])])
+    cy = t12[:, 1].min() - CUPULA_CENTRO_MM
+    # altura de lo más bajo de las costillas según el ángulo alrededor del cuerpo (0° = atrás), igual a los dos lados
+    angulo = np.degrees(np.arctan2(np.abs(costillas[:, 0]), costillas[:, 1] - cy))
+    grados = np.arange(0.0, 181.0, 5.0)
+    borde = np.array([costillas[np.abs(angulo - a) <= 7.5, 2].min(initial=np.inf) for a in grados])
+    borde = np.interp(grados, grados[np.isfinite(borde)], borde[np.isfinite(borde)])
+    for _ in range(3):
+        borde = np.convolve(np.pad(borde, 1, mode="edge"), [0.25, 0.5, 0.25], mode="valid")
+    borde += np.interp(grados, *CUPULA_SOBRE_COSTILLA)
+    x, y = (origen[k] + np.arange(forma[k]) * lado for k in (0, 1))
+    x, y = np.meshgrid(x, y, indexing="ij")
+    theta = np.degrees(np.arctan2(np.abs(x), y - cy))
+    suave = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))  # noqa: E731
+    z0 = np.interp(theta, grados, borde)
+    g = np.zeros(forma, bool)
+    for p in piezas:
+        if _CAJA_TORACICA.fullmatch(p["id"]):
+            rasterizar(rej, p["v"], p["t"], g)
+    dentro_mm = BASE_EROSION_CAVIDAD * lado
+    lleno = np.zeros(forma, bool)
+    i, j = np.indices(forma[:2])
+    for k in range(forma[2]):
+        z = origen[2] + k * lado
+        if not borde.min() <= z <= esternon.max() - dentro_mm:
+            continue
+        h = _envolvente(np.argwhere(g[:, :, k]))
+        if len(h) < 3:
+            continue
+        borde_mm = np.full(forma[:2], np.inf)  # mm hacia dentro desde la envolvente
+        hondo = np.full(forma[:2], np.inf)     # lo mismo sin la cuerda que cierra por delante el arco costal: ahí no hay pared
+        for (ax, ay), (bx, by) in zip(h, h[1:] + h[:1]):
+            largo = math.hypot(bx - ax, by - ay)
+            d = ((bx - ax) * (j - ay) - (by - ay) * (i - ax)) * lado / largo
+            borde_mm = np.minimum(borde_mm, d)
+            if not (largo * lado > CUPULA_CUERDA_MM and bx - ax > 0.5 * largo):
+                hondo = np.minimum(hondo, d)
+        sube = suave((hondo - CUPULA_PARED_MM) / CUPULA_FONDO_MM)
+        lleno[:, :, k] = (borde_mm >= dentro_mm) & (z >= z0 + (np.maximum(esternon.min(), z0) - z0) * sube)
+    return lleno
 
 
 def cuerpo_base(piezas, capa_min, voxel_mm=BASE_VOXEL_MM, hacia_dentro_mm=BASE_DENTRO_MM, recortes=()):
@@ -580,11 +641,13 @@ def medir_fidelidad(antes, despues):
 
 def limites_fidelidad(pid, kind):
     """{medida: tope} de una pieza, con sus excepciones (EXCEPCIONES_FIDELIDAD) ya aplicadas."""
-    media = MEDIA_MAXIMA_MM["muscle" if pid in LAMINAS else kind]
+    media = MEDIA_MAXIMA_MM["muscle" if pid in LAMINAS else kind]  # la escápula, con el tope más estricto
     lim = {"v2->v1 media": media, "v2->v1 máx": DISTANCIA_MAXIMA_MM}
     if pid in OBLICUOS + LAMINAS:
         # En la v1 son láminas que se atraviesan; al rehacerlas se funden y las de dentro desaparecen.
         lim.update({"v1->v2 media": 3.0, "v1->v2 p95": 6.0, "contorno": CONTORNO_MAXIMO_MM})
+        if kind == "bone":  # un hueso rehecho (la escápula) no tiene láminas de dentro que perder
+            lim.update({"v1->v2 máx": DISTANCIA_MAXIMA_MM, "área perdida": AREA_PERDIDA_MAXIMA})
     else:
         lim.update({"v1->v2 media": media, "v1->v2 máx": DISTANCIA_MAXIMA_MM, "área perdida": AREA_PERDIDA_MAXIMA})
     lim.update({k: x for k, x in EXCEPCIONES_FIDELIDAD.get(pid, {}).items() if k != "motivo"})
@@ -609,6 +672,22 @@ def fidelidad(originales, piezas):
 # ---------------------------------------------------------------------------------------------
 # Escritura y comprobación de la v2
 # ---------------------------------------------------------------------------------------------
+def normales(pid, pos, tri):
+    """Normales que se guardan. En los músculos grandes y planos (RADIO_NORMALES_MM) son la media de las de alrededor,
+    sin mover los vértices: con los tres tonos de la app, cada bulto pequeño salía como una mancha."""
+    n = convertir.calcular_normales(pos, tri)
+    radio = RADIO_NORMALES_MM.get(pid[:-2])
+    if radio is None:
+        return n
+    q = pos[tri]
+    area = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)
+    peso = sum(np.bincount(tri[:, k], area, len(pos)) for k in range(3))
+    d2 = ((pos[:, None] - pos[None]) ** 2).sum(axis=2)
+    w = np.exp(-2 * d2 / radio ** 2) * peso * (n @ n.T > 0.5)  # solo la misma cara de la lámina
+    suma = w @ n + n * 1e-9
+    return suma / np.linalg.norm(suma, axis=1, keepdims=True)
+
+
 def escribir_v2(piezas, ruta):
     """Escribe anatomy.bin v2 (formato en el README; igual que la v1 más `group` y `kind` base)."""
     zona_v, zona_i, cabecera = bytearray(), bytearray(), []
@@ -620,7 +699,7 @@ def escribir_v2(piezas, ruta):
         lo, hi = np.floor(v.min(axis=0) * 1000) / 1000, np.ceil(v.max(axis=0) * 1000) / 1000
         rango = np.where(hi > lo, hi - lo, 1.0)
         q = np.clip(np.rint((v - lo) / rango * 65535) - 32768, -32768, 32767).astype("<i2")
-        n = np.clip(np.rint(convertir.calcular_normales(v, t) * 127), -127, 127).astype("i1")
+        n = np.clip(np.rint(normales(p["id"], v, t) * 127), -127, 127).astype("i1")
         reg = np.zeros(len(v), dtype=[("p", "<i2", 3), ("n", "i1", 3), ("r", "u1")])
         reg["p"], reg["n"] = q, n
         cabecera.append(dict(

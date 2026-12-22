@@ -338,13 +338,14 @@ def rellenar_cortes(g, eje=2):
 
 
 def remallar(mallas, lado, cierre=2, carne=0, sub=1, recorte=None, rellenar_huecos=True, difuminado=2,
-             suavizado=10, caja=None, cortes=(), cierre_cortes=4):
+             suavizado=10, caja=None, cortes=(), cierre_cortes=4, cierre_en=None):
     """Malla cerrada nueva a partir de la unión de `mallas` [(pos, tri)]: vóxeles de `lado` mm,
     cierre de `cierre` pasos (tapa agujeros y rendijas de hasta ~2·cierre·lado), relleno del
     interior, `carne` pasos de dilatación, recorte opcional (`recorte(puntos) -> bool`, True = se
     queda), campo difuminado y muestreado cada `sub` puntos, surface nets y Taubin. `cortes`: ejes
     en los que además se rellena corte a corte lo que queda encerrado tras un cierre de
     `cierre_cortes` pasos (cráneo: la bóveda queda maciza aunque tenga el agujero occipital).
+    `cierre_en`: (pasos, zona(puntos) -> bool), un cierre mayor solo en esa zona.
     Devuelve (pos, tri)."""
     if caja is None:
         todos = np.concatenate([m[0] for m in mallas])
@@ -361,6 +362,10 @@ def remallar(mallas, lado, cierre=2, carne=0, sub=1, recorte=None, rellenar_huec
     crudo = g
     if cierre:
         g = erosionar(dilatar(g, cierre), cierre)
+    if cierre_en is not None:
+        pasos, zona = cierre_en
+        puntos = rej[0] + np.indices(rej[2]).reshape(3, -1).T * lado
+        g |= erosionar(dilatar(crudo, pasos), pasos) & zona(puntos).reshape(rej[2])
     if rellenar_huecos:
         g = rellenar(g)
     if cortes:

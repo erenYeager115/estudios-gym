@@ -1,6 +1,6 @@
 """Pruebas de cuerpo.py (anatomy.bin v2). Desde tools/anatomia:  python -I test_cuerpo.py -v
 
-Usan el anatomy.bin v1 de la rama feat/mejoras (`git show feat/mejoras:android/app/src/main/assets/anatomy.bin`),
+Usan el anatomy.bin v1 del commit aacc621 (`git show aacc621:android/app/src/main/assets/anatomy.bin`),
 guardado en un temporal, y lo convierten una sola vez. Después cada prueba va en su propio proceso, varias
 a la vez. Para una sola:  python -I test_cuerpo.py PruebasCuerpo.test_presupuesto
 """
@@ -23,7 +23,7 @@ import convertir  # noqa: E402
 import cuerpo  # noqa: E402
 
 VARIABLE = "CUERPO_CONVERTIDO"
-RAMA_V1 = "feat/mejoras"
+COMMIT_V1 = "aacc621"  # fijo: una rama se mueve y podría dejar de llevar la v1
 RUTA_V1_EN_GIT = "android/app/src/main/assets/anatomy.bin"
 
 _tmp = None
@@ -42,7 +42,7 @@ def setUpModule():
         return
     _tmp = Path(tempfile.mkdtemp(prefix="cuerpo_"))
     _v1 = _tmp / "v1.bin"
-    datos = subprocess.run(["git", "show", f"{RAMA_V1}:{RUTA_V1_EN_GIT}"], cwd=AQUI, capture_output=True,
+    datos = subprocess.run(["git", "show", f"{COMMIT_V1}:{RUTA_V1_EN_GIT}"], cwd=AQUI, capture_output=True,
                            check=True).stdout
     _v1.write_bytes(datos)
     _v2 = _tmp / "v2.bin"
@@ -165,6 +165,8 @@ class PruebasCuerpo(unittest.TestCase):
                            np.abs(a["v"].max(axis=0) - b["v"].max(axis=0)).max())
                 medidas += [("contorno", caja, 6.0),
                             ("v1->v2 media", ida.mean(), 3.0), ("v1->v2 p95", np.percentile(ida, 95), 6.0)]
+                if a["kind"] == "bone":
+                    medidas += [("v1->v2 máx", ida.max(), 6.0), ("área perdida", 1 - _area(b) / _area(a), 0.15)]
             else:
                 medidas += [("v1->v2 media", ida.mean(), medio), ("v1->v2 máx", ida.max(), 6.0),
                             ("área perdida", 1 - _area(b) / _area(a), 0.15)]
@@ -249,6 +251,65 @@ class PruebasCuerpo(unittest.TestCase):
             self.assertLess((_diedros(b["v"], b["t"]) > 90).mean(), 0.12, f"{pid}: plegada")
             lado = 1 if pid.endswith("_L") else -1
             self.assertGreater((b["v"][:, 0] * lado).min(), min(0, (a["v"][:, 0] * lado).min()) - 0.05, pid)
+
+    def test_un_hueso_rehecho_conserva_los_limites_de_hueso(self):
+        for pid in ("scapula_L", "scapula_R"):
+            self.assertIn(pid, cuerpo.LAMINAS)
+            lim = cuerpo.limites_fidelidad(pid, "bone")
+            self.assertEqual((lim.get("v1->v2 máx"), lim.get("área perdida")), (6.0, 0.15), pid)
+        self.assertNotIn("área perdida", cuerpo.limites_fidelidad("rhomboids_L", "muscle"))
+
+    def test_fondo_del_torax_sin_corte_recto(self):
+        """En las capas 1 y 2 el borde de abajo del relleno del tórax sube hacia los lados siguiendo las costillas
+        (un corte recto se veía de frente) y junto a la columna baja lo bastante para tapar por detrás."""
+        ids = cuerpo._por_id(_piezas_v2())
+        for k in (1, 2):
+            base = ids[cuerpo.ID_BASE.format(k)]
+            pesos = np.array([(i, j, 8 - i - j) for i in range(9) for j in range(9 - i)]) / 8
+            v = np.einsum("pk,nkc->npc", pesos, base["v"][base["t"]]).reshape(-1, 3)  # puntos de la superficie
+            v = v[(v[:, 2] > 980) & (v[:, 2] < 1300)]
+            for lado in (1, -1):
+                x = v[:, 0] * lado
+                centro, fuera = (v[(x > a) & (x < b), 2].min() for a, b in ((50, 60), (90, 100)))
+                self.assertLess(centro, 1070, f"capa {k}: no tapa por detrás")
+                self.assertGreater(fuera - centro, 10, f"capa {k}: borde recto")
+
+    def test_el_anatomy_bin_de_la_app_es_el_de_la_herramienta(self):
+        """La conversión sale igual byte a byte: si falla, cambió la herramienta y falta regenerar el archivo."""
+        app = AQUI.parents[1] / RUTA_V1_EN_GIT
+        self.assertTrue(app.read_bytes() == _v2.read_bytes(), "anatomy.bin no es el que escribe cuerpo.py: regenéralo")
+
+    def test_orbitas_sin_agujeritos(self):
+        """El fondo de las órbitas es liso: ningún punto se hunde respecto a su alrededor."""
+        p = cuerpo._por_id(_piezas_v2())["skull_C"]
+        pesos = np.array([(i, j, 12 - i - j) for i in range(13) for j in range(13 - i)]) / 12
+        q = np.einsum("pk,nkc->npc", pesos, p["v"][p["t"]]).reshape(-1, 3)
+        for lado in (1, -1):
+            fondo = np.full((16, 14), np.inf)  # y más adelantada en celdas de 1,5 mm
+            c = np.floor((np.column_stack([q[:, 0] * lado, q[:, 2]]) - (15, 1499)) / 1.5).astype(int)
+            d = ((c >= 0) & (c < fondo.shape)).all(axis=1)
+            np.minimum.at(fondo, tuple(c[d].T), q[d, 1])
+            self.assertTrue(np.isfinite(fondo).all())
+            alrededor = np.minimum(np.maximum(fondo[:-6, 3:-3], fondo[6:, 3:-3]),
+                                   np.maximum(fondo[3:-3, :-6], fondo[3:-3, 6:]))
+            self.assertLess((fondo[3:-3, 3:-3] - alrededor).max(), 2.5, f"lado {lado}")
+
+    def test_normales_suavizadas_solo_en_los_musculos_planos(self):
+        cab, zona_v, zona_i, _, _ = convertir.leer_bin(_v2)
+        self.assertEqual(set(cuerpo.RADIO_NORMALES_MM), {"traps_upper", "traps_mid", "lats", "rectus_abdominis"})
+        for p in cab["pieces"]:
+            v, n, t = convertir.decodificar(p, zona_v, zona_i, cuerpo.BYTES_VERTICE)
+            exactas = convertir.calcular_normales(v, t)
+            grados = np.degrees(np.arccos(np.clip((n * exactas).sum(axis=1) / np.linalg.norm(n, axis=1), -1, 1)))
+            nombre = p["id"][:-2]
+            if nombre not in cuerpo.RADIO_NORMALES_MM:
+                self.assertLess(np.percentile(grados, 99), 3, p["id"])
+                continue
+            a = cuerpo.aristas(t)[0]
+            a = a[(exactas[a[:, 0]] * exactas[a[:, 1]]).sum(axis=1) > 0.9]  # sin el filo entre las dos caras
+            salto = [np.mean(1 - (m[a[:, 0]] * m[a[:, 1]]).sum(axis=1)) for m in (exactas, n)]
+            self.assertLess(salto[1], 0.85 * salto[0], f"{p['id']}: sigue con bultos")
+            self.assertLess(np.median(grados), 12, f"{p['id']}: pierde el relieve")
 
     def test_excepciones_de_fidelidad_con_motivo(self):
         for pid, ex in cuerpo.EXCEPCIONES_FIDELIDAD.items():
