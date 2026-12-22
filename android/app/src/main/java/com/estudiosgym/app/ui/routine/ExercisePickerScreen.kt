@@ -25,11 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.data.training.ExerciseCatalog
-import com.estudiosgym.app.domain.normalize
 import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.alternatives
 import com.estudiosgym.app.domain.training.alternativesAnyEquipment
+import com.estudiosgym.app.domain.training.searchByName
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
 
@@ -50,11 +50,7 @@ fun ExercisePickerScreen(
     val sameMuscle = remember(current, similar) {
         current?.let { alternativesAnyEquipment(it, catalog) }.orEmpty().filter { it !in similar }
     }
-    val all = remember(search) {
-        val words = normalize(search).split(' ').filter { it.isNotBlank() }
-        catalog.all.filter { exercise -> normalize(exercise.name).let { name -> words.all { it in name } } }
-            .sortedBy { normalize(it.name) }
-    }
+    val all = remember(search) { searchByName(catalog.all, search) }
 
     Scaffold(topBar = { BackTopBar(if (current == null) "Añadir ejercicio" else "Cambiar ejercicio", onBack) }) { padding ->
         Column(Modifier.padding(padding)) {

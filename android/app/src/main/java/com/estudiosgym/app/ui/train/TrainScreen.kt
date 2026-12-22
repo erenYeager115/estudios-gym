@@ -62,6 +62,7 @@ data class TrainActions(
     val bodyWeight: () -> Unit,
     val progress: () -> Unit,
     val tools: () -> Unit,
+    val library: () -> Unit,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -129,6 +130,14 @@ fun TrainScreen(viewModel: TrainViewModel, catalog: ExerciseCatalog, actions: Tr
                             Text(day.name, style = MaterialTheme.typography.titleMedium)
                             Text(summary(day, catalog), style = MaterialTheme.typography.bodySmall)
                         }
+                    }
+                }
+            }
+            item {
+                Card(Modifier.fillMaxWidth().clickable(onClick = actions.library)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Biblioteca de ejercicios", style = MaterialTheme.typography.titleMedium)
+                        Text("Cómo se hace cada uno y tu nota", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

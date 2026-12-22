@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,7 +82,7 @@ private val CARD_HEIGHT = 76.dp
  * (móvil sin OpenGL ES 3.0, fallo al dibujar o modelo dañado) avisa y deja solo la lista, que abre las fichas.
  */
 @Composable
-fun AnatomyScreen(viewModel: AnatomyViewModel, onOpenMuscle: (Muscle) -> Unit) {
+fun AnatomyScreen(viewModel: AnatomyViewModel, onOpenMuscle: (Muscle) -> Unit, onExercises: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as App
     val loaded by produceState<Result<AnatomyModel>?>(null) { value = app.anatomy.model() }
@@ -101,14 +103,14 @@ fun AnatomyScreen(viewModel: AnatomyViewModel, onOpenMuscle: (Muscle) -> Unit) {
         result == null -> Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
             CircularProgressIndicator()
         }
-        failure != null -> NoBody(failure, onOpenMuscle)
-        else -> Body(result.getOrThrow(), viewModel, state, onOpenMuscle, onUnavailable = { unavailable = it })
+        failure != null -> NoBody(failure, onOpenMuscle, onExercises)
+        else -> Body(result.getOrThrow(), viewModel, state, onOpenMuscle, onExercises, onUnavailable = { unavailable = it })
     }
 }
 
 /** Sin 3D: el aviso y la lista, que sigue abriendo las fichas. */
 @Composable
-private fun NoBody(reason: String, onOpenMuscle: (Muscle) -> Unit) {
+private fun NoBody(reason: String, onOpenMuscle: (Muscle) -> Unit, onExercises: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -120,6 +122,7 @@ private fun NoBody(reason: String, onOpenMuscle: (Muscle) -> Unit) {
                 Text("La lista de músculos y sus fichas siguen funcionando.", style = MaterialTheme.typography.bodyMedium)
             }
         }
+        OutlinedButton(onClick = onExercises, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Ejercicios") }
         MuscleList(onSelect = onOpenMuscle, modifier = Modifier.weight(1f))
     }
 }
@@ -130,6 +133,7 @@ private fun Body(
     viewModel: AnatomyViewModel,
     state: AnatomyUiState,
     onOpenMuscle: (Muscle) -> Unit,
+    onExercises: () -> Unit,
     onUnavailable: (String) -> Unit,
 ) {
     val camera = rememberSaveable(saver = CameraSaver) { OrbitCamera() }
@@ -169,6 +173,7 @@ private fun Body(
             onFront = { turnTo(0f) },
             onBack = { turnTo(PI.toFloat()) },
             onList = { sheetOpen = true },
+            onExercises = onExercises,
             onLayer = viewModel::setLayer,
         )
     }
@@ -228,24 +233,30 @@ private fun Body(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun Controls(
     layer: Int,
     onFront: () -> Unit,
     onBack: () -> Unit,
     onList: () -> Unit,
+    onExercises: () -> Unit,
     onLayer: (Int) -> Unit,
 ) {
     val tight = PaddingValues(horizontal = 14.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onFront, contentPadding = tight) { Text("Frente") }
-            OutlinedButton(onClick = onBack, contentPadding = tight) { Text("Espalda") }
-            Spacer(Modifier.weight(1f))
-            FilledTonalButton(onClick = onList, contentPadding = tight) {
-                Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = null, Modifier.padding(end = 6.dp))
-                Text("Lista")
+        // Con letra grande o pantalla estrecha, los de la derecha bajan a otra línea.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onFront, contentPadding = tight) { Text("Frente") }
+                OutlinedButton(onClick = onBack, contentPadding = tight) { Text("Espalda") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onExercises, contentPadding = tight) { Text("Ejercicios") }
+                FilledTonalButton(onClick = onList, contentPadding = tight) {
+                    Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = null, Modifier.padding(end = 6.dp))
+                    Text("Lista")
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

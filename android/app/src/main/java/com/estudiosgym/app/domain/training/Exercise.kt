@@ -2,7 +2,10 @@ package com.estudiosgym.app.domain.training
 
 import kotlinx.serialization.Serializable
 
-enum class Equipment { BARBELL, DUMBBELL, BENCH, RACK, CABLE, MACHINE, PULLUP_BAR, DIP_BARS }
+enum class Equipment(val label: String) {
+    BARBELL("Barra"), DUMBBELL("Mancuernas"), BENCH("Banco"), RACK("Soporte"), CABLE("Polea"), MACHINE("Máquina"),
+    PULLUP_BAR("Barra de dominadas"), DIP_BARS("Barras paralelas")
+}
 
 enum class Level(val label: String) {
     BEGINNER("Principiante"), INTERMEDIATE("Intermedio"), ADVANCED("Avanzado")
