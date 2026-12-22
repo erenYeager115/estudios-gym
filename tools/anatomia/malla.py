@@ -421,8 +421,8 @@ def colapsar_cortas(pos, tri, minimo):
     return pos, tri
 
 
-def quitar_trocitos(pos, tri, volumen_minimo):
-    """Quita los trozos sueltos de una malla cerrada con menos de `volumen_minimo` mm³ (o al revés)."""
+def trozos(pos, tri):
+    """Número de trozo (parte conexa) de cada triángulo: el menor índice de vértice del trozo."""
     etiqueta = np.arange(len(pos))
     e, _ = aristas(tri)
     while True:  # cada vértice toma la menor etiqueta de sus vecinos, saltando por punteros
@@ -433,9 +433,14 @@ def quitar_trocitos(pos, tri, volumen_minimo):
         if (nueva == etiqueta).all():
             break
         etiqueta = nueva
+    return etiqueta[tri[:, 0]]
+
+
+def quitar_trocitos(pos, tri, volumen_minimo):
+    """Quita los trozos sueltos de una malla cerrada con menos de `volumen_minimo` mm³ (o al revés)."""
     q = pos[tri]
     vol = np.einsum("ij,ij->i", q[:, 0], np.cross(q[:, 1], q[:, 2])) / 6
-    trozo = etiqueta[tri[:, 0]]
+    trozo = trozos(pos, tri)
     bueno = np.bincount(trozo, vol, len(pos)) >= volumen_minimo
     return convertir.compactar(pos, tri[bueno[trozo]])
 

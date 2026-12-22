@@ -110,8 +110,17 @@ function prog(vs, fs) {
 }
 const sceneP = prog(`#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor;
-uniform mat4 uMVP, uView; out vec3 vN; out vec3 vV;
-void main(){ gl_Position = uMVP*vec4(aPos,1.); vN = mat3(uView)*aNor; vV = (uView*vec4(aPos,1.)).xyz; }`,
+uniform mat4 uMVP, uView; uniform vec2 uWeld; uniform float uSink; out vec3 vN; out vec3 vV;
+// Como la app (AnatomyRenderer.kt y PieceShaping.kt): une las mitades en x = 0 y hunde en profundidad lo de debajo.
+void main(){
+  vec3 p = aPos, n = aNor;
+  float side = p.x*uWeld.x;
+  if (uWeld.x != 0. && side > -0.3 && side < 5.5) p.x = -0.3*uWeld.x;
+  if (uWeld.y != 0.) n = mix(vec3(0., uWeld.y, 0.5*n.z), n, smoothstep(0., 45., abs(p.x)));
+  gl_Position = uMVP*vec4(p,1.); vN = mat3(uView)*n; vV = (uView*vec4(p,1.)).xyz;
+  vec4 lejos = uMVP*vec4(p - vec3(uView[0][2], uView[1][2], uView[2][2])*uSink, 1.);
+  gl_Position.z = lejos.z/lejos.w*gl_Position.w;
+}`,
 `#version 300 es
 precision highp float; in vec3 vN; in vec3 vV;
 uniform vec3 uCol; uniform float uId; uniform float uGroup;
@@ -204,6 +213,22 @@ function ensureFb(w, h){
   gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
 }
 
+// Copia de PieceShaping.kt: si cambia allí, cambiarlo aquí.
+const MEETS = new Set(['rectus_abdominis','lats','traps_upper','traps_mid','rhomboids','erectors','splenius_capitis',
+  'splenius_cervicis','semispinalis_capitis','semispinalis_cervicis','semispinalis_thoracis',
+  'serratus_posterior_superior','serratus_posterior_inferior']);
+function weld(p) {
+  const x = MEETS.has(p.id.slice(0, -2)) ? ({L: 1, R: -1})[p.side] || 0 : 0;
+  const y = ['core','chest'].includes(p.group) ? -1 : ['scap_retractors','lats','erectors'].includes(p.group) ? 1 : 0;
+  return [x, y];
+}
+function sink(p) {
+  if (p.kind === 'muscle') return p.layer*3;
+  if (p.kind === 'base') return 10;
+  if (/^(skull_C|mandible_C|hand_.*|foot_.*)$/.test(p.id)) return 0;
+  if (p.id.startsWith('rib_') || (p.side === 'C' && p.id !== 'sternum_C')) return 8;
+  return /^(humerus|radius|ulna|femur|tibia|fibula)_/.test(p.id) ? 6 : 2;
+}
 let layer = 0;
 function visible(p) {
   if (p.kind === 'bone') return true;
@@ -228,6 +253,8 @@ function draw(){
     // izquierda y derecha del mismo músculo comparten id: no hay línea en el centro del cuerpo
     gl.uniform1f(gl.getUniformLocation(sceneP,'uId'), sharedId(g));
     gl.uniform1f(gl.getUniformLocation(sceneP,'uGroup'), g.pc.g);
+    gl.uniform2fv(gl.getUniformLocation(sceneP,'uWeld'), weld(p));
+    gl.uniform1f(gl.getUniformLocation(sceneP,'uSink'), sink(p));
     gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
   }
   gl.bindVertexArray(null);

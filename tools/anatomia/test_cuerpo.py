@@ -1,14 +1,18 @@
 """Pruebas de cuerpo.py (anatomy.bin v2). Desde tools/anatomia:  python -I test_cuerpo.py -v
 
 Usan el anatomy.bin v1 de la rama feat/mejoras (`git show feat/mejoras:android/app/src/main/assets/anatomy.bin`),
-guardado en un temporal, y lo convierten una sola vez (todo tarda unos cinco minutos).
+guardado en un temporal, y lo convierten una sola vez. Después cada prueba va en su propio proceso, varias
+a la vez. Para una sola:  python -I test_cuerpo.py PruebasCuerpo.test_presupuesto
 """
 
+import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +22,7 @@ sys.path.insert(0, str(AQUI))  # -I no añade la carpeta del script
 import convertir  # noqa: E402
 import cuerpo  # noqa: E402
 
+VARIABLE = "CUERPO_CONVERTIDO"
 RAMA_V1 = "feat/mejoras"
 RUTA_V1_EN_GIT = "android/app/src/main/assets/anatomy.bin"
 
@@ -29,6 +34,12 @@ _informe = None
 
 def setUpModule():
     global _tmp, _v1, _v2, _informe
+    if VARIABLE in os.environ:  # proceso de una sola prueba: la conversión ya está hecha
+        hecho = Path(os.environ[VARIABLE])
+        _tmp = Path(tempfile.mkdtemp(prefix="cuerpo_"))
+        _v1, _v2 = hecho / "v1.bin", hecho / "v2.bin"
+        _informe = json.loads((hecho / "informe.json").read_text(encoding="utf-8"))
+        return
     _tmp = Path(tempfile.mkdtemp(prefix="cuerpo_"))
     _v1 = _tmp / "v1.bin"
     datos = subprocess.run(["git", "show", f"{RAMA_V1}:{RUTA_V1_EN_GIT}"], cwd=AQUI, capture_output=True,
@@ -127,21 +138,33 @@ class PruebasCuerpo(unittest.TestCase):
             self.assertLessEqual(d.mean(), tope_medio, f"{p['id']}: desplazamiento medio {d.mean():.2f} mm")
             self.assertLessEqual(d.max(), 6.0, f"{p['id']}: desplazamiento máximo {d.max():.2f} mm")
 
-    def test_fidelidad_en_los_dos_sentidos(self):
+    def test_fidelidad_izquierda(self):
+        self._fidelidad("L")
+
+    def test_fidelidad_derecha(self):
+        self._fidelidad("R")
+
+    def test_fidelidad_centro(self):
+        self._fidelidad("C")
+
+    def _fidelidad(self, lado):
         """Cada pieza escrita frente a su malla v1, con todos los vértices: v1 -> v2 (lo que se ha
         perdido) y v2 -> v1 (lo que se ha movido o inventado), y el área que conserva."""
         antes, despues = (cuerpo._por_id(f()) for f in (_piezas_v1, _piezas_v2))
         fallos = []
         for pid, a in antes.items():
-            if pid in cuerpo.MANOS_PIES + cuerpo.CRANEO:
-                continue  # rehechas a propósito
+            if pid in cuerpo.MANOS_PIES + cuerpo.CRANEO or not pid.endswith("_" + lado):
+                continue  # rehechas a propósito, o de otro lado
             b = despues[pid]
             ida = np.minimum(cuerpo.distancia_a_malla(a["v"], b["v"], b["t"], hasta=20.0), 20.0)
             vuelta = np.minimum(cuerpo.distancia_a_malla(b["v"], a["v"], a["t"], hasta=20.0), 20.0)
-            medio = 1.5 if a["kind"] == "muscle" else 2.5
+            medio = 1.5 if a["kind"] == "muscle" or pid in cuerpo.LAMINAS else 2.5
             medidas = [("v2->v1 media", vuelta.mean(), medio), ("v2->v1 máx", vuelta.max(), 6.0)]
-            if pid in cuerpo.OBLICUOS:  # las láminas de la v1 se atraviesan: al rehacerlas se funden
-                medidas += [("v1->v2 media", ida.mean(), 3.0), ("v1->v2 p95", np.percentile(ida, 95), 6.0)]
+            if pid in cuerpo.OBLICUOS + cuerpo.LAMINAS:  # en la v1 se atraviesan: al rehacerlas se funden
+                caja = max(np.abs(a["v"].min(axis=0) - b["v"].min(axis=0)).max(),
+                           np.abs(a["v"].max(axis=0) - b["v"].max(axis=0)).max())
+                medidas += [("contorno", caja, 6.0),
+                            ("v1->v2 media", ida.mean(), 3.0), ("v1->v2 p95", np.percentile(ida, 95), 6.0)]
             else:
                 medidas += [("v1->v2 media", ida.mean(), medio), ("v1->v2 máx", ida.max(), 6.0),
                             ("área perdida", 1 - _area(b) / _area(a), 0.15)]
@@ -215,6 +238,18 @@ class PruebasCuerpo(unittest.TestCase):
                 n = len(despues[a["id"]]["t"])
                 self.assertGreaterEqual(n, 0.6 * len(a["t"]), f"{a['id']}: {len(a['t'])} -> {n}")
 
+    def test_laminas_limpias(self):
+        """Cerradas, sin pliegues de ida y vuelta (de ahí salían las manchas) y sin pasar al otro lado del
+        centro del cuerpo más que en la v1 (la app une ahí las dos mitades)."""
+        antes, despues = (cuerpo._por_id(f()) for f in (_piezas_v1, _piezas_v2))
+        for pid in cuerpo.LAMINAS:
+            a, b = antes[pid], despues[pid]
+            _, cuenta = cuerpo.aristas(b["t"])
+            self.assertTrue((cuenta == 2).all(), f"{pid}: no es cerrada")
+            self.assertLess((_diedros(b["v"], b["t"]) > 90).mean(), 0.12, f"{pid}: plegada")
+            lado = 1 if pid.endswith("_L") else -1
+            self.assertGreater((b["v"][:, 0] * lado).min(), min(0, (a["v"][:, 0] * lado).min()) - 0.05, pid)
+
     def test_excepciones_de_fidelidad_con_motivo(self):
         for pid, ex in cuerpo.EXCEPCIONES_FIDELIDAD.items():
             self.assertTrue(ex.get("motivo"), pid)
@@ -234,7 +269,9 @@ class PruebasCuerpo(unittest.TestCase):
         for k in cuerpo.CAPAS:
             mus = sum(len(p["t"]) for p in piezas if p["kind"] == "muscle" and p["layer"] >= k)
             base = sum(len(p["t"]) for p in piezas if p["kind"] == "base" and p["layer"] == k)
-            self.assertLessEqual(mus + huesos + base, 350_000, f"capa {k}: {mus} + {huesos} + {base}")
+            # en la capa 0 tiene que quedar sitio para el material del gimnasio
+            tope = 344_000 if k == 0 else 350_000
+            self.assertLessEqual(mus + huesos + base, tope, f"capa {k}: {mus} + {huesos} + {base}")
         self.assertLessEqual(_v2.stat().st_size, 12_000_000)
 
     def test_manos_y_pies_sin_picos(self):
@@ -267,8 +304,35 @@ class PruebasCuerpo(unittest.TestCase):
         self.assertEqual(cuerpo.comprobar_v2(ruta), [])
         self.assertEqual(cuerpo.main(["--check", str(_v2)]), 0)
         # el informe de la conversión da los triángulos por capa
-        self.assertEqual(set(_informe["triangulos_capa"]), set(cuerpo.CAPAS))
+        self.assertEqual({int(k) for k in _informe["triangulos_capa"]}, set(cuerpo.CAPAS))
+
+
+def _en_paralelo():
+    """Convierte una vez y pasa cada prueba en su proceso. Devuelve 0 si todas van bien."""
+    setUpModule()
+    try:
+        (_tmp / "informe.json").write_text(json.dumps(_informe), encoding="utf-8")
+        nombres = [f"PruebasCuerpo.{n}" for n in unittest.TestLoader().getTestCaseNames(PruebasCuerpo)]
+        entorno = dict(os.environ, **{VARIABLE: str(_tmp)})
+
+        def una(nombre):
+            return nombre, subprocess.run([sys.executable, "-I", "-X", "utf8", __file__, nombre], env=entorno,
+                                          capture_output=True, encoding="utf-8")
+
+        fallos = 0
+        with ThreadPoolExecutor(8) as hilos:
+            for nombre, r in hilos.map(una, nombres):
+                bien = r.returncode == 0 and "Ran 1 test" in r.stderr
+                fallos += not bien
+                print(nombre, "ok" if bien else "FALLA\n" + r.stdout + r.stderr, flush=True)
+        print(f"{len(nombres)} pruebas, {fallos} fallos")
+        return 1 if fallos else 0
+    finally:
+        tearDownModule()
 
 
 if __name__ == "__main__":
-    unittest.main()
+    sys.stdout.reconfigure(encoding="utf-8")
+    if any(a.startswith("PruebasCuerpo") for a in sys.argv[1:]):
+        unittest.main()
+    sys.exit(_en_paralelo())

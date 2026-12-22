@@ -13,7 +13,8 @@ No necesita el zip de BodyParts3D: todo sale del anatomy.bin v1. Pasos:
      capa, convertida en malla (surface nets), suavizada y metida hacia dentro.
   4. Sustituye los huesecillos de manos y pies por una mano y un pie lisos (mismo id:
      `hand_bones_L/R`, `foot_bones_L/R`), hechos con vóxeles más finos.
-     También se rehacen con vóxeles el cráneo, la mandíbula y los oblicuos.
+     También se rehacen con vóxeles el cráneo, la mandíbula, los oblicuos y las láminas finas de
+     espalda, cuello, costado y antebrazo (LAMINAS).
   5. Para caber en el presupuesto, simplifica (colapso de aristas) lo rehecho con vóxeles y los
      cuerpos base y, si hace falta, los músculos de la capa 2, de la 1 y al final de la 0.
   6. Mide cada pieza contra la v1 en los dos sentidos y, si todas cumplen los límites, escribe la v2
@@ -26,6 +27,7 @@ import math
 import re
 import struct
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -35,7 +37,7 @@ import convertir  # noqa: E402
 from malla import (  # noqa: E402,F401
     aristas, colapsar_cortas, difuminar, dilatar, dentro_de_malla, distancia_a_malla, erosionar,
     quitar_trocitos, rasterizar, rejilla, rellenar, rellenar_cortes, remallar, simplificar_aristas,
-    soldar, surface_nets, taubin,
+    soldar, surface_nets, taubin, trozos,
 )
 
 VERSION = 2
@@ -73,7 +75,18 @@ ID_BASE = "body_base_{}_C"
 MANOS_PIES = ("hand_bones_L", "hand_bones_R", "foot_bones_L", "foot_bones_R")
 CRANEO = ("skull_C", "mandible_C")
 OBLICUOS = ("obliques_L", "obliques_R")
-REMALLADAS = MANOS_PIES + CRANEO + OBLICUOS  # se rehacen enteras con vóxeles (no se suavizan vértice a vértice)
+# Láminas finas que en la v1 se doblan y se atraviesan: salían con manchas, motas y agujeros. Con cuántos triángulos
+# se queda cada mitad.
+TRIANGULOS_LAMINAS = {
+    "rhomboids": 1_400, "serratus_posterior_superior": 900, "serratus_posterior_inferior": 1_200, "erectors": 5_600,
+    "semispinalis_thoracis": 700, "semispinalis_cervicis": 450, "semispinalis_capitis": 450, "splenius_cervicis": 600,
+    "splenius_capitis": 700, "levator_scapulae": 500, "scalenus_anterior": 180, "scalenus_medius": 240,
+    "scalenus_posterior": 160, "sternocleidomastoid": 800, "serratus": 3_600, "pectoralis_minor": 650,
+    "subclavius": 160, "forearm_extensors": 5_400, "forearm_flexors": 5_800, "traps_mid": 4_000,
+    "scapula": 1_400,
+}
+LAMINAS = tuple(f"{n}_{lado}" for n in TRIANGULOS_LAMINAS for lado in "LR")
+REMALLADAS = MANOS_PIES + CRANEO + OBLICUOS + LAMINAS  # se rehacen enteras con vóxeles (no se suavizan vértice a vértice)
 
 # Suavizado (Taubin solo en la dirección normal, con tope de desplazamiento por vértice)
 ITERACIONES = {"muscle": 8, "bone": 10, "generated": 3}
@@ -106,12 +119,26 @@ OBLICUOS_VOXEL_MM = 2.0
 OBLICUOS_SUB = 2
 OBLICUOS_DENTRO_MM = 1.6
 OBLICUOS_SUAVIZADO = 30
+# Las demás láminas: vóxeles de 1,5 mm (malla de 3 mm), trozo a trozo. (pasos de grosor extra, mm hacia dentro): se
+# prueba en orden hasta que no se pierda ninguna punta.
+LAMINA_VOXEL_MM = 1.5
+LAMINA_SUB = 2
+LAMINA_CIERRE = 3
+LAMINA_GROSORES = ((1, 1.2), (2, 2.8))
+# hundir_bajo: (lámina de debajo, la de encima, mm de sitio). Los serratos posteriores (capa 2) van por encima de los
+# erectores (capa 1) y la app los dibuja 3 mm más hondos; el romboides y el esplenio son de la misma capa.
+BAJO_OTRA = (("erectors", "serratus_posterior_inferior", 5.0), ("erectors", "serratus_posterior_superior", 5.0),
+             ("erectors", "rhomboids", 2.0), ("splenius_capitis", "rhomboids", 2.0),
+             ("splenius_cervicis", "rhomboids", 2.0))
+TOPE_BAJO_MM = 4.5  # lo más que se mueve un vértice
+CONTORNO_MAXIMO_MM = 6.0  # cuánto puede moverse un extremo de la caja de una lámina rehecha
 # Presupuesto
-OBJETIVO_TRIANGULOS = 349_000
+OBJETIVO_TRIANGULOS = 343_000  # deja sitio en la capa 0 para el material del gimnasio
 # Triángulos con los que se quedan las piezas hechas con vóxeles (salen con 2 a 5 veces más, repartidos por igual)
-TRIANGULOS_REHECHAS = {"skull_C": 7_000, "mandible_C": 1_200, "obliques_L": 5_200, "obliques_R": 5_200,
-                       "hand_bones_L": 2_800, "hand_bones_R": 2_800, "foot_bones_L": 3_400, "foot_bones_R": 3_400,
-                       "body_base_0_C": 8_000, "body_base_1_C": 2_800, "body_base_2_C": 2_800}
+TRIANGULOS_REHECHAS = {"skull_C": 5_900, "mandible_C": 1_200, "obliques_L": 5_200, "obliques_R": 5_200,
+                       "hand_bones_L": 2_400, "hand_bones_R": 2_400, "foot_bones_L": 2_700, "foot_bones_R": 2_700,
+                       "body_base_0_C": 5_200, "body_base_1_C": 3_600, "body_base_2_C": 3_600,
+                       **{f"{n}_{lado}": k for n, k in TRIANGULOS_LAMINAS.items() for lado in "LR"}}
 MINIMO_FRACCION = 0.6           # ninguna otra pieza baja de esta parte de sus triángulos de la v1
 # Fidelidad con la v1 (en los dos sentidos; ver limites_fidelidad): por encima no se escribe nada
 MEDIA_MAXIMA_MM = {"muscle": 1.5, "bone": 2.5}
@@ -274,6 +301,81 @@ def oblicuos(p):
     return colapsar_cortas(pos, tri, ARISTA_MINIMA_MM)
 
 
+def lamina(p):
+    """Lámina rehecha (malla v1 de `p`): cada trozo suelto (cada músculo de la pieza) por separado, para que
+    los que se tocan no se fundan y se pierda lo que hay entre ellos. No pasa al otro lado del centro del
+    cuerpo: la app une ahí las dos mitades y lo que pasa se queda sin unir. Devuelve (pos, tri)."""
+    P, _, T = soldar(p["v"], p["t"])
+    trozo = trozos(P, T)
+    if p["id"].startswith("rhomboids_"):  # menor y mayor, juntos: por la rendija entre los dos se veía lo de debajo
+        trozo[:] = 0
+    partes, n = [], 0
+    for k in np.unique(trozo):
+        v0, t0 = convertir.compactar(P, T[trozo == k])
+        if len(t0) < 4:
+            continue
+        mejor = None
+        for carne, dentro in LAMINA_GROSORES:
+            v, t = remallar([(v0, t0)], LAMINA_VOXEL_MM, cierre=LAMINA_CIERRE, carne=carne, sub=LAMINA_SUB,
+                            suavizado=OBLICUOS_SUAVIZADO)
+            v = v - convertir.calcular_normales(v, t) * dentro
+            v, t = quitar_trocitos(v, t, 30.0)
+            if not len(t):
+                continue  # astilla suelta de menos de 30 mm³ (la de traps_mid, 0,8 cm² de lámina)
+            falta = max(contorno(v0, v), np.minimum(distancia_a_malla(v0, v, t, hasta=20.0), 20.0).max())
+            if mejor is None or falta < mejor[0]:
+                mejor = (falta, v, t)
+            if falta <= CONTORNO_MAXIMO_MM:
+                break
+        if mejor is None:
+            continue
+        partes.append((mejor[1], mejor[2] + n))
+        n += len(mejor[1])
+    pos, tri = np.concatenate([v for v, _ in partes]), np.concatenate([t for _, t in partes])
+    return colapsar_cortas(sin_cruzar(pos, p["side"]), tri, ARISTA_MINIMA_MM)
+
+
+def sin_cruzar(pos, side):
+    """Los vértices del otro lado del centro del cuerpo pasan al plano x = 0."""
+    lado = 1.0 if side == "L" else -1.0
+    return np.column_stack([np.maximum(pos[:, 0] * lado, 0.0) * lado, pos[:, 1:]])
+
+
+def hundir_bajo(pos, tri, encima, holgura, tope=TOPE_BAJO_MM):
+    """Aparta hacia delante (−y) la cara de detrás de una malla donde queda a menos de `holgura` mm de la cara
+    de detrás de `encima` (pos, tri), o la atraviesa, como mucho `tope` mm. La app dibuja más hondas las capas de
+    dentro, así que un músculo de una capa inferior que va por encima necesita ese sitio para taparlo."""
+    v, t = encima
+    pesos = np.array([(i, j, 6 - i - j) for i in range(7) for j in range(7 - i)]) / 6.0
+    puntos = np.einsum("pk,nkc->npc", pesos, v[t]).reshape(-1, 3)
+    celda = 3.0
+    origen = puntos[:, [0, 2]].min(axis=0) - 2 * celda
+    forma = tuple(((puntos[:, [0, 2]].max(axis=0) - origen) / celda).astype(int) + 4)
+    fuera = np.full(forma, -np.inf)
+    i, k = ((puntos[:, [0, 2]] - origen) / celda).astype(int).T
+    np.maximum.at(fuera, (i, k), puntos[:, 1])
+    q = np.floor((pos[:, [0, 2]] - origen) / celda).astype(int)
+    dentro = ((q >= 0) & (q < forma)).all(axis=1)
+    altura = np.full(len(pos), -np.inf)
+    altura[dentro] = fuera[q[dentro, 0], q[dentro, 1]]
+    falta = holgura - (altura - pos[:, 1])
+    mover = (falta > 0) & (falta < 2 * holgura) & (convertir.calcular_normales(pos, tri)[:, 1] > 0)
+    d = np.where(mover, np.minimum(falta, tope), 0.0)
+    a = aristas(tri)[0]
+    for _ in range(3):  # sin escalón en el borde de la zona
+        suma, n = np.zeros(len(pos)), np.zeros(len(pos))
+        for x, y in (a.T, a.T[::-1]):
+            np.add.at(suma, x, d[y])
+            np.add.at(n, x, 1)
+        d = np.maximum(d, 0.8 * suma / np.maximum(n, 1))
+    return pos - np.column_stack([np.zeros(len(pos)), d, np.zeros(len(pos))])
+
+
+def contorno(a, b):
+    """Lo que más se separan (mm) los extremos de las cajas de dos nubes de puntos."""
+    return float(max(np.abs(a.min(axis=0) - b.min(axis=0)).max(), np.abs(a.max(axis=0) - b.max(axis=0)).max()))
+
+
 # Partes del cuerpo que se cierran y rellenan por separado, para que el cuerpo base no haga una telilla entre
 # los dos muslos ni entre el brazo y el costado. La cabeza no lleva cuerpo base (se vería por la boca).
 _BRAZO = re.compile(r"(humerus|radius|ulna|hand_bones|biceps_brachii|brachialis|coracobrachialis|triceps_brachii|forearm_.*)_[LR]")
@@ -344,15 +446,20 @@ def _relleno_convexo(rej, piezas, patron, z0, z1, erosion):
 
 
 def cavidades(rej, piezas):
-    """Interior del tórax (solo a la altura del esternón: más abajo taparía el psoas y la columna, que en las
-    capas de debajo se tienen que ver) y, si se ve la pared abdominal, del vientre bajo (del pubis a la cresta
-    ilíaca)."""
+    """Interior del tórax a la altura del esternón y, si se ve la pared abdominal, del vientre bajo (del pubis
+    a la cresta ilíaca). Si no se ve, más abajo del esternón se rellena solo la parte de atrás del tórax: por
+    detrás se veía el fondo entre las costillas, y por delante taparía el psoas y la columna."""
     ids = _por_id(piezas)
     z = ids["sternum_C"]["v"][:, 2]
     g = _relleno_convexo(rej, piezas, _CAJA_TORACICA, z.min(), z.max(), BASE_EROSION_CAVIDAD)
     if "rectus_abdominis_R" in ids:
         g |= _relleno_convexo(rej, piezas, _VIENTRE, ids["rectus_abdominis_R"]["v"][:, 2].min(),
                               ids["hip_bone_R"]["v"][:, 2].max(), BASE_EROSION_VIENTRE)
+    else:
+        t12 = ids["t12_C"]["v"]
+        atras = _relleno_convexo(rej, piezas, _CAJA_TORACICA, t12[:, 2].min(), z.max(), BASE_EROSION_CAVIDAD)
+        atras[:, :int(round((t12[:, 1].mean() - rej[0][1]) / rej[1]))] = False
+        g |= atras
     return g
 
 
@@ -466,17 +573,18 @@ def medir_fidelidad(antes, despues):
         m[f"{sentido} p95"] = float(np.percentile(d, 95))
         m[f"{sentido} máx"] = float(d.max())
     m["área perdida"] = 1 - area_de(despues["v"], despues["t"]) / area_de(antes["v"], antes["t"])
+    m["contorno"] = contorno(antes["v"], despues["v"])
     m["kind"] = antes["kind"]
     return m
 
 
 def limites_fidelidad(pid, kind):
     """{medida: tope} de una pieza, con sus excepciones (EXCEPCIONES_FIDELIDAD) ya aplicadas."""
-    media = MEDIA_MAXIMA_MM[kind]
+    media = MEDIA_MAXIMA_MM["muscle" if pid in LAMINAS else kind]
     lim = {"v2->v1 media": media, "v2->v1 máx": DISTANCIA_MAXIMA_MM}
-    if pid in OBLICUOS:
+    if pid in OBLICUOS + LAMINAS:
         # En la v1 son láminas que se atraviesan; al rehacerlas se funden y las de dentro desaparecen.
-        lim.update({"v1->v2 media": 3.0, "v1->v2 p95": 6.0})
+        lim.update({"v1->v2 media": 3.0, "v1->v2 p95": 6.0, "contorno": CONTORNO_MAXIMO_MM})
     else:
         lim.update({"v1->v2 media": media, "v1->v2 máx": DISTANCIA_MAXIMA_MM, "área perdida": AREA_PERDIDA_MAXIMA})
     lim.update({k: x for k, x in EXCEPCIONES_FIDELIDAD.get(pid, {}).items() if k != "motivo"})
@@ -492,8 +600,10 @@ def errores_fidelidad(medidas):
 def fidelidad(originales, piezas):
     """{id: medir_fidelidad} de todas las piezas que vienen de la v1, salvo las que se rehacen a propósito
     con otra forma (manos, pies, cráneo y mandíbula)."""
-    return {p["id"]: medir_fidelidad(originales[p["id"]], p) for p in piezas
-            if p["id"] in originales and p["id"] not in MANOS_PIES + CRANEO}
+    medir = [p for p in piezas if p["id"] in originales and p["id"] not in MANOS_PIES + CRANEO]
+    with ProcessPoolExecutor() as procesos:
+        medidas = list(procesos.map(medir_fidelidad, [originales[p["id"]] for p in medir], medir, chunksize=4))
+    return {p["id"]: m for p, m in zip(medir, medidas)}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -648,15 +758,21 @@ def convertir_v1(entrada, salida, imprimir=True):
 
     # 1. Suavizado
     for p in piezas:
-        if p["id"] not in REMALLADAS:
+        if p["id"] not in MANOS_PIES + CRANEO + OBLICUOS:  # las láminas también: manos y pies usan sus tendones
             p["v"] = suavizar_pieza(p)
-    say(f"Suavizado: {len(piezas) - len(REMALLADAS)} piezas")
+    say("Suavizado: hecho")
 
-    # 2. Cráneo, oblicuos, manos y pies (con las piezas ya suavizadas alrededor)
+    # 2. Cráneo, oblicuos, láminas (desde la v1 sin suavizar), manos y pies (con las piezas ya suavizadas alrededor)
     remalladas = {}
     recortes = [recorte_mano_pie(piezas, pid) for pid in MANOS_PIES]
     nuevas = {pid: craneo(ids[pid]) for pid in CRANEO}
     nuevas.update({pid: oblicuos(ids[pid]) for pid in OBLICUOS})
+    with ProcessPoolExecutor() as procesos:
+        nuevas.update(zip(LAMINAS, procesos.map(lamina, [originales[pid] for pid in LAMINAS])))
+    for lado in "LR":
+        for debajo, encima, holgura in BAJO_OTRA:
+            pos, tri = nuevas[f"{debajo}_{lado}"]
+            nuevas[f"{debajo}_{lado}"] = (hundir_bajo(pos, tri, nuevas[f"{encima}_{lado}"], holgura), tri)
     nuevas.update({pid: mano_y_pie(piezas, pid) for pid in MANOS_PIES})
     for pid, (pos, tri) in nuevas.items():
         remalladas[pid] = [len(ids[pid]["t"]), len(tri)]
@@ -674,6 +790,8 @@ def convertir_v1(entrada, salida, imprimir=True):
     # plano); después, si hace falta, músculos de dentro afuera.
     for pid, (pos, tri) in nuevas.items():
         pos, tri = simplificar_aristas(pos, tri, TRIANGULOS_REHECHAS[pid], arista_minima=2 * ARISTA_MINIMA_MM)
+        if pid in LAMINAS:
+            pos = sin_cruzar(pos, ids[pid]["side"])
         ids[pid]["v"], ids[pid]["t"] = pos, tri
         remalladas[pid].append(len(tri))
         say(f"  {pid}: " + " -> ".join(f"{n:,}" for n in remalladas[pid]) + " triángulos")
@@ -705,7 +823,7 @@ def imprimir_informe(inf, piezas):
     for kind in ("muscle", "bone"):
         d = {pid: m for pid, m in inf["fidelidad"].items() if m["kind"] == kind}
         print(f"Fidelidad con la v1, {kind} ({len(d)} piezas; peores tres de cada medida):")
-        for k in ("v1->v2 media", "v1->v2 máx", "v2->v1 media", "v2->v1 máx", "área perdida"):
+        for k in ("v1->v2 media", "v1->v2 p95", "v1->v2 máx", "v2->v1 media", "v2->v1 máx", "área perdida", "contorno"):
             peores = sorted(d, key=lambda pid: -d[pid][k])[:3]
             print(f"  {k}: " + ", ".join(f"{pid} {d[pid][k]:.2f}" for pid in peores))
     for pid, ex in EXCEPCIONES_FIDELIDAD.items():
