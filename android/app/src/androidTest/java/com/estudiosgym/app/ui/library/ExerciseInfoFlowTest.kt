@@ -254,6 +254,8 @@ class ExerciseInfoFlowTest {
     @Test fun theRoutinePageLinksToTheLibraryPage() {
         var opened = false
         show({ ExerciseScreen(BENCH, app.exercises, app.training, {}, {}, {}, onHowTo = { opened = true }) }) {
+            // Antes de tocar: si no, `click` desplaza una página sin pintar y se pasa el enlace, que está arriba.
+            waitFor("el enlace") { "Ver cómo se hace" in it }
             click("Ver cómo se hace")
             waitFor("sigue en pantalla") { "Ver cómo se hace" in it }
             assertTrue(opened)
@@ -267,6 +269,7 @@ class ExerciseInfoFlowTest {
         show({
             MuscleScreen(Muscle.BICEPS_BRACHII, app, render3d = false, onBack = {}, onMuscle = {}, onExercise = { opened = it })
         }) {
+            waitFor("las pestañas") { MuscleTab.EXERCISES.label in it }
             click(MuscleTab.EXERCISES.label)
             waitFor("primero los del bíceps") { "DE ESTE MÚSCULO" in it && own.name in it }
             type("sentadilla")
