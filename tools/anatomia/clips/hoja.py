@@ -2,8 +2,8 @@
 
 Uso (desde cualquier carpeta):  python -I hoja.py [id...] [--out CARPETA] [--solo-dibujar]
 
-Cada `id` es un clip o un ejercicio; sin ninguno salen todos. En cada PNG hay tres columnas (principio, mitad y final del
-esfuerzo) y dos filas: arriba de frente, abajo desde el lado derecho del cuerpo (mira hacia la derecha de la imagen). La
+Cada `id` es un clip o un ejercicio (el que comparte clip sale con el dibujo del clip); sin ninguno salen todos. En cada
+PNG las columnas son el principio, la mitad y el final del esfuerzo (en un `loop`, sus cuatro cuartos) y hay dos filas: arriba de frente, abajo desde el lado derecho del cuerpo (mira hacia la derecha de la imagen). La
 línea oscura es el suelo; el material va en azul y deja ver el cuerpo que tapa.
 
 Las posturas las calcula la app (la prueba `ClipSheetExport`, que este programa lanza con Gradle, sin red); aquí solo se
@@ -35,16 +35,12 @@ VISTAS = ((np.array((1.0, 0, 0)), np.array((0, 1.0, 0))),     # de frente
 
 
 def exportar(ids):
-    """Lanza la prueba que escribe las posturas en `TRABAJO/data`."""
-    TRABAJO.mkdir(parents=True, exist_ok=True)
-    pedido = TRABAJO / "request.txt"
-    pedido.write_text("\n".join(ids), encoding="utf-8")
+    """Lanza la prueba que escribe las posturas en `TRABAJO/data`. Lo pedido va en una variable de entorno: muere con
+    este proceso, así que cortarlo no deja nada que haga exportar a las pruebas normales."""
     gradle = ANDROID / ("gradlew.bat" if os.name == "nt" else "gradlew")
-    try:
-        subprocess.run([str(gradle), "testDebugUnitTest", "--tests", "*.ClipSheetExport", "--rerun",
-                        "--offline", "--max-workers=2", "--quiet", "--console=plain"], cwd=ANDROID, check=True)
-    finally:
-        pedido.unlink()
+    subprocess.run([str(gradle), "testDebugUnitTest", "--tests", "*.ClipSheetExport", "--rerun",
+                    "--offline", "--max-workers=2", "--quiet", "--console=plain"], cwd=ANDROID, check=True,
+                   env={**os.environ, "CLIP_SHEET_IDS": ",".join(ids) or "*"})
 
 
 def salpicar(tri, color, img, zb, derecha, dentro, escala, centro, rng):
@@ -114,9 +110,18 @@ def escribir_png(ruta, img):
                      + trozo(b"IDAT", zlib.compress(crudo, 6)) + trozo(b"IEND", b""))
 
 
+def elegir(datos, ids):
+    """(clips que hay que dibujar, ids pedidos que no están en la última exportación)."""
+    if not ids:
+        return (datos / "clips.txt").read_text(encoding="utf-8").split(), []
+    alias = dict(linea.split() for linea in (datos / "alias.txt").read_text(encoding="utf-8").splitlines())
+    return list(dict.fromkeys(alias[i] for i in ids if i in alias)), [i for i in ids if i not in alias]
+
+
 def hoja(datos, clip, indices, color_cuerpo, salida):
-    cuerpos = [np.fromfile(datos / f"{clip}.{k}.body", "<f4").reshape(-1, 3).astype(float) for k in range(3)]
-    materiales = [np.fromfile(datos / f"{clip}.{k}.gear", "<f4").reshape(-1, 3, 3).astype(float) for k in range(3)]
+    instantes = range(len(list(datos.glob(f"{clip}.*.body"))))
+    cuerpos = [np.fromfile(datos / f"{clip}.{k}.body", "<f4").reshape(-1, 3).astype(float) for k in instantes]
+    materiales = [np.fromfile(datos / f"{clip}.{k}.gear", "<f4").reshape(-1, 3, 3).astype(float) for k in instantes]
     # Se encuadra el cuerpo con un margen: una barra olímpica entera lo dejaría diminuto.
     lo = np.min([c.min(0) for c in cuerpos], 0) - 200
     hi = np.max([c.max(0) for c in cuerpos], 0) + 200
@@ -124,7 +129,7 @@ def hoja(datos, clip, indices, color_cuerpo, salida):
     escala = min((CELDA_W - 8) / max(hi[0] - lo[0], hi[1] - lo[1]), (CELDA_H - 24) / (hi[2] - abajo))
     medio = (lo + hi) / 2
     rng = np.random.default_rng(1)
-    filas = [np.hstack([celda(cuerpos[k][indices], color_cuerpo, materiales[k], vista, escala, medio, abajo, rng) for k in range(3)])
+    filas = [np.hstack([celda(cuerpos[k][indices], color_cuerpo, materiales[k], vista, escala, medio, abajo, rng) for k in instantes])
              for vista in VISTAS]
     ruta = salida / f"{clip}.png"
     escribir_png(ruta, np.vstack(filas).clip(0, 255).astype(np.uint8))
@@ -142,12 +147,12 @@ def main(argv):
     datos = TRABAJO / "data"
     indices = np.fromfile(datos / "body.idx", "<i4").reshape(-1, 3)
     color_cuerpo = CUERPO[np.fromfile(datos / "body.kind", "u1")]
-    clips = (datos / "clips.txt").read_text(encoding="utf-8").split()
-    if a.solo_dibujar and a.ids:
-        clips = [c for c in clips if c in a.ids]
+    clips, faltan = elegir(datos, a.ids)
     a.out.mkdir(parents=True, exist_ok=True)
     for clip in clips:
         print(hoja(datos, clip, indices, color_cuerpo, a.out))
+    if faltan:
+        sys.exit(f"No están en la última exportación (quita --solo-dibujar): {', '.join(faltan)}")
 
 
 if __name__ == "__main__":

@@ -61,7 +61,7 @@ private const val MIN_STEP_SECONDS = 0.033f
 private const val MAX_STEP_SECONDS = 0.1f
 
 /** Lo que lee TalkBack al llegar al 3D de un clip. */
-internal fun clipDescription(clip: Clip) = "Animación en 3D: ${clip.nameEs}. Gira con un dedo, acerca con dos, doble toque para volver a la vista inicial."
+internal fun clipDescription(clip: Clip, name: String = clip.nameEs) = "Animación en 3D: $name. Gira con un dedo, acerca con dos, doble toque para volver a la vista inicial."
 
 /** El segundo del clip que toca después de `elapsed` segundos de reloj. */
 internal fun advanceClip(seconds: Float, elapsed: Float, speed: Float, period: Float): Float =
@@ -80,7 +80,7 @@ internal fun controlsBeside(width: Dp, height: Dp) = width > height && width >= 
  * Reproductor de un clip: el cuerpo y el material en 3D (se gira y se acerca con los dedos), pausa, cámara lenta y una barra de
  * tiempo que abarca la repetición entera (ida y vuelta). Sirve en cualquier pantalla con **alto limitado** (`modifier`): en una lista que
  * se desplaza hay que darle un alto y `embedded = true`, para que los arrastres verticales muevan la página ([AnatomyView]). `styles`
- * permite resaltar músculos. Los mandos van debajo del cuerpo o, si sobra ancho, al lado ([controlsBeside]).
+ * permite resaltar músculos. `name` es como lo anuncia TalkBack: el del ejercicio, si el clip lo comparten varios. Los mandos van debajo del cuerpo o, si sobra ancho, al lado ([controlsBeside]).
  *
  * El momento, la pausa, la velocidad y la cámara se conservan al girar la pantalla. Con las animaciones del sistema desactivadas
  * empieza en pausa. Fuera de la vista (desplazado o en segundo plano) no calcula ni dibuja, y desplazado tampoco tiene vista de OpenGL:
@@ -94,13 +94,14 @@ fun ClipPlayer(
     embedded: Boolean = false,
     styles: Array<PieceStyle> = remember(model) { sceneStyles(model, null, null, 0) },
     onUnavailable: (String) -> Unit = {},
+    name: String = clip.nameEs,
 ) {
-    key(clip.id) { Player(model, clip, modifier, embedded, styles, onUnavailable) } // otro clip empieza de cero
+    key(clip.id) { Player(model, clip, name, modifier, embedded, styles, onUnavailable) } // otro clip empieza de cero
 }
 
 @Composable
 private fun Player(
-    model: AnatomyModel, clip: Clip, modifier: Modifier, embedded: Boolean, styles: Array<PieceStyle>, onUnavailable: (String) -> Unit,
+    model: AnatomyModel, clip: Clip, name: String, modifier: Modifier, embedded: Boolean, styles: Array<PieceStyle>, onUnavailable: (String) -> Unit,
 ) {
     val context = LocalContext.current
     var unavailable by rememberSaveable { mutableStateOf<String?>(null) }
@@ -142,7 +143,7 @@ private fun Player(
                 TimeText(seconds, clip.periodS, playing)
             }
         }
-        val body = @Composable { area: Modifier -> ClipBody(model, clip, camera, seconds, visible, embedded, styles, area) { unavailable = it; onUnavailable(it) } }
+        val body = @Composable { area: Modifier -> ClipBody(model, clip, name, camera, seconds, visible, embedded, styles, area) { unavailable = it; onUnavailable(it) } }
         if (controlsBeside(maxWidth, maxHeight)) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 body(Modifier.weight(1f).fillMaxSize())
@@ -183,7 +184,7 @@ private fun TimeText(seconds: FloatState, period: Float, playing: Boolean) {
 /** El cuerpo; con `visible` falso guarda el sitio y la cámara, pero no hay vista de OpenGL. */
 @Composable
 private fun ClipBody(
-    model: AnatomyModel, clip: Clip, camera: OrbitCamera, seconds: FloatState, visible: Boolean, embedded: Boolean, styles: Array<PieceStyle>, modifier: Modifier,
+    model: AnatomyModel, clip: Clip, name: String, camera: OrbitCamera, seconds: FloatState, visible: Boolean, embedded: Boolean, styles: Array<PieceStyle>, modifier: Modifier,
     onUnavailable: (String) -> Unit,
 ) {
     // El recorrido entero tarda unos milisegundos: se mide en otro hilo y con otro material, porque medir también lo mueve.
@@ -203,7 +204,7 @@ private fun ClipBody(
                     camera = camera,
                     modifier = Modifier.fillMaxSize(),
                     framePoints = points,
-                    description = clipDescription(clip),
+                    description = clipDescription(clip, name),
                     embedded = embedded,
                     onUnavailable = onUnavailable,
                 )

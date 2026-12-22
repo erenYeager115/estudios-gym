@@ -8,27 +8,31 @@ import org.junit.Test
 
 /**
  * No es una prueba: saca a disco las posturas para la hoja de contactos (`tools/anatomia/clips/hoja.py`), con las mismas
- * cuentas que la app. Solo hace algo si ese programa ha dejado `build/clip-sheets/request.txt` (ids de clip o de ejercicio,
- * uno por línea; vacío = todos).
+ * cuentas que la app. Solo hace algo cuando ese programa la lanza con la variable de entorno `CLIP_SHEET_IDS` (ids de clip o
+ * de ejercicio separados por comas; `*` = todos). No deja nada en disco que haga exportar a una pasada normal de pruebas.
  */
 class ClipSheetExport {
     @Test fun export() {
+        val request = System.getenv("CLIP_SHEET_IDS").orEmpty()
+        assumeTrue(request.isNotEmpty())
         val dir = File("build/clip-sheets")
-        val request = File(dir, "request.txt")
-        assumeTrue(request.isFile)
         val model = MeasuredSkeleton.model
         val library = parseClipLibrary(File("src/main/assets/exercise_clips.json").readText(), model.skeleton)
-        val wanted = request.readLines().map { it.trim() }.filter { it.isNotEmpty() }
+        val wanted = request.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != "*" }
         // Sin nombres: cada animación distinta, los clips y las variantes que cambian algo.
         val clips = if (wanted.isEmpty()) {
             (library.clips + library.exerciseIds.map { library.forExercise(it)!! }).distinct()
         } else {
-            wanted.map { id -> library.forExercise(id) ?: library.clips.firstOrNull { it.id == id } ?: error("no hay ningún clip ni ejercicio «$id»") }
+            wanted.map { id -> library.forExercise(id) ?: library.clips.firstOrNull { it.id == id } ?: error("no hay ningún clip ni ejercicio «$id»") }.distinct()
         }
         val data = File(dir, "data").apply { deleteRecursively(); mkdirs() }
         writeBody(model, data)
         for (clip in clips) writeClip(model, clip, data)
         File(data, "clips.txt").writeText(clips.joinToString("\n") { it.id })
+        // Con qué dibujo se ve cada nombre: un ejercicio que comparte clip sale con el del clip.
+        val drawn = clips.map { it.id to it.id } +
+            library.exerciseIds.mapNotNull { id -> library.forExercise(id)!!.takeIf { it in clips }?.let { id to it.id } }
+        File(data, "alias.txt").writeText(drawn.joinToString("\n") { (name, clip) -> "$name $clip" })
     }
 
     /** Lo que no cambia: los triángulos de todo el cuerpo (índices a la lista de vértices) y de qué es cada uno. */
@@ -48,9 +52,12 @@ class ClipSheetExport {
         File(data, "body.kind").writeBytes(kinds.toByteArray())
     }
 
-    /** Tres instantes del esfuerzo: el cuerpo ya deformado y los triángulos del material en el mundo (mm). */
+    /**
+     * Tres instantes del esfuerzo (ida de un `pingpong`) o los cuatro cuartos de un `loop`, que así enseña los dos lados de un
+     * movimiento alterno: el cuerpo ya deformado y los triángulos del material en el mundo (mm).
+     */
     private fun writeClip(model: AnatomyModel, clip: Clip, data: File) {
-        val times = if (clip.pingpong) listOf(0f, clip.durationS / 2, clip.durationS) else listOf(0f, clip.durationS / 3, 2 * clip.durationS / 3)
+        val times = if (clip.pingpong) listOf(0f, clip.durationS / 2, clip.durationS) else List(4) { clip.durationS * it / 4 }
         val gear = clip.scene()
         val bones = FloatArray(model.skeleton.joints.size * FLOATS_PER_JOINT)
         times.forEachIndexed { k, t ->
