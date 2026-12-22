@@ -482,6 +482,32 @@ class TrainingRepositoryTest {
         assertEquals(mapOf("peso-muerto" to 5), repo.ratings.first())
     }
 
+    @Test
+    fun aFailedImportLeavesTheRatingsUntouched() = runBlocking {
+        repo.setRating("press-banca-barra", 4)
+        val backup = (decodeBackup(repo.export()) as BackupResult.Ok).backup
+        // Una fecha imposible en el último paso antes de las notas: toda la importación se deshace.
+        val broken = backup.copy(
+            exerciseRatings = mapOf("sentadilla-barra" to 1),
+            techniqueAnalyses = listOf(BackupAnalysis("sentadilla-barra", "ayer", 1000, 1, 5, true, emptyList())),
+        )
+        try {
+            repo.import(broken)
+            fail("tenía que fallar")
+        } catch (expected: java.time.format.DateTimeParseException) {
+        }
+        assertEquals(mapOf("press-banca-barra" to 4), repo.ratings.first())
+    }
+
+    @Test
+    fun aBackupWithNoRatingsAtAllClearsTheCurrentOnes() = runBlocking {
+        val backup = (decodeBackup(repo.export()) as BackupResult.Ok).backup
+        assertEquals(emptyMap<String, Int>(), backup.exerciseRatings)
+        repo.setRating("press-banca-barra", 4)
+        repo.import(backup)
+        assertTrue(repo.ratings.first().isEmpty())
+    }
+
     // ── Rutinas por id, entreno libre, pausas ────────────────────────────────
 
     @Test
