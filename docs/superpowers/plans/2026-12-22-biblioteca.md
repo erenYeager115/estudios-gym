@@ -91,7 +91,7 @@
 - [ ] **Step 1: Pruebas que fallan**
   - La ficha muestra, en orden: animación, nota, descripción, pasos, consejos, errores, precauciones, músculos, material, nivel y alternativas; no contiene «kg», «Historial» ni «Incremento».
   - Tocar 4 estrellas, salir y volver → 4; tocar la cuarta otra vez → sin nota. Cada estrella se lee en voz alta como «4 de 5 estrellas».
-  - Con `debug_anatomy_unavailable` (la opción de depuración que ya existe) la ficha se ve entera sin 3D y con un aviso corto; igual con un ejercicio sin clip.
+  - Con `debug_anatomy_no3d` (la opción de depuración que ya existe) la ficha se ve entera sin 3D y con un aviso corto; igual con un ejercicio sin clip.
   - `library/no-existe` → «No encuentro este ejercicio» y volver.
   - Tocar un músculo abre su ficha de Anatomía; tocar una alternativa abre la suya.
   - En la ficha del bíceps, buscar «sentadilla» la encuentra; sin buscar, primero salen los del bíceps.
