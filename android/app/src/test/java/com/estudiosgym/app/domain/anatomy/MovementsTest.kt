@@ -136,24 +136,87 @@ class MovementsTest {
         for ((id, deg) in expected) assertEquals(id, deg, BOOK_RANGE_DEG.getValue(id), 0f)
     }
 
-    /** 180° en total: un tercio la escápula y dos el hombro. Más que eso rompe la piel (y no lo hace nadie). */
-    @Test fun raisedArmIsNeverMoreThanStraightUp() {
+    /**
+     * Dónde empieza y acaba cada movimiento, contado desde la postura neutra (de pie, brazos colgando) y con su signo. Que el
+     * recorrido mida lo del libro no basta: puede estar al lado equivocado del neutro.
+     */
+    @Test fun everyMovementStartsAndEndsOnTheRightSideOfNeutral() {
+        fun one(joint: String, axis: String, from: Float, to: Float) = listOf(joint to axis) to (from to to)
+        fun spine(axis: String, to: Float) = listOf("lumbar" to axis, "thoracic" to axis) to (0f to to)
+        val expected = mapOf(
+            "shoulder-extension" to one("shoulder_R", "flex", 0f, -60f), "shoulder-adduction" to (listOf("scapula_R" to "uprot", "shoulder_R" to "abd") to (90f to 0f)),
+            "shoulder-internal-rotation" to one("shoulder_R", "rot", 0f, -70f), "shoulder-external-rotation" to one("shoulder_R", "rot", 0f, 90f),
+            // Con el brazo a 90° de flexión: 0 = al frente, 90 = justo al lado. El libro cuenta los dos desde el lado.
+            "shoulder-horizontal-adduction" to one("shoulder_R", "abd", 90f, -40f), "shoulder-horizontal-abduction" to one("shoulder_R", "abd", 0f, 135f),
+            "scapula-retraction" to one("scapula_R", "retr", 0f, 15f), "scapula-protraction" to one("scapula_R", "retr", 0f, -20f),
+            "scapula-elevation" to one("scapula_R", "elev", 0f, 30f), "scapula-depression" to one("scapula_R", "elev", 15f, -15f),
+            "elbow-flexion" to one("elbow_R", "flex", 0f, 150f), "elbow-extension" to one("elbow_R", "flex", 150f, 0f),
+            "wrist-flexion" to one("wrist_R", "flex", 0f, 80f), "wrist-extension" to one("wrist_R", "flex", 0f, -70f),
+            "trunk-flexion" to spine("flex", 80f), "trunk-extension" to spine("flex", -30f), "trunk-lateral-flexion" to spine("abd", 35f), "trunk-rotation" to spine("rot", 45f),
+            "hip-flexion" to one("hip_R", "flex", 0f, 120f), "hip-extension" to one("hip_R", "flex", 0f, -30f),
+            "hip-abduction" to one("hip_R", "abd", 0f, 45f), "hip-adduction" to one("hip_R", "abd", 30f, -30f), "hip-external-rotation" to one("hip_R", "rot", 0f, 45f),
+            "knee-flexion" to one("knee_R", "flex", 0f, 135f), "knee-extension" to one("knee_R", "flex", 135f, 0f), "ankle-plantarflexion" to one("ankle_R", "flex", 0f, 50f),
+        )
+        // Los dos de levantar el brazo no van por la suma de ángulos sino por hacia dónde acaba apuntando: `raisedArmsPointStraightUp`.
+        assertEquals(MOVEMENT_IDS - setOf("shoulder-flexion", "shoulder-abduction"), expected.keys)
+        for ((id, e) in expected) for ((t, deg) in listOf(0f to e.second.first, 1f to e.second.second)) {
+            val total = poseAt(mid(id), t).angles.filter { (it.joint to it.axis) in e.first }.sumOf { it.deg.toDouble() }
+            assertEquals("$id t=$t", deg.toDouble(), total, 1e-3)
+        }
+    }
+
+    /** La escápula pone 60° como mucho y la retracción no pasa de 15°: más que eso rompe la piel. */
+    @Test fun theScapulaKeepsToItsShare() {
         for (m in MOVEMENTS.values) for (i in 0..10) {
             val a = poseAt(m, i / 10f).angles
-            fun deg(joint: String, axis: String) = a.filter { it.joint == joint && it.axis == axis }.sumOf { it.deg.toDouble() }
-            val raised = deg("scapula_R", "uprot") + maxOf(deg("shoulder_R", "flex"), deg("shoulder_R", "abd"))
-            assertTrue("${m.id}: $raised°", raised <= 180.0 + 1e-3)
-            assertTrue("${m.id}: retracción", deg("scapula_R", "retr") <= 15.0)
+            fun deg(axis: String) = a.filter { it.joint == "scapula_R" && it.axis == axis }.sumOf { it.deg.toDouble() }
+            assertTrue("${m.id}: escápula", deg("uprot") <= 60.0 + 1e-3)
+            assertTrue("${m.id}: retracción", deg("retr") <= 15.0)
+        }
+    }
+
+    private fun armTilt(m: Movement, t: Float): Double {
+        val s = shoulder.at(m, t); val e = elbow.at(m, t)
+        return Math.toDegrees(kotlin.math.acos(((e.z - s.z) / dist(s, e)).toDouble()))
+    }
+
+    /** El brazo sube siempre, sin tirones, por delante (flexión) o por el lado (abducción): no solo acaba bien. */
+    @Test fun raisedArmsGoUpSteadilyInTheirPlane() {
+        for (id in listOf("shoulder-flexion", "shoulder-abduction")) {
+            val m = mid(id)
+            for (i in 1..20) {
+                val step = armTilt(m, (i - 1) / 20f) - armTilt(m, i / 20f)
+                assertTrue("$id t=${i / 20f}: sube $step°", step in 2.0..13.0)
+            }
+            for (i in 3..8) { // con el brazo ya separado del cuerpo y aún no vertical
+                val s = shoulder.at(m, i / 10f); val e = elbow.at(m, i / 10f)
+                val forward = s.y - e.y; val out = s.x - e.x
+                if (id == "shoulder-flexion") assertTrue("$id t=${i / 10f}: delante $forward, fuera $out", forward > 2 * out)
+                else assertTrue("$id t=${i / 10f}: fuera $out, delante $forward", out > 1.5f * abs(forward))
+            }
+        }
+    }
+
+    /** La pierna que cruza no atraviesa la otra, que espera apartada. */
+    @Test fun adductedLegDoesNotRunIntoTheOther() {
+        val m = mid("hip-adduction")
+        for (i in 0..10) {
+            val d = skeleton.solve(poseAt(m, i / 10f))
+            fun at(joint: String): Vec3 { val j = skeleton.joints[skeleton.indexOf(joint)]; return d[skeleton.indexOf(j.parent!!)].apply(j.center) }
+            for (joint in listOf("hip", "knee", "ankle")) {
+                val gap = at("${joint}_L").x - at("${joint}_R").x
+                assertTrue("t=${i / 10f} $joint: $gap mm", gap > 120f)
+            }
         }
     }
 
     /** Con los brazos arriba del todo el brazo queda casi vertical y las manos no se cruzan delante de la cara. */
     @Test fun raisedArmsPointStraightUp() {
         for (id in listOf("shoulder-flexion", "shoulder-abduction")) {
-            val s = shoulder.at(mid(id), 1f); val e = elbow.at(mid(id), 1f); val w = wrist.at(mid(id), 1f)
-            val tilt = Math.toDegrees(kotlin.math.acos(((e.z - s.z) / dist(s, e)).toDouble()))
-            println("$id: brazo a $tilt° de la vertical; hombro $s, codo $e, muñeca $w")
-            assertTrue("$id: el brazo queda a $tilt° de la vertical", tilt < 25.0)
+            val w = wrist.at(mid(id), 1f)
+            val tilt = armTilt(mid(id), 1f)
+            println("$id: brazo a $tilt° de la vertical; muñeca $w")
+            assertTrue("$id: el brazo queda a $tilt° de la vertical", tilt <= 10.0)
             assertTrue("$id: la muñeca derecha queda en x = ${w.x}", w.x < -90f)
         }
     }
@@ -163,6 +226,7 @@ class MovementsTest {
         for (m in MOVEMENTS.values) {
             val a = poseAt(m, 0.7f).angles
             fun of(side: String) = a.filter { it.joint.endsWith(side) }.map { Triple(it.joint.dropLast(2), it.axis, it.deg) }
+            if (m.id == "hip-adduction") continue // la otra pierna se aparta
             assertEquals(m.id, of("_R"), of("_L"))
             assertEquals(m.id, anglesAt(m, 0.7f).size, a.count { !it.joint.endsWith("_L") })
         }

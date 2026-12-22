@@ -1,7 +1,7 @@
 package com.estudiosgym.app.domain.anatomy
 
 /**
- * Un giro que cambia durante la animación: la articulación (sin lado, p. ej. `shoulder`) y el eje, del ángulo `fromDeg` (t = 0) a
+ * Un giro que cambia durante la animación: la articulación (sin lado, p. ej. `shoulder`, o de un solo lado, `hip_R`) y el eje, del ángulo `fromDeg` (t = 0) a
  * `toDeg` (t = 1). `accompanies` = solo acompaña para que la postura sea natural y no cuenta en el recorrido del movimiento.
  * `late` = va con el cubo de `t`: casi todo el giro ocurre al final.
  */
@@ -63,7 +63,7 @@ fun bothSides(angles: List<JointAngle>): BodyPose = BodyPose(
     },
 )
 
-/** La postura del cuerpo en el instante `t` de `movement` (ver [anglesAt]): los dos lados hacen lo mismo. */
+/** La postura del cuerpo en el instante `t` de `movement` (ver [anglesAt]): lo que no lleva lado lo hacen los dos. */
 fun poseAt(movement: Movement, t: Float): BodyPose = bothSides(anglesAt(movement, t))
 
 /** Lo que dura un ciclo completo de la animación (ida y vuelta, 0 → 1 → 0), en segundos. */
@@ -83,7 +83,7 @@ fun loopT(elapsedSeconds: Float): Float {
 
 /**
  * El recorrido de cada movimiento en un libro (goniometría típica, en grados), que es el que hacen las animaciones: un
- * `MovementsTest` comprueba que ninguna se queda corta. El del hombro es el del brazo entero (escápula y hombro) y el del
+ * `MovementsTest` comprueba que ninguna se queda corta. El del hombro es el del brazo entero (escápula y hombro), el horizontal se cuenta desde el lado y el del
  * tronco, el de los dos tramos de la columna. Para la escápula no hay cifra de libro en grados de este esqueleto: es esquemática.
  */
 val BOOK_RANGE_DEG: Map<String, Float> = mapOf(
@@ -106,8 +106,8 @@ private fun with(joint: String, axis: String, from: Float, to: Float, late: Bool
  * Levantar (o bajar) el brazo de `from` a `to` grados **en total**: un tercio lo pone la escápula y dos el hombro, como en el
  * cuerpo. La escápula baja además un poco, para que el hombro no suba hasta la oreja (como `elevar` en `tools/anatomia/pesos.py`).
  */
-private fun raise(axis: String, from: Float, to: Float) = arrayOf(
-    rot("shoulder", axis, from * 2 / 3, to * 2 / 3), rot("scapula", "uprot", from / 3, to / 3), with("scapula", "elev", -from / 12, -to / 12),
+private fun raise(axis: String, from: Float, to: Float, shoulderTo: Float = to * 2 / 3) = arrayOf(
+    rot("shoulder", axis, from * 2 / 3, shoulderTo), rot("scapula", "uprot", from / 3, to / 3), with("scapula", "elev", -from / 12, -to / 12),
 )
 
 private fun movement(
@@ -122,14 +122,23 @@ private fun movement(
  * Los 28 movimientos (claves = [MOVEMENT_IDS]), con el recorrido de [BOOK_RANGE_DEG]. Los signos son los de los ejes del
  * esqueleto: `flex` hacia delante (en la rodilla, talón atrás; en el tobillo, punta abajo), `abd` hacia fuera, `rot` positiva =
  * rotación externa; tronco: `flex` hacia delante, `abd` a la derecha, `rot` hacia la izquierda; escápula: `retr` positiva =
- * retracción, `elev` positiva = elevación, `uprot` = el hombro sube. Las articulaciones van sin lado: [poseAt] mueve los dos.
+ * retracción, `elev` positiva = elevación, `uprot` = el hombro sube. Las articulaciones van sin lado: [poseAt] mueve los dos (menos en
+ * `hip-adduction`, donde las piernas chocarían).
  */
 val MOVEMENTS: Map<String, Movement> = linkedMapOf(
-    // El giro de la escápula va en su plano inclinado: con el hombro solo en flexión (o solo en abducción) el brazo acababa
-    // 40° fuera de la vertical, y de frente los antebrazos se cruzaban delante de la cara. Lo corrige el segundo giro, al final.
-    movement("shoulder-flexion", MovementView.SIDE, listOf("elbow"), *raise("flex", 0f, 180f), with("shoulder", "abd", 0f, 35f, late = true)),
+    // Con el brazo arriba cuenta hacia dónde apunta (a menos de 10° de la vertical), no la suma exacta de los ángulos: el giro
+    // de la escápula va en su plano inclinado y, con el hombro solo en flexión (o solo en abducción), el brazo acababa 40° fuera.
+    // Lo corrige el otro eje del hombro, al final. El giro del brazo sobre sí mismo (hacia dentro al subir por delante, hacia
+    // fuera al subir por el lado) es el que hace el cuerpo, y así la piel de la axila se retuerce menos.
+    movement(
+        "shoulder-flexion", MovementView.SIDE, listOf("elbow"), *raise("flex", 0f, 180f),
+        with("shoulder", "abd", 0f, 40f, late = true), with("shoulder", "rot", 0f, -60f, late = true),
+    ),
     movement("shoulder-extension", MovementView.SIDE, listOf("elbow"), rot("shoulder", "flex", 0f, -60f)),
-    movement("shoulder-abduction", MovementView.FACING, listOf("elbow"), *raise("abd", 0f, 180f), with("shoulder", "flex", 0f, -35f, late = true)),
+    movement(
+        "shoulder-abduction", MovementView.FACING, listOf("elbow"), *raise("abd", 0f, 180f, shoulderTo = 135f),
+        with("shoulder", "flex", 0f, -55f, late = true), with("shoulder", "rot", 0f, 40f, late = true),
+    ),
     movement("shoulder-adduction", MovementView.FACING, listOf("elbow"), *raise("abd", 90f, 0f)),
     movement(
         "shoulder-internal-rotation", MovementView.ABOVE, listOf("elbow", "wrist"), rot("shoulder", "rot", 0f, -70f),
@@ -139,13 +148,14 @@ val MOVEMENTS: Map<String, Movement> = linkedMapOf(
         "shoulder-external-rotation", MovementView.ABOVE, listOf("elbow", "wrist"), rot("shoulder", "rot", 0f, 90f),
         hold = listOf(JointAngle("elbow", "flex", 90f)),
     ),
-    // Brazo horizontal (`flex` sostenido): `abd` lo lleva del lado al frente, pasando del centro, y al revés.
+    // Brazo horizontal (`flex` sostenido; `abd` 0 = al frente, 90 = justo al lado): del lado al frente pasando del centro, y del
+    // frente a 45° por detrás de la línea de los hombros.
     movement(
         "shoulder-horizontal-adduction", MovementView.ABOVE, listOf("elbow"), rot("shoulder", "abd", 90f, -40f),
         hold = listOf(JointAngle("shoulder", "flex", 90f)),
     ),
     movement(
-        "shoulder-horizontal-abduction", MovementView.ABOVE, listOf("elbow"), rot("shoulder", "abd", 0f, 90f),
+        "shoulder-horizontal-abduction", MovementView.ABOVE, listOf("elbow"), rot("shoulder", "abd", 0f, 135f),
         hold = listOf(JointAngle("shoulder", "flex", 90f)),
     ),
     // La retracción se queda en 15°: a los 20° del límite el borde de la escápula asoma por el trapecio.
@@ -169,7 +179,11 @@ val MOVEMENTS: Map<String, Movement> = linkedMapOf(
     movement("hip-flexion", MovementView.SIDE, listOf("knee"), rot("hip", "flex", 0f, 120f), with("knee", "flex", 0f, 90f)),
     movement("hip-extension", MovementView.SIDE, listOf("knee"), rot("hip", "flex", 0f, -30f)),
     movement("hip-abduction", MovementView.FACING, listOf("knee"), rot("hip", "abd", 0f, 45f)),
-    movement("hip-adduction", MovementView.FACING, listOf("knee"), rot("hip", "abd", 30f, 0f)),
+    // Pasa del centro: la pierna izquierda se queda apartada, como en la camilla, para que la derecha no la atraviese.
+    movement(
+        "hip-adduction", MovementView.FACING, listOf("knee"), rot("hip_R", "abd", 30f, -30f),
+        hold = listOf(JointAngle("hip_L", "abd", 30f)),
+    ),
     movement(
         "hip-external-rotation", MovementView.FACING, listOf("knee", "ankle"), rot("hip", "rot", 0f, 45f),
         hold = listOf(JointAngle("knee", "flex", 90f)),
