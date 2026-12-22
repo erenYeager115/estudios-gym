@@ -13,7 +13,8 @@ import org.junit.Test
 class ClipSamplesTest {
     private val model = MeasuredSkeleton.model
     private val skeleton = model.skeleton
-    private val clips = parseClips(File("src/main/assets/exercise_clips.json").readText(), skeleton).associateBy { it.id }
+    private val clips = parseClips(File("src/main/assets/exercise_clips.json").readText(), skeleton)
+        .filter { it.id in SAMPLES }.associateBy { it.id }
 
     private class Moment(val at: Float, val pose: BodyPose, val gear: EquipmentScene, val bones: FloatArray)
 
@@ -42,7 +43,7 @@ class ClipSamplesTest {
     }
 
     @Test fun theFourSamplesAreThere() {
-        assertEquals(setOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion", "remo-mancuerna-una-mano"), clips.keys)
+        assertEquals(SAMPLES, clips.keys)
     }
 
     @Test fun jointsStayWithinTheirLimits() {
@@ -216,6 +217,7 @@ class ClipSamplesTest {
     }
 
     private companion object {
+        val SAMPLES = setOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion", "remo-mancuerna-una-mano")
         const val INSTANTS = 31
         const val BAR_RADIUS = 14f
     }

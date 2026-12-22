@@ -10,10 +10,27 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// --- El archivo (`exercise_clips.json`: una lista de clips) ---
+// --- El archivo (`exercise_clips.json`: los clips y qué ejercicio usa cuál) ---
+
+@Serializable
+private data class ClipFileDto(val clips: List<JsonObject>, val exercises: Map<String, JsonObject> = emptyMap())
+
+/**
+ * La animación de un ejercicio: un clip y, si es una variante, lo que cambia de él.
+ *
+ * - `equipment`: piezas que sustituyen a la del mismo `id` o, si no hay ninguna, se añaden (p. ej. otra barra, un cable).
+ * - `params.angles`: ángulos que valen eso en todo el clip (`"forearm_R.pron": 80` convierte un curl en curl martillo). En
+ *   un clip con `mirror` basta el lado derecho.
+ */
+@Serializable
+data class ExerciseClipDto(val clip: String, val equipment: List<EquipmentDto> = emptyList(), val params: ParamsDto = ParamsDto())
+
+@Serializable
+data class ParamsDto(val angles: Map<String, Float> = emptyMap())
 
 /**
  * Una animación escrita a mano. Unidades: mm, grados y segundos; mundo con x = izquierda del cuerpo de pie, y = espalda, z =
@@ -643,26 +660,77 @@ private fun slerp(a: Quat, b: Quat, s: Double): Quat {
 private val clipJson = Json { ignoreUnknownKeys = false }
 
 /**
- * Lee la lista de clips y comprueba con el esqueleto todo lo que se puede sin reproducirlos: articulaciones, límites, puntos de
- * agarre, tiempos y dependencias circulares. Cualquier fallo es una [AnatomyFormatException] que nombra el clip. Lo que depende
- * del movimiento (si las manos llegan, si un pie atraviesa el suelo) lo dice [Clip.check].
+ * Los ids de ejercicio que tienen animación, sin preparar nada (ni cargar el modelo). Falla si el archivo no se puede leer.
  */
-fun parseClipIds(json: String): Set<String> =
-    clipJson.decodeFromString<List<JsonObject>>(json).mapNotNull { (it["id"] as? JsonPrimitive)?.content }.toSet()
+fun parseClipIds(json: String): Set<String> = clipJson.decodeFromString<ClipFileDto>(json).exercises.keys
 
-/** Los clips preparados para [skeleton]; lanza [AnatomyFormatException] si algo no vale. */
-fun parseClips(json: String, skeleton: Skeleton): List<Clip> {
-    val list = try {
-        clipJson.decodeFromString<List<JsonObject>>(json)
-    } catch (e: Exception) {
-        throw AnatomyFormatException("clips ilegibles: ${e.message}")
+/** Los clips preparados y el de cada ejercicio. Los ejercicios que no cambian nada comparten el mismo [Clip]. */
+class ClipLibrary internal constructor(val clips: List<Clip>, private val byExercise: Map<String, Clip>) {
+    val exerciseIds: Set<String> get() = byExercise.keys
+
+    /** La animación de ese ejercicio, o null si no tiene. */
+    fun forExercise(id: String): Clip? = byExercise[id]
+}
+
+/**
+ * Lee el archivo entero y comprueba con el esqueleto todo lo que se puede sin reproducirlos: articulaciones, límites, puntos de
+ * agarre, tiempos y dependencias circulares. Cualquier fallo es una [AnatomyFormatException] que nombra el clip (y el ejercicio,
+ * si es de una variante). Lo que depende del movimiento (si las manos llegan, si un pie atraviesa el suelo) lo dice [Clip.check].
+ */
+fun parseClipLibrary(json: String, skeleton: Skeleton): ClipLibrary {
+    val file = readClips { clipJson.decodeFromString<ClipFileDto>(json) }
+    val written = HashMap<String, ClipDto>()
+    val clips = compileClips(file.clips, skeleton) { written[it.id] = it }
+    val byId = clips.associateBy { it.id }
+    val byExercise = file.exercises.mapValues { (id, item) ->
+        try {
+            val entry = clipJson.decodeFromJsonElement(ExerciseClipDto.serializer(), item)
+            val base = byId[entry.clip] ?: bad("no hay ningún clip «${entry.clip}»")
+            if (entry.equipment.isEmpty() && entry.params.angles.isEmpty()) base
+            else ClipCompiler(variant(written.getValue(entry.clip), id, entry), skeleton).compile()
+        } catch (e: Exception) {
+            throw AnatomyFormatException("ejercicio «$id»: ${e.message}")
+        }
     }
+    return ClipLibrary(clips, byExercise)
+}
+
+/** El clip escrito con los cambios de un ejercicio, todavía sin reflejar: `mirror` copia también lo que se cambia aquí. */
+private fun variant(base: ClipDto, exerciseId: String, entry: ExerciseClipDto): ClipDto {
+    val replaced = entry.equipment.associateBy { it.id }
+    val kept = base.equipment.map { replaced[it.id] ?: it }
+    val added = entry.equipment.filter { new -> base.equipment.none { it.id == new.id } }
+    val angles = entry.params.angles
+    val keys = base.keys.mapIndexed { k, key ->
+        val rest = key.angles - angles.keys
+        key.copy(angles = if (k == 0) rest + angles else rest)
+    }
+    return base.copy(id = exerciseId, equipment = kept + added, keys = keys)
+}
+
+/** Los clips preparados para [skeleton], sin la tabla; vale también una lista suelta. Lanza [AnatomyFormatException] si algo no vale. */
+fun parseClips(json: String, skeleton: Skeleton): List<Clip> {
+    val list = readClips {
+        val root = clipJson.parseToJsonElement(json)
+        if (root is JsonArray) root.map { it as JsonObject } else clipJson.decodeFromJsonElement(ClipFileDto.serializer(), root).clips
+    }
+    return compileClips(list, skeleton)
+}
+
+private fun <T> readClips(read: () -> T): T = try {
+    read()
+} catch (e: Exception) {
+    throw AnatomyFormatException("clips ilegibles: ${e.message}")
+}
+
+private fun compileClips(list: List<JsonObject>, skeleton: Skeleton, onRead: (ClipDto) -> Unit = {}): List<Clip> {
     val ids = HashSet<String>()
     return list.mapIndexed { k, item ->
         val name = (item["id"] as? JsonPrimitive)?.content ?: "n.º ${k + 1}"
         try {
             val dto = clipJson.decodeFromJsonElement(ClipDto.serializer(), item)
             if (!ids.add(dto.id)) throw AnatomyFormatException("id repetido")
+            onRead(dto)
             ClipCompiler(dto, skeleton).compile()
         } catch (e: Exception) {
             throw AnatomyFormatException("clip «$name»: ${e.message}")
