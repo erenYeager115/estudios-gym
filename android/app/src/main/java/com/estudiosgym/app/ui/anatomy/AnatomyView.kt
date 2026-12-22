@@ -7,6 +7,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,7 +54,8 @@ private const val RADIANS_PER_PIXEL = 0.005f
  * vista, también al girar la pantalla; el doble toque vuelve a ese encuadre. Con `framePoints` (x, y, z seguidos, siempre el
  * mismo arreglo) se ajusta a esos puntos en vez de a la caja.
  * `interactive = false` (las tarjetas de «Qué hace», dentro de una lista que se desplaza) no instala ningún gesto: los
- * toques y arrastres pasan a la lista en vez de girar o acercar el cuerpo.
+ * toques y arrastres pasan a la lista en vez de girar o acercar el cuerpo. `embedded = true`: está dentro de una página que se
+ * desplaza y los arrastres verticales de un dedo son de la página (ver [GestureClaim]); si no, todos los gestos son del cuerpo.
  */
 @Composable
 fun AnatomyView(
@@ -67,6 +69,7 @@ fun AnatomyView(
     framePoints: FloatArray? = null,
     description: String = BODY_DESCRIPTION,
     interactive: Boolean = true,
+    embedded: Boolean = false,
     onPick: ((Piece?) -> Unit)? = null,
     onUnavailable: (String) -> Unit,
 ) {
@@ -82,11 +85,11 @@ fun AnatomyView(
 
     val surface = MaterialTheme.colorScheme.surface
     val pickable = onPick != null
-    val glView = remember(model, camera, frameMin, frameMax, framePoints, pickable, description, interactive) {
+    val glView = remember(model, camera, frameMin, frameMax, framePoints, pickable, description, interactive, embedded) {
         // Encuadra una sola vez: al girar la pantalla la cámara guardada conserva la vista del usuario.
         if (!camera.isFramed) if (framePoints != null) camera.frame(framePoints) else camera.frame(frameMin, frameMax)
         val pick: ((Piece?) -> Unit)? = if (pickable) { piece -> currentOnPick?.invoke(piece) } else null
-        createGlView(context, model, camera, frameMin, frameMax, framePoints, description, probe.depthBits, interactive, pick, { currentOnUnavailable(it) })
+        createGlView(context, model, camera, frameMin, frameMax, framePoints, description, probe.depthBits, interactive, embedded, pick, { currentOnUnavailable(it) })
     }
 
     // Al pasar a segundo plano el contexto de OpenGL se pierde; al volver el dibujador lo rehace desde el modelo.
@@ -108,7 +111,7 @@ fun AnatomyView(
 
     // Con `key` con las mismas claves que el `remember`: si cambia alguna, `AndroidView` vuelve a llamar a `factory`
     // y se pega la vista nueva (si no, quedaría la vieja pausada y el 3D congelado).
-    key(model, camera, frameMin, frameMax, framePoints, pickable, description, interactive) {
+    key(model, camera, frameMin, frameMax, framePoints, pickable, description, interactive, embedded) {
         AndroidView(
             factory = { glView.view },
             modifier = modifier,
@@ -137,6 +140,7 @@ private fun createGlView(
     description: String,
     depthBits: Int,
     interactive: Boolean,
+    embedded: Boolean,
     onPick: ((Piece?) -> Unit)?,
     onUnavailable: (String) -> Unit,
 ): GlView {
@@ -188,11 +192,12 @@ private fun createGlView(
 
     if (!interactive) return GlView(view, renderer) // sin listener, la vista no se queda con los toques
 
+    val claim = GestureClaim(embedded, ViewConfiguration.get(context).scaledTouchSlop)
     val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
 
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
-            if (e2.pointerCount > 1) return false // dos dedos es pellizco, no giro
+            if (e2.pointerCount > 1 || !claim.isBody) return false // dos dedos es pellizco, no giro
             // Arrastrar a la derecha lleva la cámara a la izquierda; arrastrar hacia abajo la sube.
             camera.rotate(distanceX * RADIANS_PER_PIXEL, -distanceY * RADIANS_PER_PIXEL)
             view.requestRender()
@@ -226,7 +231,11 @@ private fun createGlView(
         }
     })
     scale.isQuickScaleEnabled = false // el doble toque es de reiniciar la vista
-    view.setOnTouchListener { _, event ->
+    view.setOnTouchListener { v, event ->
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) claim.down(event.x, event.y) else claim.move(event.x, event.y, event.pointerCount)
+        // Sin esto, lo que contiene la vista se queda el gesto en cuanto le parece un desplazamiento. Dura hasta levantar los dedos. Con el
+        // primer movimiento y no al apoyar el dedo: pedido ahí, Compose deja de mandar a la vista el resto del gesto.
+        if (claim.isBody && event.actionMasked != MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
         scale.onTouchEvent(event)
         gestures.onTouchEvent(event)
         true

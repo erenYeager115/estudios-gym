@@ -18,7 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -34,10 +36,12 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.Clip
@@ -66,32 +70,42 @@ internal fun advanceClip(seconds: Float, elapsed: Float, speed: Float, period: F
 /** «0,8 s de 3,2 s». */
 internal fun clipTimeLabel(seconds: Float, period: Float): String = "%.1f s de %.1f s".format(Locale.forLanguageTag("es"), seconds, period)
 
+/** Ancho de los mandos cuando van al lado del cuerpo. */
+private val CONTROLS_WIDTH = 280.dp
+
+/** Los mandos van al lado del cuerpo solo si es más ancho que alto y al cuerpo le queda al menos tanto como a ellos; si no, debajo. */
+internal fun controlsBeside(width: Dp, height: Dp) = width > height && width >= CONTROLS_WIDTH * 2
+
 /**
  * Reproductor de un clip: el cuerpo y el material en 3D (se gira y se acerca con los dedos), pausa, cámara lenta y una barra de
  * tiempo que abarca la repetición entera (ida y vuelta). Sirve en cualquier pantalla con **alto limitado** (`modifier`): en una lista que
- * se desplaza hay que darle un alto. `styles` permite resaltar músculos.
+ * se desplaza hay que darle un alto y `embedded = true`, para que los arrastres verticales muevan la página ([AnatomyView]). `styles`
+ * permite resaltar músculos. Los mandos van debajo del cuerpo o, si sobra ancho, al lado ([controlsBeside]).
  *
  * El momento, la pausa, la velocidad y la cámara se conservan al girar la pantalla. Con las animaciones del sistema desactivadas
- * empieza en pausa. Fuera de la vista (desplazado o en segundo plano) no calcula ni dibuja. Si no hay 3D, en su sitio sale un aviso.
+ * empieza en pausa. Fuera de la vista (desplazado o en segundo plano) no calcula ni dibuja, y desplazado tampoco tiene vista de OpenGL:
+ * una página con muchos solo gasta en los que se ven. Si no hay 3D, en su sitio sale un aviso.
  */
 @Composable
 fun ClipPlayer(
     model: AnatomyModel,
     clip: Clip,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
     styles: Array<PieceStyle> = remember(model) { sceneStyles(model, null, null, 0) },
 ) {
-    key(clip.id) { Player(model, clip, modifier, styles) } // otro clip empieza de cero
+    key(clip.id) { Player(model, clip, modifier, embedded, styles) } // otro clip empieza de cero
 }
 
 @Composable
-private fun Player(model: AnatomyModel, clip: Clip, modifier: Modifier, styles: Array<PieceStyle>) {
+private fun Player(model: AnatomyModel, clip: Clip, modifier: Modifier, embedded: Boolean, styles: Array<PieceStyle>) {
     val context = LocalContext.current
     var unavailable by rememberSaveable { mutableStateOf<String?>(null) }
     var playing by rememberSaveable { mutableStateOf(!systemAnimationsOff(context)) }
     var slow by rememberSaveable { mutableStateOf(false) }
-    var seconds by rememberSaveable { mutableFloatStateOf(0f) }
-    var visible by remember { mutableStateOf(true) }
+    // Cambia 30 veces por segundo: aquí no se lee, solo se pasa, para que no se rehaga el reproductor entero cada vez.
+    val seconds = rememberSaveable { mutableFloatStateOf(0f) }
+    var visible by remember { mutableStateOf(false) } // hasta que se sepa dónde ha quedado
 
     val reason = unavailable
     if (reason != null) {
@@ -107,7 +121,7 @@ private fun Player(model: AnatomyModel, clip: Clip, modifier: Modifier, styles: 
             val elapsed = (now - last) / 1e9f
             if (elapsed >= MIN_STEP_SECONDS) {
                 last = now
-                seconds = advanceClip(seconds, elapsed, speed, clip.periodS)
+                seconds.floatValue = advanceClip(seconds.floatValue, elapsed, speed, clip.periodS)
             }
         }
     }
@@ -115,26 +129,19 @@ private fun Player(model: AnatomyModel, clip: Clip, modifier: Modifier, styles: 
     BoxWithConstraints(modifier.onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }) {
         val controls = @Composable { area: Modifier ->
             Column(area) {
-                val time = clipTimeLabel(seconds, clip.periodS)
-                Slider(
-                    value = seconds.coerceIn(0f, clip.periodS),
-                    // Mover la barra para la animación: si no, se escaparía del dedo.
-                    onValueChange = { playing = false; seconds = it },
-                    valueRange = 0f..clip.periodS,
-                    modifier = Modifier.semantics { contentDescription = "Momento de la animación"; stateDescription = time },
-                )
+                TimeBar(seconds, clip.periodS, playing) { playing = false }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = { playing = !playing }) { Text(if (playing) "Pausar" else "Reproducir") }
                     FilterChip(selected = slow, onClick = { slow = !slow }, label = { Text("Cámara lenta") })
                 }
-                Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TimeText(seconds, clip.periodS, playing)
             }
         }
-        val body = @Composable { area: Modifier -> ClipBody(model, clip, seconds, styles, area) { unavailable = it } }
-        if (maxWidth > maxHeight) {
+        val body = @Composable { area: Modifier -> ClipBody(model, clip, seconds, visible, embedded, styles, area) { unavailable = it } }
+        if (controlsBeside(maxWidth, maxHeight)) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 body(Modifier.weight(1f).fillMaxSize())
-                controls(Modifier.width(280.dp))
+                controls(Modifier.width(CONTROLS_WIDTH))
             }
         } else {
             Column(Modifier.fillMaxSize()) {
@@ -145,9 +152,34 @@ private fun Player(model: AnatomyModel, clip: Clip, modifier: Modifier, styles: 
     }
 }
 
+/** La barra de tiempo. En marcha, TalkBack solo la nombra: si no, iría leyendo cada cambio. En pausa dice el momento y se puede mover. */
+@Composable
+private fun TimeBar(seconds: MutableFloatState, period: Float, playing: Boolean, onMoved: () -> Unit) {
+    val name = "Momento de la animación"
+    val spoken = if (playing) Modifier.clearAndSetSemantics { contentDescription = name }
+    else Modifier.semantics { contentDescription = name; stateDescription = clipTimeLabel(seconds.floatValue, period) }
+    Slider(
+        value = seconds.floatValue.coerceIn(0f, period),
+        // Mover la barra para la animación: si no, se escaparía del dedo.
+        onValueChange = { onMoved(); seconds.floatValue = it },
+        valueRange = 0f..period,
+        modifier = spoken,
+    )
+}
+
+@Composable
+private fun TimeText(seconds: FloatState, period: Float, playing: Boolean) {
+    Text(
+        clipTimeLabel(seconds.floatValue, period), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = if (playing) Modifier.clearAndSetSemantics {} else Modifier,
+    )
+}
+
+/** El cuerpo; con `visible` falso guarda el sitio y la cámara, pero no hay vista de OpenGL. */
 @Composable
 private fun ClipBody(
-    model: AnatomyModel, clip: Clip, seconds: Float, styles: Array<PieceStyle>, modifier: Modifier, onUnavailable: (String) -> Unit,
+    model: AnatomyModel, clip: Clip, seconds: FloatState, visible: Boolean, embedded: Boolean, styles: Array<PieceStyle>, modifier: Modifier,
+    onUnavailable: (String) -> Unit,
 ) {
     val camera = rememberSaveable(saver = CameraSaver) { OrbitCamera(yaw = radians(clip.view.yawDeg), pitch = radians(clip.view.pitchDeg)) }
     // El recorrido entero tarda unos milisegundos: se mide en otro hilo y con otro material, porque medir también lo mueve.
@@ -155,19 +187,24 @@ private fun ClipBody(
         value = withContext(Dispatchers.Default) { clip.framePoints(model.skeleton, clip.scene()) }
     }
     val gear = remember(clip) { clip.scene() }
-    val scene = remember(model, gear, styles, seconds) { clip.sceneAt(seconds, model.skeleton, gear, styles) }
     Box(modifier, Alignment.Center) {
-        val box = frame
-        if (box == null) CircularProgressIndicator()
-        else AnatomyView(
-            model = model,
-            scene = scene,
-            camera = camera,
-            modifier = Modifier.fillMaxSize(),
-            framePoints = box,
-            description = clipDescription(clip),
-            onUnavailable = onUnavailable,
-        )
+        val points = frame
+        when {
+            points == null -> CircularProgressIndicator()
+            visible -> {
+                val now = seconds.floatValue
+                AnatomyView(
+                    model = model,
+                    scene = remember(model, gear, styles, now) { clip.sceneAt(now, model.skeleton, gear, styles) },
+                    camera = camera,
+                    modifier = Modifier.fillMaxSize(),
+                    framePoints = points,
+                    description = clipDescription(clip),
+                    embedded = embedded,
+                    onUnavailable = onUnavailable,
+                )
+            }
+        }
     }
 }
 
