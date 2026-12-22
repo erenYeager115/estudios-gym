@@ -31,6 +31,93 @@ EXCEPCIONES_ESTIRADO = (r"^(chest_.*|lats|delt_.*|rotator_cuff|teres_major|corac
 COMMIT_V1 = "aacc621"  # fijo: una rama se mueve y podría dejar de llevar la v1
 RUTA_V1_EN_GIT = "android/app/src/main/assets/anatomy.bin"
 
+# Posturas de ejercicios reales para medir lo que `pesos.arreglar` no ha visto (no están en pesos.POSTURAS y no hay que copiarlas
+# allí). Escritas a mano: arriba, a media altura y abajo de cada ejercicio, con agarres y aperturas distintos.
+APARTE = {
+    "sentadilla con barra": {"hip": {"flex": 120, "abd": 20, "rot": 20}, "knee": {"flex": 130}, "ankle": {"flex": -20},
+                             "lumbar": {"flex": 15}, "scapula": {"retr": 15, "elev": 5},
+                             "shoulder": {"flex": -45, "abd": 50, "rot": 80}, "elbow": {"flex": 140}},
+    "sentadilla frontal": {"hip": {"flex": 112, "abd": 18, "rot": 12}, "knee": {"flex": 128}, "ankle": {"flex": -18},
+                           "scapula": {"uprot": 25}, "shoulder": {"flex": 70, "abd": 10}, "elbow": {"flex": 135}},
+    "sentadilla sumo": {"hip": {"flex": 95, "abd": 40, "rot": 40}, "knee": {"flex": 105}, "lumbar": {"flex": 8}},
+    "sentadilla, punta afuera": {"hip": {"flex": 110, "abd": 30, "rot": 30}, "knee": {"flex": 120}},
+    "peso muerto": {"hip": {"flex": 95, "abd": 5}, "knee": {"flex": 50}, "lumbar": {"flex": 10}, "shoulder": {"flex": 60},
+                    "forearm": {"pron": 80}},
+    "peso muerto rumano": {"hip": {"flex": 100}, "knee": {"flex": 15}, "shoulder": {"flex": 80}, "neck": {"flex": -15}},
+    "zancada": {"hip_R": {"flex": 100, "rot": 5}, "knee_R": {"flex": 100}, "hip_L": {"flex": -20}, "knee_L": {"flex": 95},
+                "ankle_L": {"flex": -15}, "toes_L": {"flex": -50}},
+    "prensa": {"hip": {"flex": 115, "abd": 25, "rot": 15}, "knee": {"flex": 110}, "lumbar": {"flex": 20}},
+    "banca abajo, agarre ancho": {"scapula": {"retr": 15}, "shoulder": {"flex": -20, "abd": 75, "rot": 85},
+                                  "elbow": {"flex": 95}, "forearm": {"pron": 90}, "hip": {"flex": 60, "abd": 30},
+                                  "knee": {"flex": 90}},
+    "banca abajo, agarre cerrado": {"scapula": {"retr": 12}, "shoulder": {"flex": -30, "abd": 35, "rot": 40},
+                                    "elbow": {"flex": 120}, "forearm": {"pron": 90}},
+    "banca a media altura": {"scapula": {"retr": 5, "uprot": 8}, "shoulder": {"flex": 35, "abd": 45, "rot": 55},
+                             "elbow": {"flex": 70}, "forearm": {"pron": 90}},
+    "banca arriba": {"scapula": {"retr": -8, "uprot": 20}, "shoulder": {"flex": 78, "abd": 0, "rot": 10}, "elbow": {"flex": 8},
+                     "forearm": {"pron": 90}},
+    "aperturas": {"scapula": {"retr": 15}, "shoulder": {"flex": -15, "abd": 85, "rot": 75}, "elbow": {"flex": 25}},
+    "colgado, agarre ancho": {"scapula": {"uprot": 50, "elev": -5}, "shoulder": {"abd": 100, "rot": 60}, "elbow": {"flex": 3},
+                              "forearm": {"pron": 100}},
+    "colgado, agarre neutro": {"scapula": {"uprot": 57, "elev": -8}, "shoulder": {"flex": 117, "abd": 8},
+                               "forearm": {"pron": 80}, "knee": {"flex": 40}},
+    "dominada a media altura": {"scapula": {"uprot": 33, "elev": -8}, "shoulder": {"abd": 68, "rot": 60},
+                                "elbow": {"flex": 90}, "forearm": {"pron": 100}},
+    "dominada arriba": {"scapula": {"uprot": 8, "retr": 14, "elev": -12}, "shoulder": {"flex": -5, "abd": 38, "rot": 50},
+                        "elbow": {"flex": 142}, "forearm": {"pron": 90}},
+    "remo a una mano arriba": {"hip_R": {"flex": 75}, "knee_R": {"flex": 25}, "hip_L": {"flex": 92}, "knee_L": {"flex": 92},
+                               "scapula_R": {"retr": 14}, "shoulder_R": {"flex": -48, "abd": 14}, "elbow_R": {"flex": 95},
+                               "forearm_R": {"pron": 80}, "scapula_L": {"uprot": 22}, "shoulder_L": {"flex": 66},
+                               "wrist_L": {"flex": -75}, "forearm_L": {"pron": 100}},
+    "remo a una mano abajo": {"hip": {"flex": 82}, "knee": {"flex": 25}, "scapula_R": {"retr": -15, "uprot": 15},
+                              "shoulder_R": {"flex": 72}, "forearm_R": {"pron": 80}, "thoracic": {"rot": 12}},
+    "remo con barra": {"hip": {"flex": 80}, "knee": {"flex": 25}, "scapula": {"retr": 15},
+                       "shoulder": {"flex": -50, "abd": 25}, "elbow": {"flex": 110}, "forearm": {"pron": 100}},
+    "press militar abajo": {"scapula": {"uprot": 15}, "shoulder": {"flex": 30, "abd": 50, "rot": 60}, "elbow": {"flex": 140},
+                            "forearm": {"pron": 120}},
+    "press militar arriba": {"scapula": {"uprot": 54, "elev": -5}, "shoulder": {"flex": 15, "abd": 108, "rot": 35},
+                             "elbow": {"flex": 8}, "forearm": {"pron": 90}},
+    "elevaciones laterales": {"scapula": {"uprot": 30, "elev": -5}, "shoulder": {"abd": 62}, "elbow": {"flex": 15},
+                              "forearm": {"pron": 90}},
+    "tríceps tras la nuca": {"scapula": {"uprot": 55, "elev": -10}, "shoulder": {"flex": 112, "rot": 20},
+                             "elbow": {"flex": 130}},
+    "curl": {"shoulder": {"flex": 10}, "elbow": {"flex": 140}, "wrist": {"flex": 20}},
+    "flexiones abajo": {"scapula": {"retr": 15}, "shoulder": {"flex": -10, "abd": 45, "rot": 40}, "elbow": {"flex": 105},
+                        "forearm": {"pron": 120}, "wrist": {"flex": -85}, "toes": {"flex": -50}},
+    "encogimiento con giro": {"lumbar": {"flex": 40, "rot": 10}, "thoracic": {"flex": 28, "rot": 28}, "neck": {"flex": 35},
+                              "hip": {"flex": 90}, "knee": {"flex": 90}},
+}
+# Aristas junto al hombro o la cadera que solo cumplen el margen ancho (×0,1–5): tope por postura. Los 180° de hombro sin que la
+# escápula acompañe no los hace ningún ejercicio; las «variadas» están repartidas al azar por todo el recorrido.
+MAX_EXCEPCIONES = {"shoulder.flex 180": 1000, "shoulder.abd 180": 1050}
+MAX_EXCEPCIONES_VARIADAS = 650
+MAX_EXCEPCIONES_RESTO = 450
+BASE_MM = (20, 32)  # lo que puede separarse el cuerpo base de lo que rellena, sobre lo de reposo: percentil 99 y máximo
+SEMILLA_APARTE = 20261222
+# Inserciones: (músculo, hueso, postura, mediana y p95 máximos en mm de lo que en reposo está a < 3 mm del hueso)
+AGARRES = (
+    ("hamstring_muscles", "hip_bone", "sentadilla", 6, 12), ("hamstring_muscles", "hip_bone", "remo a una mano", 6, 12),
+    ("adductors", "hip_bone", "sentadilla", 5, 10), ("adductors", "femur", "sentadilla", 5, 10),
+    ("glute_max", "hip_bone", "sentadilla", 5, 10), ("glute_max", "femur", "sentadilla", 5, 10),
+    ("glute_med", "hip_bone", "sentadilla", 5, 10), ("glute_med", "femur", "sentadilla", 5, 10),
+    ("quadriceps", "hip_bone", "sentadilla", 5, 10), ("quadriceps", "femur", "sentadilla", 5, 18),
+    ("chest_mid", "humerus", "colgado", 25, 45), ("chest_mid", "humerus", "press de banca, abajo", 12, 25),
+    ("chest_upper", "humerus", "colgado", 8, 18), ("chest_upper", "humerus", "press de banca, abajo", 6, 12),
+    ("lats", "humerus", "colgado", 15, 35), ("lats", "humerus", "dominada, arriba", 8, 20),
+    ("lats", "humerus", "remo a una mano", 10, 20), ("teres_major", "humerus", "colgado", 10, 30),
+    ("triceps_brachii", "scapula", "colgado", 6, 20), ("triceps_brachii", "scapula", "press de banca, abajo", 6, 15),
+    ("triceps_brachii", "scapula", "remo a una mano", 6, 15), ("biceps_brachii", "scapula", "colgado", 5, 10),
+    ("delt_rear", "scapula", "colgado", 5, 10), ("delt_side", "humerus", "colgado", 5, 10),
+    ("coracobrachialis", "humerus", "colgado", 5, 10),
+    # y los orígenes: la escápula no puede arrancar el pectoral de las costillas ni el dorsal de la columna o la cadera
+    ("chest_mid", "sternum_C", "colgado", 3, 6), ("chest_mid", "costal_cartilages", "colgado", 3, 6),
+    ("chest_mid", "rib_5", "colgado", 4, 12), ("chest_mid", "costal_cartilages", "press de banca, abajo", 3, 6),
+    ("chest_upper", "clavicle", "colgado", 3, 6), ("lats", "hip_bone", "colgado", 3, 6),
+    ("teres_major", "scapula", "colgado", 6, 25),
+)
+# |x| máximo en mm con los brazos arriba, por debajo del codo (en reposo: dorsal 173, pectoral 188)
+SILUETA_MM = {"lats": 235, "chest_mid": 238, "chest_upper": 238, "teres_major": 232}
+
 _tmp = None
 _v1 = None
 _v2 = None
@@ -79,6 +166,20 @@ def _de_segmento(p, esqueleto, *segmentos):
     ids = [s["id"] for s in esqueleto["segments"]]
     idx, w = p["pesos"]
     return np.where(np.isin(idx, [ids.index(s) for s in segmentos]), w, 0).sum(axis=1) / 255
+
+
+def _posturas_aparte():
+    """APARTE más tres variaciones de cada una: cada ángulo se mueve al azar (semilla fija, desviación de 7°, 4° en la escápula y
+    la columna) alrededor del ejercicio, sin salirse de los límites. No son combinaciones de extremos cualesquiera."""
+    azar, salida = np.random.default_rng(SEMILLA_APARTE), {}
+    for nombre, angulos in APARTE.items():
+        salida[nombre] = angulos
+        for k in range(3):
+            salida[f"{nombre} ~{k + 1}"] = {
+                j: {e: float(np.clip(x + azar.normal(0, 4 if rig.sin_lado(j) in ("scapula", *rig.CENTRALES) else 7),
+                                     *rig.LIMITES[rig.sin_lado(j)][e])) for e, x in ejes.items()}
+                for j, ejes in angulos.items()}
+    return salida
 
 
 def _esfera(n_anillos=40, n_gajos=50, radio=100.0, ruido=2.0, semilla=1):
@@ -427,11 +528,10 @@ class PruebasCuerpo(unittest.TestCase):
         for n, mm in medido.items():
             self.assertLess(mm, 3.0, n)
 
-    def test_esqueleto_derecho_como_el_de_hoy(self):
-        ruta = AQUI.parents[1] / "android/app/src/main/assets/anatomy_rig.json"
-        if not ruta.exists():
-            self.skipTest("anatomy_rig.json ya no está")
-        hoy, j = json.loads(ruta.read_text(encoding="utf-8"))["joints"], rig.por_id(_esqueleto())
+    def test_esqueleto_derecho_como_el_de_la_v1(self):
+        ruta = "android/app/src/main/assets/anatomy_rig.json"  # ya no está en la app: se lee del commit de la v1
+        texto = subprocess.run(["git", "show", f"{COMMIT_V1}:{ruta}"], cwd=AQUI, capture_output=True, check=True).stdout
+        hoy, j = json.loads(texto)["joints"], rig.por_id(_esqueleto())
         for n, a in (hoy.items() if isinstance(hoy, dict) else [(x["id"], x) for x in hoy]):
             b = j.get(n) or j[n + "_R"]
             self.assertEqual(list(a["center"]), list(b["center"]), n)
@@ -521,9 +621,79 @@ class PruebasCuerpo(unittest.TestCase):
         """§4.3.2: ninguna arista por debajo de 0,2 ni por encima de 3 (0,1 y 5 a menos de 40 mm del hombro o la cadera)."""
         piezas = _piezas_v2()
         filas = pesos.medir_estirado(piezas, {p["id"]: p["pesos"] for p in piezas}, _esqueleto())
+        filas += pesos.medir_estirado(piezas, {p["id"]: p["pesos"] for p in piezas}, _esqueleto(), pesos.SUELTAS, (1.0,))
+        self._informe_estirado(filas)
         self.assertEqual([f for f in filas if f[3]], [])
         for f in filas:  # las excepciones son solo de músculos que cruzan el hombro o la cadera
             self.assertRegex(f[2], EXCEPCIONES_ESTIRADO, f)
+
+    def _informe_estirado(self, filas):
+        """Escribe las excepciones de los 40 mm por postura y comprueba que ninguna pasa de su tope."""
+        total = {}
+        for nombre, _, _, _, lo, hi, n in filas:
+            a = total.setdefault(nombre, [0, 9.0, 0.0])
+            total[nombre] = [a[0] + n, min(a[1], lo), max(a[2], hi)]  # suma de todos sus instantes
+        for nombre, (n, lo, hi) in sorted(total.items(), key=lambda x: -x[1][0]):
+            print(f"excepciones {n:4d}  mín {lo:.2f}  máx {hi:.2f}  {nombre}")
+        def tope(nombre):
+            return MAX_EXCEPCIONES.get(nombre, MAX_EXCEPCIONES_VARIADAS if nombre.startswith("variada") else MAX_EXCEPCIONES_RESTO)
+        self.assertEqual([(k, x[0]) for k, x in total.items() if x[0] > tope(k)], [])
+
+    def test_estirado_en_posturas_aparte(self):
+        """Lo mismo en posturas de ejercicios reales que `arreglar` no ha visto."""
+        posturas = _posturas_aparte()
+        self.assertFalse(set(APARTE) & set(pesos.POSTURAS))
+        self.assertGreater(len(posturas), 100)
+        piezas = _piezas_v2()
+        filas = pesos.medir_estirado(piezas, {p["id"]: p["pesos"] for p in piezas}, _esqueleto(), posturas, (0.5, 1.0))
+        self._informe_estirado(filas)
+        self.assertEqual([(f[0], f[2], f[3], round(f[4], 2), round(f[5], 2)) for f in filas if f[3]], [])
+
+    def test_las_inserciones_siguen_en_su_hueso(self):
+        e, ids, fallos = _esqueleto(), cuerpo._por_id(_piezas_v2()), []
+        for m, h, nombre, tope_medio, tope_p95 in AGARRES:
+            p, b = ids[m + "_R"], ids[h if h.endswith("_C") else h + "_R"]
+            pegado = cuerpo.distancia_a_malla(p["v"], b["v"], b["t"], hasta=10.0) < 3
+            self.assertGreater(pegado.sum(), 10, (m, h))
+            q = pesos.transformaciones(e, pesos.POSTURAS[nombre])
+            d = np.minimum(cuerpo.distancia_a_malla(_movida(p, q)[pegado], _movida(b, q), b["t"], hasta=150.0), 150.0)
+            medio, p95 = np.median(d), np.percentile(d, 95)
+            print(f"{m} -> {h}, {nombre}: mediana {medio:.0f}, p95 {p95:.0f} mm")
+            if medio > tope_medio or p95 > tope_p95:
+                fallos.append(f"{m} -> {h}, {nombre}: {medio:.0f}/{p95:.0f} mm > {tope_medio}/{tope_p95}")
+        self.assertEqual(fallos, [])
+
+    def test_silueta_con_los_brazos_arriba(self):
+        """El pectoral y el dorsal no se abren como alas."""
+        e, ids, fallos = _esqueleto(), cuerpo._por_id(_piezas_v2()), []
+        for nombre in ("brazos arriba, abducción", "brazos arriba, flexión", "colgado", "press militar"):
+            q = pesos.transformaciones(e, pesos.POSTURAS[nombre])
+            for m, tope in SILUETA_MM.items():
+                ancho = max(np.abs(_movida(ids[m + s], q)[:, 0]).max() for s in ("_L", "_R"))
+                print(f"{m}, {nombre}: {ancho:.0f} mm")
+                if ancho > tope:
+                    fallos.append(f"{m}, {nombre}: {ancho:.0f} > {tope}")
+        self.assertEqual(fallos, [])
+
+    def test_el_cuerpo_base_no_se_separa(self):
+        """El relleno (cuerpo base) sigue tan cerca de los músculos y huesos que rellena como en reposo: ni hueco ni sale por fuera."""
+        e, piezas, fallos = _esqueleto(), _piezas_v2(), []
+        for k in cuerpo.CAPAS:
+            base = next(p for p in piezas if p["kind"] == "base" and p["layer"] == k)
+            otras = [p for p in piezas if p["kind"] == "bone" or (p["kind"] == "muscle" and p["layer"] >= k)]
+
+            def lejos(angulos):
+                q = pesos.transformaciones(e, angulos)
+                v, o = _movida(base, q)[::2], np.concatenate([_movida(p, q) for p in otras])
+                return np.concatenate([np.linalg.norm(v[i:i + 200][:, None] - o[None], axis=2).min(1) for i in range(0, len(v), 200)])
+            reposo = lejos({})
+            for nombre in ("brazos arriba, abducción", "colgado", "sentadilla", "press de banca, abajo", "remo a una mano"):
+                suelto = lejos(pesos.POSTURAS[nombre]) - reposo
+                p99, peor = np.percentile(suelto, 99), suelto.max()
+                print(f"base {k}, {nombre}: p99 {p99:.0f}, máx {peor:.0f} mm")
+                if p99 > BASE_MM[0] or peor > BASE_MM[1]:
+                    fallos.append(f"capa {k}, {nombre}: {p99:.0f}/{peor:.0f} mm")
+        self.assertEqual(fallos, [])
 
     def test_en_reposo_no_se_mueve_nada(self):
         q = pesos.transformaciones(_esqueleto(), {})

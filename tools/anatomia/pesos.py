@@ -9,12 +9,13 @@ Cómo se calculan (`calcular_pesos`):
 2. **Reparto proximal** de los músculos (`_reparto_proximal`): qué parte de cada vértice es del tronco, de la escápula y del
    brazo, o de la pelvis y de la pierna. Se resuelve sobre la malla: los vértices pegados a un hueso tiran hacia su segmento
    y el resto se interpola suavemente (ecuación de Laplace con anclas). Cada pieza solo puede usar los segmentos de REPARTO y
-   las piezas vecinas que se tocan se resuelven juntas, para que no se separen.
+   las piezas vecinas que se tocan se resuelven juntas, para que no se separen. Pectoral, dorsal y redondo mayor van aparte
+   (`abanico`): del brazo a la escápula y de ella al tórax según lo lejos que quede la inserción.
 3. **Campos** (`campo_*`): el tronco se reparte entre pelvis, zona lumbar, tórax y cuello, y cada miembro entre sus tramos, con
    transiciones que dependen solo de la posición. Así todas las piezas de un sitio se mueven igual, y en el centro del
    cuerpo las dos mitades llevan los mismos pesos.
 4. **Cuerpo base**: la media de los pesos de los músculos y huesos que tiene pegados.
-5. **Arreglo** (`arreglar`): en las posturas de POSTURAS, donde una arista se pasa de los límites de §4.3.2 se
+5. **Arreglo** (`arreglar`): en las posturas de POSTURAS y SUELTAS, donde una arista se pasa de los límites de §4.3.2 se
    igualan poco a poco los pesos de sus dos extremos.
 
 **Mezcla** (el contrato con la app): cuaterniones duales, suma ponderada y normalizada. El signo se corrige **en la cadena**, no
@@ -23,7 +24,9 @@ cos(ángulo/2), sin cambiarle nunca el signo. Con el brazo arriba (180° de homb
 entre el tórax y el brazo es el que no es, y elegirlo vértice a vértice doblaría el pectoral y el dorsal al revés.
 """
 
+import json
 import re
+from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -40,7 +43,7 @@ CERCA_MM = 40.0
 
 # Reparto proximal de cada músculo: T = tronco, S = escápula, B = brazo, P = pierna. El primero que encaja.
 REPARTO = [(re.compile(p), r) for p, r in (
-    (r"chest_.*", "TSB"), (r"lats", "TB"),
+    (r"chest_.*|lats", "TSB"),
     (r"delt_.*|rotator_cuff|teres_major|coracobrachialis|biceps_brachii|triceps_brachii", "SB"),
     (r"brachialis|forearm_.*", "B"),
     (r"traps_.*|rhomboids|levator_scapulae|serratus|pectoralis_minor|subclavius|sternocleidomastoid", "TS"),
@@ -60,8 +63,8 @@ ALCANCE_ANCLA_MM = 22.0
 FUERZA_MINIMA = 3e-4
 # Junto a una articulación de bola el brazo o la pierna no anclan (mm al centro: nada, del todo)
 BOLA_MM = {"B": (45.0, 115.0), "P": (50.0, 170.0)}
-PEGADO_MM = 6.0  # salvo lo que está pegado al hueso, que es una inserción
-FUERZA_INSERCION = 0.6
+PEGADO_MM = 4.0  # salvo lo que está pegado al hueso, que es una inserción
+FUERZA_INSERCION = 5.0
 # mm miembro abajo (desde el centro de la bola) entre los que los músculos del propio miembro pasan a ir enteros con él,
 # aunque les quede lejos el hueso (la cabeza larga del tríceps no toca el húmero)
 MIEMBRO_MM = {"B": (60.0, 125.0), "P": (110.0, 200.0)}
@@ -70,6 +73,12 @@ COSTADO_MM = (100.0, 165.0)
 ESPINA_ESCAPULA_Z = 1283.0
 PASA_POR_ENCIMA_MM = 8.0
 TRAPECIO_BAJO_Z = (1175.0, 1215.0)  # las fibras de abajo van pegadas al dorsal: con el tórax
+# Pectoral y dorsal (`abanico`): parte de la inserción que va entera con el brazo, ancho de la transición a la escápula, y en qué
+# parte del camino de la inserción al origen se pasa de la escápula al tórax (el origen, en el esternón, las costillas o la columna, no se mueve)
+ABANICO = {"chest_upper": (0.92, 1.35, 1.35, 0.35, 0.9), "chest_mid": (0.85, 1.3, 2.0, 0.0, 1.0), "lats": (0.55, 1.25, 1.25, 0.3, 0.85),
+           "teres_major": (0.6, 1.2, 1.2, 0.35, 0.9)}
+INSERCION_MM = 3.0
+CLAVICULA_Z = 1300.0  # del pectoral, lo que toca el segmento de la escápula por encima de esto es la clavícula
 CENTRO_MM = (6.0, 34.0)  # |x| de los músculos del tronco: hasta el primero, solo tronco; desde el segundo, sin tocar
 
 CENTRO_BASE_MM = (5.0, 30.0)  # |x| en el que el cuerpo base deja de mezclar los dos lados
@@ -166,8 +175,9 @@ def campo_tronco(v):
     """{root, lumbar, thoracic, neck: parte de cada punto} de la columna. Simétrico: no depende del signo de x."""
     y, z = v[:, 1], v[:, 2]
     delante = suave(-y, 70.0, 170.0)  # la pared del vientre está lejos del eje: necesita más recorrido para doblarse
-    lumbar = rampa((z - (900 - 75 * delante)) / (165 - 5 * delante))
-    toracica = rampa((z - (1000 - 15 * delante)) / (125 + 5 * delante))
+    # Delante el giro se reparte por igual desde el pubis hasta las costillas: más junto, la pared se doblaría en S sobre sí misma
+    lumbar = rampa((z - (900 - 92 * delante)) / (165 + 60 * delante))
+    toracica = rampa((z - (1000 + 5 * delante)) / (125 + 25 * delante))
     cuello = rampa((z - 1330) / 115)
     return _unir({}, CENTRALES, [lumbar, toracica, cuello])
 
@@ -228,6 +238,27 @@ def campo_pierna(v, c, eje_pie):
 # ---------------------------------------------------------------------------------------------
 # Reparto proximal
 # ---------------------------------------------------------------------------------------------
+def abanico(v, insercion, parte, ancho, origen, ancho_origen):
+    """Parte del brazo en cada punto del pectoral o del dorsal (coordenadas desde el centro del hombro): 1 en la inserción y 0
+    a `ancho` de ella. La distancia se mide en partes del radio (ds = dx / r): un punto a r mm que gira dθ más que el de al lado
+    se separa r·dθ, así que con ella el estirado sale igual en todas partes y el pliegue ocupa lo mínimo. El peso sale de deshacer
+    el giro de la mezcla para 180°. De la inserción solo va entera la `parte` más cercana al hombro, y donde no caben los
+    `ancho_origen` hasta el `origen` (la tira de abajo del pectoral) manda el origen, que no se mueve: la inserción cede lo que falta."""
+    r, q = np.maximum(np.linalg.norm(v, axis=1), 20.0), np.linalg.norm(insercion, axis=1)
+    dentro = q <= np.quantile(q, parte)
+    insercion, q = insercion[dentro], q[dentro]
+
+    def metros(puntos):
+        q = np.linalg.norm(puntos, axis=1)
+        coseno = np.clip((v @ puntos.T) / np.outer(r, q), -1, 1)
+        return np.sqrt(np.log(r[:, None] / q) ** 2 + np.arccos(coseno) ** 2).min(axis=1)
+    parte_brazo = 1 - metros(insercion) / ancho
+    if len(origen):
+        parte_brazo = np.minimum(parte_brazo, metros(origen) / ancho_origen)
+    medio = np.clip(parte_brazo, 0, 1) * np.pi / 2
+    return np.sin(medio) / (np.sin(medio) + np.cos(medio))
+
+
 def reparto_de(pid):
     for patron, r in REPARTO:
         if patron.fullmatch(pid[:-2]):
@@ -238,16 +269,16 @@ def reparto_de(pid):
 HASTA_MM = 45.0  # más lejos de esto un hueso no cuenta
 
 
-def _distancia_a_puntos(v, puntos):
-    """Distancia de cada vértice al punto más cercano, como mucho HASTA_MM."""
+def _distancia_a_puntos(v, puntos, hasta=HASTA_MM):
+    """Distancia de cada vértice al punto más cercano, como mucho `hasta`."""
     puntos = puntos[np.argsort(puntos[:, 2], kind="stable")]
-    z, orden, d2 = puntos[:, 2], np.argsort(v[:, 2], kind="stable"), np.full(len(v), HASTA_MM ** 2)
+    z, orden, d2 = puntos[:, 2], np.argsort(v[:, 2], kind="stable"), np.full(len(v), hasta ** 2)
     for m in range(0, len(v), 300):
         ii = orden[m:m + 300]
         q = v[ii]
-        a, b = np.searchsorted(z, [q[0, 2] - HASTA_MM, q[-1, 2] + HASTA_MM])
+        a, b = np.searchsorted(z, [q[0, 2] - hasta, q[-1, 2] + hasta])
         c = puntos[a:b]
-        c = c[((c >= q.min(0) - HASTA_MM) & (c <= q.max(0) + HASTA_MM)).all(1)]
+        c = c[((c >= q.min(0) - hasta) & (c <= q.max(0) + hasta)).all(1)]
         if len(c):
             d2[ii] = np.minimum(d2[ii], sum((q[:, e][:, None] - c[:, e][None]) ** 2 for e in range(3)).min(1))
     return np.sqrt(d2)
@@ -303,7 +334,8 @@ def _pares_cercanos(v, grupo, radio):
 
 
 def _reparto_proximal(soldadas, piezas, lado, columnas, centro_bola, centro_siguiente):
-    """{id: {columna: parte}} de los músculos de un lado cuyo reparto usa `columnas` («TSB» o «TP»)."""
+    """{id: ({columna: parte}, agarre)} de los músculos de un lado cuyo reparto usa `columnas` («TSB» o «TP»). Agarre: de 0 a
+    1, lo pegado que está cada vértice a su hueso."""
     distal = columnas[-1]
     ids = [p["id"] for p in piezas if p["kind"] == "muscle" and p["side"] == lado and set(reparto_de(p["id"])) <= set(columnas)
            and reparto_de(p["id"]) != "T"]
@@ -334,8 +366,8 @@ def _reparto_proximal(soldadas, piezas, lado, columnas, centro_bola, centro_sigu
     a0, a1 = BOLA_MM[distal]
     junto = 1 - suave(np.linalg.norm(v - centro_bola, axis=1), a0, a1)
     fuerza *= 1 - junto * meta[distal]
-    fuerza += FUERZA_INSERCION * meta[distal] * np.exp(-(cerca / PEGADO_MM) ** 2)
-    fuerza += FUERZA_MINIMA
+    agarre = np.exp(-(cerca / PEGADO_MM) ** 2)
+    fuerza += FUERZA_INSERCION * agarre + FUERZA_MINIMA
     abajo = suave(_a_lo_largo(v, centro_bola, centro_siguiente, centro_bola), *MIEMBRO_MM[distal])
     ajenas = np.concatenate([np.full(len(soldadas[pid][0]), bool(DEL_TRONCO.fullmatch(pid[:-2]))) for pid in ids])
     abajo = abajo * puede[distal] * ~ajenas
@@ -359,12 +391,32 @@ def _reparto_proximal(soldadas, piezas, lado, columnas, centro_bola, centro_sigu
     # lejos de la bola un mismo cambio de peso mueve más: ahí la malla se resiste más a cambiar
     k = k * np.maximum(np.linalg.norm((v[a[:, 0]] + v[a[:, 1]]) / 2 - centro_bola, axis=1), 30.0) / 100
     u = {c: np.maximum(_resolver(n, a, k, fuerza, meta[c], ~puede[c]), 0) for c in columnas}
+    if distal == "B":
+        humero = _distancia_a_puntos(v, np.concatenate(huesos["B"]))
+        for nombre, (parte, ancho, ancho_origen, g0, g1) in ABANICO.items():
+            suyos = np.concatenate([np.full(len(soldadas[pid][0]), pid.startswith(nombre)) for pid in ids])
+            g, origen = 1.0, np.zeros(len(v), bool)
+            if "T" in reparto_de(nombre + "_R"):
+                def hasta(cual):
+                    return _distancia_a_puntos(v, v[cual], hasta=1e3) if cual.any() else np.full(len(v), 1e3)
+                # el origen se mira en todo el pectoral a la vez: las dos piezas se tocan
+                todo = np.concatenate([np.full(len(soldadas[pid][0]), pid.startswith(nombre.split("_")[0])) for pid in ids])
+                origen = todo & (dist["T"] < INSERCION_MM)
+                fijo, clavicula = hasta(origen), hasta(todo & (dist["S"] < INSERCION_MM) & (v[:, 2] > CLAVICULA_Z))
+                camino = hasta(suyos & (humero < INSERCION_MM))
+                camino = camino / np.maximum(camino + fijo, 1e-6)
+                g = 1 - rampa((camino - g0) / (g1 - g0)) * clavicula ** 2 / np.maximum(clavicula ** 2 + fijo ** 2, 1e-6)
+            b = abanico(v - centro_bola, (v - centro_bola)[suyos & (humero < INSERCION_MM)], parte, ancho, (v - centro_bola)[origen], ancho_origen)
+            for c, x in (("B", b), ("S", (1 - b) * g), ("T", (1 - b) * (1 - g))):
+                u[c] = np.where(suyos, x, u[c])
+            # el campo ya cuida la inserción, y atarla más haría saltos entre vecinos: solo se ata el origen
+            agarre = np.where(suyos & (dist["T"] > cerca + 1), 0.0, agarre)
     if distal == "B":  # en el centro del cuerpo, solo tronco: las dos mitades se tocan y no se pueden separar
         lejos = suave(np.abs(v[:, 0]), *CENTRO_MM)
         for c in columnas:
             u[c] = np.where(puede["T"], np.where(c == "T", u[c] * lejos + (1 - lejos), u[c] * lejos), u[c])
     suma = sum(u.values())
-    return {pid: {c: (u[c] / suma)[grupo == g] for c in reparto_de(pid)} for g, pid in enumerate(ids)}
+    return {pid: ({c: (u[c] / suma)[grupo == g] for c in reparto_de(pid)}, agarre[grupo == g]) for g, pid in enumerate(ids)}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -438,7 +490,7 @@ def calcular_pesos(piezas, esqueleto, aviso=None):
         for nombre, x in partes.items():
             w[:, puesto[nombre if nombre in CENTRALES else f"{nombre}_{lado}"]] += x * por
 
-    proximal = {}
+    proximal, agarres = {}, {}
     with ProcessPoolExecutor(4) as procesos:
         tareas = [procesos.submit(_reparto_proximal, soldadas, piezas, lado, columnas, centros[lado][bola], centros[lado][sig])
                   for lado in "LR" for columnas, bola, sig in (("TSB", "shoulder", "elbow"), ("TP", "hip", "knee"))]
@@ -454,12 +506,12 @@ def calcular_pesos(piezas, esqueleto, aviso=None):
                 t = campo_dedos(v, centros[lado], pie[lado])
                 w[:, puesto[f"ankle_{lado}"]], w[:, puesto[f"toes_{lado}"]] = 1 - t, t
         elif p["kind"] == "muscle":
-            parte = proximal.get(pid, {"T": np.ones(len(v))})
+            parte, agarres[pid] = proximal.get(pid, ({"T": np.ones(len(v))}, None))
             if "T" in parte:
                 tronco = campo_tronco(v)
-                if "B" in parte:  # el dorsal: de la cintura para abajo nada va con el brazo (tres articulaciones)
+                if "S" in parte and "B" in parte:  # pectoral y dorsal: de la cintura para abajo nada va con el brazo (tres articulaciones)
                     alto = suave(tronco["thoracic"] + tronco["neck"], 0.45, 0.95)
-                    parte = dict(parte, B=parte["B"] * alto, T=parte["T"] + parte["B"] * (1 - alto))
+                    parte = dict(parte, B=parte["B"] * alto, S=parte["S"] * alto, T=parte["T"] + (parte["B"] + parte["S"]) * (1 - alto))
                 llenar(w, tronco, lado, parte["T"])
             if "S" in parte:
                 w[:, puesto[f"scapula_{lado}"]] += parte["S"]
@@ -476,7 +528,7 @@ def calcular_pesos(piezas, esqueleto, aviso=None):
     densos = {pid: podar(w, saltos) for pid, w in densos.items()}
     fijos = {p["id"]: _fijos(p, soldadas[p["id"]][0]) for p in piezas if p["kind"] != "bone"}
     with ProcessPoolExecutor() as procesos:
-        tareas = [procesos.submit(arreglar, soldadas[pid], densos[pid], fijo, esqueleto) for pid, fijo in fijos.items()]
+        tareas = [procesos.submit(arreglar, soldadas[pid], densos[pid], fijo, esqueleto, agarres.get(pid)) for pid, fijo in fijos.items()]
         hechas = {pid: t.result() for pid, t in zip(fijos, tareas)}
     if aviso:
         aviso("Aristas que siguen fuera (con margen) tras el arreglo: "
@@ -584,11 +636,87 @@ def _posturas():
                             "scapula_R": {"retr": 15}, "shoulder_R": {"flex": -45, "abd": 10}, "elbow_R": {"flex": 100},
                             "forearm_R": {"pron": 80}, "scapula_L": {"uprot": 20}, "shoulder_L": {"flex": 70},
                             "wrist_L": {"flex": -70}, "forearm_L": {"pron": 100}, "neck": {"flex": -20}}
+    # Cadera en combinaciones de verdad (sentadillas abiertas, zancadas, prensa, aductores) y variantes de los cuatro ejercicios
+    # de muestra. test_cuerpo.py mide con otras posturas, que este módulo no conoce.
+    for flex in (50, 90, 118):
+        for abd, rot in ((0, 25), (0, -25), (22, 45), (22, -10), (45, 45), (45, 10), (-15, 0), (-10, 30)):
+            p[f"cadera {flex}/{abd}/{rot}"] = {"hip": {"flex": flex, "abd": abd, "rot": rot}, "knee": {"flex": min(flex + 20, 130)}}
+    for abd, rot in ((0, 0), (25, 25), (40, 40), (10, -20)):
+        p[f"sentadilla {abd}/{rot}"] = {**p["sentadilla"], "hip": {"flex": 122, "abd": abd, "rot": rot}, "lumbar": {"flex": 20}}
+    for abd, flex, rot, codo in ((90, -20, 88, 85), (75, -30, 70, 100), (30, -40, 30, 130), (90, 0, 60, 60), (45, -35, 88, 120)):
+        p[f"press de banca {abd}/{flex}"] = {"scapula": {"retr": 18, "elev": -8}, "elbow": {"flex": codo}, "forearm": {"pron": 100},
+                                              "shoulder": {"flex": flex, "abd": abd, "rot": rot}}
+    for abd, flex, retr in ((-20, 85, -20), (10, 95, -15), (30, 70, 0)):
+        p[f"press de banca arriba {abd}/{flex}"] = {"scapula": {"retr": retr, "uprot": 25}, "forearm": {"pron": 90},
+                                                     "shoulder": {"flex": flex, "abd": abd, "rot": 20}, "elbow": {"flex": 5}}
+    for total, rot, codo in ((180, 70, 0), (180, -10, 10), (150, 80, 20), (120, 70, 70), (90, 80, 120)):
+        p[f"dominada {total}/{rot}"] = {**elevar(abd=total, rot=rot), "elbow": {"flex": codo}, "forearm": {"pron": 120}}
+        p[f"dominada cerrada {total}/{rot}"] = {**elevar(flex=total, rot=rot / 2), "elbow": {"flex": codo}, "forearm": {"pron": 20}}
+    for total, abd in ((170, 25), (130, 35), (90, 45)):
+        p[f"brazos en V {total}"] = {"scapula": {"uprot": total / 3}, "shoulder": {"flex": total * 0.6, "abd": abd, "rot": 30}}
+    for flex, abd, rot, retr in ((-60, 0, 0, 18), (-55, 35, 10, 18), (-35, 60, 0, 18), (90, 0, 0, -20), (75, 0, -20, -10)):
+        p[f"remo {flex}/{abd}"] = {"scapula": {"retr": retr}, "shoulder": {"flex": flex, "abd": abd, "rot": rot},
+                                   "elbow": {"flex": 110 if flex < 0 else 5}, "hip": {"flex": 90}, "knee": {"flex": 25}}
     return p
 
 
+def _movimientos():
+    """{nombre: ángulos} de lo que la app mueve de verdad: `movimientos.json`, con los movimientos de «Qué hace» (`Movements.kt`, 11
+    instantes) y los clips de muestra (`exercise_clips.json`, 31 instantes, ya con los ángulos que da la IK), sin los repetidos. Si
+    allí cambia algo hay que volver a sacarlos; `SkinStretchTest` y `ClipSamplesTest` lo comprueban."""
+    return json.loads((Path(__file__).parent / "movimientos.json").read_text(encoding="utf-8"))
+
+
+def _alrededor():
+    """Lo que hay alrededor de los finales de «Qué hace» y de los ejercicios, para que cambiar una postura unos grados no rompa la
+    malla: finales variados a mano y N_VARIADAS posturas repartidas al azar (semilla fija) por lo que recorren de verdad el hombro
+    (la escápula acompaña un tercio), la cadera y el tronco. Las de la prueba aparte no salen de aquí."""
+    p = {}
+    for a in (-8, 0, 8):
+        for b in (-10, 0, 10):
+            for c in (-15, 15):
+                for sube, baja in ((60, -15), (50, -5)):
+                    eleva = {"uprot": sube, "elev": baja}
+                    p[f"cerca de flexión {a}/{b}/{c}/{sube}"] = {"scapula": eleva, "shoulder": {"flex": 120 + a, "abd": 40 + b, "rot": -60 + c}}
+                    p[f"cerca de abducción {a}/{b}/{c}/{sube}"] = {"scapula": eleva, "shoulder": {"abd": 135 + a, "flex": -55 + b, "rot": 40 + c}}
+    for flex in (80, 90, 100):
+        for abd in (-44, -30, 100, 120, 138):
+            p[f"cerca de horizontal {flex}/{abd}"] = {"shoulder": {"flex": flex, "abd": abd}}
+    for elev in (8, 16, 24):  # colgado de la barra con el omóplato subido
+        for sube in (48, 60):
+            for flex, abd, rot in ((-5, 73, 88), (40, 74, 40), (85, 76, -8), (70, 60, 10), (0, 85, 75)):
+                p[f"cerca de colgado {elev}/{sube}/{flex}"] = {"scapula": {"elev": elev, "uprot": sube}, "shoulder": {"flex": flex, "abd": abd, "rot": rot}}
+    for flex in (-15, 10, 25):
+        for abd in (-30, -20, 45):
+            p[f"cerca de cadera de lado {flex}/{abd}"] = {"hip": {"flex": flex, "abd": abd}}
+    azar = np.random.default_rng(5)
+    for k in range(N_VARIADAS):
+        def entre(a, b):
+            return float(azar.uniform(a, b))
+        sube, plano = entre(0, 125), np.radians(entre(-10, 105))  # hombro: cuánto sube y hacia dónde (0 = delante, 90 = al lado)
+        brazo = {"flex": sube * np.cos(plano), "abd": sube * np.sin(plano), "rot": entre(-40, 80)}
+        if k % 5 == 0:  # codo atrás: remo, press de banca abajo, barra a la espalda
+            brazo = {"flex": entre(-55, -5), "abd": entre(0, 85), "rot": entre(0, 90)}
+            sube = brazo["abd"] / 2
+        elif k % 5 == 1:  # brazos altos: colgado, press militar, tríceps tras la nuca
+            sube, plano = entre(85, 125), np.radians(entre(-10, 105))
+            brazo = {"flex": sube * np.cos(plano), "abd": sube * np.sin(plano), "rot": entre(0, 90)}
+        # con el brazo delante el omóplato se adelanta y con el codo atrás se junta
+        atras = float(np.clip(-brazo["flex"] / 5 + (4 if brazo["flex"] < 0 else 0), -12, 12))
+        flex = entre(-25, 122)
+        p[f"variada {k}"] = {
+            "scapula": {"uprot": float(np.clip(sube / 2 + entre(-10, 10), 0, 60)), "retr": atras + entre(-8, 8), "elev": entre(-15, 12 - sube / 9)},
+            "shoulder": brazo, "elbow": {"flex": entre(0, 145)}, "forearm": {"pron": entre(0, 140)}, "wrist": {"flex": entre(-85, 60)},
+            "hip": {"flex": flex, "abd": entre(-10, 45), "rot": entre(-20, 42)}, "knee": {"flex": entre(max(flex - 60, 0), 135)},
+            "ankle": {"flex": entre(-20, 40)}, "lumbar": {"flex": entre(-12, 50), "abd": entre(-15, 15), "rot": entre(-10, 10)},
+            "thoracic": {"flex": entre(-12, 30), "abd": entre(-15, 15), "rot": entre(-35, 35)}, "neck": {"flex": entre(-20, 35)}}
+    return p
+
+
+N_VARIADAS = 450
 POSTURAS = _posturas()
 INSTANTES = (0.25, 0.5, 0.75, 1.0)  # partes del recorrido de cada postura que se comprueban
+SUELTAS = {**_movimientos(), **_alrededor()}  # estas se comprueban tal cual, sin partes
 
 
 def a_medias(angulos, f):
@@ -630,10 +758,21 @@ def medir_estirado(piezas, pesos, esqueleto, posturas=None, instantes=INSTANTES,
     return filas
 
 
-MARGEN_ARREGLO = 1.06
-VUELTAS_ARREGLO = 300
-JUNTOS_MM = 0.5         # vértices a menos de esto llevan los mismos pesos
-GRUPO_MAXIMO_MM = 6.0   # lo que puede medir un grupo de vértices con los mismos pesos
+# Se pide algo más que ESTIRADO para que aguanten también las posturas que no están aquí: (al encoger, al estirar). Al estirar, poco,
+# porque ese margen sale de soltar las inserciones.
+MARGEN_ARREGLO = (1.5, 1.08)
+MARGEN_FINAL = (1.1, 1.02)
+VUELTAS_ARREGLO = 1800    # tope: casi todas las piezas acaban mucho antes
+VUELTAS_MARGEN = 700
+PASO_FINAL = 0.35         # a pasos cortos: con los largos, dos aristas vecinas se deshacen el arreglo una a otra
+VUELTAS_SUELTAS = 350     # desde aquí lo pegado al hueso cede como lo demás
+VUELTAS_TIRANDO = 200   # vueltas en las que lo pegado al hueso tira hacia sus pesos de partida
+TIRON_AGARRE = 0.1
+CEDE_AGARRE = 0.1       # lo que cede un vértice pegado al hueso frente a uno libre
+CORTA_MM = 0.4          # las aristas malas más cortas que esto se juntan en un grupo
+CORTA_FINAL = 4         # al final, cuando ya quedan pocas, también las que miden hasta estas veces eso
+JUNTOS_MM = 0.25         # vértices a menos de esto llevan los mismos pesos
+GRUPO_MAXIMO_MM = 1.5   # lo que puede medir un grupo de vértices con los mismos pesos
 
 
 def _grupos(n, a):
@@ -661,14 +800,44 @@ def _tamano(v, g):
     return lado
 
 
-def arreglar(soldada, w, fijo, esqueleto):
+def _distintas(duales, usados, v):
+    """Las posturas de `duales` que son distintas para una pieza: a la que solo toca la cadera le da igual el hombro. Se comparan las
+    distancias entre puntos de sus segmentos (`usados`), que no cambian si se mueven todos juntos."""
+    puntos = np.array([v.min(0), v.max(0), [v[:, 0].min(), v[:, 1].max(), v[:, 2].min()], [v[:, 0].max(), v[:, 1].min(), v[:, 2].min()]])
+    vistas, salida = set(), []
+    for d in duales:
+        m = np.concatenate([aplicar(np.repeat(d[s][None], 4, 0), puntos) for s in usados])
+        clave = np.round(np.linalg.norm(m[:, None] - m[None], axis=2) * 2).astype(int).tobytes()  # al medio milímetro
+        if clave not in vistas:
+            vistas.add(clave)
+            salida.append(d)
+    return salida
+
+
+def arreglar(soldada, w, fijo, esqueleto, agarre=None):
+    """`_arreglar` sin juntar aristas al final y, si algo queda fuera, juntándolas (a unas piezas les va mejor lo uno y a otras lo
+    otro): lo que deje menos aristas fuera."""
+    mejor = None
+    for junta in (False, True):
+        hecho = _arreglar(soldada, w, fijo, esqueleto, agarre, junta)
+        if mejor is None or hecho[1] < mejor[1]:
+            mejor = hecho
+        if not mejor[1]:
+            break
+    return mejor
+
+
+def _arreglar(soldada, w, fijo, esqueleto, agarre, junta):
     """Iguala poco a poco los pesos de los extremos de las aristas de una pieza que se pasan (con MARGEN_ARREGLO) en alguna
     postura. Devuelve (`cuantizar` de los pesos, aristas que siguen fuera). Se mide ya con los pesos redondeados a u8: en las
     aristas de menos de 1 mm, 1/255 de un giro grande es más que la propia arista, así que sus extremos se juntan en grupos
-    con los mismos pesos."""
+    con los mismos pesos. Lo pegado al hueso (`agarre`) casi no cede hasta el final, y en las primeras vueltas vuelve además a los pesos que
+    traía, de modo que la transición se busca sitio en la parte libre del músculo."""
     v, _, t = soldada
     saltos, n = _saltos(esqueleto), len(v)
     duales = [transformaciones(esqueleto, a_medias(ang, f)) for ang in POSTURAS.values() for f in INSTANTES]
+    duales += [transformaciones(esqueleto, ang) for ang in SUELTAS.values()]
+    duales = _distintas(duales, np.flatnonzero(w.any(0)), v)
     a = aristas(t)[0]
     largo = np.linalg.norm(v[a[:, 0]] - v[a[:, 1]], axis=1)
     a, largo = a[largo > 1e-3], largo[largo > 1e-3]
@@ -687,35 +856,46 @@ def arreglar(soldada, w, fijo, esqueleto):
         return (suma / np.maximum(cuantos, 1))[g]
 
     w = podar(igualar(w), saltos)
+    agarre = np.zeros(n) if agarre is None else agarre
+    pedido = w
     activas, todas = [], True
     for vuelta in range(VUELTAS_ARREGLO):
-        margen = MARGEN_ARREGLO if vuelta < VUELTAS_ARREGLO // 2 else 1.01
+        suelta = CEDE_AGARRE + (1 - CEDE_AGARRE) * suave(vuelta, VUELTAS_TIRANDO, VUELTAS_SUELTAS)
+        cede = np.where(fijo, 0.0, 1 - (1 - suelta) * agarre)
+        margen = MARGEN_ARREGLO if vuelta < VUELTAS_MARGEN else MARGEN_FINAL
         i, q = cuantizar(w)
-        malas, siguen = np.zeros(len(a), bool), []
+        mezcla = np.zeros_like(w)  # lo mismo que `deformar`, más rápido
+        np.add.at(mezcla, (np.arange(n)[:, None], i), q.astype(float))
+        malas, siguen, paso = np.zeros(len(a), bool), [], np.zeros(len(a))
         for k in range(len(duales)) if todas else activas:
-            r = _estirado(v, deformar(v, i, q, duales[k]), a, largo)
-            m = (r < lo * margen) | (r > hi / margen)
+            r = _estirado(v, aplicar(mezcla @ duales[k], v), a, largo)
+            m = (r < lo * margen[0]) | (r > hi / margen[1])
             if m.any():
                 malas |= m
+                paso = np.maximum(paso, np.where(r > hi / margen[1], 1 - hi / margen[1] / np.maximum(r, 1e-9), m * 0.6))
                 siguen.append(k)
         if not malas.any():
             if todas:
                 break
             todas = True
             continue
-        activas, todas = siguen, False
+        activas, todas = siguen, vuelta % 60 == 59  # de vez en cuando se repasan todas: el arreglo puede estropear otra postura
         b = a[malas]
-        cortas = b[largo[malas] < 2.0]
+        cortas = b[largo[malas] < CORTA_MM * (CORTA_FINAL if junta and vuelta >= VUELTAS_MARGEN else 1)]
         if len(cortas):  # se juntan salvo que el grupo salga demasiado grande
             prueba = _grupos(n, np.concatenate([juntas, cortas]))
-            cortas = cortas[_tamano(v, prueba)[cortas[:, 0]] <= GRUPO_MAXIMO_MM]
+            cortas = cortas[_tamano(v, prueba)[cortas[:, 0]] <= GRUPO_MAXIMO_MM * (2 if junta and vuelta >= VUELTAS_MARGEN else 1)]
             juntas = np.concatenate([juntas, cortas])
             g = _grupos(n, juntas)
-        veces = np.maximum(np.bincount(b[:, 0], minlength=n) + np.bincount(b[:, 1], minlength=n), 1)
-        media, cambio = (w[b[:, 0]] + w[b[:, 1]]) / 2, np.zeros_like(w)
+        ci, cj = cede[b[:, 0]], cede[b[:, 1]]
+        f = np.clip(paso[malas] * 1.5, 0.15, 0.9) * (1 if vuelta < VUELTAS_MARGEN else PASO_FINAL if vuelta < VUELTAS_ARREGLO * 0.7 else PASO_FINAL / 2) / np.maximum(ci + cj, 1e-9)
+        veces = np.sqrt(np.maximum(np.bincount(b[:, 0], minlength=n) + np.bincount(b[:, 1], minlength=n), 1))
+        cambio = np.zeros_like(w)
         for c in np.flatnonzero(w.any(0)):
-            cambio[:, c] = (np.bincount(b[:, 0], media[:, c] - w[b[:, 0], c], n)
-                            + np.bincount(b[:, 1], media[:, c] - w[b[:, 1], c], n)) / veces
-        cambio[fijo] = 0
-        w = podar(igualar(w + 0.7 * cambio), saltos)
+            salto = w[b[:, 1], c] - w[b[:, 0], c]
+            cambio[:, c] = (np.bincount(b[:, 0], salto * f * ci, n) - np.bincount(b[:, 1], salto * f * cj, n)) / veces
+        w = np.maximum(w + cambio, 0)
+        if vuelta < VUELTAS_TIRANDO:
+            w = w + (TIRON_AGARRE * agarre * ~fijo)[:, None] * (pedido - w)
+        w = podar(igualar(w), saltos)
     return cuantizar(w), int(malas.sum())

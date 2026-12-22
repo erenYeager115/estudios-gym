@@ -161,11 +161,11 @@ el músculo y los huesos, en los dos lados, sin dibujar los demás músculos.
 
 ## Esqueleto y pesos (`rig.py`, `pesos.py`)
 
-Los usa `cuerpo.py`; van dentro de `anatomy.bin`. `anatomy_rig.json` es del esqueleto anterior: ya no lo escribe nadie.
+Los usa `cuerpo.py`; van dentro de `anatomy.bin`.
 
 ```
 python -I rig.py <anatomy.bin>                                       tabla de articulaciones y pruebas de dirección
-python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqueleto y pesos sin tocar la malla (~1 min)
+python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqueleto y pesos sin tocar la malla (unos minutos)
 ```
 
 `--pesos` da el mismo archivo que la conversión entera: es la forma rápida de ajustar pesos.
@@ -193,8 +193,14 @@ python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqu
   180° y el camino corto sería el contrario.
 - **Pesos**: el principio de `pesos.py` explica cómo salen. Los huesos van enteros con su segmento, menos el pie, que
   se reparte entre `ankle` y `toes`. En el centro del cuerpo las dos mitades llevan los mismos pesos.
-- **Estirado**: en `pesos.POSTURAS` (cada articulación en sus dos límites y ejercicios), en cuatro instantes de cada una,
-  ninguna arista puede quedar por debajo de 0,2 ni por encima de 3 veces su largo (0,1 y 5 a menos de 40 mm del centro del hombro
+- **Inserciones**: lo que en reposo toca un hueso se queda en él. El pectoral, el dorsal y el redondo mayor pasan del brazo a la
+  escápula y de ella al tórax en abanico desde la inserción (`abanico`, tabla `ABANICO`), para que con el brazo arriba no se
+  abran como alas. Hay prueba de inserciones por músculo y ejercicio (`AGARRES`) y de silueta (`SILUETA_MM`).
+- **Posturas**: `pesos.POSTURAS` (cada articulación en sus límites, ejercicios y sus variaciones, en cuatro instantes) y
+  `pesos.SUELTAS` (`movimientos.json` = los 28 movimientos de «Qué hace» de `Movements.kt` y los clips de `exercise_clips.json`,
+  más lo que hay alrededor). Las de
+  `APARTE`, en `test_cuerpo.py`, son otras a propósito: miden ejercicios que `arreglar` no ha visto. No las copies a `pesos.py`.
+- **Estirado**: en todas ellas ninguna arista puede quedar por debajo de 0,2 ni por encima de 3 veces su largo (0,1 y 5 a menos de 40 mm del centro del hombro
   o la cadera). `arreglar` iguala los pesos donde no se cumple y `test_cuerpo.py` lo mide en el archivo.
 - **Aproximaciones**: la rótula gira entera con la tibia; un solo giro para toda la zona lumbar, otro para la torácica y otro para el
   cuello; los dedos de la mano no se mueven.
