@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -48,7 +49,10 @@ import com.estudiosgym.app.data.training.toggleClockPause
 import com.estudiosgym.app.service.TimerPrefs
 import com.estudiosgym.app.ui.components.FloatingTimer
 import com.estudiosgym.app.ui.launchSafely
+import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.WORKOUT_ROUTE
+import com.estudiosgym.app.ui.library.LibraryScreen
+import com.estudiosgym.app.ui.library.LibraryViewModel
 import com.estudiosgym.app.ui.components.floatingTimerVisible
 import com.estudiosgym.app.ui.settings.OverlayPermissionScreen
 import kotlinx.coroutines.flow.Flow
@@ -210,6 +214,7 @@ fun AppNav(
                         bodyWeight = { nav.navigate("bodyweight") { launchSingleTop = true } },
                         progress = { nav.navigate("progress") { launchSingleTop = true } },
                         tools = { nav.navigate("tools") { launchSingleTop = true } },
+                        library = { nav.navigate("library") { launchSingleTop = true } },
                     ),
                 )
             }
@@ -246,6 +251,21 @@ fun AppNav(
                         }
                     },
                 )
+            }
+            composable("library") {
+                LibraryScreen(
+                    viewModel { LibraryViewModel(app.training.ratings, createSavedStateHandle()) },
+                    app.exercises,
+                    onBack = { nav.popBackStack() },
+                    onExercise = { nav.navigate("library/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
+                )
+            }
+            // PROVISIONAL (tarea 3 de la biblioteca): sustituir por la ficha completa del ejercicio.
+            composable("library/{id}") { entry ->
+                val name = app.exercises.name(entry.arguments?.getString("id").orEmpty())
+                Scaffold(topBar = { BackTopBar(name, onBack = { nav.popBackStack() }) }) { padding ->
+                    Box(Modifier.padding(padding))
+                }
             }
             composable("exercise/{id}") { entry ->
                 ExerciseScreen(
@@ -363,6 +383,7 @@ fun AppNav(
                 AnatomyScreen(
                     viewModel { AnatomyViewModel() },
                     onOpenMuscle = { nav.navigate("anatomy/${it.name}") { launchSingleTop = true } },
+                    onExercises = { nav.navigate("library") { launchSingleTop = true } },
                 )
             }
             composable("anatomy/clips") { ClipPreviewScreen(app.anatomy, onBack = { nav.popBackStack() }) }
