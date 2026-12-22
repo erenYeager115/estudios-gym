@@ -70,16 +70,16 @@ class LibraryFlowTest {
         fun find() = nodes().firstOrNull {
             !it.isEditable && (it.text?.toString() == label || it.contentDescription?.toString() == label)
         }
-        val limit = System.currentTimeMillis() + 15_000
-        var target = find()
-        while (target == null && System.currentTimeMillis() < limit) {
-            nodes().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-            Thread.sleep(300)
-            target = find()
-        }
+        var target = scrollUntil(::nodes, ::find)
         assertTrue("no hay «$label» en pantalla: ${texts()}", target != null)
         while (target != null && !target.isClickable) target = target.parent
         assertTrue("«$label» no se puede tocar", target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+    }
+
+    /** Abre la hoja de filtros y espera a que sea la ventana activa: si no, se desplazaría la lista de detrás. */
+    private fun openFilters() {
+        click("Filtros")
+        waitFor("la hoja de filtros") { "Grupo muscular: Pecho" in it && nodes().none { n -> n.isEditable } }
     }
 
     private fun type(text: String) {
@@ -120,7 +120,7 @@ class LibraryFlowTest {
             var seen = visibleExercises()
             var tries = 0
             while ((seen.size < 2 || sorted.indexOf(seen.first()) < 40) && tries++ < 40) {
-                nodes().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                scrollForward(nodes())
                 Thread.sleep(500)
                 seen = visibleExercises()
             }
@@ -153,7 +153,7 @@ class LibraryFlowTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 waitFor("Entreno") { "Entreno" in it }
                 click("Biblioteca de ejercicios")
-                click("Filtros")
+                openFilters()
                 click("Ordenar por: Mi nota")
                 instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
                 waitFor("ordenada por nota") { visibleExercises().take(3) == names }
@@ -189,7 +189,7 @@ class LibraryFlowTest {
 
             type("press banca")
             waitFor("los resultados") { count(LibraryFilter("press banca")) in it && "Press banca con barra" in it }
-            click("Filtros")
+            openFilters()
             click("Grupo muscular: Pecho")
             instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             val filtered = LibraryFilter("press banca", groups = setOf(MuscleGroup.CHEST))

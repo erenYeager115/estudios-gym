@@ -75,33 +75,13 @@ class ExerciseInfoFlowTest {
         assertTrue("no se vio: $what. En pantalla: $seen", check(seen))
     }
 
-    private fun bounds(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
-
-    /** El desplazable más alto que se ve: la página, y no una tira pequeña. */
-    private fun scroll(): Boolean =
-        nodes().filter { it.isScrollable && it.isVisibleToUser }.maxByOrNull { bounds(it).height() }
-            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-
-    /** Lo que se ve y dónde: si no cambia al desplazar, la página no se ha movido. */
-    private fun snapshot(): List<String> =
-        nodes().filter { it.isVisibleToUser && label(it) != null }.map { "${label(it)}@${bounds(it).top}" }
+    private fun scroll() = scrollForward(nodes())
 
     private fun find(text: String) = nodes().firstOrNull { !it.isEditable && label(it) == text }
 
-    /** Baja por la página hasta que aparezca; se rinde cuando deja de moverse, no por reloj (hay máquinas lentas). */
+    /** Baja por la página hasta que aparezca. */
     private fun reach(text: String): AccessibilityNodeInfo {
-        val limit = System.currentTimeMillis() + 120_000
-        var target = find(text)
-        var before = emptyList<String>()
-        var stuck = 0
-        while (target == null && stuck < 15 && System.currentTimeMillis() < limit) {
-            scroll()
-            Thread.sleep(300)
-            target = find(text)
-            val now = snapshot()
-            stuck = if (now == before) stuck + 1 else 0
-            before = now
-        }
+        val target = scrollUntil(::nodes) { find(text) }
         assertTrue("no hay «$text» en pantalla: ${texts()}", target != null)
         return target!!
     }
