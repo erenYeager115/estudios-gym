@@ -1,7 +1,6 @@
 package com.estudiosgym.app.ui.anatomy
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,9 +10,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -22,7 +21,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -55,8 +53,6 @@ import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.ZoneKind
-import com.estudiosgym.app.domain.anatomy.exercisesForMuscle
-import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.components.BackTopBar
 
@@ -76,7 +72,7 @@ private fun FloatArray.toColor() = Color(this[0], this[1], this[2])
  * las zonas y el modelo se leen cada uno por su cuenta: si falla uno se avisa y los demás siguen
  * funcionando. Sin 3D (`render3d = false`, móvil sin OpenGL ES 3.0, fallo al dibujar o modelo dañado)
  * las pestañas funcionan igual y avisan. `onMuscle` abre la ficha de otro músculo (los chips de «Trabaja
- * con») y `onExercise` la pantalla de un ejercicio.
+ * con») y `onExercise` la ficha de un ejercicio.
  */
 @Composable
 fun MuscleScreen(
@@ -101,7 +97,9 @@ fun MuscleScreen(
     // La cámara vive aquí (no en `Muscle3D`) para que girar el músculo se conserve al visitar «Qué hace», donde el 3D de arriba no está.
     val camera = rememberSaveable(muscle, saver = CameraSaver) { OrbitCamera() }
 
-    val exercises = remember(muscle) { exercisesForMuscle(app.exercises, muscle) }
+    // Aquí arriba para que lo escrito y la posición se conserven al cambiar de pestaña, girar o volver de una ficha.
+    var exerciseQuery by rememberSaveable(muscle) { mutableStateOf("") }
+    val exerciseList = rememberLazyListState()
     val info: MuscleInfo? = infoResult?.getOrNull()?.get(muscle)
     val zones: List<MuscleZone> = zonesResult?.getOrNull()?.get(muscle).orEmpty()
 
@@ -155,13 +153,18 @@ fun MuscleScreen(
                 Column(modifier) {
                     if (tab == MuscleTab.DOES && info != null) {
                         DoesTab(muscle, info, doesState, wide, { unavailable = it }, Modifier.weight(1f).fillMaxWidth())
+                    } else if (tab == MuscleTab.EXERCISES) {
+                        MuscleExercisesTab(
+                            muscle, app.exercises, exerciseQuery, { exerciseQuery = it }, exerciseList, onExercise,
+                            Modifier.weight(1f).fillMaxWidth(),
+                        )
                     } else {
                         Column(Modifier.weight(1f).verticalScroll(key(tab) { rememberScrollState() }).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             when (tab) {
                                 MuscleTab.MUSCLE -> MuscleTabContent(info, infoResult, zones, zonesResult)
                                 MuscleTab.DOES -> InfoProblem(infoResult)
                                 MuscleTab.WORKS_WITH -> WorksWithTabContent(info, infoResult, no3d == null, onMuscle)
-                                MuscleTab.EXERCISES -> ExercisesTabContent(muscle, exercises, onExercise)
+                                MuscleTab.EXERCISES -> Unit
                             }
                         }
                     }
@@ -389,32 +392,6 @@ private fun WorksWithTabContent(info: MuscleInfo?, infoResult: Result<Map<Muscle
                 list.forEach { other ->
                     AssistChip(onClick = { onMuscle(other) }, label = { Text(other.label) })
                 }
-            }
-        }
-    }
-}
-
-// --- Pestaña Ejercicios ---
-
-@Composable
-private fun ExercisesTabContent(muscle: Muscle, exercises: List<Exercise>, onExercise: (String) -> Unit) {
-    if (exercises.isEmpty()) {
-        Text("Todavía no hay ejercicios del catálogo que trabajen este músculo.", style = MaterialTheme.typography.bodyMedium)
-        return
-    }
-    Column {
-        exercises.forEachIndexed { i, exercise ->
-            if (i > 0) HorizontalDivider()
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onExercise(exercise.id) }.padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(exercise.name, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    if (muscle in exercise.primary) "Músculo principal" else "Músculo secundario",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
