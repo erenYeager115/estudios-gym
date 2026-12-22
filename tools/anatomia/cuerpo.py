@@ -1,6 +1,7 @@
 """Cuerpo nuevo (anatomy.bin versión 2) a partir del anatomy.bin v1 actual.
 
 Uso:  python -I cuerpo.py <entrada_v1.bin> <salida_v2.bin>
+      python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida_v2.bin>   (solo esqueleto y pesos: la malla se queda igual)
       python -I cuerpo.py --check <v2.bin>
 
 No necesita el zip de BodyParts3D: todo sale del anatomy.bin v1. Pasos:
@@ -17,7 +18,8 @@ No necesita el zip de BodyParts3D: todo sale del anatomy.bin v1. Pasos:
      espalda, cuello, costado y antebrazo (LAMINAS).
   5. Para caber en el presupuesto, simplifica (colapso de aristas) lo rehecho con vóxeles y los
      cuerpos base y, si hace falta, los músculos de la capa 2, de la 1 y al final de la 0.
-  6. Mide cada pieza contra la v1 en los dos sentidos y, si todas cumplen los límites, escribe la v2
+  6. Calcula el esqueleto (rig.py, con los huesos de la v1) y los pesos de cada vértice (pesos.py).
+  7. Mide cada pieza contra la v1 en los dos sentidos y, si todas cumplen los límites, escribe la v2
      (formato en el README) e imprime el informe.
 Las operaciones con mallas y vóxeles están en malla.py.
 """
@@ -34,6 +36,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I no añade la carpeta del script
 import convertir  # noqa: E402
+import pesos  # noqa: E402
+import rig  # noqa: E402
 from malla import (  # noqa: E402,F401
     aristas, colapsar_cortas, difuminar, dilatar, dentro_de_malla, distancia_a_malla, erosionar,
     quitar_trocitos, rasterizar, rejilla, rellenar, rellenar_cortes, remallar, simplificar_aristas,
@@ -41,7 +45,7 @@ from malla import (  # noqa: E402,F401
 )
 
 VERSION = 2
-BYTES_VERTICE = 10
+BYTES_VERTICE = 10 + pesos.BYTES_PESOS  # posición, normal, relleno, 4 índices de segmento y 4 pesos
 MAX_BYTES = 12_000_000
 MAX_TRIANGULOS_CAPA = 350_000       # por capa visible: músculos que se ven + huesos + su cuerpo base
 MAX_VERTICES_PIEZA = 65_535
@@ -175,7 +179,7 @@ def grupo_de(pieza_id):
 # ---------------------------------------------------------------------------------------------
 def leer_piezas(ruta):
     """Piezas de un anatomy.bin (v1 o v2): los campos de la cabecera más `v` (posiciones en mm) y
-    `t` (triángulos). En la v1 no hay `group`."""
+    `t` (triángulos) y, si los lleva, `pesos` (índices y pesos u8, n × 4). En la v1 no hay `group` ni pesos."""
     cab, zona_v, zona_i, _, _ = convertir.leer_bin(ruta)
     stride = cab.get("vertexStride", BYTES_VERTICE)
     piezas = []
@@ -185,8 +189,17 @@ def leer_piezas(ruta):
                                                      "min", "max")}
         q.setdefault("group", None)
         q["v"], q["t"] = v, t
+        if stride >= BYTES_VERTICE:
+            q["pesos"] = leer_pesos(p, zona_v, stride)
         piezas.append(q)
     return piezas
+
+
+def leer_pesos(p, zona_v, stride):
+    """(índices de segmento, pesos) u8, n × 4, de una pieza de la cabecera."""
+    crudo = np.frombuffer(zona_v, np.uint8, p["vertexCount"] * stride, p["vertexOffset"]).reshape(-1, stride)
+    k = BYTES_VERTICE - pesos.BYTES_PESOS
+    return crudo[:, k:k + pesos.INFLUENCIAS].copy(), crudo[:, k + pesos.INFLUENCIAS:BYTES_VERTICE].copy()
 
 
 def asignar_grupos(piezas):
@@ -688,20 +701,37 @@ def normales(pid, pos, tri):
     return suma / np.linalg.norm(suma, axis=1, keepdims=True)
 
 
-def escribir_v2(piezas, ruta):
-    """Escribe anatomy.bin v2 (formato en el README; igual que la v1 más `group` y `kind` base)."""
+def cuantizar_posiciones(v):
+    """(posiciones i16, mínimo, máximo) con las que se guarda una pieza."""
+    lo, hi = np.floor(v.min(axis=0) * 1000) / 1000, np.ceil(v.max(axis=0) * 1000) / 1000
+    rango = np.where(hi > lo, hi - lo, 1.0)
+    return np.clip(np.rint((v - lo) / rango * 65535) - 32768, -32768, 32767).astype("<i2"), lo, hi
+
+
+def como_se_leen(piezas):
+    """Las piezas con las posiciones que leerá la app: los pesos salen de ellas, y por eso `--pesos` da lo mismo que la
+    conversión entera."""
+    salida = []
+    for p in piezas:
+        q, lo, hi = cuantizar_posiciones(np.asarray(p["v"], np.float64))
+        salida.append(dict(p, v=lo + (q.astype(np.float64) + 32768) / 65535 * (hi - lo)))
+    return salida
+
+
+def escribir_v2(piezas, ruta, esqueleto):
+    """Escribe anatomy.bin v2 (formato en el README). Cada pieza lleva ya sus `pesos`."""
     zona_v, zona_i, cabecera = bytearray(), bytearray(), []
     todos = np.concatenate([p["v"] for p in piezas])
     for p in piezas:
         v, t = np.asarray(p["v"], np.float64), np.asarray(p["t"], np.int64)
         if len(v) > MAX_VERTICES_PIEZA:
             raise SystemExit(f"{p['id']}: {len(v)} vértices, el máximo es {MAX_VERTICES_PIEZA}")
-        lo, hi = np.floor(v.min(axis=0) * 1000) / 1000, np.ceil(v.max(axis=0) * 1000) / 1000
-        rango = np.where(hi > lo, hi - lo, 1.0)
-        q = np.clip(np.rint((v - lo) / rango * 65535) - 32768, -32768, 32767).astype("<i2")
+        q, lo, hi = cuantizar_posiciones(v)
         n = np.clip(np.rint(normales(p["id"], v, t) * 127), -127, 127).astype("i1")
-        reg = np.zeros(len(v), dtype=[("p", "<i2", 3), ("n", "i1", 3), ("r", "u1")])
+        reg = np.zeros(len(v), dtype=[("p", "<i2", 3), ("n", "i1", 3), ("r", "u1"),
+                                      ("s", "u1", pesos.INFLUENCIAS), ("w", "u1", pesos.INFLUENCIAS)])
         reg["p"], reg["n"] = q, n
+        reg["s"], reg["w"] = p["pesos"]
         cabecera.append(dict(
             id=p["id"], nameEn=p["nameEn"], nameEs=p["nameEs"], kind=p["kind"], group=p["group"],
             muscle=p["muscle"], side=p["side"], layer=int(p["layer"]), generated=bool(p["generated"]),
@@ -711,10 +741,32 @@ def escribir_v2(piezas, ruta):
         zona_i += t.astype("<u2").tobytes()
     cab = dict(version=VERSION, vertexStride=BYTES_VERTICE,
                min=[float(x) for x in np.floor(todos.min(axis=0))], max=[float(x) for x in np.ceil(todos.max(axis=0))],
-               vertexBytes=len(zona_v), indexBytes=len(zona_i), pieces=cabecera)
+               vertexBytes=len(zona_v), indexBytes=len(zona_i), skeleton=esqueleto, pieces=cabecera)
+    _escribir_archivo(ruta, cab, zona_v, zona_i)
+
+
+def _escribir_archivo(ruta, cab, zona_v, zona_i):
     js = json.dumps(cab, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     relleno = b"\0" * (-len(js) % 4)
     Path(ruta).write_bytes(b"ANAT" + struct.pack("<I", len(js)) + js + relleno + bytes(zona_v) + bytes(zona_i))
+
+
+def rehacer_pesos(ruta_v1, ruta_v2, salida):
+    """Vuelve a calcular el esqueleto (con la v1) y los pesos de una v2 ya hecha, con o sin pesos, sin tocar la malla."""
+    esqueleto, _ = rig.calcular(leer_piezas(ruta_v1))
+    cab, zona_v, zona_i, _, _ = convertir.leer_bin(ruta_v2)
+    nuevos = pesos.calcular_pesos(leer_piezas(ruta_v2), esqueleto, print)
+    antes, malla = cab["vertexStride"], BYTES_VERTICE - pesos.BYTES_PESOS
+    zona, piezas = bytearray(), []
+    for p in cab["pieces"]:
+        n = p["vertexCount"]
+        crudo = np.frombuffer(zona_v, np.uint8, n * antes, p["vertexOffset"]).reshape(n, antes)[:, :malla]
+        piezas.append(dict(p, vertexOffset=len(zona)))
+        zona += np.concatenate([crudo, *nuevos[p["id"]]], axis=1).tobytes()
+    del cab["pieces"]
+    cab.pop("skeleton", None)
+    _escribir_archivo(salida, dict(cab, vertexStride=BYTES_VERTICE, vertexBytes=len(zona), skeleton=esqueleto, pieces=piezas),
+                      zona, zona_i)
 
 
 def comprobar_v2(ruta, ruta_kt=convertir.RUTA_MUSCLES_KT):
@@ -733,6 +785,12 @@ def comprobar_v2(ruta, ruta_kt=convertir.RUTA_MUSCLES_KT):
         errores.append(f"tamaño {total:,} B > {MAX_BYTES:,} B")
     if 8 + h + (-h % 4) + cab["vertexBytes"] + cab["indexBytes"] != total:
         errores.append("longitudes de cabecera, vértices e índices no cuadran con el tamaño del archivo")
+        return errores
+    esqueleto = cab.get("skeleton")
+    if esqueleto is None:
+        return errores + ["la cabecera no lleva skeleton"]
+    errores += [f"skeleton: {e}" for e in rig.validar_formato(esqueleto)]
+    if errores:
         return errores
     etiquetas = convertir.leer_muscles_kt(ruta_kt)
     vistos, sig_v, sig_i, piezas = set(), 0, 0, []
@@ -784,6 +842,7 @@ def comprobar_v2(ruta, ruta_kt=convertir.RUTA_MUSCLES_KT):
             continue
         if not np.isfinite(v).all():
             errores.append(f"{pid}: posiciones no finitas")
+        errores += pesos.errores_pesos(p, *leer_pesos(p, zona_v, BYTES_VERTICE), esqueleto)
         cx = (p["min"][0] + p["max"][0]) / 2
         lado = p.get("side")
         if (lado == "L" and cx <= 0) or (lado == "R" and cx >= 0) or (lado == "C" and abs(cx) > convertir.TOLERANCIA_CENTRO) \
@@ -879,10 +938,15 @@ def convertir_v1(entrada, salida, imprimir=True):
     if max(por_capa.values()) > MAX_TRIANGULOS_CAPA:
         raise SystemExit(f"No cabe en el presupuesto: {por_capa}. No se escribe nada.")
 
-    # 5. Escritura y comprobación (en un temporal: si falla, no se pisa la salida)
+    # 5. Esqueleto (con los huesos de la v1: la mano y el pie de la v2 son de una pieza) y pesos
+    esqueleto, _ = rig.calcular(list(originales.values()))
+    for pid, w in pesos.calcular_pesos(como_se_leen(piezas), esqueleto, say).items():
+        ids[pid]["pesos"] = w
+
+    # 6. Escritura y comprobación (en un temporal: si falla, no se pisa la salida)
     salida = Path(salida)
     tmp = salida.with_name(salida.name + ".tmp")
-    escribir_v2(piezas, tmp)
+    escribir_v2(piezas, tmp, esqueleto)
     errores = comprobar_v2(tmp)
     medidas = fidelidad(originales, leer_piezas(tmp))  # lo escrito, no lo que hay en memoria
     errores += errores_fidelidad(medidas)
@@ -938,6 +1002,10 @@ def main(argv):
                 print(" -", e)
             return 1
         print(f"CORRECTO: {argv[1]} ({Path(argv[1]).stat().st_size:,} B, {len(piezas)} piezas)")
+        return 0
+    if argv and argv[0] == "--pesos" and len(argv) == 4:
+        rehacer_pesos(*argv[1:])
+        print(f"Escrito {argv[3]}")
         return 0
     if len(argv) != 2:
         raise SystemExit(__doc__)

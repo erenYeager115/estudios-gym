@@ -1,160 +1,132 @@
-"""Esqueleto articulado: centros y ejes de las articulaciones, segmento de cada hueso y de cada músculo.
-Escribe `anatomy_rig.json`, que usan las animaciones de la ficha (tareas 10 y 11).
+"""Esqueleto articulado del cuerpo: articulaciones de los dos lados, sus ejes y límites, y el segmento de cada hueso.
+Es un módulo de `cuerpo.py`, que lo guarda en la cabecera de `anatomy.bin` (`skeleton`); los pesos los calcula `pesos.py`.
 
-Uso:  python -I rig.py [anatomy.bin] [anatomy_zones.json] [anatomy_rig.json] [--muscles Muscles.kt] [--info anatomy_es.json]
+Uso:  python -I rig.py <anatomy.bin>     (v1: calcula el esqueleto y lo imprime; v2: imprime el de su cabecera)
 
-Sin argumentos usa los archivos de `android/app/src/main/assets/`. Solo mira los huesos del lado derecho
-(`R`) y del centro (`C`): el lado izquierdo se obtiene en la app reflejando (x con signo cambiado y `_R` ->
-`_L` en el id), igual que las zonas de `zonas.py`.
+Se calcula con los huesos de la v1 (la mano y el pie de la v2 son de una pieza y no dejan ver el carpo ni los
+metatarsianos). Se mide el lado derecho y el izquierdo es su espejo exacto; `validar` mide también el izquierdo de verdad
+y falla si algún centro se aparta más de TOLERANCIA_ESPEJO mm.
 
-El modelo es una pose anatómica con los brazos algo separados (~10° del tronco). Todo se calcula con los
-huesos de esa pose: es la pose de reposo y los ejes quedan **fijos respecto a su segmento padre**.
+El modelo está en pose anatómica, con los brazos a unos 10° del tronco y las palmas hacia delante. Es la pose de reposo: todos los
+ángulos valen 0 y los ejes, en coordenadas del modelo, quedan fijos respecto a su segmento padre.
 
-Coordenadas en milímetros: +x izquierda del cuerpo, +y espalda, +z arriba; el cuerpo mira hacia −y; el
-lado derecho está en x < 0. Un ángulo **positivo** sobre un eje es el giro de la mano derecha (antihorario
-visto desde la punta del eje hacia el origen) y significa el nombre del eje: flexión (en el tobillo,
-flexión plantar), abducción, rotación externa (hombro y cadera), elevación, retracción; en el tronco,
-`abd` es flexión lateral a la derecha y `rot` es giro a la izquierda. Los signos salen de este
-razonamiento (para el lado derecho) y `comprobar_direcciones` los vuelve a comprobar aplicando la fórmula
-de Rodrigues a puntos de prueba; son el contrato en el que se apoyan las pruebas de dirección de la app:
+Coordenadas en milímetros: +x izquierda del cuerpo, +y espalda, +z arriba; el cuerpo mira hacia −y; el lado derecho
+está en x < 0. Un ángulo **positivo** es el giro de la mano derecha sobre el eje y significa el nombre del eje. En los dos lados
+el mismo ángulo hace el mismo movimiento anatómico (el eje izquierdo es (x, −y, −z) del derecho). Ejes:
 
-- punto colgando bajo la articulación (0,0,−L): flexión de hombro, codo, muñeca y cadera lo llevan hacia −y
-  (eje ≈ −x); la flexión de rodilla lo lleva hacia +y (eje ≈ +x); la abducción de hombro y cadera, hacia −x
-  (eje ≈ +y);
-- rotación externa de hombro y cadera: el frente del miembro (0,−L,0) gira hacia −x, es decir, eje hacia
-  abajo siguiendo el hueso largo;
-- tronco: la cabeza (0,0,+L) va hacia −y con la flexión (eje +x), hacia −x con la flexión lateral derecha
-  (eje −y); el frente (0,−L,0) va hacia +x con el giro a la izquierda (eje +z);
-- tobillo: las puntas del pie (0,−L,0) bajan con la flexión plantar (eje ≈ +x);
-- escápula: el acromion (−L,0,0) sube con la elevación y va hacia +y (atrás) con la retracción.
+- `flex`: flexión (tobillo y dedos del pie: plantar). `abd`: abducción de hombro y cadera, desviación **radial** de la
+  muñeca y, en la columna, flexión lateral a la derecha. `rot`: rotación externa de hombro y cadera; en la columna, giro a
+  la izquierda. `elev`, `retr`, `uprot`: elevación, retracción y rotación hacia arriba de la escápula. `pron`:
+  pronación (0 = palma hacia delante). `inv`: inversión del pie (la planta mira hacia dentro).
+- **Orden**: los giros de una articulación se encadenan en el orden de ORDEN_EJES, que es también el de `axes` en la
+  cabecera: L = R(primero) · R(segundo) · R(tercero); al punto se le aplica antes el último.
 
-Cómo se obtiene cada centro (todo sobre los vértices de los huesos del modelo):
+`comprobar_direcciones` comprueba esos signos con la fórmula de Rodrigues en los dos lados.
 
-- hombro: esfera ajustada a la cabeza del húmero (RANSAC con semilla fija sobre los 60 mm superiores,
-  radio entre 15 y 32 mm, tolerancia 1,5 mm, y reajuste con los puntos que encajan);
-- cadera: lo mismo con la cabeza del fémur (80 mm superiores);
-- codo: punto medio de los epicóndilos (el 4 % de los vértices más laterales y más mediales de los 45 mm
-  distales del húmero); la recta que los une es el eje (la línea de centros de tróclea y cóndilo);
-- rodilla: igual con los epicóndilos femorales (70 mm distales del fémur);
-- tobillo: punto medio entre el extremo más lateral del peroné (maléolo lateral) y el más medial de la
-  tibia (maléolo medial), 40 mm distales de cada uno; la recta que los une es el eje (queda girada ~17° en horizontal
-  y ~14° en vertical respecto a x: el pie del modelo está abierto ~18° y el maléolo lateral es más bajo);
-- muñeca: media del extremo distal de radio y cúbito (15 mm) y del carpo (25 mm superiores de la mano);
-  la recta del extremo del cúbito al del radio es el eje;
-- lumbar: centro del cuerpo vertebral de L3 (media de los vértices de su mitad anterior);
-- escápula: centro del extremo medial de la clavícula (articulación esternoclavicular, vértices a ≤ 10 mm
-  del extremo medial); el eje de elevación es horizontal y perpendicular a la clavícula, el de retracción
-  es vertical.
+Centros:
 
-Ejes de bisagra (codo, muñeca, rodilla, tobillo): la recta medida se hace perpendicular al segmento
-distal (Gram-Schmidt) y se orienta para que el ángulo positivo mueva el segmento distal hacia donde dice el
-nombre; el script avisa del ángulo que se ha corregido y falla si pasa de 25°. Hombro y cadera usan un
-marco ortonormal propio: `abd` = +y (anteroposterior), `rot` = el hueso largo proyectado en el plano
-frontal (articulación hacia el codo/rodilla), `flex` = y × hueso largo.
+- hombro y cadera: esfera ajustada a la cabeza del húmero (60 mm superiores) y del fémur (80 mm), RANSAC con semilla fija,
+  radio entre 15 y 32 mm;
+- codo y rodilla: punto medio de los epicóndilos; la recta que los une es el eje;
+- antebrazo: el eje va de la cabeza del cúbito a la del radio; el centro es la cabeza del radio. El cúbito es del
+  segmento `elbow` y el radio del segmento `forearm`, que gira alrededor de él;
+- muñeca: entre el final del radio y el cúbito y el carpo; `flex` según la recta que los une y `abd` perpendicular a ella
+  y a la mano;
+- tobillo: punto medio de los maléolos; `inv` según el eje largo del pie, en horizontal;
+- dedos del pie: recta que mejor pasa por las cabezas de los cinco metatarsianos;
+- lumbar: cuerpo de L3. torácica: disco D12-L1. cuello: disco C7-D1 (parte delantera de los cuerpos);
+- escápula: articulación esternoclavicular; la clavícula y la escápula son un solo segmento. `uprot` gira sobre la
+  perpendicular (horizontal) al plano de la escápula: con ella el omóplato resbala por su plano y con 60° la clavícula se
+  eleva unos 30°, así que basta un centro.
 
-Segmentos de los músculos (`zonas.py` da las zonas): `originSegment` e `insertionSegment` son los de la
-zona **más grande** (mayor `radius`; a igualdad, la primera de la lista, que sigue el orden de la tabla de
-`zonas.py`) de cada tipo, según el hueso de su `pieceId`. `axisFrom` y `axisTo` son la media de los
-`center` de las zonas de ese tipo **que están en ese mismo segmento** (así cada extremo cuelga de su
-segmento). Si origen e inserción caen en el mismo segmento se elige la zona más grande del otro tipo
-que esté en otro segmento (si la hay) y se avisa.
-
-**Excepción documentada (`ORIGEN_PROXIMAL`)**: la regla de la zona más grande pierde la articulación
-proximal de tres músculos de dos articulaciones cuyo origen grande está en el hueso del propio miembro
-(las zonas anchas saturan a 40 mm). Para que sus movimientos tengan pivote se fuerza el segmento de
-origen: `TRICEPS_BRACHII` -> `SCAPULA` (cabeza larga, escápula), `QUADRICEPS` -> `PELVIS` (recto femoral,
-espina ilíaca anteroinferior) y `HAMSTRING_MUSCLES` -> `PELVIS` (tuberosidad isquiática); `axisFrom` es la
-media de las zonas de origen de ese segmento. No es una regla global («el origen más proximal»): rompería
-`FOREARM_FLEXORS` y `FOREARM_EXTENSORS`, que solo mueven la muñeca (origen en el antebrazo).
-
-**Pivote de cada movimiento**: `validar` lee las funciones de cada músculo de `anatomy_es.json` y, con la
-tabla `MOVIMIENTO_A_ARTICULACION`, exige que el subárbol del segmento que mueve la articulación contenga
-**exactamente uno** de los dos segmentos (origen o inserción); si contiene los dos o ninguno el músculo no
-se podría deformar en ese movimiento y el script falla.
-
-Falla (código 1, sin escribir) si: algún hueso R o C no tiene segmento o la tabla nombra uno que no existe;
-un eje no es unitario o el par que debe ser perpendicular no lo es (a ≤ 3°); un centro queda fuera de
-sitio (a más de 40 mm del hueso que lo debe tocar o entre articulaciones a una distancia imposible); algún
-músculo de `Muscle` no tiene origen e inserción en segmentos válidos; o una prueba de dirección falla.
-La salida es determinista (valores redondeados, claves en orden fijo, saltos de línea `\\n`).
+Los ejes de bisagra se hacen perpendiculares al segmento distal; falla si la corrección pasa de MAX_CORRECCION_BISAGRA.
 """
 
-import json
-import re
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I no añade la carpeta del script
-from convertir import RUTA_MUSCLES_KT, decodificar, leer_bin, leer_muscles_kt  # noqa: E402
+from malla import soldar, trozos  # noqa: E402
 
-RAIZ = Path(__file__).resolve().parents[2]
-ASSETS = RAIZ / "android" / "app" / "src" / "main" / "assets"
 DECIMALES_CENTRO = 1
 DECIMALES_EJE = 4
 TOLERANCIA_UNITARIO = 1e-3     # | |eje| − 1 | máximo tras redondear
 TOLERANCIA_PERPENDICULAR = 0.05  # |cos| máximo entre ejes que deben ser perpendiculares (~3°)
+TOLERANCIA_ESPEJO = 3.0        # mm entre el centro izquierdo medido y el espejo del derecho
 MAX_CORRECCION_BISAGRA = 25.0  # grados que se puede apartar el eje de bisagra del medido
 SEMILLA = 0                    # RANSAC reproducible
-RUTA_INFO = ASSETS / "anatomy_es.json"
 
-# Segmentos y su jerarquía, tal como los define la tarea (el orden manda el orden del JSON).
-SEGMENTOS = [
-    ("PELVIS", None, None), ("TORSO", "PELVIS", "lumbar"), ("SCAPULA", "TORSO", "scapula"),
-    ("ARM", "SCAPULA", "shoulder"), ("FOREARM", "ARM", "elbow"), ("HAND", "FOREARM", "wrist"),
-    ("THIGH", "PELVIS", "hip"), ("SHANK", "THIGH", "knee"), ("FOOT", "SHANK", "ankle"),
+# (articulación, padre) sin lado; las de miembro se repiten con _L y _R. El orden manda el de la cabecera.
+ARTICULACIONES = [
+    ("root", None), ("lumbar", "root"), ("thoracic", "lumbar"), ("neck", "thoracic"),
+    ("scapula", "thoracic"), ("shoulder", "scapula"), ("elbow", "shoulder"), ("forearm", "elbow"), ("wrist", "forearm"),
+    ("hip", "root"), ("knee", "hip"), ("ankle", "knee"), ("toes", "ankle"),
 ]
-IDS_SEGMENTO = [s[0] for s in SEGMENTOS]
-ARTICULACIONES = ("lumbar", "scapula", "shoulder", "elbow", "wrist", "hip", "knee", "ankle")
-EJES_ARTICULACION = {
-    "lumbar": ("flex", "abd", "rot"), "scapula": ("elev", "retr"), "shoulder": ("flex", "abd", "rot"),
-    "hip": ("flex", "abd", "rot"), "elbow": ("flex",), "wrist": ("flex",), "knee": ("flex",), "ankle": ("flex",),
-}
-# Pares de ejes de una misma articulación que deben ser perpendiculares.
-PARES_PERPENDICULARES = {
-    "lumbar": (("flex", "abd"), ("flex", "rot"), ("abd", "rot")),
-    "shoulder": (("flex", "abd"), ("flex", "rot"), ("abd", "rot")),
-    "hip": (("flex", "abd"), ("flex", "rot"), ("abd", "rot")),
-    "scapula": (("elev", "retr"),),
-}
+CENTRALES = ("root", "lumbar", "thoracic", "neck")
+ORDEN_EJES = ("flex", "elev", "abd", "inv", "retr", "uprot", "rot", "pron")
 
-# Segmento de cada hueso (nombre sin el sufijo de lado). Esqueleto axial por encima de L3 (L3 incluida,
-# porque su cuerpo es el centro de la articulación lumbar) -> TORSO; L4, L5, sacro y cadera -> PELVIS.
-# La rótula va con la tibia (se mueve con ella por el ligamento rotuliano) y el cráneo con el tronco
-# (el cuello no se anima).
+# Límites en grados. Fuentes: AAOS = American Academy of Orthopaedic Surgeons, Joint Motion (1965), recogida en Norkin y
+# White, Measurement of Joint Motion; WP = White y Panjabi, Clinical Biomechanics of the Spine; Ludewig 2009 = movimiento
+# de clavícula y escápula al elevar el brazo. El 0 es la pose del modelo.
+LIMITES = {
+    "root": {},
+    # AAOS da el tronco entero (flexión 80, extensión 20-30, lateral 35, giro 45); el reparto entre los dos tramos, según WP:
+    # la zona lumbar flexiona más y casi no gira.
+    "lumbar": {"flex": (-15, 50), "abd": (-20, 20), "rot": (-10, 10)},
+    "thoracic": {"flex": (-15, 30), "abd": (-20, 20), "rot": (-35, 35)},
+    "neck": {"flex": (-45, 45), "abd": (-45, 45), "rot": (-60, 60)},           # AAOS
+    "scapula": {"elev": (-15, 30), "retr": (-25, 20), "uprot": (-10, 60)},       # Ludewig 2009; 60 = 1/3 de 180
+    # AAOS: flexión 180, extensión 60, abducción 180, rotación externa 90, interna 70. La aducción pasa de 0 porque la
+    # aducción horizontal es flex 90 con abd negativa (AAOS: 45 más allá del frente).
+    "shoulder": {"flex": (-60, 180), "abd": (-45, 180), "rot": (-70, 90)},
+    "elbow": {"flex": (0, 150)},                                                 # AAOS
+    "forearm": {"pron": (0, 160)},  # AAOS: supinación 80 + pronación 80 desde el pulgar arriba; el modelo ya está supinado
+    # AAOS: flexión 80, radial 20, cubital 30. Extensión: AAOS da 70 activa; 90 es la pasiva con carga, la palma plana en el
+    # suelo de las flexiones y la plancha.
+    "wrist": {"flex": (-90, 80), "abd": (-30, 20)},
+    # AAOS: flexión 120, extensión 30, abducción 45, aducción 30, rotaciones 45. Flexión hasta 125 (Norkin y White; plan)
+    "hip": {"flex": (-30, 125), "abd": (-30, 45), "rot": (-45, 45)},
+    "knee": {"flex": (0, 150)},                                                  # AAOS da 135; Norkin y White, 150 (plan)
+    "ankle": {"flex": (-20, 50), "inv": (-15, 35)},                              # AAOS
+    "toes": {"flex": (-60, 40)},                                                 # AAOS, media de los cinco dedos
+}
+EJES = {j: tuple(e for e in ORDEN_EJES if e in lim) for j, lim in LIMITES.items()}
+PARES_PERPENDICULARES = {j: (("flex", "abd"), ("flex", "rot"), ("abd", "rot"))
+                         for j in ("lumbar", "thoracic", "neck", "shoulder", "hip")}
+PARES_PERPENDICULARES.update({"scapula": (("elev", "retr"), ("retr", "uprot")), "wrist": (("flex", "abd"),),
+                              "ankle": (("flex", "inv"),)})
+
+# Segmento de cada hueso, los dos sin lado. La rótula va con la tibia (la sujeta el ligamento rotuliano).
 HUESO_A_SEGMENTO = {
-    **{h: "TORSO" for h in ("skull", "mandible", "atlas", "axis", "sternum", "costal_cartilages")},
-    **{f"c{i}": "TORSO" for i in range(3, 8)}, **{f"t{i}": "TORSO" for i in range(1, 13)},
-    **{f"l{i}": "TORSO" for i in range(1, 4)}, **{f"rib_{i}": "TORSO" for i in range(1, 13)},
-    "l4": "PELVIS", "l5": "PELVIS", "sacrum": "PELVIS", "hip_bone": "PELVIS",
-    "scapula": "SCAPULA", "clavicle": "SCAPULA", "humerus": "ARM", "radius": "FOREARM", "ulna": "FOREARM",
-    "hand_bones": "HAND", "femur": "THIGH", "tibia": "SHANK", "fibula": "SHANK", "patella": "SHANK",
-    "foot_bones": "FOOT",
-}
-
-
-# Segmento de origen forzado (ver la cabecera): el origen grande de estos músculos está en el miembro y
-# les quitaría la articulación proximal que sus movimientos necesitan.
-ORIGEN_PROXIMAL = {"TRICEPS_BRACHII": "SCAPULA", "QUADRICEPS": "PELVIS", "HAMSTRING_MUSCLES": "PELVIS"}
-
-# Articulación que mueve cada id de `MOVEMENT_IDS` (el segmento de esa articulación y sus descendientes
-# son lo que se mueve).
-MOVIMIENTO_A_ARTICULACION = {
-    **{m: "shoulder" for m in (
-        "shoulder-flexion", "shoulder-extension", "shoulder-abduction", "shoulder-adduction",
-        "shoulder-internal-rotation", "shoulder-external-rotation", "shoulder-horizontal-adduction",
-        "shoulder-horizontal-abduction")},
-    **{m: "scapula" for m in ("scapula-retraction", "scapula-protraction", "scapula-elevation", "scapula-depression")},
-    "elbow-flexion": "elbow", "elbow-extension": "elbow", "wrist-flexion": "wrist", "wrist-extension": "wrist",
-    **{m: "lumbar" for m in ("trunk-flexion", "trunk-extension", "trunk-lateral-flexion", "trunk-rotation")},
-    **{m: "hip" for m in ("hip-flexion", "hip-extension", "hip-abduction", "hip-adduction", "hip-external-rotation")},
-    "knee-flexion": "knee", "knee-extension": "knee", "ankle-plantarflexion": "ankle",
+    **{h: "neck" for h in ("skull", "mandible", "atlas", "axis")}, **{f"c{i}": "neck" for i in range(3, 8)},
+    **{f"t{i}": "thoracic" for i in range(1, 13)}, **{f"rib_{i}": "thoracic" for i in range(1, 13)},
+    "sternum": "thoracic", "costal_cartilages": "thoracic", **{f"l{i}": "lumbar" for i in range(1, 4)},
+    "l4": "root", "l5": "root", "sacrum": "root", "hip_bone": "root",
+    "scapula": "scapula", "clavicle": "scapula", "humerus": "shoulder", "ulna": "elbow", "radius": "forearm",
+    "hand_bones": "wrist", "femur": "hip", "tibia": "knee", "fibula": "knee", "patella": "knee", "foot_bones": "ankle",
 }
 
 
 class ErrorRig(Exception):
     pass
+
+
+def con_lado(articulacion, lado):
+    return articulacion if articulacion in CENTRALES else f"{articulacion}_{lado}"
+
+
+def sin_lado(articulacion):
+    return articulacion[:-2] if articulacion[-2:] in ("_L", "_R") else articulacion
+
+
+def segmento_de(pid):
+    """Segmento de un hueso por su id (`femur_R` -> `hip_R`)."""
+    base, lado = pid.rsplit("_", 1)
+    if base not in HUESO_A_SEGMENTO:
+        raise ErrorRig(f"el hueso {pid} no está en la tabla HUESO_A_SEGMENTO")
+    return con_lado(HUESO_A_SEGMENTO[base], lado)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -233,6 +205,30 @@ def distancia_superficie(punto, pts):
     return float(np.linalg.norm(pts - punto, axis=1).min())
 
 
+def disco(arriba, abajo):
+    """Centro del disco entre dos vértebras: parte delantera (40 %) del final de una y del principio de la otra."""
+    puntos = []
+    for v, es_techo in ((arriba, False), (abajo, True)):
+        y0, y1 = v[:, 1].min(), v[:, 1].max()
+        cuerpo = v[v[:, 1] < y0 + 0.4 * (y1 - y0)]
+        puntos.append((proximal(cuerpo, 6) if es_techo else distal(cuerpo, 6)).mean(0))
+    return (puntos[0] + puntos[1]) / 2
+
+
+def cabezas_metatarsianos(pie):
+    """Cabezas de los cinco metatarsianos (mm), del 5.º (lateral) al 1.º, en el pie derecho de la v1 (pos, tri)."""
+    pos, _, tri = soldar(*pie)
+    trozo = trozos(pos, tri)
+    cabezas = []
+    for k in np.unique(trozo):
+        v = pos[np.unique(tri[trozo == k])]
+        if 75 <= np.linalg.norm(np.ptp(v, axis=0)) <= 95 and v[:, 1].min() < -145:  # el calcáneo mide lo mismo, pero va detrás
+            cabezas.append(v[v[:, 1] < v[:, 1].min() + 10].mean(0))
+    if len(cabezas) != 5:
+        raise ErrorRig(f"se esperaban 5 metatarsianos y salen {len(cabezas)}")
+    return np.array(sorted(cabezas, key=lambda c: c[0]))
+
+
 # ---------------------------------------------------------------------------------------------
 # Ejes
 # ---------------------------------------------------------------------------------------------
@@ -260,53 +256,45 @@ def marco_esferico(hacia_distal):
 # ---------------------------------------------------------------------------------------------
 # Construcción
 # ---------------------------------------------------------------------------------------------
-def cargar_huesos(ruta_bin):
-    cab, zona_v, zona_i, _, _ = leer_bin(ruta_bin)
-    huesos = {}
-    for p in cab["pieces"]:
-        if p["kind"] == "bone" and p["side"] in ("R", "C"):
-            huesos[p["id"]] = decodificar(p, zona_v, zona_i, cab["vertexStride"])[0]
-    return huesos
+def huesos_derechos(piezas, lado="R"):
+    """({hueso sin lado: posiciones}, (pos, tri) del pie) de un lado y del centro. El izquierdo sale reflejado."""
+    m = np.array([1.0 if lado == "R" else -1.0, 1.0, 1.0])
+    h = {p["id"][:-2]: p["v"] * m for p in piezas if p["kind"] == "bone" and p["side"] in (lado, "C")}
+    pie = next(p for p in piezas if p["id"] == f"foot_bones_{lado}")
+    return h, (pie["v"] * m, pie["t"])
 
 
-def segmento_de(pid):
-    base = pid.rsplit("_", 1)[0]
-    if base not in HUESO_A_SEGMENTO:
-        raise ErrorRig(f"el hueso {pid} no está en la tabla HUESO_A_SEGMENTO")
-    return HUESO_A_SEGMENTO[base]
-
-
-def calcular_articulaciones(h):
-    """{articulación: {center, axes}} sin redondear, más un diccionario de notas para el informe."""
+def calcular_articulaciones(h, malla_pie):
+    """{articulación sin lado: {center, axes}} del lado derecho, sin redondear, y notas para el informe."""
     notas = {}
     # Hombro y cadera: esfera de la cabeza del hueso
-    c_hombro, r_hombro, n_hombro = esfera_ransac(proximal(h["humerus_R"], 60), 15, 32)
-    c_cadera, r_cadera, n_cadera = esfera_ransac(proximal(h["femur_R"], 80), 15, 32)
+    c_hombro, r_hombro, n_hombro = esfera_ransac(proximal(h["humerus"], 60), 15, 32)
+    c_cadera, r_cadera, n_cadera = esfera_ransac(proximal(h["femur"], 80), 15, 32)
     notas["shoulder"] = (f"esfera de la cabeza del húmero: radio {r_hombro:.1f} mm, {n_hombro} vértices; "
-                         f"a {distancia_superficie(c_hombro, h['scapula_R']):.1f} mm de la escápula")
+                         f"a {distancia_superficie(c_hombro, h['scapula']):.1f} mm de la escápula")
     notas["hip"] = (f"esfera de la cabeza del fémur: radio {r_cadera:.1f} mm, {n_cadera} vértices; "
-                    f"a {distancia_superficie(c_cadera, h['hip_bone_R']):.1f} mm de la cadera")
+                    f"a {distancia_superficie(c_cadera, h['hip_bone']):.1f} mm de la cadera")
     # Codo y rodilla: epicóndilos
-    lat_c, med_c = extremos_x(distal(h["humerus_R"], 45))
+    lat_c, med_c = extremos_x(distal(h["humerus"], 45))
     c_codo = (lat_c + med_c) / 2
-    lat_r, med_r = extremos_x(distal(h["femur_R"], 70))
+    lat_r, med_r = extremos_x(distal(h["femur"], 70))
     c_rodilla = (lat_r + med_r) / 2
     # Tobillo: maléolos
-    mal_lat = extremos_x(distal(h["fibula_R"], 40))[0]
-    mal_med = extremos_x(distal(h["tibia_R"], 40))[1]
+    mal_lat = extremos_x(distal(h["fibula"], 40))[0]
+    mal_med = extremos_x(distal(h["tibia"], 40))[1]
     c_tobillo = (mal_lat + mal_med) / 2
     # Muñeca: extremos distales de radio y cúbito y carpo
-    fin_radio = distal(h["radius_R"], 15).mean(0)
-    fin_cubito = distal(h["ulna_R"], 15).mean(0)
-    mano = h["hand_bones_R"]
+    fin_radio = distal(h["radius"], 15).mean(0)
+    fin_cubito = distal(h["ulna"], 15).mean(0)
+    mano = h["hand_bones"]
     carpo = proximal(mano, 25).mean(0)
     c_muneca = ((fin_radio + fin_cubito) / 2 + carpo) / 2
     # Lumbar: cuerpo vertebral de L3 (mitad anterior = y más baja)
-    l3 = h["l3_C"]
+    l3 = h["l3"]
     ymin, ymax = l3[:, 1].min(), l3[:, 1].max()
     c_lumbar = l3[l3[:, 1] < ymin + 0.5 * (ymax - ymin)].mean(0)
     # Escápula: articulación esternoclavicular
-    clav = h["clavicle_R"]
+    clav = h["clavicle"]
     c_sc = clav[clav[:, 0] > clav[:, 0].max() - 10].mean(0)
     c_ac = clav[clav[:, 0] < clav[:, 0].min() + 10].mean(0)
 
@@ -317,95 +305,84 @@ def calcular_articulaciones(h):
     d_muslo = c_rodilla - c_cadera
     d_pierna = c_tobillo - c_rodilla
     # Eje largo del pie en horizontal: del talón (20 mm de atrás) a los dedos (20 mm de delante)
-    pie = h["foot_bones_R"]
+    pie = h["foot_bones"]
     talon = pie[pie[:, 1] > pie[:, 1].max() - 20].mean(0)
     dedos = pie[pie[:, 1] < pie[:, 1].min() + 20].mean(0)
     d_pie = unitario((dedos - talon) * np.array([1.0, 1.0, 0.0]))
 
     adelante, atras, abajo = np.array([0.0, -1.0, 0.0]), np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, -1.0])
+    # Dedos del pie: cabezas de los metatarsianos
+    cabezas = cabezas_metatarsianos(malla_pie)
+    c_dedos = cabezas.mean(0)
+    recta = np.linalg.svd(cabezas - c_dedos, full_matrices=False)[2][0] * np.array([1.0, 1.0, 0.0])
+    recta = recta * np.sign(recta[0])
     codo, g_codo = eje_bisagra(lat_c, med_c, d_antebrazo, adelante)   # flexión: antebrazo hacia delante
     muneca, g_muneca = eje_bisagra(fin_radio, fin_cubito, d_mano, adelante)
     rodilla, g_rodilla = eje_bisagra(lat_r, med_r, d_pierna, atras)   # flexión: pierna hacia atrás
     tobillo, g_tobillo = eje_bisagra(mal_lat, mal_med, d_pie, abajo)  # flexión plantar: puntas hacia abajo
-    for nombre, g in (("elbow", g_codo), ("wrist", g_muneca), ("knee", g_rodilla), ("ankle", g_tobillo)):
+    dedos_pie, g_dedos = eje_bisagra(c_dedos - recta, c_dedos + recta, d_pie, abajo)
+    for nombre, g in (("toes", g_dedos), ("elbow", g_codo), ("wrist", g_muneca), ("knee", g_rodilla), ("ankle", g_tobillo)):
         notas[nombre] = f"eje corregido {g:.1f}° respecto a la recta medida para ser perpendicular al segmento distal"
         if g > MAX_CORRECCION_BISAGRA:
             raise ErrorRig(f"{nombre}: el eje medido se aparta {g:.1f}° del perpendicular al segmento distal "
                            f"(máximo {MAX_CORRECCION_BISAGRA:g}°); revisar los puntos de referencia")
-    notas["lumbar"] = f"centro del cuerpo de L3 ({len(l3)} vértices, mitad anterior); ejes globales"
-    notas["scapula"] = "extremo medial de la clavícula; elevación horizontal ⟂ clavícula, retracción vertical"
-
-    # Escápula: eje de elevación = (dirección horizontal de la clavícula) × z; retracción = −z
+    # Antebrazo: de la cabeza del cúbito a la del radio (hacia arriba: la pronación lleva el pulgar hacia delante)
+    cab_radio, cab_cubito = proximal(h["radius"], 8).mean(0), distal(h["ulna"], 12).mean(0)
+    # Escápula: elevación = (dirección horizontal de la clavícula) × z; retracción = −z; rotación hacia arriba = normal
+    # horizontal del plano de la escápula, hacia atrás
     clav_h = (c_ac - c_sc) * np.array([1.0, 1.0, 0.0])
     elev = unitario(np.cross(unitario(clav_h), np.array([0.0, 0.0, 1.0])))
+    normal = np.linalg.svd(h["scapula"] - h["scapula"].mean(0), full_matrices=False)[2][2] * np.array([1.0, 1.0, 0.0])
+    uprot = unitario(normal * np.sign(normal[1]))
+    notas["root"] = "pelvis: punto medio de las caderas; posición y giro libres"
+    notas["lumbar"] = f"centro del cuerpo de L3 ({len(l3)} vértices, mitad anterior); ejes globales"
+    notas["thoracic"] = "disco D12-L1; ejes globales"
+    notas["neck"] = "disco C7-D1; ejes globales"
+    notas["scapula"] = "extremo medial de la clavícula; elev ⟂ clavícula, retr vertical, uprot ⟂ plano de la escápula"
+    notas["forearm"] = "cabeza del radio; eje de la cabeza del cúbito a la del radio"
+    notas["toes"] += "; centro: media de las cabezas de los cinco metatarsianos"
+
+    def columna():
+        return {"flex": np.array([1.0, 0, 0]), "abd": np.array([0, -1.0, 0]), "rot": np.array([0, 0, 1.0])}
     return {
-        "lumbar": {"center": c_lumbar, "axes": {"flex": np.array([1.0, 0, 0]), "abd": np.array([0, -1.0, 0]),
-                                                "rot": np.array([0, 0, 1.0])}},
-        "scapula": {"center": c_sc, "axes": {"elev": elev, "retr": np.array([0, 0, -1.0])}},
+        "root": {"center": np.array([0.0, c_cadera[1], c_cadera[2]]), "axes": {}},
+        "lumbar": {"center": c_lumbar, "axes": columna()},
+        "thoracic": {"center": disco(h["t12"], h["l1"]), "axes": columna()},
+        "neck": {"center": disco(h["c7"], h["t1"]), "axes": columna()},
+        "scapula": {"center": c_sc, "axes": {"elev": elev, "retr": np.array([0, 0, -1.0]), "uprot": uprot}},
         "shoulder": {"center": c_hombro, "axes": marco_esferico(d_brazo)},
         "elbow": {"center": c_codo, "axes": {"flex": codo}},
-        "wrist": {"center": c_muneca, "axes": {"flex": muneca}},
+        "forearm": {"center": cab_radio, "axes": {"pron": unitario(cab_radio - cab_cubito)}},
+        "wrist": {"center": c_muneca, "axes": {"flex": muneca, "abd": unitario(np.cross(d_mano, muneca))}},
         "hip": {"center": c_cadera, "axes": marco_esferico(d_muslo)},
         "knee": {"center": c_rodilla, "axes": {"flex": rodilla}},
-        "ankle": {"center": c_tobillo, "axes": {"flex": tobillo}},
+        "ankle": {"center": c_tobillo, "axes": {"flex": tobillo, "inv": d_pie}},
+        "toes": {"center": c_dedos, "axes": {"flex": dedos_pie}},
     }, notas
-
-
-def zona_mas_grande(zonas):
-    """Primera zona de mayor radio."""
-    return max(zonas, key=lambda z: z["radius"])
-
-
-def calcular_musculos(zonas_por_musculo, avisos):
-    salida = {}
-    for muscle, zonas in zonas_por_musculo.items():
-        origenes = [z for z in zonas if z["kind"] == "ORIGIN"]
-        inserciones = [z for z in zonas if z["kind"] == "INSERTION"]
-        if not origenes or not inserciones:
-            raise ErrorRig(f"{muscle}: le falta origen o inserción en anatomy_zones.json")
-        seg_o = segmento_de(zona_mas_grande(origenes)["pieceId"])
-        if muscle in ORIGEN_PROXIMAL:
-            seg_o = ORIGEN_PROXIMAL[muscle]
-            if not any(segmento_de(z["pieceId"]) == seg_o for z in origenes):
-                raise ErrorRig(f"{muscle}: no hay zona de origen en {seg_o} (ORIGEN_PROXIMAL)")
-        seg_i = segmento_de(zona_mas_grande(inserciones)["pieceId"])
-        if seg_o == seg_i:
-            otras = [z for z in inserciones if segmento_de(z["pieceId"]) != seg_o]
-            if otras:
-                seg_i = segmento_de(zona_mas_grande(otras)["pieceId"])
-                avisos.append(f"{muscle}: origen e inserción grandes en {seg_o}; se toma la inserción de {seg_i}")
-            else:
-                avisos.append(f"{muscle}: origen e inserción solo en {seg_o} (sin articulación entre ellos)")
-
-        def media(lista, seg):
-            return np.mean([z["center"] for z in lista if segmento_de(z["pieceId"]) == seg], axis=0)
-
-        salida[muscle] = {"originSegment": seg_o, "insertionSegment": seg_i,
-                          "axisFrom": media(origenes, seg_o), "axisTo": media(inserciones, seg_i)}
-    return salida
 
 
 def redondear(v, decimales):
     return [round(float(x), decimales) + 0.0 for x in v]  # + 0.0 evita «-0.0»
 
 
-def construir(huesos, zonas_por_musculo):
-    """(rig, notas, avisos): el diccionario ya redondeado, tal como se escribe."""
-    avisos = []
-    articulaciones, notas = calcular_articulaciones(huesos)
-    musculos = calcular_musculos(zonas_por_musculo, avisos)
-    rig = {
-        "segments": [({"id": i, "parent": p} if j is None else {"id": i, "parent": p, "joint": j})
-                     for i, p, j in SEGMENTOS],
-        "joints": {n: {"center": redondear(articulaciones[n]["center"], DECIMALES_CENTRO),
-                       "axes": {a: redondear(articulaciones[n]["axes"][a], DECIMALES_EJE)
-                                for a in EJES_ARTICULACION[n]}} for n in ARTICULACIONES},
-        "boneSegments": {pid: segmento_de(pid) for pid in huesos},
-        "muscles": {m: {"originSegment": d["originSegment"], "insertionSegment": d["insertionSegment"],
-                        "axisFrom": redondear(d["axisFrom"], DECIMALES_CENTRO),
-                        "axisTo": redondear(d["axisTo"], DECIMALES_CENTRO)} for m, d in musculos.items()},
-    }
-    return rig, notas, avisos
+def construir(piezas):
+    """(esqueleto, notas) a partir de las piezas de la v1. El esqueleto es el `skeleton` de la cabecera:
+    {joints: [{id, parent, center, axes, limits}], segments: [{id, joint}]}, un segmento por articulación."""
+    derecha, notas = calcular_articulaciones(*huesos_derechos(piezas))
+    juntas = []
+    for lado in ("", "L", "R"):
+        for j, padre in ARTICULACIONES:
+            if (j in CENTRALES) != (lado == ""):
+                continue
+            c = redondear(derecha[j]["center"], DECIMALES_CENTRO)
+            ejes = {e: redondear(derecha[j]["axes"][e], DECIMALES_EJE) for e in EJES[j]}
+            if lado == "L":  # espejo: el punto cambia x; el eje (vector axial), y y z
+                c = [-c[0] + 0.0, c[1], c[2]]
+                ejes = {e: [x, -y + 0.0, -z + 0.0] for e, (x, y, z) in ejes.items()}
+            juntas.append(dict(id=con_lado(j, lado), parent=padre and con_lado(padre, lado), center=c, axes=ejes,
+                               limits={e: list(LIMITES[j][e]) for e in EJES[j]}))
+    esqueleto = dict(joints=juntas, segments=[dict(id=j["id"], joint=j["id"]) for j in juntas])
+    return esqueleto, notas
 
 
 # ---------------------------------------------------------------------------------------------
@@ -415,266 +392,173 @@ def v3(*xyz):
     return np.array(xyz, dtype=float)
 
 
-# (descripción, articulación, eje, grados, punto de prueba relativo al centro (unidad L), componente, signo)
-# signo: +1 = la componente debe subir al menos 0,8·|giro|; −1 = debe bajar. L = 200 mm.
+ABAJO, ARRIBA, DELANTE, FUERA = v3(0, 0, -1), v3(0, 0, 1), v3(0, -1, 0), v3(-1, 0, 0)
+# (descripción, articulación, eje, grados, punto de prueba relativo al centro (unidad L), componente, signo), para el lado
+# derecho; en el izquierdo se cambia de signo la x. La componente tiene que moverse al menos 0,8·L·sen(giro). L = 200 mm.
 PRUEBAS = [
-    ("hombro, flexión +90°: el brazo colgando va hacia delante (y baja)", "shoulder", "flex", 90, v3(0, 0, -1), 1, -1),
-    ("hombro, abducción +90°: el brazo colgando va hacia la derecha (x baja)", "shoulder", "abd", 90, v3(0, 0, -1), 0, -1),
-    ("hombro, rotación externa +90°: el frente del brazo va hacia fuera (x baja)", "shoulder", "rot", 90, v3(0, -1, 0), 0, -1),
-    ("codo, flexión +90°: la mano va hacia delante (y baja)", "elbow", "flex", 90, v3(0, 0, -1), 1, -1),
-    ("codo, flexión +90°: la mano sube (z sube)", "elbow", "flex", 90, v3(0, 0, -1), 2, 1),
-    ("muñeca, flexión +60°: la mano va hacia delante (y baja)", "wrist", "flex", 60, v3(0, 0, -1), 1, -1),
-    ("cadera, flexión +90°: el muslo va hacia delante (y baja)", "hip", "flex", 90, v3(0, 0, -1), 1, -1),
-    ("cadera, abducción +90°: la pierna va hacia la derecha (x baja)", "hip", "abd", 90, v3(0, 0, -1), 0, -1),
-    ("cadera, rotación externa +90°: el frente de la pierna va hacia fuera (x baja)", "hip", "rot", 90, v3(0, -1, 0), 0, -1),
-    ("rodilla, flexión +90°: el pie va hacia atrás (y sube)", "knee", "flex", 90, v3(0, 0, -1), 1, 1),
-    ("rodilla, flexión +90°: el pie sube (z sube)", "knee", "flex", 90, v3(0, 0, -1), 2, 1),
-    ("tobillo, flexión plantar +30°: las puntas bajan (z baja)", "ankle", "flex", 30, v3(0, -1, 0), 2, -1),
-    ("lumbar, flexión +90°: la cabeza va hacia delante (y baja)", "lumbar", "flex", 90, v3(0, 0, 1), 1, -1),
-    ("lumbar, flexión lateral derecha +90°: la cabeza va hacia la derecha (x baja)", "lumbar", "abd", 90, v3(0, 0, 1), 0, -1),
-    ("lumbar, giro a la izquierda +90°: el frente va hacia la izquierda (x sube)", "lumbar", "rot", 90, v3(0, -1, 0), 0, 1),
-    ("escápula, elevación +30°: el acromion sube (z sube)", "scapula", "elev", 30, v3(-1, 0, 0), 2, 1),
-    ("escápula, retracción +30°: el acromion va hacia atrás (y sube)", "scapula", "retr", 30, v3(-1, 0, 0), 1, 1),
+    ("hombro, flexión: el brazo colgando va hacia delante", "shoulder", "flex", 90, ABAJO, 1, -1),
+    ("hombro, abducción: el brazo colgando va hacia fuera", "shoulder", "abd", 90, ABAJO, 0, -1),
+    ("hombro, rotación externa: el frente del brazo va hacia fuera", "shoulder", "rot", 90, DELANTE, 0, -1),
+    ("codo, flexión: la mano va hacia delante", "elbow", "flex", 90, ABAJO, 1, -1),
+    ("codo, flexión: la mano sube", "elbow", "flex", 90, ABAJO, 2, 1),
+    ("antebrazo, pronación: el pulgar (fuera) va hacia delante", "forearm", "pron", 90, FUERA, 1, -1),
+    ("antebrazo, pronación: la palma (delante) mira hacia dentro", "forearm", "pron", 90, DELANTE, 0, 1),
+    ("muñeca, flexión: la mano va hacia delante", "wrist", "flex", 60, ABAJO, 1, -1),
+    ("muñeca, desviación radial: la mano va hacia fuera", "wrist", "abd", 20, ABAJO, 0, -1),
+    ("cadera, flexión: el muslo va hacia delante", "hip", "flex", 90, ABAJO, 1, -1),
+    ("cadera, abducción: la pierna va hacia fuera", "hip", "abd", 90, ABAJO, 0, -1),
+    ("cadera, rotación externa: el frente de la pierna va hacia fuera", "hip", "rot", 90, DELANTE, 0, -1),
+    ("rodilla, flexión: el pie va hacia atrás", "knee", "flex", 90, ABAJO, 1, 1),
+    ("rodilla, flexión: el pie sube", "knee", "flex", 90, ABAJO, 2, 1),
+    ("tobillo, flexión plantar: las puntas bajan", "ankle", "flex", 30, DELANTE, 2, -1),
+    ("tobillo, inversión: la planta mira hacia dentro", "ankle", "inv", 30, ABAJO, 0, 1),
+    ("dedos del pie, flexión: las puntas bajan", "toes", "flex", 30, DELANTE, 2, -1),
+    *[(f"{nombre}, {que}", j, eje, 40, p, comp, signo)
+      for nombre, j in (("lumbar", "lumbar"), ("torácica", "thoracic"), ("cuello", "neck"))
+      for que, eje, p, comp, signo in (("flexión: lo de arriba va hacia delante", "flex", ARRIBA, 1, -1),
+                                       ("flexión lateral: lo de arriba va hacia la derecha", "abd", ARRIBA, 0, -1),
+                                       ("giro: el frente va hacia la izquierda", "rot", DELANTE, 0, 1))],
+    ("escápula, elevación: el acromion sube", "scapula", "elev", 30, FUERA, 2, 1),
+    ("escápula, retracción: el acromion va hacia atrás", "scapula", "retr", 30, FUERA, 1, 1),
+    ("escápula, rotación hacia arriba: el acromion sube", "scapula", "uprot", 30, FUERA, 2, 1),
 ]
 LONGITUD_PRUEBA = 200.0
 
 
-def comprobar_direcciones(rig):
-    """Aplica Rodrigues a los puntos de prueba con los ejes del rig ya redondeado. Devuelve
-    [(descripción, desplazamiento de la componente en mm, esperado >= 0,8·giro, ok)]."""
-    resultados = []
+def por_id(esqueleto):
+    return {j["id"]: j for j in esqueleto["joints"]}
+
+
+def comprobar_direcciones(esqueleto):
+    """[(descripción, movimiento de la componente en mm, mínimo, ok)] de PRUEBAS en los dos lados, con el esqueleto redondeado."""
+    juntas, resultados = por_id(esqueleto), []
     for desc, art, eje, grados, rel, comp, signo in PRUEBAS:
-        j = rig["joints"][art]
-        centro, k = np.array(j["center"]), np.array(j["axes"][eje])
-        p = centro + rel * LONGITUD_PRUEBA
-        q = rodrigues(p, centro, k, grados)
-        despl = float((q - p)[comp]) * signo
-        minimo = 0.8 * LONGITUD_PRUEBA * np.sin(np.radians(grados))
-        resultados.append((desc, despl, minimo, despl >= minimo))
+        for lado in ("",) if art in CENTRALES else ("R", "L"):
+            j = juntas[con_lado(art, lado)]
+            m = np.array([-1.0 if lado == "L" else 1.0, 1.0, 1.0])
+            p = np.array(j["center"]) + rel * m * LONGITUD_PRUEBA
+            d = (rodrigues(p, j["center"], j["axes"][eje], grados) - p) * m
+            minimo = 0.8 * LONGITUD_PRUEBA * np.sin(np.radians(grados))
+            resultados.append((f"{desc} ({lado or 'centro'})", float(d[comp]) * signo, minimo, d[comp] * signo >= minimo))
     return resultados
 
 
 # ---------------------------------------------------------------------------------------------
 # Validación
 # ---------------------------------------------------------------------------------------------
-LIMITES_DISTANCIA = {  # (desde, hasta, mínimo, máximo) mm entre centros consecutivos
-    "hombro-codo": ("shoulder", "elbow", 220, 340), "codo-muñeca": ("elbow", "wrist", 200, 310),
-    "cadera-rodilla": ("hip", "knee", 380, 480), "rodilla-tobillo": ("knee", "ankle", 340, 450),
+LIMITES_DISTANCIA = {  # (desde, hasta): mm entre centros consecutivos
+    ("shoulder", "elbow"): (220, 340), ("elbow", "wrist"): (200, 310), ("hip", "knee"): (380, 480),
+    ("knee", "ankle"): (340, 450), ("ankle", "toes"): (90, 170), ("lumbar", "thoracic"): (50, 110),
+    ("thoracic", "neck"): (250, 350),
 }
+# (articulación, hueso que debe tocar, mm)
+CERCA_DE = (("shoulder", "scapula", 40), ("hip", "hip_bone", 40), ("scapula", "sternum", 30), ("lumbar", "l3", 30),
+            ("thoracic", "t12", 30), ("thoracic", "l1", 30), ("neck", "c7", 30), ("neck", "t1", 30), ("forearm", "radius", 20))
 
 
-def subarbol(rig, raiz):
-    """Ids del segmento `raiz` y de todos sus descendientes."""
-    dentro = {raiz}
-    cambio = True
-    while cambio:
-        cambio = False
-        for s in rig["segments"]:
-            if s["parent"] in dentro and s["id"] not in dentro:
-                dentro.add(s["id"])
-                cambio = True
-    return dentro
-
-
-def validar(rig, huesos, zonas_por_musculo, muscles, movimientos=None):
-    """Lista de errores (vacía si todo está bien)."""
+def validar_formato(esqueleto):
+    """Errores de un `skeleton` por sí solo (sin huesos): ids, padres, ejes, límites y direcciones."""
     e = []
-    ids = [s["id"] for s in rig["segments"]]
-    if ids != IDS_SEGMENTO:
-        e.append(f"segmentos distintos de lo esperado: {ids}")
-    for s in rig["segments"]:
-        if s["parent"] is not None and s["parent"] not in ids:
-            e.append(f"segmento {s['id']}: padre {s['parent']} no existe")
-        if s.get("joint") is not None and s["joint"] not in rig["joints"]:
-            e.append(f"segmento {s['id']}: la articulación {s['joint']} no está en joints")
-    # huesos
-    sobran = set(HUESO_A_SEGMENTO) - {pid.rsplit("_", 1)[0] for pid in huesos}
-    if sobran:
-        e.append(f"HUESO_A_SEGMENTO nombra huesos que no existen en el modelo: {sorted(sobran)}")
-    for pid in huesos:
-        if rig["boneSegments"].get(pid) not in ids:
-            e.append(f"hueso {pid}: sin segmento válido")
-    extra = set(rig["boneSegments"]) - set(huesos)
-    if extra:
-        e.append(f"boneSegments tiene huesos que no existen: {sorted(extra)}")
-    # lumbar: lo que va a TORSO está por encima del centro de L3 y lo de PELVIS por debajo
-    zl = rig["joints"]["lumbar"]["center"][2]
-    for pid, seg in rig["boneSegments"].items():
-        if seg in ("TORSO", "PELVIS"):
-            zc = huesos[pid][:, 2].mean()
-            if seg == "TORSO" and zc < zl - 5:
-                e.append(f"{pid}: va a TORSO pero su centro (z={zc:.0f}) está por debajo de L3 (z={zl:.0f})")
-            if seg == "PELVIS" and zc > zl + 5:
-                e.append(f"{pid}: va a PELVIS pero su centro (z={zc:.0f}) está por encima de L3 (z={zl:.0f})")
-    # articulaciones y ejes
-    for n in ARTICULACIONES:
-        j = rig["joints"].get(n)
-        if j is None:
-            e.append(f"falta la articulación {n}")
+    esperadas = [(con_lado(j, lado), padre and con_lado(padre, lado)) for lado in ("", "L", "R")
+                 for j, padre in ARTICULACIONES if (j in CENTRALES) == (lado == "")]
+    if [(j["id"], j["parent"]) for j in esqueleto["joints"]] != esperadas:
+        return [f"articulaciones distintas de lo esperado: {[j['id'] for j in esqueleto['joints']]}"]
+    if esqueleto["segments"] != [dict(id=j, joint=j) for j, _ in esperadas]:
+        e.append("segments: se esperaba uno por articulación, con su mismo id y orden")
+    for j in esqueleto["joints"]:
+        n, base = j["id"], sin_lado(j["id"])
+        if tuple(j["axes"]) != EJES[base] or tuple(j["limits"]) != EJES[base]:
+            e.append(f"{n}: ejes {list(j['axes'])}, límites {list(j['limits'])}; se esperaban {EJES[base]}")
             continue
-        if set(j["axes"]) != set(EJES_ARTICULACION[n]):
-            e.append(f"{n}: ejes {sorted(j['axes'])}, se esperaban {sorted(EJES_ARTICULACION[n])}")
-            continue
-        if not np.isfinite(j["center"]).all() or j["center"][0] >= 0 and n != "lumbar":
-            e.append(f"{n}: centro {j['center']} no es finito o no está del lado derecho")
+        if len(j["center"]) != 3 or not np.isfinite(j["center"]).all():
+            e.append(f"{n}: centro {j['center']} no válido")
         for a, v in j["axes"].items():
-            norma = float(np.linalg.norm(v))
-            if abs(norma - 1) > TOLERANCIA_UNITARIO:
-                e.append(f"{n}.{a}: el eje no es unitario (|v| = {norma:.5f})")
-        for a, b in PARES_PERPENDICULARES.get(n, ()):
+            if abs(np.linalg.norm(v) - 1) > TOLERANCIA_UNITARIO:
+                e.append(f"{n}.{a}: el eje no es unitario")
+            if not j["limits"][a][0] <= 0 <= j["limits"][a][1]:
+                e.append(f"{n}.{a}: los límites {j['limits'][a]} no contienen el reposo")
+        for a, b in PARES_PERPENDICULARES.get(base, ()):
             c = abs(float(np.dot(j["axes"][a], j["axes"][b])))
             if c > TOLERANCIA_PERPENDICULAR:
                 e.append(f"{n}: {a} y {b} no son perpendiculares (|cos| = {c:.3f})")
     if not e:
-        c = {n: np.array(rig["joints"][n]["center"]) for n in ARTICULACIONES}
-        for nombre, (a, b, lo, hi) in LIMITES_DISTANCIA.items():
-            d = float(np.linalg.norm(c[a] - c[b]))
-            if not lo <= d <= hi:
-                e.append(f"distancia {nombre} = {d:.0f} mm fuera de {lo}-{hi} mm")
-        if distancia_superficie(c["shoulder"], huesos["scapula_R"]) > 40:
-            e.append("el centro del hombro está a más de 40 mm de la escápula")
-        if distancia_superficie(c["hip"], huesos["hip_bone_R"]) > 40:
-            e.append("el centro de la cadera está a más de 40 mm del hueso de la cadera")
-        if distancia_superficie(c["scapula"], huesos["sternum_C"]) > 30:
-            e.append("el centro esternoclavicular está a más de 30 mm del esternón")
-        if distancia_superficie(c["lumbar"], huesos["l3_C"]) > 30:
-            e.append("el centro lumbar está a más de 30 mm de L3")
-    # músculos
-    faltan = [m for m in muscles if m not in rig["muscles"]]
-    if faltan:
-        e.append(f"faltan músculos en el rig: {faltan}")
-    for m, d in rig["muscles"].items():
-        if m not in muscles:
-            e.append(f"{m}: no es un Muscle")
-        for campo in ("originSegment", "insertionSegment"):
-            if d[campo] not in ids:
-                e.append(f"{m}: {campo} = {d[campo]} no es un segmento")
-        for campo in ("axisFrom", "axisTo"):
-            if len(d[campo]) != 3 or not np.isfinite(d[campo]).all():
-                e.append(f"{m}: {campo} no es un punto válido")
-        if float(np.linalg.norm(np.array(d["axisFrom"]) - np.array(d["axisTo"]))) < 20:
-            e.append(f"{m}: axisFrom y axisTo a menos de 20 mm")
-    # pivote de cada movimiento de cada músculo
-    for m, movs in (movimientos or {}).items():
-        d = rig["muscles"].get(m)
-        if d is None:
-            continue
-        for mov in movs:
-            art = MOVIMIENTO_A_ARTICULACION.get(mov)
-            if art is None:
-                e.append(f"{m}: el movimiento {mov} no está en MOVIMIENTO_A_ARTICULACION")
-                continue
-            raiz = next(s["id"] for s in rig["segments"] if s.get("joint") == art)
-            sub = subarbol(rig, raiz)
-            dentro = (d["originSegment"] in sub) + (d["insertionSegment"] in sub)
-            if dentro != 1:
-                e.append(f"{m}: {mov} sin pivote (articulación {art}; origen {d['originSegment']}, inserción "
-                         f"{d['insertionSegment']}; el subárbol {sorted(sub)} contiene {dentro} de los dos)")
-    # direcciones
-    for desc, despl, minimo, ok in comprobar_direcciones(rig):
-        if not ok:
-            e.append(f"prueba de dirección fallida: {desc} (desplazamiento {despl:.0f} mm, mínimo {minimo:.0f})")
+        e += [f"prueba de dirección fallida: {d} ({mm:.0f} mm, mínimo {minimo:.0f})"
+              for d, mm, minimo, ok in comprobar_direcciones(esqueleto) if not ok]
     return e
 
 
-# ---------------------------------------------------------------------------------------------
-# Salida
-# ---------------------------------------------------------------------------------------------
-def serializar(rig):
-    """JSON con sangría de 1 y los vectores numéricos en una línea."""
-    texto = json.dumps(rig, ensure_ascii=False, indent=1)
-    texto = re.sub(r"\[\s+(-?[\d.]+(?:,\s+-?[\d.]+)+)\s+\]", lambda m: "[" + re.sub(r",\s+", ", ", m.group(1)) + "]", texto)
-    return texto + "\n"
+def validar(esqueleto, piezas):
+    """Lista de errores (vacía si todo está bien), con los huesos de la v1 delante."""
+    e = validar_formato(esqueleto)
+    if e:
+        return e
+    huesos = [p["id"] for p in piezas if p["kind"] == "bone"]
+    sobran = set(HUESO_A_SEGMENTO) - {pid[:-2] for pid in huesos}
+    if sobran:
+        e.append(f"HUESO_A_SEGMENTO nombra huesos que no existen en el modelo: {sorted(sobran)}")
+    ids = {j["id"] for j in esqueleto["joints"]}
+    e += [f"hueso {pid}: sin segmento válido" for pid in huesos if segmento_de(pid) not in ids]
+    h, _ = huesos_derechos(piezas)
+    juntas = por_id(esqueleto)
+    c = {j: np.array(juntas[con_lado(j, "R")]["center"]) for j, _ in ARTICULACIONES}
+    for (a, b), (lo, hi) in LIMITES_DISTANCIA.items():
+        d = float(np.linalg.norm(c[a] - c[b]))
+        if not lo <= d <= hi:
+            e.append(f"distancia {a}-{b} = {d:.0f} mm fuera de {lo}-{hi} mm")
+    for j, hueso, tope in CERCA_DE:
+        if distancia_superficie(c[j], h[hueso]) > tope:
+            e.append(f"el centro de {j} está a más de {tope} mm de {hueso}")
+    for j, d in diferencia_con_la_izquierda(esqueleto, piezas).items():
+        if d > TOLERANCIA_ESPEJO:
+            e.append(f"{j}: el centro medido en la izquierda está a {d:.1f} mm del espejo del derecho")
+    return e
 
 
-def escribir(rig, ruta):
-    with open(ruta, "w", encoding="utf-8", newline="\n") as f:
-        f.write(serializar(rig))
+def diferencia_con_la_izquierda(esqueleto, piezas):
+    """{articulación: mm} entre cada centro izquierdo del esqueleto (espejo) y el medido en los huesos izquierdos."""
+    medida, _ = calcular_articulaciones(*huesos_derechos(piezas, "L"))
+    juntas = por_id(esqueleto)
+    return {j: float(np.linalg.norm(medida[j]["center"] * [-1, 1, 1] - juntas[f"{j}_L"]["center"]))
+            for j, _ in ARTICULACIONES if j not in CENTRALES}
 
 
-def fmt(v):
-    return "(" + ", ".join(f"{x:8.1f}" for x in v) + ")"
-
-
-def fmt_eje(v):
-    return "(" + ", ".join(f"{x:7.4f}" for x in v) + ")"
-
-
-def resumen(rig, notas, avisos):
-    print("== Articulaciones (lado derecho; ejes unitarios en coordenadas del modelo) ==")
-    por_segmento = {}
-    for pid, seg in rig["boneSegments"].items():
-        por_segmento.setdefault(seg, []).append(pid)
-    for n in ARTICULACIONES:
-        j = rig["joints"][n]
-        seg = next(s["id"] for s in rig["segments"] if s.get("joint") == n)
-        print(f"{n:9s} centro {fmt(j['center'])}   mueve el segmento {seg}")
-        for a, v in j["axes"].items():
-            print(f"            eje {a:5s} {fmt_eje(v)}")
-        print(f"            {notas[n]}")
-    print("\n== Huesos por segmento ==")
-    for seg in IDS_SEGMENTO:
-        print(f"{seg:8s} ({len(por_segmento.get(seg, []))}): {' '.join(por_segmento.get(seg, []))}")
-    print("\n== Músculos: segmento de origen -> inserción, axisFrom -> axisTo ==")
-    for m, d in rig["muscles"].items():
-        print(f"{m:19s} {d['originSegment']:8s} -> {d['insertionSegment']:8s} {fmt(d['axisFrom'])} -> {fmt(d['axisTo'])}")
-    print("\n== Pruebas de dirección (Rodrigues sobre el JSON redondeado) ==")
-    for desc, despl, minimo, ok in comprobar_direcciones(rig):
-        print(f"{'OK ' if ok else 'MAL'} {desc}  [{despl:.0f} mm, mínimo {minimo:.0f}]")
-    for a in avisos:
-        print(f"AVISO: {a}")
-
-
-def cargar_movimientos(ruta_info):
-    """{músculo: [ids de movimiento]} de `anatomy_es.json`."""
-    info = json.loads(Path(ruta_info).read_text(encoding="utf-8"))
-    return {m: [f["movement"] for f in v.get("functions", [])] for m, v in info.items()}
-
-
-def calcular(ruta_bin, ruta_zonas, ruta_muscles=RUTA_MUSCLES_KT, ruta_info=RUTA_INFO):
-    """(rig, notas, avisos, huesos). Lanza ErrorRig si algo no cuadra."""
-    huesos = cargar_huesos(ruta_bin)
-    muscles = list(leer_muscles_kt(ruta_muscles))
-    zonas = json.loads(Path(ruta_zonas).read_text(encoding="utf-8"))
-    if list(zonas) != muscles:
-        raise ErrorRig(f"{ruta_zonas}: los músculos no coinciden con el enum Muscle ({len(zonas)} frente a {len(muscles)})")
-    rig, notas, avisos = construir(huesos, zonas)
-    errores = validar(rig, huesos, zonas, muscles, cargar_movimientos(ruta_info))
+def calcular(piezas):
+    """(esqueleto, notas) de las piezas de la v1. Lanza ErrorRig si algo no cuadra."""
+    esqueleto, notas = construir(piezas)
+    errores = validar(esqueleto, piezas)
     if errores:
         raise ErrorRig("validación fallida:\n  " + "\n  ".join(errores))
-    return rig, notas, avisos
+    return esqueleto, notas
+
+
+def resumen(esqueleto, notas=None):
+    print("== Articulaciones (ejes unitarios en coordenadas del modelo; límites en grados) ==")
+    for j in esqueleto["joints"]:
+        print(f"{j['id']:12s} padre {str(j['parent']):12s} centro ({', '.join(f'{x:7.1f}' for x in j['center'])})")
+        for a, v in j["axes"].items():
+            print(f"             {a:5s} ({', '.join(f'{x:7.4f}' for x in v)})  {j['limits'][a]}")
+        if notas and not j["id"].endswith("_L"):
+            print(f"             {notas[sin_lado(j['id'])]}")
+    print("== Pruebas de dirección ==")
+    for desc, despl, minimo, ok in comprobar_direcciones(esqueleto):
+        print(f"{'OK ' if ok else 'MAL'} {desc}  [{despl:.0f} mm, mínimo {minimo:.0f}]")
 
 
 def main(argv):
+    from convertir import leer_bin
+    from cuerpo import leer_piezas
     sys.stdout.reconfigure(encoding="utf-8")  # la consola de Windows no es UTF-8 por defecto
     sys.stderr.reconfigure(encoding="utf-8")
-    ruta_muscles = RUTA_MUSCLES_KT
-    if "--muscles" in argv:
-        i = argv.index("--muscles")
-        if i + 1 >= len(argv):
-            raise SystemExit(__doc__)
-        ruta_muscles = argv[i + 1]
-        del argv[i:i + 2]
-    ruta_info = RUTA_INFO
-    if "--info" in argv:
-        i = argv.index("--info")
-        if i + 1 >= len(argv):
-            raise SystemExit(__doc__)
-        ruta_info = argv[i + 1]
-        del argv[i:i + 2]
-    if len(argv) > 3:
+    if len(argv) != 1:
         raise SystemExit(__doc__)
-    ruta_bin = argv[0] if argv else ASSETS / "anatomy.bin"
-    ruta_zonas = argv[1] if len(argv) > 1 else ASSETS / "anatomy_zones.json"
-    ruta_json = argv[2] if len(argv) > 2 else ASSETS / "anatomy_rig.json"
     try:
-        rig, notas, avisos = calcular(ruta_bin, ruta_zonas, ruta_muscles, ruta_info)
+        esqueleto, notas = leer_bin(argv[0])[0].get("skeleton"), None
+        if esqueleto is None:
+            esqueleto, notas = calcular(leer_piezas(argv[0]))
     except (ErrorRig, OSError, ValueError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
-    escribir(rig, ruta_json)
-    resumen(rig, notas, avisos)
-    print(f"\n{len(rig['boneSegments'])} huesos, {len(rig['joints'])} articulaciones, {len(rig['muscles'])} músculos -> {ruta_json}")
+    resumen(esqueleto, notas)
     return 0
 
 

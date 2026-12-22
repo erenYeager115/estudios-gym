@@ -21,8 +21,13 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))  # -I no añade la carpeta del script
 import convertir  # noqa: E402
 import cuerpo  # noqa: E402
+import pesos  # noqa: E402
+import rig  # noqa: E402
 
 VARIABLE = "CUERPO_CONVERTIDO"
+EXCEPCIONES_ESTIRADO = (r"^(chest_.*|lats|delt_.*|rotator_cuff|teres_major|coracobrachialis|biceps_brachii|triceps_brachii|"
+                        r"glute_.*|gemelli|obturator_.*|piriformis|quadratus_femoris|iliacus|psoas_major|quadriceps|"
+                        r"hamstring_muscles|adductors|pectineus|sartorius|tensor_fasciae_latae)_[LR]$|^body_base_\d_C$")
 COMMIT_V1 = "aacc621"  # fijo: una rama se mueve y podría dejar de llevar la v1
 RUTA_V1_EN_GIT = "android/app/src/main/assets/anatomy.bin"
 
@@ -59,6 +64,21 @@ def _piezas_v1():
 
 def _piezas_v2():
     return cuerpo.leer_piezas(_v2)
+
+
+def _esqueleto():
+    return convertir.leer_bin(_v2)[0]["skeleton"]
+
+
+def _movida(p, duales):
+    return pesos.deformar(p["v"], *p["pesos"], duales)
+
+
+def _de_segmento(p, esqueleto, *segmentos):
+    """Parte (0 a 1) de cada vértice que sigue a esos segmentos."""
+    ids = [s["id"] for s in esqueleto["segments"]]
+    idx, w = p["pesos"]
+    return np.where(np.isin(idx, [ids.index(s) for s in segmentos]), w, 0).sum(axis=1) / 255
 
 
 def _esfera(n_anillos=40, n_gajos=50, radio=100.0, ruido=2.0, semilla=1):
@@ -351,7 +371,7 @@ class PruebasCuerpo(unittest.TestCase):
     def test_v2_ida_y_vuelta(self):
         piezas = _piezas_v2()
         ruta = _tmp / "otra.bin"
-        cuerpo.escribir_v2(piezas, ruta)
+        cuerpo.escribir_v2(piezas, ruta, _esqueleto())
         otra = cuerpo.leer_piezas(ruta)
         self.assertEqual([p["id"] for p in otra], [p["id"] for p in piezas])
         for a, b in zip(piezas, otra):
@@ -360,12 +380,194 @@ class PruebasCuerpo(unittest.TestCase):
             self.assertEqual(len(a["v"]), len(b["v"]), a["id"])
             self.assertEqual(a["t"].tolist(), b["t"].tolist(), a["id"])
             self.assertLess(np.abs(a["v"] - b["v"]).max(), 0.05, a["id"])
+            for x, y in zip(a["pesos"], b["pesos"]):
+                self.assertTrue((x == y).all(), a["id"])
         cab = convertir.leer_bin(ruta)[0]
-        self.assertEqual((cab["version"], cab["vertexStride"]), (2, 10))
+        self.assertEqual((cab["version"], cab["vertexStride"]), (2, 18))
+        self.assertEqual(cab["skeleton"], _esqueleto())
         self.assertEqual(cuerpo.comprobar_v2(ruta), [])
         self.assertEqual(cuerpo.main(["--check", str(_v2)]), 0)
         # el informe de la conversión da los triángulos por capa
         self.assertEqual({int(k) for k in _informe["triangulos_capa"]}, set(cuerpo.CAPAS))
+
+
+    # --- esqueleto y pesos -----------------------------------------------------------------------
+    def test_esqueleto_completo(self):
+        e = _esqueleto()
+        self.assertEqual(rig.validar_formato(e), [])
+        lados = [f"{n}_{s}" for n in ("scapula", "shoulder", "elbow", "forearm", "wrist", "hip", "knee", "ankle", "toes")
+                 for s in "LR"]
+        self.assertEqual({j["id"] for j in e["joints"]}, {"root", "lumbar", "thoracic", "neck", *lados})
+        self.assertEqual([(s["id"], s["joint"]) for s in e["segments"]], [(j["id"], j["id"]) for j in e["joints"]])
+        j = rig.por_id(e)
+        for lado in "LR":
+            for (n, eje), lim in {("shoulder", "flex"): [-60, 180], ("knee", "flex"): [0, 150],
+                                  ("elbow", "flex"): [0, 150], ("hip", "flex"): [-30, 125]}.items():
+                self.assertEqual(list(j[f"{n}_{lado}"]["limits"][eje]), lim)
+        for x in e["joints"]:
+            self.assertEqual(set(x["axes"]), set(x["limits"]), x["id"])
+
+    def test_direcciones_en_los_dos_lados(self):
+        """Cada ángulo positivo mueve hacia donde dice su nombre, también a la izquierda y en las articulaciones nuevas."""
+        pruebas = rig.comprobar_direcciones(_esqueleto())
+        self.assertEqual([n for n, bien in _nombre_y_resultado(pruebas) if not bien], [])
+        self.assertGreater(len(pruebas), 40)
+
+    def test_el_lado_izquierdo_es_el_espejo(self):
+        """El izquierdo del archivo es el espejo exacto del derecho y, medido en sus propios huesos, sale a ±3 mm."""
+        j = rig.por_id(_esqueleto())
+        for n in [i[:-2] for i in j if i.endswith("_R")]:
+            d, i = j[n + "_R"], j[n + "_L"]
+            np.testing.assert_allclose(np.array(d["center"]) * (-1, 1, 1), i["center"], atol=1e-6, err_msg=n)
+            for eje in d["axes"]:
+                np.testing.assert_allclose(np.array(d["axes"][eje]) * (1, -1, -1), i["axes"][eje], atol=1e-6, err_msg=n)
+            self.assertEqual(d["limits"], i["limits"], n)
+        medido = rig.diferencia_con_la_izquierda(_esqueleto(), _piezas_v1())
+        self.assertEqual(len(medido), 9)
+        for n, mm in medido.items():
+            self.assertLess(mm, 3.0, n)
+
+    def test_esqueleto_derecho_como_el_de_hoy(self):
+        ruta = AQUI.parents[1] / "android/app/src/main/assets/anatomy_rig.json"
+        if not ruta.exists():
+            self.skipTest("anatomy_rig.json ya no está")
+        hoy, j = json.loads(ruta.read_text(encoding="utf-8"))["joints"], rig.por_id(_esqueleto())
+        for n, a in (hoy.items() if isinstance(hoy, dict) else [(x["id"], x) for x in hoy]):
+            b = j.get(n) or j[n + "_R"]
+            self.assertEqual(list(a["center"]), list(b["center"]), n)
+            for eje, k in a["axes"].items():
+                self.assertEqual(list(k), list(b["axes"][eje]), f"{n}.{eje}")
+
+    def test_pesos_validos(self):
+        """Suman 255, los huesos van enteros con un segmento (el pie, con el tobillo y los dedos) y ningún músculo
+        sigue a un segmento a más de dos articulaciones del suyo ni a uno del otro lado."""
+        e = _esqueleto()
+        ids, padre = [j["id"] for j in e["joints"]], {j["id"]: j["parent"] for j in e["joints"]}
+
+        def camino(i):
+            return [i] + (camino(padre[i]) if padre[i] else [])
+
+        def saltos(a, b):
+            ca, cb = camino(a), camino(b)
+            comun = next(x for x in ca if x in cb)
+            return ca.index(comun) + cb.index(comun)
+
+        lejos = np.array([[saltos(a, b) > 2 for b in ids] for a in ids])
+        for p in _piezas_v2():
+            idx, w = p["pesos"]
+            self.assertTrue((w.astype(int).sum(axis=1) == 255).all(), p["id"])
+            self.assertLess(idx.max(), len(ids), p["id"])
+            usados = {ids[k] for k in np.unique(idx[w > 0])}
+            if p["kind"] == "bone":
+                pie = {f"ankle_{p['side']}", f"toes_{p['side']}"}
+                self.assertTrue(len(usados) == 1 or (p["id"].startswith("foot_bones") and usados == pie), (p["id"], usados))
+            elif p["kind"] == "muscle":
+                self.assertFalse((lejos[idx[:, :1], idx] & (w > 0)).any(), p["id"])
+            if p["side"] in "LR":
+                self.assertFalse([s for s in usados if s.endswith("_L" if p["side"] == "R" else "_R")], p["id"])
+            else:  # el cuerpo base sí llega a los dos lados, pero cada vértice solo mezcla los del suyo salvo en el centro
+                izq, der = (_de_segmento(p, e, *[i for i in ids if i.endswith(s)]) for s in ("_L", "_R"))
+                self.assertFalse(((izq > 0) & (der > 0) & (np.abs(p["v"][:, 0]) > 40)).any(), p["id"])
+
+    def test_union_del_centro_no_se_abre(self):
+        """Las dos mitades de un músculo llevan en el centro del cuerpo los mismos pesos a la misma altura, y ninguna postura
+        separa los bordes que en reposo se tocan."""
+        e, ids = _esqueleto(), cuerpo._por_id(_piezas_v2())
+        posturas = {n: pesos.transformaciones(e, a) for n, a in pesos.POSTURAS.items()}
+        vistos = 0
+        for pid, d in ids.items():
+            if d["kind"] != "muscle" or not pid.endswith("_R") or "P" in pesos.reparto_de(pid):
+                continue
+            i = ids[pid[:-1] + "L"]
+            a, b = (np.flatnonzero(np.abs(p["v"][:, 0]) < 3) for p in (d, i))
+            if not len(a) or not len(b):
+                continue
+            lejos = np.linalg.norm(d["v"][a][:, None] - i["v"][b][None], axis=2)
+            par = lejos.argmin(axis=1)
+            junto = lejos.min(axis=1) < 3
+            if not junto.any():
+                continue
+            a, b, lejos = a[junto], b[par[junto]], lejos.min(axis=1)[junto]
+            vistos += 1
+            n = len(e["segments"])
+            pa, pb = np.zeros((len(a), n)), np.zeros((len(a), n))
+            for destino, p, k in ((pa, d, a), (pb, i, b)):
+                np.add.at(destino, (np.arange(len(k))[:, None], p["pesos"][0][k]), p["pesos"][1][k] / 255)
+            self.assertLess(np.abs(pa - pb).max(), 0.07, pid)  # hasta 3 mm de distancia en un campo que cambia con la altura
+            for nombre, q in posturas.items():
+                hueco = np.linalg.norm(_movida(d, q)[a] - _movida(i, q)[b], axis=1)
+                self.assertLess((hueco - lejos).max(), 2.0, f"{pid}: se abre en «{nombre}»")
+        self.assertGreaterEqual(vistos, 4)
+
+    def test_los_tendones_siguen_a_la_mano_y_al_pie(self):
+        """Lo que en reposo está pegado a la mano o al pie sigue pegado con la muñeca y el tobillo en sus límites."""
+        e, ids = _esqueleto(), cuerpo._por_id(_piezas_v2())
+        for nombre, hueso, musculos in (
+                ("wrist.flex 80", "hand_bones_R", ("forearm_flexors", "forearm_extensors")),
+                ("wrist.flex -90", "hand_bones_R", ("forearm_flexors", "forearm_extensors")),
+                ("wrist.abd -30", "hand_bones_R", ("forearm_flexors", "forearm_extensors")),
+                ("ankle.flex 50", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior")),
+                ("ankle.flex -20", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior"))):
+            q = pesos.transformaciones(e, pesos.POSTURAS[nombre])
+            h = ids[hueso]
+            for m in musculos:
+                p = ids[m + "_R"]
+                pegado = cuerpo.distancia_a_malla(p["v"], h["v"], h["t"], hasta=20.0) < 4
+                self.assertGreater(pegado.sum(), 5, m)
+                d = np.minimum(cuerpo.distancia_a_malla(_movida(p, q)[pegado], _movida(h, q), h["t"], hasta=20.0), 20.0)
+                self.assertLess(np.percentile(d, 95), 6.0, f"{m} en «{nombre}»")
+
+    def test_estirado_en_todas_las_posturas(self):
+        """§4.3.2: ninguna arista por debajo de 0,2 ni por encima de 3 (0,1 y 5 a menos de 40 mm del hombro o la cadera)."""
+        piezas = _piezas_v2()
+        filas = pesos.medir_estirado(piezas, {p["id"]: p["pesos"] for p in piezas}, _esqueleto())
+        self.assertEqual([f for f in filas if f[3]], [])
+        for f in filas:  # las excepciones son solo de músculos que cruzan el hombro o la cadera
+            self.assertRegex(f[2], EXCEPCIONES_ESTIRADO, f)
+
+    def test_en_reposo_no_se_mueve_nada(self):
+        q = pesos.transformaciones(_esqueleto(), {})
+        for p in _piezas_v2():
+            self.assertLess(np.abs(_movida(p, q) - p["v"]).max(), 1e-6, p["id"])
+
+    def test_dual_como_encadenar_giros(self):
+        """`transformaciones` y `aplicar` dan lo mismo que girar a mano, del último eje al primero y del hijo al padre."""
+        e = _esqueleto()
+        j, orden = rig.por_id(e), [x["id"] for x in e["joints"]]
+        angulos = {"scapula_R": {"uprot": 40, "elev": -10}, "shoulder_R": {"flex": 100, "abd": 20, "rot": 30},
+                   "elbow_R": {"flex": 70}}
+        p = np.array([[-240.0, -80.0, 900.0], [-200.0, -60.0, 1000.0]])
+        a_mano, hueso = p, "elbow_R"
+        while hueso:
+            for eje in reversed(list(j[hueso]["axes"])):
+                g = angulos.get(hueso, {}).get(eje, 0)
+                a_mano = np.array([rig.rodrigues(x, np.array(j[hueso]["center"]), np.array(j[hueso]["axes"][eje]), g)
+                                   for x in a_mano])
+            hueso = j[hueso]["parent"]
+        q = pesos.transformaciones(e, angulos)[orden.index("elbow_R")]
+        np.testing.assert_allclose(pesos.aplicar(np.tile(q, (2, 1)), p), a_mano, atol=0.05)
+
+    def test_solo_pesos_da_lo_mismo_que_la_conversion(self):
+        """`--pesos` rehace esqueleto y pesos sin tocar la malla, y sale el mismo archivo."""
+        ruta = _tmp / "pesos.bin"
+        self.assertEqual(cuerpo.main(["--pesos", str(_v1), str(_v2), str(ruta)]), 0)
+        self.assertTrue(ruta.read_bytes() == _v2.read_bytes())
+
+    def test_convertir_check_valida_la_v2(self):
+        self.assertEqual(convertir.main(["--check", str(_v2)]), 0)
+        self.assertEqual(convertir.main(["--check", str(_v1)]), 0)
+
+    def test_visor_lleva_las_posturas_de_la_herramienta(self):
+        html = (AQUI / "visor.html").read_text(encoding="utf-8")
+        datos = json.loads(html.split('id="posedata">')[1].split("</script>")[0])
+        combinadas = {n: a for n, a in pesos.POSTURAS.items() if n in datos}
+        self.assertGreaterEqual(len(datos), 14)
+        redondas = {n: {j: {e: round(x, 3) for e, x in ejes.items()} for j, ejes in a.items()} for n, a in combinadas.items()}
+        self.assertEqual(datos, redondas)
+
+
+def _nombre_y_resultado(pruebas):
+    return [(x[0], x[-1]) for x in pruebas]
 
 
 def _en_paralelo():

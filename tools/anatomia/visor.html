@@ -10,7 +10,12 @@
     de grupos distintos (de cualquier capa). Media (~1,2 dp, más clara): músculo contra hueso. Fina
     (~0,6 dp, suave): entre piezas del mismo grupo y en saltos de profundidad.
   Capa visible k: músculos con layer ≥ k, huesos y el cuerpo base de la capa k.
-  No lleva datos dentro: se elige el archivo con el botón (o ?bin=ruta si se sirve por http).
+  Con el botón «Postura» se abren los mandos de cada articulación (con los límites de la cabecera) y las posturas de
+  prueba de pesos.py. Deforma como la app: cuaterniones duales con los pesos del archivo, giros encadenados en el orden
+  de `axes` y el signo corregido en la cadena, no en el vértice (ver pesos.py). «Copiar» y «Pegar» usan el JSON
+  {articulación: {eje: grados}}; una articulación sin _L/_R vale para los dos lados.
+  No lleva datos dentro: se elige el archivo con el botón (o ?bin=ruta si se sirve por http). Para capturas por http:
+  &pose=nombre o &angles=JSON, y yaw, pitch, dist, panZ, layer, ui=0.
 -->
 <style>
  html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#f6f4f0;color:#222}
@@ -20,6 +25,12 @@
  label{font-size:14px;display:flex;align-items:center;gap:4px}
  #msg{position:absolute;bottom:10px;left:14px;font-size:13px;color:#555;max-width:90%}
  canvas{display:block;width:100%;height:100%;touch-action:none}
+ #panel{position:absolute;top:56px;right:0;bottom:0;width:290px;overflow:auto;padding:10px 14px;background:rgba(246,244,240,.94);z-index:1;font-size:13px;box-sizing:border-box}
+ #panel[hidden]{display:none}
+ #panel select,#panel textarea{width:100%;box-sizing:border-box;margin:4px 0}
+ #panel h4{margin:10px 0 2px;font-size:13px}
+ .ax{display:grid;grid-template-columns:44px 1fr 40px;gap:6px;align-items:center}
+ .ax input{width:100%} .ax output{text-align:right}
  .sep{width:1px;height:24px;background:#ccc;margin:0 4px}
 </style></head><body>
 <div id="ui">
@@ -32,9 +43,38 @@
  <label><input type="checkbox" id="base" checked> Cuerpo base</label>
  <span class="sep"></span>
  <button id="front">Frente</button><button id="back">Espalda</button><button id="side">Lado</button>
+ <span class="sep"></span>
+ <button id="posebtn">Postura</button>
+</div>
+<div id="panel" hidden>
+ <select id="poses"></select>
+ <label><input type="checkbox" id="both" checked> Los dos lados a la vez</label>
+ <button id="reset">Reposo</button> <button id="copy">Copiar</button> <button id="paste">Pegar</button>
+ <textarea id="json" rows="4" spellcheck="false"></textarea>
+ <div id="sliders"></div>
 </div>
 <canvas id="c"></canvas>
 <div id="msg">Elige un anatomy.bin versión 2.</div>
+<!-- Copia de las posturas de pesos.py (las que no son un solo eje); test_cuerpo.py comprueba que son iguales. -->
+<script type="application/json" id="posedata">
+{
+ "brazos arriba, flexión": {"scapula": {"uprot": 60.0, "elev": -15.0}, "shoulder": {"flex": 120.0}},
+ "brazos arriba, abducción": {"scapula": {"uprot": 60.0, "elev": -15.0}, "shoulder": {"abd": 120.0}},
+ "brazos en cruz": {"scapula": {"uprot": 30.0, "elev": -7.5}, "shoulder": {"abd": 60.0}},
+ "brazos al frente": {"scapula": {"uprot": 30.0, "elev": -7.5}, "shoulder": {"flex": 60.0}},
+ "tronco flexionado": {"lumbar": {"flex": 50}, "thoracic": {"flex": 30}},
+ "tronco extendido": {"lumbar": {"flex": -15}, "thoracic": {"flex": -15}},
+ "tronco girado": {"lumbar": {"rot": 10}, "thoracic": {"rot": 35}},
+ "tronco de lado": {"lumbar": {"abd": 20}, "thoracic": {"abd": 20}},
+ "sentadilla": {"hip": {"flex": 115, "abd": 25}, "knee": {"flex": 125}, "ankle": {"flex": -20}, "lumbar": {"flex": 5}, "thoracic": {"flex": -5}, "neck": {"flex": -20}, "scapula": {"retr": 15}, "shoulder": {"flex": -30, "abd": 40, "rot": 70}, "elbow": {"flex": 130}},
+ "press militar": {"scapula": {"uprot": 55.0, "elev": -13.75}, "shoulder": {"abd": 110.0, "rot": 40}, "elbow": {"flex": 10}, "forearm": {"pron": 80}},
+ "press de banca, abajo": {"scapula": {"retr": 15}, "shoulder": {"flex": -15, "abd": 60, "rot": 75}, "elbow": {"flex": 105}, "forearm": {"pron": 90}, "hip": {"flex": 70, "abd": 20}, "knee": {"flex": 90}},
+ "press de banca, arriba": {"scapula": {"retr": 10}, "shoulder": {"flex": 80, "abd": 10}, "elbow": {"flex": 5}, "forearm": {"pron": 90}, "hip": {"flex": 70, "abd": 20}, "knee": {"flex": 90}},
+ "colgado": {"scapula": {"uprot": 56.667, "elev": -14.167}, "shoulder": {"abd": 113.333, "rot": 30}, "forearm": {"pron": 80}, "knee": {"flex": 60}},
+ "dominada, arriba": {"scapula": {"uprot": 10, "elev": -10, "retr": 15}, "shoulder": {"abd": 45, "rot": 60}, "elbow": {"flex": 140}, "forearm": {"pron": 80}, "knee": {"flex": 60}},
+ "remo a una mano": {"hip": {"flex": 80}, "knee": {"flex": 20}, "hip_L": {"flex": 95}, "knee_L": {"flex": 95}, "scapula_R": {"retr": 15}, "shoulder_R": {"flex": -45, "abd": 10}, "elbow_R": {"flex": 100}, "forearm_R": {"pron": 80}, "scapula_L": {"uprot": 20}, "shoulder_L": {"flex": 70}, "wrist_L": {"flex": -70}, "forearm_L": {"pron": 100}, "neck": {"flex": -20}}
+}
+</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -59,19 +99,21 @@ function parse(buf) {
   const vBase = (8 + H + 3) & ~3, iBase = vBase + head.vertexBytes, stride = head.vertexStride;
   const pieces = head.pieces.map(p => {
     const n = p.vertexCount, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+    const seg = new Uint8Array(n * 4), wei = new Uint8Array(n * 4), skin = stride >= 18;
     for (let i = 0; i < n; i++) {
       const o = vBase + p.vertexOffset + i * stride;
       for (let k = 0; k < 3; k++) {
         pos[i*3+k] = p.min[k] + (dv.getInt16(o + 2*k, true) + 32768) / 65535 * (p.max[k] - p.min[k]);
         nor[i*3+k] = dv.getInt8(o + 6 + k) / 127;
       }
+      for (let k = 0; k < 4; k++) { seg[i*4+k] = skin ? raw[o + 10 + k] : 0; wei[i*4+k] = skin ? raw[o + 14 + k] : (k ? 0 : 255); }
     }
     const idx = new Uint16Array(buf, iBase + p.indexOffset, p.indexCount).slice();
     let g;
     if (p.kind === 'bone') g = G_BONE;
     else if (p.kind === 'base') g = G_BASE;
     else { const i = GROUPS.indexOf(p.group); if (i < 0) throw new Error(`${p.id}: grupo ${p.group} desconocido`); g = 3 + i; }
-    return {p, pos, nor, idx, g};
+    return {p, pos, nor, seg, wei, idx, g};
   });
   return {head, pieces};
 }
@@ -96,8 +138,12 @@ function upload(m) {
     const b2 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b2); gl.bufferData(gl.ARRAY_BUFFER, pc.nor, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
     const b3 = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b3); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, pc.idx, gl.STATIC_DRAW);
+    const b4 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b4); gl.bufferData(gl.ARRAY_BUFFER, pc.seg, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribIPointer(2, 4, gl.UNSIGNED_BYTE, 0, 0);
+    const b5 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b5); gl.bufferData(gl.ARRAY_BUFFER, pc.wei, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 0, 0);
     gl.bindVertexArray(null);
-    return {pc, id: i + 1, vao, bufs: [b1, b2, b3], count: pc.idx.length};
+    return {pc, id: i + 1, vao, bufs: [b1, b2, b3, b4, b5], count: pc.idx.length};
   });
 }
 
@@ -110,6 +156,8 @@ function prog(vs, fs) {
 }
 const sceneP = prog(`#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor;
+layout(location=2) in uvec4 aSeg; layout(location=3) in vec4 aWei;
+uniform vec4 uBones[64];   // cuaternión dual de cada segmento: giro (x, y, z, w) y parte dual
 uniform mat4 uMVP, uView; uniform vec2 uWeld; uniform float uSink; out vec3 vN; out vec3 vV;
 // Como la app (AnatomyRenderer.kt y PieceShaping.kt): une las mitades en x = 0 y hunde en profundidad lo de debajo.
 void main(){
@@ -117,6 +165,11 @@ void main(){
   float side = p.x*uWeld.x;
   if (uWeld.x != 0. && side > -0.3 && side < 5.5) p.x = -0.3*uWeld.x;
   if (uWeld.y != 0.) n = mix(vec3(0., uWeld.y, 0.5*n.z), n, smoothstep(0., 45., abs(p.x)));
+  vec4 r = vec4(0.), d = vec4(0.);
+  for (int i = 0; i < 4; i++) { int s = int(aSeg[i]); r += aWei[i]*uBones[2*s]; d += aWei[i]*uBones[2*s + 1]; }
+  float len = length(r); r /= len; d /= len;
+  p += 2.*cross(r.xyz, cross(r.xyz, p) + r.w*p) + 2.*(r.w*d.xyz - d.w*r.xyz + cross(r.xyz, d.xyz));
+  n += 2.*cross(r.xyz, cross(r.xyz, n) + r.w*n);
   gl_Position = uMVP*vec4(p,1.); vN = mat3(uView)*n; vV = (uView*vec4(p,1.)).xyz;
   vec4 lejos = uMVP*vec4(p - vec3(uView[0][2], uView[1][2], uView[2][2])*uSink, 1.);
   gl_Position.z = lejos.z/lejos.w*gl_Position.w;
@@ -129,7 +182,8 @@ void main(){
   vec3 n = normalize(vN); if(!gl_FrontFacing) n = -n;      // caras traseras como las delanteras
   vec3 v = normalize(-vV), l = normalize(vec3(-0.4,0.6,0.7));
   float d = max(dot(n,l),0.);
-  float band = d>0.55?1.0:(d>0.18?0.82:0.66);               // tres tonos
+  float soft = max(fwidth(d), 0.12);                        // tres tonos, con el paso suave de AnatomyRenderer.kt
+  float band = 0.66 + 0.16*smoothstep(0.18 - soft, 0.18 + soft, d) + 0.18*smoothstep(0.55 - soft, 0.55 + soft, d);
   float rim = pow(1.-max(dot(n,v),0.),3.)*0.25;             // borde iluminado suave
   oCol = vec4(uCol*band + rim, 1.);
   oId = vec4(uId, gl_FragCoord.z, uGroup, 1.);
@@ -247,6 +301,7 @@ function draw(){
   gl.enable(gl.DEPTH_TEST); gl.useProgram(sceneP);
   gl.uniformMatrix4fv(gl.getUniformLocation(sceneP,'uMVP'), false, MVP);
   gl.uniformMatrix4fv(gl.getUniformLocation(sceneP,'uView'), false, V);
+  gl.uniform4fv(gl.getUniformLocation(sceneP,'uBones'), bones());
   for (const g of gpu) {
     const p = g.pc.p; if (!visible(p)) continue;
     gl.uniform3fv(gl.getUniformLocation(sceneP,'uCol'), pieceColor(p));
@@ -303,19 +358,104 @@ window.addEventListener('resize', redraw);
 window.view = o => { ({yaw = yaw, pitch = pitch, dist = dist, panZ = panZ} = o);
   if (o.layer !== undefined) document.querySelector(`[data-l="${o.layer}"]`).click(); redraw(); };
 
+// ---------- postura ----------
+const POSES = JSON.parse($('posedata').textContent);
+let angles = {};                       // {articulación con lado: {eje: grados}}
+const joints = () => (model && model.head.skeleton || {joints: []}).joints;
+const bare = id => id.replace(/_[LR]$/, '');
+// Cuaterniones (x, y, z, w)
+const qmul = (a, b) => [a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1], a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
+                        a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3], a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const qadd = (a, b, k = 1) => a.map((x, i) => x + k*b[i]);
+function turn(axis, deg, c) {          // giro alrededor de la recta (c, axis) como cuaternión dual
+  const t = deg*Math.PI/360, s = Math.sin(t), r = [axis[0]*s, axis[1]*s, axis[2]*s, Math.cos(t)], q = [...c, 0];
+  return [r, qadd(qmul(q, r), qmul(r, q), -1).map(x => x/2)];
+}
+function bones() {
+  const out = new Float32Array(256), done = {};
+  for (let i = 0; i < 32; i++) out[8*i + 3] = 1;
+  joints().forEach((j, i) => {
+    let q = j.parent ? done[j.parent] : [[0,0,0,1], [0,0,0,0]];
+    for (const [ax, k] of Object.entries(j.axes)) {
+      const deg = (angles[j.id] || {})[ax]; if (!deg) continue;
+      const t = turn(k, deg, j.center);
+      q = [qmul(q[0], t[0]), qadd(qmul(q[0], t[1]), qmul(q[1], t[0]))];
+    }
+    done[j.id] = q; out.set(q[0], 8*i); out.set(q[1], 8*i + 4);
+  });
+  return out;
+}
+// Los dos lados iguales se escriben una vez, sin _L/_R
+function poseJson() {
+  const o = {}, eq = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
+  for (const j of joints()) {
+    const a = Object.fromEntries(Object.keys(j.axes).filter(x => (angles[j.id] || {})[x]).map(x => [x, angles[j.id][x]]));
+    if (!Object.keys(a).length) continue;
+    const b = bare(j.id);
+    if (b !== j.id && eq(angles[b + '_L'], angles[b + '_R'])) o[b] = a; else o[j.id] = a;
+  }
+  return o;
+}
+function setPose(o) {
+  const known = new Set(joints().flatMap(j => [j.id, bare(j.id)])), bad = Object.keys(o).filter(k => !known.has(k));
+  if (bad.length) throw new Error('articulaciones desconocidas: ' + bad.join(', '));
+  angles = {};
+  for (const j of joints()) angles[j.id] = {...o[bare(j.id)], ...o[j.id]};
+  document.querySelectorAll('.ax input').forEach(i => show(i));
+  $('json').value = JSON.stringify(poseJson()); redraw();
+}
+function show(i) { const v = (angles[i.dataset.j] || {})[i.dataset.a] || 0; i.value = v; i.nextElementSibling.value = Math.round(v) + '°'; }
+function buildPanel() {
+  $('poses').innerHTML = '<option value="">Postura de prueba…</option>';
+  for (const n of Object.keys(POSES)) $('poses').add(new Option(n, n));
+  const box = $('sliders'); box.innerHTML = '';
+  for (const j of joints()) {
+    if (!Object.keys(j.axes).length) continue;
+    const h = document.createElement('h4'); h.textContent = j.id; box.append(h);
+    for (const a of Object.keys(j.axes)) {
+      const d = document.createElement('div'); d.className = 'ax';
+      const l = document.createElement('span'), i = document.createElement('input'), o = document.createElement('output');
+      l.textContent = a; i.type = 'range'; [i.min, i.max] = j.limits[a]; i.step = 1; i.dataset.j = j.id; i.dataset.a = a;
+      i.oninput = () => {
+        const ids = $('both').checked && bare(j.id) !== j.id ? [bare(j.id) + '_L', bare(j.id) + '_R'] : [j.id];
+        for (const id of ids) {
+          (angles[id] = angles[id] || {})[a] = +i.value;
+          show(box.querySelector(`[data-j="${id}"][data-a="${a}"]`));
+        }
+        $('json').value = JSON.stringify(poseJson()); redraw();
+      };
+      d.append(l, i, o); box.append(d); show(i);
+    }
+  }
+}
+$('posebtn').onclick = () => { $('panel').hidden = !$('panel').hidden; $('posebtn').classList.toggle('on', !$('panel').hidden); };
+$('poses').onchange = () => { if ($('poses').value) setPose(POSES[$('poses').value]); };
+$('reset').onclick = () => { $('poses').value = ''; setPose({}); };
+$('copy').onclick = () => { $('json').select(); navigator.clipboard && navigator.clipboard.writeText($('json').value); };
+$('paste').onclick = () => { try { setPose(JSON.parse($('json').value)); } catch (e) { msg.textContent = 'Postura no válida: ' + e.message; } };
+window.setPose = setPose;              // para las pruebas
+
 const HELP = 'Arrastra para girar · rueda (o pellizco) para acercar · Mayús + rueda para subir y bajar.';
 function load(buf, name) {
   try {
     model = parse(buf);
     ctr = [0, (model.head.min[1] + model.head.max[1]) / 2, (model.head.min[2] + model.head.max[2]) / 2];
-    sharedIds.clear(); upload(model);
+    sharedIds.clear(); upload(model); angles = {}; buildPanel();
     const tris = model.pieces.reduce((s, pc) => s + pc.idx.length / 3, 0);
     msg.textContent = `${name}: ${model.pieces.length} piezas, ${tris.toLocaleString('es')} triángulos. ${HELP}`;
     redraw();
   } catch (e) { msg.textContent = 'No se puede leer: ' + e.message; }
 }
 $('file').onchange = () => { const f = $('file').files[0]; if (f) f.arrayBuffer().then(b => load(b, f.name)); };
-const q = new URLSearchParams(location.search).get('bin');
+const args = new URLSearchParams(location.search), q = args.get('bin');
+function fromUrl() {
+  const o = {};
+  for (const k of ['yaw', 'pitch', 'dist', 'panZ', 'layer']) if (args.has(k)) o[k] = +args.get(k);
+  if (args.get('ui') === '0') $('ui').hidden = msg.hidden = true, $('ui').style.display = 'none';
+  if (args.has('pose')) setPose(POSES[args.get('pose')]);
+  if (args.has('angles')) setPose(JSON.parse(args.get('angles')));
+  window.view(o);
+}
 if (q) fetch(q).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-  .then(b => load(b, q)).catch(e => { msg.textContent = 'No se puede cargar ' + q + ': ' + e.message; });
+  .then(b => { load(b, q); fromUrl(); }).catch(e => { msg.textContent = 'No se puede cargar ' + q + ': ' + e.message; });
 </script></body></html>

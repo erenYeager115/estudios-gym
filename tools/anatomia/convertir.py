@@ -600,6 +600,10 @@ def comprobar(ruta, ruta_kt=RUTA_MUSCLES_KT):
         cab, zona_v, zona_i, total, h = leer_bin(ruta)
     except Exception as e:  # archivo ilegible
         return [f"no se puede leer {ruta}: {e}"]
+    if cab.get("version") == 2:  # la que lleva la app: la valida quien la escribe
+        import cuerpo  # aquí y no arriba: cuerpo.py importa este módulo
+
+        return cuerpo.comprobar_v2(ruta, ruta_kt)
     stride = cab.get("vertexStride", BYTES_VERTICE)
     if cab.get("version") != VERSION:
         errores.append(f"versión {cab.get('version')}, se esperaba {VERSION}")

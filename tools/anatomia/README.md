@@ -90,10 +90,14 @@ con mallas y vóxeles están en `malla.py`). No escribe nada si un músculo no t
 - **Regenerar**: tras cambiar la herramienta hay que volver a escribir el `anatomy.bin` de la app; la conversión sale
   igual byte a byte y `test_cuerpo.py` falla si el archivo de la app no es el suyo.
 - **Formato**: el de la v1 (más abajo) con `version` 2, `group` en cada pieza y `kind` también `base` (su `layer`
-  es la única capa visible en la que se dibuja). `vertexStride` sigue en 10.
+  es la única capa visible en la que se dibuja), más `skeleton` en la cabecera y los pesos en cada vértice
+  (`vertexStride` 18; ver «Esqueleto y pesos»).
 - `visor.html`: abre un `anatomy.bin` v2 en el navegador con el estilo de la app (líneas por grupos, capas, unión de las
-  mitades y hundido de `PieceShaping.kt`, copiados a mano).
-- `convertir.py --check`, `zonas.py` y `rig.py` siguen pensados para la v1.
+  mitades y hundido de `PieceShaping.kt`, copiados a mano). El panel «Postura» mueve cada articulación dentro de sus límites
+  (los dos lados a la vez o uno) y copia o pega la postura en JSON, que es el formato de `pesos.POSTURAS`. Las posturas
+  de la lista (`id="posedata"`) son las combinadas de `pesos.POSTURAS`; una prueba comprueba que no se separen.
+- `convertir.py --check` sirve para las dos versiones (con la v2 llama a `cuerpo.comprobar_v2`). `zonas.py` lee las dos, pero
+  `anatomy_zones.json` está hecho con la v1 y con la v2 cambian un poco algunas zonas: no lo regeneres sin querer.
 
 ## Músculos generados (`faltantes.py`)
 
@@ -155,46 +159,45 @@ inserción, si un hueso de la tabla no toca al músculo o si falta alguno de los
 `vista.py <bin> <png> --muscle QUADRICEPS --zones` pinta esas zonas (origen verde, inserción naranja) sobre
 el músculo y los huesos, en los dos lados, sin dibujar los demás músculos.
 
-## Esqueleto articulado (`rig.py`)
+## Esqueleto y pesos (`rig.py`, `pesos.py`)
+
+Los usa `cuerpo.py`; van dentro de `anatomy.bin`. `anatomy_rig.json` es del esqueleto anterior: ya no lo escribe nadie.
 
 ```
-python -I rig.py [anatomy.bin] [anatomy_zones.json] [anatomy_rig.json] [--muscles Muscles.kt] [--info anatomy_es.json]
+python -I rig.py <anatomy.bin>                                       tabla de articulaciones y pruebas de dirección
+python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqueleto y pesos sin tocar la malla (~1 min)
 ```
 
-Sin argumentos lee `anatomy.bin`, `anatomy_zones.json` y `anatomy_es.json` y escribe `anatomy_rig.json` en `android/app/src/main/assets/`
-(hay que haber pasado antes `convertir.py` y `zonas.py`). Solo mira los huesos `R` y `C`; la app refleja al
-lado izquierdo como con las zonas. Imprime la tabla de articulaciones (centro, ejes, de dónde sale cada
-centro), los huesos de cada segmento, los 27 músculos con segmento de origen -> inserción y `axisFrom` ->
-`axisTo`, y las pruebas de dirección.
+`--pesos` da el mismo archivo que la conversión entera: es la forma rápida de ajustar pesos.
 
-- **Formato**: `segments` (`PELVIS` > `TORSO` > `SCAPULA` > `ARM` > `FOREARM` > `HAND`; `PELVIS` > `THIGH` > `SHANK`
-  > `FOOT`, con su `joint`), `joints` (`lumbar`, `scapula`, `shoulder`, `elbow`, `wrist`, `hip`, `knee`,
-  `ankle`: `center` y `axes` unitarios en coordenadas del modelo, del lado derecho salvo `lumbar`),
-  `boneSegments` (huesos R y C -> segmento; para el lado izquierdo se refleja el id) y `muscles`
-  (`originSegment`, `insertionSegment`, `axisFrom`, `axisTo`; los dos puntos son la media de los centros de
-  las zonas de ese segmento, del lado derecho).
-- **Signos**: un ángulo positivo sobre un eje (regla de la mano derecha) es el nombre del eje: flexión (tobillo:
-  plantar), abducción, rotación externa (hombro y cadera), elevación, retracción; en el tronco `abd` es flexión
-  lateral a la derecha y `rot` giro a la izquierda. Los ejes son fijos respecto al segmento padre, en la pose
-  del modelo. El script lo comprueba aplicando Rodrigues a puntos de prueba (17 pruebas) y falla si una no
-  se cumple; el texto de la cabecera de `rig.py` explica cada signo.
-- **Centros**: esfera ajustada (RANSAC con semilla fija) a la cabeza del húmero y del fémur; punto medio de los
-  epicóndilos en codo y rodilla, de los maléolos en el tobillo; muñeca entre el final de radio y cúbito y el
-  carpo; lumbar en el cuerpo de L3; escápula en la articulación esternoclavicular.
-- **Segmentos**: esqueleto axial hasta L3 (incluida) en `TORSO`; L4, L5, sacro y cadera en `PELVIS`; clavícula y
-  escápula en `SCAPULA`; rótula, tibia y peroné en `SHANK`. Un músculo toma el segmento de su zona de origen más
-  grande y de su zona de inserción más grande (mayor `radius`; a igualdad, la primera de la lista).
-- Falla (código 1, sin escribir) si un hueso queda sin segmento, un eje no es unitario o no es perpendicular
-  donde debe (a ≤ 3°), un centro queda lejos de su hueso, un músculo no tiene origen e inserción en segmentos
-  válidos, un movimiento de `anatomy_es.json` de algún músculo no tiene pivote (el subárbol del segmento de la
-  articulación debe contener exactamente uno de origen/inserción) o falla una prueba de dirección. Salida
-  determinista. Un archivo de entrada ausente o ilegible da `ERROR:` y código 1.
-- **Excepción `ORIGEN_PROXIMAL`**: `TRICEPS_BRACHII` (origen `SCAPULA`), `QUADRICEPS` y `HAMSTRING_MUSCLES` (origen
-  `PELVIS`) fuerzan el segmento de origen, porque su zona grande está en el miembro y no tendrían pivote en
-  `shoulder-extension`, `hip-flexion` y `hip-extension`.
-- **Aproximaciones**: la rótula va en `SHANK` y gira entera con la tibia. No hay eje de abducción/aducción
-  horizontal del hombro: la tarea 11 lo compone (abd 90° y luego flex). Los ejes `flex` y `rot` del hombro están
-  inclinados ~10° respecto a x y z porque el brazo del modelo cuelga abducido.
+- **Cabecera**: `skeleton: {"joints": [{"id", "parent", "center", "axes": {eje: [x, y, z]}, "limits": {eje: [mín, máx]}}],
+  "segments": [{"id", "joint"}]}`. Un segmento por articulación, con el mismo id y orden: `root` > `lumbar` > `thoracic` >
+  `neck`; `thoracic` > `scapula` > `shoulder` > `elbow` > `forearm` > `wrist`; `root` > `hip` > `knee` > `ankle` > `toes`
+  (de `scapula` a `toes`, con `_L` y `_R`).
+- **Vértice**: a los 10 bytes de la v1 les siguen 4 × `u8` índice de segmento (posición en `joints`) y 4 × `u8` peso, de mayor
+  a menor y con suma 255; los huecos llevan índice 0 y peso 0.
+- **Centros y ejes**: se miden en los huesos derechos de la **v1** (en la v2 manos y pies son de una pieza); el lado izquierdo
+  es el espejo (centro `(−x, y, z)`, eje `(x, −y, −z)`), así que el mismo ángulo es el mismo movimiento. Medido en los
+  huesos izquierdos sale a menos de 3 mm. Cabezas del húmero y del fémur: esfera ajustada; codo, rodilla y tobillo: punto
+  medio de epicóndilos y maléolos; escápula: articulación esternoclavicular.
+- **Signos** (positivo): `flex` flexión (tobillo: plantar), `abd` abducción (muñeca: hacia el pulgar; tronco y cuello: hacia la
+  derecha), `rot` rotación externa (tronco y cuello: hacia la izquierda), `elev` elevación, `retr` retracción, `uprot` rotación
+  de la escápula hacia arriba, `pron` pronación, `inv` inversión. `rig.py` lo comprueba en los dos lados.
+- **Límites**: tabla `LIMITES` de `rig.py`, con sus fuentes. Son por articulación: **180° de hombro ya es el brazo arriba del
+  todo**. Si la escápula ayuda (lo natural, un tercio: `pesos.elevar`), al hombro se le quita lo que pone ella. Los
+  dos al máximo suman 240° y rompen el dorsal y el pectoral (aristas estiradas hasta 10 veces).
+- **Orden**: los ejes se encadenan en el orden de la cabecera (`ORDEN_EJES`, igual que `AXIS_ORDER` de `Pose.kt`):
+  `hijo = padre · R(primero) · R(segundo) · R(tercero)`.
+- **Mezcla**: cuaterniones duales, suma ponderada y normalizada, **sin corregir el signo en cada vértice**: lleva el signo que
+  sale de encadenar los giros (parte real `cos(ángulo/2)`). Entre el tórax y un brazo levantado puede haber más de
+  180° y el camino corto sería el contrario.
+- **Pesos**: el principio de `pesos.py` explica cómo salen. Los huesos van enteros con su segmento, menos el pie, que
+  se reparte entre `ankle` y `toes`. En el centro del cuerpo las dos mitades llevan los mismos pesos.
+- **Estirado**: en `pesos.POSTURAS` (cada articulación en sus dos límites y ejercicios), en cuatro instantes de cada una,
+  ninguna arista puede quedar por debajo de 0,2 ni por encima de 3 veces su largo (0,1 y 5 a menos de 40 mm del centro del hombro
+  o la cadera). `arreglar` iguala los pesos donde no se cumple y `test_cuerpo.py` lo mide en el archivo.
+- **Aproximaciones**: la rótula gira entera con la tibia; un solo giro para toda la zona lumbar, otro para la torácica y otro para el
+  cuello; los dedos de la mano no se mueven.
 
 ## Comprobar
 
