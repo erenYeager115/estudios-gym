@@ -1,0 +1,108 @@
+[
+  {
+    "id": "sentadilla", "nameEs": "Sentadilla de prueba", "loop": "pingpong", "durationS": 1.5,
+    "equipment": [
+      {"id": "suelo", "kind": "FLOOR"},
+      {"id": "barra", "kind": "BARBELL", "attachTo": "thoracic", "position": [0, 130, 255], "params": {"gripMm": 420}}
+    ],
+    "keys": [
+      {
+        "t": 0, "ease": "in", "root": {"position": [0, 0, 872]},
+        "angles": {"wrist_L.flex": -20, "wrist_R.flex": -20, "scapula_L.retr": 20, "scapula_R.retr": 20},
+        "ik": [
+          {"limb": "foot_L", "target": "world:160,0,0", "pole": [0.4, -1, 0]},
+          {"limb": "foot_R", "target": "world:-160,0,0", "pole": [-0.4, -1, 0]},
+          {"limb": "hand_L", "target": "barra.grip_L", "pole": [0.6, 0, -1]},
+          {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.6, 0, -1]}
+        ]
+      },
+      {"t": 0.75, "ease": "out", "root": {"position": [0, 234, 660], "rotationDeg": [30, 0, 0]}},
+      {
+        "t": 1.5, "root": {"position": [0, 275, 420], "rotationDeg": [28, 0, 0]},
+        "angles": {"lumbar.flex": 18, "neck.flex": -20}
+      }
+    ]
+  },
+  {
+    "id": "press", "nameEs": "Press de banca de prueba", "loop": "pingpong", "durationS": 1.2,
+    "equipment": [
+      {"id": "suelo", "kind": "FLOOR"},
+      {"id": "banco", "kind": "FLAT_BENCH"},
+      {"id": "barra", "kind": "BARBELL", "position": [0, 240, 1030]}
+    ],
+    "keys": [
+      {
+        "t": 0, "root": {"position": [0, -240, 545], "rotationDeg": [-90, 0, 0]},
+        "angles": {"scapula_L.retr": 15, "scapula_R.retr": 15, "wrist_L.flex": -40, "wrist_R.flex": -40},
+        "ik": [
+          {"limb": "foot_L", "target": "world:230,-600,0"},
+          {"limb": "foot_R", "target": "world:-230,-600,0"},
+          {"limb": "hand_L", "target": "barra.grip_L", "pole": [0.8, -0.5, -0.8]},
+          {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.8, -0.5, -0.8]}
+        ]
+      },
+      {"t": 1.2, "move": {"barra": {"position": [0, 175, 702]}}}
+    ]
+  },
+  {
+    "id": "dominada", "nameEs": "Dominada de prueba", "loop": "pingpong", "durationS": 1.4,
+    "equipment": [
+      {"id": "suelo", "kind": "FLOOR"},
+      {"id": "barra", "kind": "PULLUP_BAR", "params": {"gripMm": 330}}
+    ],
+    "keys": [
+      {
+        "t": 0, "root": {"position": [0, 20, 1190]},
+        "angles": {"scapula_L.uprot": 55, "scapula_R.uprot": 55, "knee_L.flex": 40, "knee_R.flex": 40, "hip_L.flex": 10, "hip_R.flex": 10},
+        "ik": [
+          {"limb": "hand_L", "target": "barra.grip_L", "pole": [1, 0, -0.6]},
+          {"limb": "hand_R", "target": "barra.grip_R", "pole": [-1, 0, -0.6]}
+        ]
+      },
+      {
+        "t": 1.4, "root": {"position": [0, 130, 1650], "rotationDeg": [-12, 0, 0]},
+        "angles": {"scapula_L.uprot": 15, "scapula_R.uprot": 15, "neck.flex": -10}
+      }
+    ]
+  },
+  {
+    "id": "remo", "nameEs": "Remo de prueba", "loop": "pingpong", "durationS": 1,
+    "equipment": [
+      {"id": "suelo", "kind": "FLOOR"},
+      {"id": "banco", "kind": "FLAT_BENCH", "position": [90, -80, 0], "rotationDeg": [0, 0, 180], "params": {"heightMm": 400}},
+      {"id": "mancuerna", "kind": "DUMBBELL", "attachTo": "hand_R"}
+    ],
+    "keys": [
+      {
+        "t": 0, "root": {"position": [0, 0, 850], "rotationDeg": [80, 0, 0]},
+        "angles": {"hip_L.flex": 80, "knee_L.flex": 90, "wrist_L.flex": -65, "forearm_L.pron": 110, "neck.flex": -20},
+        "ik": [
+          {"limb": "foot_R", "target": "world:-180,60,0", "pole": [-0.2, -1, 0]},
+          {"limb": "hand_L", "target": "banco.head", "orient": "none", "contact": "palm", "pole": [0.5, 1, 0]},
+          {"limb": "hand_R", "target": "world:-190,-470,410", "orient": "over", "dir": [0, -1, 0], "pole": [-0.2, 0.6, 1]}
+        ]
+      },
+      {
+        "t": 1, "angles": {"thoracic.rot": -8, "scapula_R.retr": 15},
+        "ik": [{"limb": "hand_R", "target": "world:-230,-260,760"}]
+      }
+    ]
+  },
+  {
+    "id": "flexion", "nameEs": "Flexión de prueba", "loop": "pingpong", "durationS": 1,
+    "equipment": [{"id": "suelo", "kind": "FLOOR"}],
+    "keys": [
+      {
+        "t": 0, "root": {"position": [0, 0, 384], "rotationDeg": [70, 0, 0]},
+        "angles": {"ankle_L.flex": -20, "ankle_R.flex": -20, "toes_L.flex": -60, "toes_R.flex": -60, "neck.flex": -10},
+        "ik": [
+          {"limb": "hand_L", "target": "world:240,-510,0", "orient": "flat", "dir": [0, 0, 1], "fingers": [0.35, -1, 0], "pole": [0.6, 1, 0]},
+          {"limb": "hand_R", "target": "world:-240,-510,0", "orient": "flat", "dir": [0, 0, 1], "fingers": [-0.35, -1, 0], "pole": [-0.6, 1, 0]},
+          {"limb": "foot_L", "target": "world:75,768,129", "orient": "none", "contact": "ankle"},
+          {"limb": "foot_R", "target": "world:-75,768,129", "orient": "none", "contact": "ankle"}
+        ]
+      },
+      {"t": 1, "root": {"position": [0, -40, 210], "rotationDeg": [82, 0, 0]}}
+    ]
+  }
+]

@@ -101,6 +101,9 @@ class EquipmentScene(val equipment: List<EquipmentDto>) {
     val pieces: List<EquipmentPiece> = equipment.map(::buildPiece)
     val triangleCount: Int get() = pieces.sumOf { piece -> piece.parts.sumOf { it.mesh.triangleCount } }
 
+    /** Lo que el clip que la usa tiene ya preparado entre cuadros. */
+    internal var player: ClipPlayer? = null
+
     private val indexById = HashMap<String, Int>()
     private val anchors: Array<Anchor?>
     private var frames: Array<Rigid?> = arrayOfNulls(pieces.size)
