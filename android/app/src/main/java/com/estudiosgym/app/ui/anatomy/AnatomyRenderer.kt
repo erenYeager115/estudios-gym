@@ -50,6 +50,8 @@ import javax.microedition.khronos.opengles.GL10
  * unión de las mitades y las zonas se calculan en el reposo, antes de mover, así que siguen al cuerpo. La elección al tocar
  * pinta lo mismo con el mismo sombreador. El bucle de dibujo no reserva memoria.
  *
+ * Material: con `scene.equipment`, [EquipmentRenderer] lo pinta después del cuerpo, en las mismas pasadas y con la misma profundidad.
+ *
  * Estilo: la primera pasada pinta el cuerpo en el FBO de [OutlinePass] (color e identificadores) y la segunda lo lleva
  * a la ventana con las líneas. Si ese FBO no está disponible (o `linesEnabled` es falso, solo en depuración) se pinta
  * directamente en la ventana, sin líneas. `density` son los píxeles por dp: el grosor de las líneas va en dp.
@@ -73,6 +75,7 @@ internal class AnatomyRenderer(
     private val colors = PieceColorCache(model.pieces)
     private val outlineKeys = OutlineIds.lineKeys(model.pieces)
     private val outline = OutlinePass(density)
+    private val equipment = EquipmentRenderer(FRAGMENT_SHADER)
     private val outlineMargin = OutlinePass.reachPixels(density)
     private val area = ScreenBounds()
 
@@ -158,6 +161,7 @@ internal class AnatomyRenderer(
             uSink = GLES30.glGetUniformLocation(program, "uSink")
             upload()
             outline.onContextCreated()
+            equipment.onContextCreated()
             GLES30.glDisable(GLES30.GL_DITHER) // con dither los colores planos del pase de elección no serían exactos
             GLES30.glEnable(GLES30.GL_DEPTH_TEST)
             GLES30.glDisable(GLES30.GL_CULL_FACE) // las láminas finas se ven por los dos lados
@@ -190,6 +194,7 @@ internal class AnatomyRenderer(
         val lines = linesEnabled && outline.begin(width, height, bg)
         GLES30.glUseProgram(program)
         drawPieces(current, viewProjection, flat = false, posed)
+        current.equipment?.let { equipment.draw(it, view, viewProjection, flat = false) }
         if (lines) {
             measureArea(current, posed)
             outline.finish(view, viewProjection, area)
@@ -212,6 +217,7 @@ internal class AnatomyRenderer(
         // sigue siendo el actual, así la memoria de la GPU y del controlador se libera ya y no cuando se destruya el contexto.
         val current = EGL14.eglGetCurrentContext() != EGL14.EGL_NO_CONTEXT
         outline.release(contextIsCurrent = current)
+        equipment.release(contextIsCurrent = current)
         if (current) {
             if (vbo != 0 || ibo != 0) GLES30.glDeleteBuffers(2, intArrayOf(vbo, ibo), 0)
             if (program != 0) GLES30.glDeleteProgram(program)
@@ -251,6 +257,7 @@ internal class AnatomyRenderer(
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         GLES30.glUseProgram(program)
         drawPieces(current, mvp, flat = true, posed)
+        current.equipment?.let { equipment.draw(it, view, mvp, flat = true) }
         val pixel = pickPixel
         GLES30.glReadPixels(0, 0, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixel)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -288,6 +295,7 @@ internal class AnatomyRenderer(
                 )
             }
         }
+        current.equipment?.let { equipment.addBounds(it, area, viewProjection) }
         area.finish(width, height, outlineMargin)
     }
 

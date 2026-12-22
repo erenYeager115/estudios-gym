@@ -12,7 +12,7 @@ import kotlin.math.ceil
  * Lo que la primera pasada guarda por píxel para dibujar las líneas, en RGBA8 (`0xRRGGBBAA`):
  * - **R+G, clave de línea** (16 bits, 1…65 535; 0 = fondo). No es el índice de la pieza: las dos mitades de un mismo
  *   músculo o hueso (`_L` y `_R`) comparten clave, para que no salga una línea en el centro del cuerpo.
- * - **B, grupo:** 0 fondo, 1 hueso, 2 cuerpo base, 3 + `ordinal` el grupo muscular.
+ * - **B, grupo:** 0 fondo, 1 hueso, 2 cuerpo base, 3 + `ordinal` el grupo muscular, 255 material de gimnasio.
  * - **A, lado y selección:** `1 + ordinal` del lado en los dos bits bajos y [SELECTED_BIT] si la pieza está elegida. El
  *   lado sirve para saber que un salto de profundidad cruza el centro (no se pinta) y no es un pliegue de una mitad.
  */
@@ -23,6 +23,7 @@ internal object OutlineIds {
     const val BASE = 2
     const val FIRST_MUSCLE_GROUP = 3
     const val SELECTED_BIT = 4
+    const val EQUIPMENT = 0xFF
 
     fun encode(lineKey: Int, side: Side, group: MuscleGroup?, kind: PieceKind, selected: Boolean): Int {
         require(lineKey in 1..MAX_KEY) { "clave de línea fuera de rango: $lineKey" }
@@ -34,6 +35,9 @@ internal object OutlineIds {
         val flags = 1 + side.ordinal + if (selected) SELECTED_BIT else 0
         return (lineKey shl 16) or (g shl 8) or flags
     }
+
+    /** La pieza de material número `index` de la escena: contorno grueso contra todo lo demás, también contra otra pieza. */
+    fun encodeEquipment(index: Int): Int = ((MAX_KEY - index) shl 16) or (EQUIPMENT shl 8) or (1 + Side.CENTER.ordinal)
 
     /** Clave de línea, o `null` si es el fondo. */
     fun decodeKey(rgba: Int): Int? = (rgba ushr 16).takeIf { it != 0 }
@@ -285,6 +289,8 @@ void main() {
     ivec2 at = ivec2(gl_FragCoord.xy);
     ivec2 last = textureSize(uIdTex, 0) - 1;
     outId = texelFetch(uIdTex, at, 0);
+    // Un cable o una barra lejos de la cámara miden menos que una mota: el material no se limpia.
+    bool equipment = outId.b == 1.0;
     ivec2 axes[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(1, 1), ivec2(1, -1));
     vec4 around = vec4(0.0);
     ivec2 from = at;
@@ -303,7 +309,7 @@ void main() {
         votes++;
     }
     bool background = outId.a == 0.0;
-    if (votes >= (background ? 4 : 3)) {
+    if (!equipment && votes >= (background ? 4 : 3)) {
         outId = around;
         outColor = texelFetch(uColorTex, from, 0);
         return;
@@ -349,6 +355,7 @@ const float THICK_DP = $THICK_DP;
 const float MEDIUM_DP = 1.2;
 const float THIN_DP = 0.6;
 const float SOFT = $SOFT_PX;        // medio ancho del borde suavizado, en píxeles
+const int EQUIPMENT = ${OutlineIds.EQUIPMENT};
 const float FOLD_MM = 12.0;     // salto de profundidad que se dibuja como pliegue
 const float LIMB_MM = 60.0;     // salto entre las dos mitades: una pierna delante de la otra, no el centro del cuerpo
 const vec3 INK = vec3(0.23, 0.17, 0.17);
@@ -365,6 +372,7 @@ bool look(ivec4 me, ivec4 other, float b, float wThick, float wMedium, float wTh
     if (meEmpty && otherEmpty) return false;
     if (meEmpty || otherEmpty) thick = max(thick, cover(b, wThick));                             // contorno del cuerpo
     else if (((me.a ^ other.a) & 4) != 0) thick = max(thick, cover(b, wThick));                  // contorno de lo elegido
+    else if ((me.b == EQUIPMENT || other.b == EQUIPMENT) && me.rgb != other.rgb) thick = max(thick, cover(b, wThick)); // material
     else if (me.b >= 3 && other.b >= 3 && me.b != other.b) thick = max(thick, cover(b, wThick)); // grupos distintos
     else if (me.b != other.b && (me.b == 1 || other.b == 1)) medium = max(medium, cover(b, wMedium)); // hueso
     else if (me.rg != other.rg) thin = max(thin, cover(b, wThin));                               // otra pieza del mismo grupo

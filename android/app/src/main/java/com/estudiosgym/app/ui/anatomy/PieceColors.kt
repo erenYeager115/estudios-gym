@@ -1,5 +1,6 @@
 package com.estudiosgym.app.ui.anatomy
 
+import com.estudiosgym.app.domain.anatomy.EquipmentKind
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
@@ -34,6 +35,12 @@ internal object PieceColors {
         // Desaturado y algo más claro: se distingue de lo vivo sin hacerse transparente.
         PieceStyle.DIMMED -> mix(mix(base, gray(base), 0.85f), floatArrayOf(0.75f, 0.75f, 0.75f), 0.35f)
     }
+
+    private val EQUIPMENT = rgb(0x8A8D91)
+    private val FLOOR = rgb(0xD0D2D4)
+
+    /** Gris neutro para el material; el suelo, más claro, para que no pese más que lo que hay encima. No se debe modificar. */
+    fun equipment(kind: EquipmentKind): FloatArray = if (kind == EquipmentKind.FLOOR) FLOOR else EQUIPMENT
 
     private fun rgb(hex: Int) = floatArrayOf(((hex shr 16) and 0xFF) / 255f, ((hex shr 8) and 0xFF) / 255f, (hex and 0xFF) / 255f)
 
