@@ -1,6 +1,7 @@
 package com.estudiosgym.app.ui.anatomy
 
 import android.content.res.Configuration
+import android.view.Window
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -65,6 +66,7 @@ import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.ZoneKind
 import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.components.BackTopBar
+import java.util.WeakHashMap
 
 /** Texto al pie de todas las fichas. */
 const val EDUCATIONAL_NOTE = "Información educativa, no es consejo médico"
@@ -216,6 +218,9 @@ fun MuscleScreen(
     }
 }
 
+/** Uno por ventana; las claves débiles no retienen las ventanas ya cerradas. */
+private val softInputHolds = WeakHashMap<Window, SoftInputHold>()
+
 /**
  * Mientras la ficha está a la vista, el teclado avisa de su alto en vez de desplazar la ventana (en Android 8 a 10 es la
  * única forma de saberlo). Al salir se deja como estaba.
@@ -224,10 +229,10 @@ fun MuscleScreen(
 private fun ResizeForKeyboard() {
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
-        val before = window.attributes.softInputMode
         @Suppress("DEPRECATION")
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        onDispose { window.setSoftInputMode(before) }
+        val hold = softInputHolds.getOrPut(window) { SoftInputHold(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
+        window.setSoftInputMode(hold.acquire(window.attributes.softInputMode))
+        onDispose { hold.release()?.let(window::setSoftInputMode) }
     }
 }
 

@@ -408,7 +408,9 @@ fun AppNav(
                         app,
                         onBack = { nav.popBackStack() },
                         // Sin launchSingleTop: de una ficha se puede ir a la de otro músculo (misma ruta, otro argumento).
-                        onMuscle = { nav.navigate("anatomy/${it.name}") },
+                        onMuscle = {
+                            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) nav.navigate("anatomy/${it.name}")
+                        },
                         onExercise = { nav.navigate("library/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                     )
                 }
