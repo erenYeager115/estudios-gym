@@ -1,5 +1,7 @@
 package com.estudiosgym.app.ui.anatomy
 
+import android.view.WindowManager.LayoutParams
+
 /** El modo de teclado de una ventana, leído y escrito en el atributo. */
 internal interface SoftInputWindow {
     /**
@@ -24,6 +26,17 @@ internal class SoftInputHold(private val wanted: Int) {
 
     fun leave(window: SoftInputWindow) {
         if (holders == 0) return
-        if (--holders == 0) window.softInputMode = original
+        if (--holders == 0) window.softInputMode = explicit(original)
     }
+
+    /**
+     * Escribir un ajuste «sin especificar» no basta: `ViewRootImpl` deja en vigor el que había (el nuestro). Se pone a
+     * mano el que el modo automático elige para una ventana de Compose, que es desplazarla.
+     */
+    private fun explicit(mode: Int): Int =
+        if (mode and LayoutParams.SOFT_INPUT_MASK_ADJUST == LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED) {
+            mode or LayoutParams.SOFT_INPUT_ADJUST_PAN
+        } else {
+            mode
+        }
 }

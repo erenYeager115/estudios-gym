@@ -171,11 +171,13 @@ class ExerciseInfoFlowTest {
                 click("Biblioteca de ejercicios")
                 type("curl con barra")
                 click("Curl con barra")
+                waitForThePage()
                 click("4 de 5 estrellas")
                 waitFor("marcada") { selected() && saved() == 4 }
                 click("Volver")
                 waitFor("la lista con la nota") { "Mi nota: 4 de 5 estrellas" in it }
                 click("Curl con barra")
+                waitForThePage()
                 waitFor("sigue marcada") { RATING_CAPTION in it && selected() }
                 click("4 de 5 estrellas")
                 waitFor("sin nota") { !selected() && saved() == null }
@@ -220,7 +222,8 @@ class ExerciseInfoFlowTest {
                 waitForThePage()
                 reach(last)
                 // Hasta el final del todo.
-                while (scroll()) Thread.sleep(300)
+                var moves = 0
+                while (moves++ < 40 && scroll()) Thread.sleep(300)
                 waitFor("la última alternativa") { visible() }
                 click(last)
                 waitFor("su ficha, desde arriba") { visible(RATING_CAPTION) }
