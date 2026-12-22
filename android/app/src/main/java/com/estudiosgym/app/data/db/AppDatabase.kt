@@ -19,10 +19,10 @@ import kotlinx.serialization.json.Json
         StudyEntity::class, SavedEntity::class, MetaEntity::class, DownloadEntity::class,
         ProfileEntity::class, RoutineEntity::class, SessionEntity::class, SessionExerciseEntity::class,
         SetEntity::class, BodyWeightEntity::class, IncrementEntity::class,
-        AnalysisEntity::class, MarkerEntity::class,
+        AnalysisEntity::class, MarkerEntity::class, ExerciseRatingEntity::class,
     ],
-    version = 5,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    version = 6,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 5, to = 6)],
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

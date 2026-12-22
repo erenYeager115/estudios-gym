@@ -7,6 +7,7 @@ import com.estudiosgym.app.domain.training.MAX_REPS
 import com.estudiosgym.app.domain.training.MAX_SECONDS
 import com.estudiosgym.app.domain.training.MAX_WEIGHT_KG
 import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.RATING_STARS
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.TrainingSettings
 import com.estudiosgym.app.domain.training.UserProfile
@@ -20,7 +21,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 private const val APP = "estudios-gym"
-private const val FORMAT = 4
+private const val FORMAT = 5
+
+/** Las notas de los ejercicios van desde este formato. */
+private const val FIRST_FORMAT_WITH_RATINGS = 5
 
 /** Hasta el formato 2 la rutina no tenía ids y los entrenos solo `dayIndex`. */
 private const val LAST_FORMAT_WITHOUT_ROUTINE_IDS = 2
@@ -41,6 +45,8 @@ data class Backup(
     val techniqueAnalyses: List<BackupAnalysis> = emptyList(),
     /** Los ajustes de entreno. Las copias anteriores al formato 4 no los traen: al importar se conservan los actuales. */
     val trainingSettings: TrainingSettings? = null,
+    /** Estrellas por id de ejercicio. null en las copias anteriores al formato 5: al importar se conservan las actuales. */
+    val exerciseRatings: Map<String, Int>? = null,
 )
 
 @Serializable
@@ -143,6 +149,9 @@ private fun upgraded(backup: Backup): Backup {
     val old = backup.format <= LAST_FORMAT_WITHOUT_ROUTINE_IDS
     return backup.copy(
         trainingSettings = backup.trainingSettings?.sanitized(),
+        // Una nota fuera de rango se descarta sola: no invalida la copia.
+        exerciseRatings = backup.exerciseRatings?.takeIf { backup.format >= FIRST_FORMAT_WITH_RATINGS }
+            ?.filterValues { it in RATING_STARS },
         routine = if (old) backup.routine?.withIds() else backup.routine,
         sessions = backup.sessions.map { session ->
             // Las pausas no pueden pasar de la duración: un cierre en la última serie puede dejar pausas posteriores.
@@ -157,6 +166,10 @@ private fun upgraded(backup: Backup): Backup {
         },
     )
 }
+
+/** Las notas que se guardan al importar: estrellas válidas de ejercicios que existen. */
+fun importableRatings(saved: Map<String, Int>, known: (String) -> Boolean): Map<String, Int> =
+    saved.filter { (id, stars) -> stars in RATING_STARS && known(id) }
 
 /** Sin límite práctico de rutinas; este tope solo evita copias absurdas. */
 private const val MAX_ROUTINES = 500
