@@ -10,9 +10,13 @@ import com.estudiosgym.app.domain.anatomy.Side
  * cerrar la rendija entre las dos mitades de un músculo y evitar que lo de debajo asome por las láminas finas.
  */
 internal object PieceShaping {
-    /** Hacia dónde queda la mitad (+1 izquierda, −1 derecha) en los músculos con dos mitades; 0 = no se toca. */
+    /**
+     * Hacia dónde queda la mitad (+1 izquierda, −1 derecha) en los músculos cuyas mitades se tocan en el centro; 0 = no se
+     * une. Los glúteos, los pectorales y los oblicuos no están: entre sus mitades hay un hueco de verdad (el surco, el
+     * esternón, el recto abdominal).
+     */
     fun weldSide(piece: Piece): Float = when {
-        piece.kind != PieceKind.MUSCLE -> 0f
+        piece.id.dropLast(2) !in MEETS_AT_THE_CENTRE -> 0f
         piece.side == Side.LEFT -> 1f
         piece.side == Side.RIGHT -> -1f
         else -> 0f
@@ -45,6 +49,11 @@ internal object PieceShaping {
         }
     }
 
+    private val MEETS_AT_THE_CENTRE = setOf(
+        "rectus_abdominis", "lats", "traps_upper", "traps_mid", "rhomboids", "erectors",
+        "splenius_capitis", "splenius_cervicis", "semispinalis_capitis", "semispinalis_cervicis", "semispinalis_thoracis",
+        "serratus_posterior_superior", "serratus_posterior_inferior",
+    )
     private val HEAD = setOf("skull_C", "mandible_C")
     private val LONG_BONES = listOf("humerus_", "radius_", "ulna_", "femur_", "tibia_", "fibula_")
 }

@@ -76,6 +76,8 @@ internal class AnatomyRenderer(
     private val colors = PieceColorCache(model.pieces)
     private val outlineKeys = OutlineIds.lineKeys(model.pieces)
     private val outline = OutlinePass(density)
+    private val outlineMargin = OutlinePass.reachPixels(density)
+    private val area = ScreenBounds()
 
     // Retoques por pieza que hace el sombreador de vértices (ver `uWeld` y `uSink`).
     private val weldSides = FloatArray(model.pieces.size) { PieceShaping.weldSide(model.pieces[it]) }
@@ -188,7 +190,10 @@ internal class AnatomyRenderer(
         val lines = linesEnabled && outline.begin(width, height, bg)
         GLES30.glUseProgram(program)
         drawPieces(current, viewProjection, flat = false, animation)
-        if (lines) outline.finish(view, viewProjection)
+        if (lines) {
+            measureArea(current, animation)
+            outline.finish(view, viewProjection, area)
+        }
 
         if (!firstFrameLogged) {
             firstFrameLogged = true
@@ -258,6 +263,42 @@ internal class AnatomyRenderer(
         return PickIds.decode(rgb)?.let { model.pieces.getOrNull(it) }
     }
 
+    /** Si la pieza se dibuja en esta escena (en modo animado, solo huesos y protagonista del lado derecho y el centro). */
+    private fun isDrawn(piece: Piece, current: SceneState, animation: DynamicMuscle?): Boolean {
+        if (piece.indexCount == 0 || current.styles.getOrNull(piece.index) == PieceStyle.HIDDEN) return false
+        if (animation == null) return true
+        return piece.side != Side.LEFT && (piece.kind == PieceKind.BONE || animation.deformed.slotOf(piece.index) >= 0)
+    }
+
+    /** La matriz de un hueso en modo animado; el músculo deformado ya viene colocado. */
+    private fun poseOf(piece: Piece, current: SceneState): FloatArray {
+        val segment = if (piece.kind == PieceKind.BONE) boneSegments[piece.index] else null
+        val matrix = if (segment != null) current.animation?.transforms?.get(segment) else null
+        return if (matrix != null) matrix.m else identity
+    }
+
+    /** Deja en [area] el trozo de ventana que ocupa lo que se acaba de dibujar, con el margen de las líneas. */
+    private fun measureArea(current: SceneState, animation: DynamicMuscle?) {
+        area.reset()
+        val pieces = model.pieces
+        for (i in 0 until pieces.size) {
+            val piece = pieces[i]
+            if (!isDrawn(piece, current, animation)) continue
+            if (animation != null && piece.kind != PieceKind.BONE) continue // va con la caja del músculo deformado
+            val a = piece.min
+            val b = piece.max
+            area.add(
+                viewProjection, if (animation != null) poseOf(piece, current) else identity,
+                a.x - BOX_PAD_MM, a.y - BOX_PAD_MM, a.z - BOX_PAD_MM, b.x + BOX_PAD_MM, b.y + BOX_PAD_MM, b.z + BOX_PAD_MM,
+            )
+        }
+        if (animation != null && animation.deformed.floatCount > 0) {
+            val box = animation.deformed.bounds
+            area.add(viewProjection, identity, box[0], box[1], box[2], box[3], box[4], box[5])
+        }
+        area.finish(width, height, outlineMargin)
+    }
+
     /**
      * Pinta todas las piezas no ocultas; `flat` usa el color de identificador en vez de color y luz. Con `animation`
      * (ya preparada, ver [prepareAnimation]) solo van los huesos de la derecha y el centro con la matriz de su segmento y
@@ -265,8 +306,6 @@ internal class AnatomyRenderer(
      */
     private fun drawPieces(current: SceneState, mvp: FloatArray, flat: Boolean, animation: DynamicMuscle?) {
         val styles = current.styles
-        val transforms = current.animation?.transforms
-        val bones = boneSegments
         prepareZones(current.zones)
         val paint = paintsZones && !flat
         GLES30.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
@@ -285,21 +324,12 @@ internal class AnatomyRenderer(
         val pieces = model.pieces
         for (i in 0 until pieces.size) { // por índice: un iterador asignaría memoria en cada cuadro
             val piece = pieces[i]
+            if (!isDrawn(piece, current, animation)) continue
             val style = styles.getOrNull(piece.index) ?: PieceStyle.NORMAL
-            if (style == PieceStyle.HIDDEN || piece.indexCount == 0) continue
-
             var slot = -1
             if (animation != null) {
-                if (piece.side == Side.LEFT) continue
-                if (piece.kind == PieceKind.BONE) {
-                    val segment = bones[piece.index]
-                    val matrix = if (segment != null && transforms != null) transforms[segment] else null
-                    GLES30.glUniformMatrix4fv(uModel, 1, false, if (matrix != null) matrix.m else identity, 0)
-                } else {
-                    slot = animation.deformed.slotOf(piece.index)
-                    if (slot < 0) continue
-                    GLES30.glUniformMatrix4fv(uModel, 1, false, identity, 0)
-                }
+                GLES30.glUniformMatrix4fv(uModel, 1, false, poseOf(piece, current), 0)
+                if (piece.kind != PieceKind.BONE) slot = animation.deformed.slotOf(piece.index)
             }
 
             GLES30.glUniform3f(uMin, piece.min.x, piece.min.y, piece.min.z)
@@ -478,6 +508,9 @@ internal class AnatomyRenderer(
     private companion object {
         const val TAG = "AnatomyGL"
 
+        /** La unión de mitades saca algún vértice unas décimas fuera de la caja de su pieza. */
+        const val BOX_PAD_MM = 0.5f
+
         // Posición: int16 normalizado (q / 32767) → (q + 32768) / 65535 dentro de la caja de la pieza.
         const val VERTEX_SHADER = """#version 300 es
 uniform mat4 uMvp;
@@ -507,9 +540,9 @@ void main() {
         if (side > -WELD_OVERLAP_MM && side < WELD_REACH_MM) p.x = -WELD_OVERLAP_MM * uWeld.x;
     }
     vec3 n = aNormal;
-    // En los músculos del tronco (uWeld.y: -1 los de delante, +1 los de detrás) la normal pasa a mirar de frente al llegar
-    // al centro: así las dos mitades tienen el mismo tono y el borde no se marca como un escalón.
-    if (uWeld.y != 0.0) n = mix(vec3(0.0, uWeld.y, 0.5 * n.z), n, smoothstep(0.0, WELD_SHADE_MM, abs(p.x)));
+    // Solo en reposo, como la unión. En los músculos del tronco (uWeld.y: -1 los de delante, +1 los de detrás) la normal
+    // pasa a mirar de frente al llegar al centro: así las dos mitades tienen el mismo tono y no se marca un escalón.
+    if (uWeld.y != 0.0 && uQuant == 1) n = mix(vec3(0.0, uWeld.y, 0.5 * n.z), n, smoothstep(0.0, WELD_SHADE_MM, abs(p.x)));
     vPos = p; // el reposo: las zonas teñidas siguen al hueso
     vec4 world = uModel * vec4(p, 1.0);
     vNormal = mat3(uView) * (mat3(uModel) * n); // la vista solo gira y desplaza
@@ -560,7 +593,7 @@ void main() {
     float d = dot(n, normalize(vec3(-0.4, 0.6, 0.7)));
     float soft = max(fwidth(d), 0.03); // el paso de un tono a otro, sin dientes de sierra
     float tone = 0.66 + 0.16 * smoothstep(0.18 - soft, 0.18 + soft, d) + 0.18 * smoothstep(0.55 - soft, 0.55 + soft, d);
-    float rim = pow(1.0 - max(dot(n, toEye), 0.0), 3.0) * 0.25;
+    float rim = pow(1.0 - clamp(dot(n, toEye), 0.0, 1.0), 3.0) * 0.25;
     outColor = vec4(base * tone + rim, 1.0);
 }
 """

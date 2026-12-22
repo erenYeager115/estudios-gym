@@ -1,48 +1,60 @@
 package com.estudiosgym.app.ui.anatomy
 
-import com.estudiosgym.app.domain.anatomy.PieceKind
-import com.estudiosgym.app.domain.anatomy.Side
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
+/** Lo esperado va escrito a mano, pieza a pieza: así la prueba no repite las reglas del código. */
 class PieceShapingTest {
 
     private val model = parseAnatomy(File("src/main/assets/anatomy.bin").readBytes())
 
-    @Test fun onlyMuscleHalvesAreWeldedAndTowardsTheirOwnSide() {
-        for (p in model.pieces) {
-            val expected = when {
-                p.kind != PieceKind.MUSCLE -> 0f
-                p.side == Side.LEFT -> 1f
-                p.side == Side.RIGHT -> -1f
-                else -> 0f
-            }
-            assertEquals(p.id, expected, PieceShaping.weldSide(p), 0f)
+    private fun piece(id: String) = model.byId(id).also { assertNotNull("$id no está en el modelo", it) }!!
+
+    /** Los únicos músculos cuyas mitades llegan a tocarse en el centro del cuerpo. */
+    private val welded = listOf(
+        "rectus_abdominis", "lats", "traps_upper", "traps_mid", "rhomboids", "erectors",
+        "splenius_capitis", "splenius_cervicis", "semispinalis_capitis", "semispinalis_cervicis", "semispinalis_thoracis",
+        "serratus_posterior_superior", "serratus_posterior_inferior",
+    )
+
+    @Test fun onlyTheMusclesThatMeetAtTheCentreAreWelded() {
+        val expected = welded.flatMap { listOf(it + "_L" to 1f, it + "_R" to -1f) }.toMap()
+        val actual = model.pieces.associate { it.id to PieceShaping.weldSide(it) }.filterValues { it != 0f }
+        assertEquals(expected, actual)
+    }
+
+    /** El surco entre los glúteos y el esternón entre los pectorales son huecos de verdad. */
+    @Test fun glutesChestAndObliquesKeepTheirGap() {
+        for (name in listOf("glute_max", "chest_mid", "chest_upper", "obliques", "adductors")) {
+            assertEquals(name, 0f, PieceShaping.weldSide(piece(name + "_L")), 0f)
+            assertEquals(name, 0f, PieceShaping.weldSide(piece(name + "_R")), 0f)
         }
     }
 
     @Test fun midlineNormalsFaceTheSameWayOnBothHalves() {
-        for (name in listOf("rectus_abdominis", "obliques")) for (side in "LR") {
-            assertEquals(-1f, PieceShaping.weldNormal(model.byId("${name}_$side")!!), 0f)
+        for (name in listOf("rectus_abdominis", "obliques", "chest_mid")) for (side in "LR") {
+            assertEquals(name, -1f, PieceShaping.weldNormal(piece("${name}_$side")), 0f)
         }
         for (name in listOf("traps_mid", "traps_upper", "lats", "erectors", "rhomboids")) for (side in "LR") {
-            assertEquals(1f, PieceShaping.weldNormal(model.byId("${name}_$side")!!), 0f)
+            assertEquals(name, 1f, PieceShaping.weldNormal(piece("${name}_$side")), 0f)
         }
-        assertEquals(0f, PieceShaping.weldNormal(model.byId("adductors_L")!!), 0f)
-        assertEquals(0f, PieceShaping.weldNormal(model.byId("femur_L")!!), 0f)
+        for (id in listOf("glute_max_L", "adductors_L", "femur_L", "sternum_C", "body_base_0_C")) {
+            assertEquals(id, 0f, PieceShaping.weldNormal(piece(id)), 0f)
+        }
     }
 
-    @Test fun deeperPiecesSinkMoreAndTheBaseBodyIsLast() {
-        val base = model.pieces.filter { it.kind == PieceKind.BASE }.map { PieceShaping.sinkMm(it) }
-        assertEquals(3, base.size)
-        for (p in model.pieces) if (p.kind != PieceKind.BASE) assertTrue(p.id, PieceShaping.sinkMm(p) < base.min())
-        for (p in model.pieces) if (p.kind == PieceKind.MUSCLE) assertEquals(p.id, 3f * p.layer, PieceShaping.sinkMm(p), 0f)
-        for (id in listOf("skull_C", "mandible_C", "hand_bones_L", "foot_bones_R")) {
-            assertEquals(id, 0f, PieceShaping.sinkMm(model.byId(id)!!), 0f)
-        }
-        assertEquals(8f, PieceShaping.sinkMm(model.byId("t7_C")!!), 0f)
+    @Test fun sinkOfEachKindOfPiece() {
+        val expected = mapOf(
+            "rectus_abdominis_L" to 0f, "lats_R" to 0f, "erectors_L" to 3f, "serratus_L" to 3f, "psoas_major_R" to 6f,
+            "skull_C" to 0f, "mandible_C" to 0f, "hand_bones_L" to 0f, "foot_bones_R" to 0f,
+            "sternum_C" to 2f, "hip_bone_L" to 2f, "clavicle_R" to 2f, "scapula_L" to 2f, "patella_R" to 2f,
+            "humerus_L" to 6f, "ulna_R" to 6f, "femur_L" to 6f, "tibia_R" to 6f,
+            "t7_C" to 8f, "sacrum_C" to 8f, "rib_5_L" to 8f,
+            "body_base_0_C" to 10f, "body_base_1_C" to 10f, "body_base_2_C" to 10f,
+        )
+        for ((id, mm) in expected) assertEquals(id, mm, PieceShaping.sinkMm(piece(id)), 0f)
     }
 }

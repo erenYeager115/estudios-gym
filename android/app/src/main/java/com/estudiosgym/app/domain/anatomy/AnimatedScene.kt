@@ -36,6 +36,9 @@ class DeformedMuscle(model: AnatomyModel, rig: Rig, val muscle: Muscle) {
 
     val buffer: FloatBuffer
 
+    /** Caja de todos los vértices deformados en el último [update] (mínimo x, y, z y máximo x, y, z). No se debe modificar. */
+    val bounds = FloatArray(6)
+
     init {
         var at = 0
         for (slot in pieces.indices) {
@@ -64,5 +67,20 @@ class DeformedMuscle(model: AnatomyModel, rig: Rig, val muscle: Muscle) {
             buffer.put(outNormals[slot])
         }
         buffer.position(0)
+        updateBounds()
+    }
+
+    private fun updateBounds() {
+        bounds.fill(Float.POSITIVE_INFINITY, 0, 3)
+        bounds.fill(Float.NEGATIVE_INFINITY, 3, 6)
+        for (slot in outPositions.indices) {
+            val positions = outPositions[slot]
+            for (i in positions.indices) {
+                val axis = i % 3
+                val v = positions[i]
+                if (v < bounds[axis]) bounds[axis] = v
+                if (v > bounds[axis + 3]) bounds[axis + 3] = v
+            }
+        }
     }
 }

@@ -6,6 +6,7 @@ import com.estudiosgym.app.domain.anatomy.MuscleGroup
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.Side
+import kotlin.math.ceil
 
 /**
  * Lo que la primera pasada guarda por píxel para dibujar las líneas, en RGBA8 (`0xRRGGBBAA`):
@@ -121,12 +122,24 @@ internal class OutlinePass(private val density: Float) {
         return true
     }
 
-    /** Segunda pasada: de las texturas a la ventana. `view` y `viewProjection` son las matrices de la primera. */
-    fun finish(view: FloatArray, viewProjection: FloatArray) {
+    /**
+     * Limpieza y líneas: de las texturas a la ventana. `view` y `viewProjection` son las matrices de la primera pasada.
+     * Las dos pasadas se recortan a `area`, el rectángulo del cuerpo con el margen [reachPixels]; fuera queda el fondo con
+     * el que ya se borró la ventana en este cuadro (y el FBO de limpieza, aquí), así que no quedan restos del anterior.
+     */
+    fun finish(view: FloatArray, viewProjection: FloatArray, area: ScreenBounds) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[1])
+        GLES30.glClearBufferfv(GLES30.GL_COLOR, 0, clearColor, 0)
+        GLES30.glClearBufferfv(GLES30.GL_COLOR, 1, clearIds, 0)
+        if (area.isEmpty) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            return
+        }
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(area.x, area.y, area.width, area.height)
         GLES30.glBindVertexArray(emptyVao)
 
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[1])
         GLES30.glUseProgram(cleanProgram)
         GLES30.glUniform1i(uReach, maxOf(1, Math.round(density)))
         bindTexture(0, textures[0])
@@ -144,6 +157,7 @@ internal class OutlinePass(private val density: Float) {
         bindTexture(2, textures[2])
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         GLES30.glBindVertexArray(0)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST) // los borrados y el pase de elección van sin recorte
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         // Sin texturas enlazadas: la primera pasada del cuadro siguiente escribe en ellas.
         for (unit in 0..2) bindTexture(unit, 0)
@@ -225,6 +239,11 @@ internal class OutlinePass(private val density: Float) {
 
     companion object {
         private const val TAG = "AnatomyGL"
+        private const val THICK_DP = 2.0f
+        private const val SOFT_PX = 0.75f
+
+        /** Cuántos píxeles puede salirse una línea del cuerpo que rodea (con uno de sobra por el redondeo). */
+        fun reachPixels(density: Float): Int = ceil(THICK_DP * density / 2 + SOFT_PX + 0.5f).toInt() + 1
 
         /**
          * Los dos números (`out[0]`, `out[1]`) con los que la profundidad de ventana `d` (0 a 1) vuelve a ser distancia a la
@@ -289,15 +308,18 @@ void main() {
         outColor = texelFetch(uColorTex, from, 0);
         return;
     }
+    vec4 center = texelFetch(uColorTex, at, 0);
     if (background) {
-        outColor = texelFetch(uColorTex, at, 0);
+        outColor = center;
         return;
     }
     vec3 v[9];
     for (int i = 0; i < 9; i++) {
+        v[i] = center.rgb;
+        if (i == 4) continue;
         ivec2 p = clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), last);
         // Lo que no es de esta pieza no entra en la mediana.
-        v[i] = texelFetch(uIdTex, p, 0).rgb == outId.rgb ? texelFetch(uColorTex, p, 0).rgb : texelFetch(uColorTex, at, 0).rgb;
+        if (texelFetch(uIdTex, p, 0).rgb == outId.rgb) v[i] = texelFetch(uColorTex, p, 0).rgb;
     }
     vec3 t;
     SORT(v[1], v[2]) SORT(v[4], v[5]) SORT(v[7], v[8])
@@ -323,10 +345,10 @@ uniform float uDensity;
 uniform vec2 uDepth;
 out vec4 outColor;
 
-const float THICK_DP = 2.0;
+const float THICK_DP = $THICK_DP;
 const float MEDIUM_DP = 1.2;
 const float THIN_DP = 0.6;
-const float SOFT = 0.75;        // medio ancho del borde suavizado, en píxeles
+const float SOFT = $SOFT_PX;        // medio ancho del borde suavizado, en píxeles
 const float FOLD_MM = 12.0;     // salto de profundidad que se dibuja como pliegue
 const float LIMB_MM = 60.0;     // salto entre las dos mitades: una pierna delante de la otra, no el centro del cuerpo
 const vec3 INK = vec3(0.23, 0.17, 0.17);
@@ -336,11 +358,24 @@ float cover(float r, float w) { return 1.0 - smoothstep(w * 0.5 - SOFT, w * 0.5 
 
 ivec4 idAt(ivec2 p) { return ivec4(texelFetch(uIdTex, p, 0) * 255.0 + 0.5); }
 
+// Suma la línea que toca entre este píxel y otro a distancia b. Devuelve true si son de la misma estructura (misma clave).
+bool look(ivec4 me, ivec4 other, float b, float wThick, float wMedium, float wThin,
+          inout float thick, inout float medium, inout float thin) {
+    bool meEmpty = me.a == 0, otherEmpty = other.a == 0;
+    if (meEmpty && otherEmpty) return false;
+    if (meEmpty || otherEmpty) thick = max(thick, cover(b, wThick));                             // contorno del cuerpo
+    else if (((me.a ^ other.a) & 4) != 0) thick = max(thick, cover(b, wThick));                  // contorno de lo elegido
+    else if (me.b >= 3 && other.b >= 3 && me.b != other.b) thick = max(thick, cover(b, wThick)); // grupos distintos
+    else if (me.b != other.b && (me.b == 1 || other.b == 1)) medium = max(medium, cover(b, wMedium)); // hueso
+    else if (me.rg != other.rg) thin = max(thin, cover(b, wThin));                               // otra pieza del mismo grupo
+    else return true;
+    return false;
+}
+
 void main() {
     ivec2 at = ivec2(gl_FragCoord.xy);
     ivec2 last = textureSize(uIdTex, 0) - 1;
     ivec4 me = idAt(at);
-    int myKey = me.r * 256 + me.g;
     float myDepth = texelFetch(uDepthTex, at, 0).r;
     float myDistance = uDepth.y / (2.0 * myDepth - 1.0 + uDepth.x);
     // Variación de la profundidad de ventana → milímetros, cerca de este píxel.
@@ -350,47 +385,49 @@ void main() {
     float wMedium = MEDIUM_DP * uDensity;
     float wThin = max(THIN_DP * uDensity, 1.0);
     float thick = 0.0, medium = 0.0, thin = 0.0;
-    vec3 blurred = vec3(0.0);
-    bool edge = false;
     float fold = 0.0;
+    bool edge = false;
     bool seam = false; // cerca del borde entre las dos mitades de un músculo
     float reach = wThick * 0.5 + SOFT + 0.5;
     int R = int(ceil(reach));
-    for (int dy = -R; dy <= R; dy++) for (int dx = -R; dx <= R; dx++) {
+    // Por parejas de píxeles opuestos (p y q): media vuelta basta, y el salto de profundidad es el mismo para los dos.
+    for (int dy = 0; dy <= R; dy++) for (int dx = (dy == 0 ? 1 : -R); dx <= R; dx++) {
         ivec2 step = ivec2(dx, dy);
         float r = length(vec2(step));
-        if (r > reach && R > 1) continue;
+        if (r > reach) continue;
         ivec2 p = clamp(at + step, ivec2(0), last);
-        ivec4 other = idAt(p);
-        int key = other.r * 256 + other.g;
-        if (r < 1.5) {
-            // Media de 3×3 con más peso en el centro: solo se usa en las fronteras, contra los dientes de sierra.
-            blurred += texelFetch(uColorTex, p, 0).rgb * (r < 0.5 ? 4.0 : (r < 1.2 ? 2.0 : 1.0));
-            if (other != me) edge = true;
-        }
-        if (r < 0.5 || (myKey == 0 && key == 0)) continue;
+        ivec2 q = clamp(at - step, ivec2(0), last);
+        ivec4 idP = idAt(p);
+        ivec4 idQ = idAt(q);
+        if (r < 1.5 && (idP != me || idQ != me)) edge = true;
         float b = r - 0.5; // la frontera está entre los dos píxeles
-        if (key == 0 || myKey == 0) thick = max(thick, cover(b, wThick));              // contorno del cuerpo
-        else if (((me.a ^ other.a) & 4) != 0) thick = max(thick, cover(b, wThick));     // contorno de lo elegido
-        else if (me.b >= 3 && other.b >= 3 && me.b != other.b) thick = max(thick, cover(b, wThick)); // grupos distintos
-        else if (me.b != other.b && (me.b == 1 || other.b == 1)) medium = max(medium, cover(b, wMedium)); // hueso
-        else if (key != myKey) thin = max(thin, cover(b, wThin));                      // otra pieza del mismo grupo
-        else if (b < wThin + SOFT) {
-            // Misma estructura: solo línea si hay un salto de profundidad, del lado que tapa. La pendiente de la
-            // superficie se descuenta con el píxel opuesto (en una cara plana la profundidad de ventana es lineal).
-            ivec2 q = clamp(at - step, ivec2(0), last);
-            ivec4 opposite = idAt(q);
-            if (opposite.r + opposite.g == 0) continue;
-            float jump = (texelFetch(uDepthTex, p, 0).r + texelFetch(uDepthTex, q, 0).r - 2.0 * myDepth) * toMm;
+        bool sameP = look(me, idP, b, wThick, wMedium, wThin, thick, medium, thin);
+        bool sameQ = look(me, idQ, b, wThick, wMedium, wThin, thick, medium, thin);
+        if (b >= wThin + SOFT || !(sameP || sameQ) || idP.a == 0 || idQ.a == 0) continue;
+        // Misma estructura: solo línea si hay un salto de profundidad, del lado que tapa. La pendiente de la superficie
+        // se descuenta con el píxel opuesto (en una cara plana la profundidad de ventana es lineal).
+        float jump = (texelFetch(uDepthTex, p, 0).r + texelFetch(uDepthTex, q, 0).r - 2.0 * myDepth) * toMm;
+        bool across = (sameP && idP.a != me.a) || (sameQ && idQ.a != me.a); // alguno es de la otra mitad
+        bool within = (sameP && idP.a == me.a) || (sameQ && idQ.a == me.a); // alguno es de esta
+        if (across) {
             // Entre las dos mitades de un músculo no hay línea (el centro del cuerpo), salvo que sean dos miembros.
-            if (other.a != me.a) {
-                if (abs(jump) > LIMB_MM) thin = max(thin, jump > 0.0 ? cover(b, 2.0 * wThin) : 0.0);
-                else seam = true;
-            } else if (jump > FOLD_MM) fold = max(fold, cover(b, 2.0 * wThin));
+            if (abs(jump) <= LIMB_MM) seam = true;
+            else if (jump > 0.0) thin = max(thin, cover(b, 2.0 * wThin));
         }
+        if (within && jump > FOLD_MM) fold = max(fold, cover(b, 2.0 * wThin));
     }
     if (!seam) thin = max(thin, fold);
-    vec3 color = edge ? blurred / 16.0 : texelFetch(uColorTex, at, 0).rgb;
+    vec3 color = texelFetch(uColorTex, at, 0).rgb;
+    if (edge) {
+        // Media de 3×3 con más peso en el centro, solo en las fronteras, contra los dientes de sierra.
+        color *= 4.0;
+        for (int i = 0; i < 9; i++) {
+            if (i == 4) continue;
+            ivec2 p = clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), last);
+            color += texelFetch(uColorTex, p, 0).rgb * (i % 2 == 1 ? 2.0 : 1.0);
+        }
+        color /= 16.0;
+    }
     color = mix(color, INK, thin * 0.35);
     color = mix(color, INK, medium * 0.55);
     color = mix(color, INK, thick * 0.85);
