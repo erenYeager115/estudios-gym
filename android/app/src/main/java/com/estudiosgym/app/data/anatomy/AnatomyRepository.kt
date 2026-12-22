@@ -36,6 +36,9 @@ class AnatomyRepository(private val assets: AssetManager) {
 
     suspend fun model(): Result<AnatomyModel> = model.get()
 
+    /** Si el ejercicio tiene animación (sin cargar el modelo); falla si no se puede leer el archivo de clips. */
+    suspend fun hasClip(exerciseId: String): Result<Boolean> = clipIds.get().map { exerciseId in it }
+
     /** La animación de un ejercicio, o null si no tiene. Para los que no tienen no se carga el modelo. */
     suspend fun clipFor(exerciseId: String): Result<Clip?> = clipIds.get().mapCatching { ids ->
         if (exerciseId !in ids) null else clips().getOrThrow().firstOrNull { it.id == exerciseId }

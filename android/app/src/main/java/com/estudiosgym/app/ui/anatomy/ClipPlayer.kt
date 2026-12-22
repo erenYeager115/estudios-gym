@@ -109,6 +109,8 @@ private fun Player(
     // Cambia 30 veces por segundo: aquí no se lee, solo se pasa, para que no se rehaga el reproductor entero cada vez.
     val seconds = rememberSaveable { mutableFloatStateOf(0f) }
     var visible by remember { mutableStateOf(false) } // hasta que se sepa dónde ha quedado
+    // Aquí y no en el cuerpo: al pasar los mandos de abajo al lado el cuerpo cambia de sitio en el árbol y perdería lo guardado.
+    val camera = rememberSaveable(saver = CameraSaver) { OrbitCamera(yaw = radians(clip.view.yawDeg), pitch = radians(clip.view.pitchDeg)) }
 
     val reason = unavailable
     if (reason != null) {
@@ -140,7 +142,7 @@ private fun Player(
                 TimeText(seconds, clip.periodS, playing)
             }
         }
-        val body = @Composable { area: Modifier -> ClipBody(model, clip, seconds, visible, embedded, styles, area) { unavailable = it; onUnavailable(it) } }
+        val body = @Composable { area: Modifier -> ClipBody(model, clip, camera, seconds, visible, embedded, styles, area) { unavailable = it; onUnavailable(it) } }
         if (controlsBeside(maxWidth, maxHeight)) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 body(Modifier.weight(1f).fillMaxSize())
@@ -181,10 +183,9 @@ private fun TimeText(seconds: FloatState, period: Float, playing: Boolean) {
 /** El cuerpo; con `visible` falso guarda el sitio y la cámara, pero no hay vista de OpenGL. */
 @Composable
 private fun ClipBody(
-    model: AnatomyModel, clip: Clip, seconds: FloatState, visible: Boolean, embedded: Boolean, styles: Array<PieceStyle>, modifier: Modifier,
+    model: AnatomyModel, clip: Clip, camera: OrbitCamera, seconds: FloatState, visible: Boolean, embedded: Boolean, styles: Array<PieceStyle>, modifier: Modifier,
     onUnavailable: (String) -> Unit,
 ) {
-    val camera = rememberSaveable(saver = CameraSaver) { OrbitCamera(yaw = radians(clip.view.yawDeg), pitch = radians(clip.view.pitchDeg)) }
     // El recorrido entero tarda unos milisegundos: se mide en otro hilo y con otro material, porque medir también lo mueve.
     val frame by produceState<FloatArray?>(null, model, clip) {
         value = withContext(Dispatchers.Default) { clip.framePoints(model.skeleton, clip.scene()) }

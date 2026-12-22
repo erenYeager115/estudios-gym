@@ -59,10 +59,10 @@ internal fun MuscleExercisesTab(
             if (found.own.isEmpty() && found.rest.isEmpty()) item { Text("Ningún ejercicio coincide.", Modifier.padding(vertical = 8.dp)) }
             if (found.own.isNotEmpty()) item { Heading("De este músculo") }
             items(found.own, key = { it.id }) {
-                Row(it, if (muscle in it.primary) "Músculo principal" else "Músculo secundario", onExercise)
+                ExerciseItem(it, if (muscle in it.primary) "Músculo principal" else "Músculo secundario", onExercise)
             }
             if (found.rest.isNotEmpty()) item { Heading("Resto de ejercicios") }
-            items(found.rest, key = { it.id }) { Row(it, it.primary.joinToString { m -> m.label }, onExercise) }
+            items(found.rest, key = { it.id }) { ExerciseItem(it, it.primary.joinToString { m -> m.label }, onExercise) }
         }
     }
 }
@@ -71,7 +71,7 @@ internal fun MuscleExercisesTab(
 private fun Heading(text: String) = SectionHeader(text, Modifier.semantics { heading() })
 
 @Composable
-private fun Row(exercise: Exercise, detail: String, onExercise: (String) -> Unit) {
+private fun ExerciseItem(exercise: Exercise, detail: String, onExercise: (String) -> Unit) {
     Column(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onExercise(exercise.id) }.padding(vertical = 8.dp),
         verticalArrangement = Arrangement.Center,

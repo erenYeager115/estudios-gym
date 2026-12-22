@@ -161,6 +161,8 @@ class LibraryFlowTest {
                 waitFor("la ficha") { RATING_CAPTION in it }
                 click("1 de 5 estrellas")
                 waitFor("guardada") { runBlocking { app.training.ratings.first()["curl-barra"] } == 1 }
+                // Más que los 5 s de `WhileSubscribed`: la lista vuelve con las notas viejas y le llegan después las nuevas.
+                Thread.sleep(6_000)
                 click("Volver")
                 waitFor("arriba sigue lo que ahora es lo primero") {
                     RATING_CAPTION !in it && "Filtros" in it && visibleExercises().take(3) == listOf(names[1], names[2], names[0])
