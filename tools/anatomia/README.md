@@ -243,6 +243,18 @@ apaga (el nombre tiene que existir en el binario o da error). Vistas: `front`, `
 alturas en mm (y, si se da, centra en CENTRO mm en horizontal); `--hide` no dibuja las piezas cuyo
 id empieza por esos prefijos (p. ej. para ver la axila sin el brazo).
 
+## Hoja de contactos de los clips
+
+Un PNG por animación para mirarla sin móvil: principio, mitad y final del esfuerzo, de frente y de lado.
+
+```
+python -I clips/hoja.py [id de clip o de ejercicio...] [--out CARPETA]
+```
+
+Solo necesita numpy (y el entorno de Android ya preparado: lanza Gradle sin red). Las posturas salen de las
+mismas cuentas que la app; los PNG quedan en `android/app/build/clip-sheets/png/`, que no se versiona.
+Guía para escribir clips y reparto de los 148 ejercicios: [`docs/clips-ejercicios.md`](../../docs/clips-ejercicios.md).
+
 ## Formato
 
 Todo en little-endian.

@@ -3,11 +3,12 @@ package com.estudiosgym.app.data.anatomy
 import android.content.res.AssetManager
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.Clip
+import com.estudiosgym.app.domain.anatomy.ClipLibrary
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import com.estudiosgym.app.domain.anatomy.parseClipIds
-import com.estudiosgym.app.domain.anatomy.parseClips
+import com.estudiosgym.app.domain.anatomy.parseClipLibrary
 import com.estudiosgym.app.domain.anatomy.parseMuscleInfo
 import com.estudiosgym.app.domain.anatomy.parseZones
 import com.estudiosgym.app.domain.training.Muscle
@@ -30,7 +31,7 @@ class AnatomyRepository(private val assets: AssetManager) {
     private val model = AnatomyCached { parseAnatomy(assets.open("anatomy.bin").use { it.readBytes() }) }
     private val info = AnatomyCached { parseMuscleInfo(text("anatomy_es.json")) }
     private val zones = AnatomyCached { parseZones(text("anatomy_zones.json")) }
-    private val clips = AnatomyCached { parseClips(text("exercise_clips.json"), model().getOrThrow().skeleton) }
+    private val library = AnatomyCached { parseClipLibrary(text("exercise_clips.json"), model().getOrThrow().skeleton) }
 
     private val clipIds = AnatomyCached { parseClipIds(text("exercise_clips.json")) }
 
@@ -41,7 +42,7 @@ class AnatomyRepository(private val assets: AssetManager) {
 
     /** La animación de un ejercicio, o null si no tiene. Para los que no tienen no se carga el modelo. */
     suspend fun clipFor(exerciseId: String): Result<Clip?> = clipIds.get().mapCatching { ids ->
-        if (exerciseId !in ids) null else clips().getOrThrow().firstOrNull { it.id == exerciseId }
+        if (exerciseId !in ids) null else library.get().getOrThrow().forExercise(exerciseId)
     }
 
     /** Los textos de los 27 músculos; fallo si el JSON está roto o incompleto. */
@@ -51,7 +52,7 @@ class AnatomyRepository(private val assets: AssetManager) {
     suspend fun zones(): Result<Map<Muscle, List<MuscleZone>>> = zones.get()
 
     /** Las animaciones de ejercicios, preparadas para el esqueleto del modelo: sin modelo tampoco las hay. */
-    suspend fun clips(): Result<List<Clip>> = clips.get()
+    suspend fun clips(): Result<List<Clip>> = library.get().map { it.clips }
 }
 
 /**

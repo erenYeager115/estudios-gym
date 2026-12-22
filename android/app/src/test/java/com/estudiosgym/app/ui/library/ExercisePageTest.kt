@@ -54,8 +54,9 @@ class ExercisePageTest {
         assertTrue(soft[2] < dimmed[2] && soft[2] > strong[2])
     }
 
-    @Test fun theClipIdsAreReadWithoutTheModel() = assertEquals(
-        setOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion", "remo-mancuerna-una-mano"),
-        parseClipIds(File("src/main/assets/exercise_clips.json").readText()),
-    )
+    /** La lista entera de los que no tienen la vigila `ClipCatalogTest`. */
+    @Test fun theClipIdsAreReadWithoutTheModel() {
+        val ids = parseClipIds(File("src/main/assets/exercise_clips.json").readText())
+        assertTrue("$ids", ids.containsAll(listOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion", "remo-mancuerna-una-mano")))
+    }
 }
