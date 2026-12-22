@@ -2,6 +2,7 @@ package com.estudiosgym.app.ui.library
 
 import android.accessibilityservice.AccessibilityService
 import android.app.UiAutomation
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
@@ -86,6 +87,57 @@ class LibraryFlowTest {
         assertTrue("no se pudo escribir", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
     }
 
+    /** Espera a que la ventana haya girado de verdad: sin esto lo anterior sigue en pantalla y la prueba pasaría sola. */
+    private fun rotate(rotation: Int, landscape: Boolean) {
+        instrumentation.uiAutomation.setRotation(rotation)
+        fun turned(): Boolean {
+            val bounds = Rect()
+            (root() ?: return false).getBoundsInScreen(bounds)
+            return (bounds.width() > bounds.height()) == landscape
+        }
+        val limit = System.currentTimeMillis() + 15_000
+        while (!turned() && System.currentTimeMillis() < limit) Thread.sleep(100)
+        assertTrue("la pantalla no ha girado", turned())
+    }
+
+    /** Los nombres de ejercicio a la vista, de arriba abajo. */
+    private fun visibleExercises(): List<String> {
+        val names = app.exercises.all.map { it.name }.toSet()
+        return nodes().filter { it.isVisibleToUser && it.text?.toString() in names }
+            .sortedBy { node -> Rect().also(node::getBoundsInScreen).top }
+            .map { it.text.toString() }
+    }
+
+    @Test fun thePlaceInTheListSurvivesOpeningAnExerciseAndRotating() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Entreno") { "Entreno" in it }
+            click("Biblioteca de ejercicios")
+            waitFor("la biblioteca entera") { count(LibraryFilter()) in it }
+
+            val sorted = searchExercises(app.exercises.all, LibraryFilter(), emptyMap()).map { it.name }
+            var seen = visibleExercises()
+            var tries = 0
+            while ((seen.size < 2 || sorted.indexOf(seen.first()) < 40) && tries++ < 40) {
+                nodes().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                Thread.sleep(500)
+                seen = visibleExercises()
+            }
+            assertTrue("no se ha bajado lo bastante: $seen", seen.size >= 2 && sorted.indexOf(seen.first()) >= 40)
+            // La segunda fila: entera en vertical y también a la vista en horizontal.
+            val row = seen[1]
+
+            click(row)
+            waitFor("la ficha") { "Volver" in it && row in it && "Filtros" !in it }
+            click("Volver")
+            waitFor("la misma fila al volver") { "Filtros" in it && row in it }
+
+            rotate(UiAutomation.ROTATION_FREEZE_90, landscape = true)
+            waitFor("la misma fila en horizontal") { "Filtros" in it && row in it }
+            rotate(UiAutomation.ROTATION_FREEZE_0, landscape = false)
+            waitFor("la misma fila en vertical") { "Filtros" in it && row in it }
+        }
+    }
+
     private fun count(filter: LibraryFilter): String {
         val size = searchExercises(app.exercises.all, filter, emptyMap()).size
         return if (size == 1) "1 ejercicio" else "$size ejercicios"
@@ -112,9 +164,9 @@ class LibraryFlowTest {
             click("Volver")
             waitFor("búsqueda y filtros conservados al volver", ::kept)
 
-            instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+            rotate(UiAutomation.ROTATION_FREEZE_90, landscape = true)
             waitFor("búsqueda y filtros conservados al girar") { "press banca" in it && "Quitar filtro Pecho" in it && count(filtered) in it }
-            instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+            rotate(UiAutomation.ROTATION_FREEZE_0, landscape = false)
             waitFor("de nuevo en vertical", ::kept)
 
             type("zzzz")

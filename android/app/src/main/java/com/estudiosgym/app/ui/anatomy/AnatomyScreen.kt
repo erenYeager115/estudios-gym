@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -243,20 +242,18 @@ private fun Controls(
     onExercises: () -> Unit,
     onLayer: (Int) -> Unit,
 ) {
-    val tight = PaddingValues(horizontal = 14.dp)
+    val tight = PaddingValues(horizontal = 10.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Con letra grande o pantalla estrecha, los de la derecha bajan a otra línea.
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        // En una línea a letra normal; con letra grande los de la derecha bajan a otra, pegados a la derecha.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onFront, contentPadding = tight) { Text("Frente") }
                 OutlinedButton(onClick = onBack, contentPadding = tight) { Text("Espalda") }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // El peso hace que ocupe lo que quede de su línea: así se alinea a la derecha también cuando baja.
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 OutlinedButton(onClick = onExercises, contentPadding = tight) { Text("Ejercicios") }
-                FilledTonalButton(onClick = onList, contentPadding = tight) {
-                    Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = null, Modifier.padding(end = 6.dp))
-                    Text("Lista")
-                }
+                FilledTonalButton(onClick = onList, contentPadding = tight) { Text("Lista") }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

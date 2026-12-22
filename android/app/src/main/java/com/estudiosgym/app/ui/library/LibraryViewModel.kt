@@ -5,15 +5,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.estudiosgym.app.domain.training.Equipment
 import com.estudiosgym.app.domain.training.LibraryFilter
 import com.estudiosgym.app.domain.training.LibraryOrder
 import com.estudiosgym.app.domain.training.Level
 import com.estudiosgym.app.domain.training.MuscleGroup
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 
 /** Recuerda la búsqueda y los filtros al volver de una ficha, al girar y si el sistema cierra la app. */
-class LibraryViewModel(val ratings: Flow<Map<String, Int>>, private val saved: SavedStateHandle) : ViewModel() {
+class LibraryViewModel(ratings: Flow<Map<String, Int>>, private val saved: SavedStateHandle) : ViewModel() {
+
+    /** null solo hasta la primera lectura: se guarda aquí para que al volver la lista esté entera desde el principio. */
+    val ratings: StateFlow<Map<String, Int>?> = ratings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // Estado de Compose y no un flujo: el campo de texto necesita ver cada letra al momento.
     var filter by mutableStateOf(restore())
