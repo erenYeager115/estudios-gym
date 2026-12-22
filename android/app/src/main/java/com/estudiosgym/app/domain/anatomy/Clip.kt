@@ -3,9 +3,11 @@ package com.estudiosgym.app.domain.anatomy
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.acos
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -33,7 +35,17 @@ data class ClipDto(
     val equipment: List<EquipmentDto> = emptyList(),
     val keys: List<KeyDto>,
     val view: ViewDto = ViewDto(),
+    val contacts: List<ContactDto> = emptyList(),
 )
+
+/**
+ * Un roce **buscado** entre el cuerpo y una pieza: la barra en el trapecio, la espalda en el banco. La app no lo usa; es para el
+ * repaso de los clips, que mide si la piel se mete en el material y avisa de todo lo que no esté aquí. `body` son articulaciones
+ * (`thoracic` = la piel que se mueve con el pecho, `hip_R` = el muslo derecho; con los dos lados si toca con los dos) y `mm`, lo que se
+ * deja que se hunda. Una mano o un pie que agarra la pieza o que la lleva no hace falta ponerlo.
+ */
+@Serializable
+data class ContactDto(val piece: String, val body: List<String>, val mm: Float = 15f)
 
 /**
  * Desde dónde se mira al empezar (después se gira con el dedo). `yawDeg` (−180…180): 0 de frente, −90 desde la derecha del cuerpo,
@@ -177,6 +189,7 @@ class Clip internal constructor(
     val durationS: Float,
     val equipment: List<EquipmentDto>,
     val view: ViewDto,
+    val contacts: List<ContactDto>,
     internal val timeline: Timeline,
     internal val position: Track<DoubleArray>,
     internal val turn: Track<Quat>,
@@ -205,37 +218,57 @@ class Clip internal constructor(
      * uno detrás de lo que necesita; los cables, al final.
      */
     fun poseAt(seconds: Float, skeleton: Skeleton, equipment: EquipmentScene): BodyPose {
-        val player = player(skeleton, equipment)
-        player.place(phase(seconds))
-        return player.body.toPose()
+        val stage = stage(skeleton, equipment)
+        stage.place(phase(seconds))
+        return stage.body.toPose()
     }
 
     /** Cómo de bien queda fijado cada miembro en ese segundo (los sueltos o a medio soltar no salen). */
     fun limbResults(seconds: Float, skeleton: Skeleton, equipment: EquipmentScene): List<LimbResult> {
-        val player = player(skeleton, equipment)
-        player.place(phase(seconds))
-        return player.results()
+        val stage = stage(skeleton, equipment)
+        stage.place(phase(seconds))
+        return stage.results()
     }
 
-    private fun player(skeleton: Skeleton, scene: EquipmentScene): ClipPlayer {
-        scene.player?.let { if (it.clip === this && it.body.skeleton === skeleton) return it }
+    private fun stage(skeleton: Skeleton, scene: EquipmentScene): ClipStage {
+        scene.stage?.let { if (it.clip === this && it.body.skeleton === skeleton) return it }
         require(scene.equipment == equipment) { "el material no es el del clip «$id»" }
-        return ClipPlayer(this, skeleton, scene).also { scene.player = it }
+        return ClipStage(this, skeleton, scene).also { scene.stage = it }
     }
 
     /**
-     * Caja (mín., máx.) de todo el recorrido, cuerpo y material (menos el suelo), para encuadrar. El cuerpo se aproxima con
-     * bolas en las articulaciones, algo más grandes que él.
+     * Cuánto se aparta la punta de cada pie fijado de hacia dónde apunta su rodilla, en grados y con signo: positivo, la punta más
+     * hacia fuera que la rodilla. El mayor de todo el clip. «Rodilla» es el plano en el que dobla (vale también con la pierna recta).
+     * Es solo informativo: [check] no lo mira mientras el tobillo no pueda girar sobre sí mismo (`ankle.rot`).
      */
-    fun bounds(skeleton: Skeleton, equipment: EquipmentScene, samples: Int = 24): Pair<Vec3, Vec3> {
-        val player = player(skeleton, equipment)
-        val box = Box()
-        for (k in 0..samples) {
-            player.place(durationS * k / samples)
-            player.addBody(box)
-            for (piece in equipment.pieces) if (piece.kind != EquipmentKind.FLOOR) for (part in piece.parts) box.add(part)
+    fun toesOutsideKnee(skeleton: Skeleton): Map<Limb, FootTurn> {
+        val stage = stage(skeleton, scene())
+        val worst = LinkedHashMap<Limb, FootTurn>()
+        for (k in 0..24) {
+            stage.place(durationS * k / 24)
+            for (turn in stage.footTurns()) worst.merge(turn.limb, turn) { a, b -> if (abs(b.outsideKneeDeg) > abs(a.outsideKneeDeg)) b else a }
         }
-        return Vec3(box.min[0].toFloat(), box.min[1].toFloat(), box.min[2].toFloat()) to Vec3(box.max[0].toFloat(), box.max[1].toFloat(), box.max[2].toFloat())
+        return worst
+    }
+
+    /**
+     * Puntos (x, y, z seguidos) que abarcan todo el recorrido, para encuadrarlo con `OrbitCamera.frame`. El cuerpo se aproxima con bolas
+     * en las articulaciones, algo más grandes que él. Del material cuentan las piezas enteras, menos el suelo y las estructuras altas
+     * (soporte, barra de dominadas y columna de poleas): de esas, solo donde se agarran, y los postes pueden salirse de la vista.
+     */
+    fun framePoints(skeleton: Skeleton, equipment: EquipmentScene, samples: Int = 12): FloatArray {
+        val stage = stage(skeleton, equipment)
+        val out = PointList()
+        for (k in 0..samples) {
+            stage.place(durationS * k / samples)
+            stage.addBody(out)
+            for (piece in equipment.pieces) when (piece.kind) {
+                EquipmentKind.FLOOR -> Unit
+                EquipmentKind.RACK, EquipmentKind.PULLUP_BAR, EquipmentKind.CABLE -> for (p in piece.points) out.add(piece.world, p.local)
+                else -> for (part in piece.parts) out.add(part)
+            }
+        }
+        return out.toArray()
     }
 
     /**
@@ -245,7 +278,7 @@ class Clip internal constructor(
      * De cada problema sale solo el peor momento.
      */
     fun check(skeleton: Skeleton): List<String> {
-        val player = player(skeleton, scene())
+        val stage = stage(skeleton, scene())
         val worst = LinkedHashMap<String, Pair<Double, String>>()
         var t = 0f
         fun report(what: String, size: Double, text: () -> String) {
@@ -253,13 +286,24 @@ class Clip internal constructor(
         }
         val joints = skeleton.joints
         val before = Array(joints.size) { Rigid() }
+        val bends = stage.bends()
         // La vuelta de un pingpong pasa por las mismas posturas.
         val steps = ceil(durationS * 120 - 1e-3).toInt()
         val moments = ((0..steps).map { durationS * it / steps } + timeline.times.toList()).distinct().sorted()
         for (moment in moments) {
             t = moment
-            player.place(t)
-            for (r in player.results()) {
+            stage.place(t)
+            for (bend in bends) {
+                val dt = if (t > 0) t - bend.time else 0f
+                bend.move(t, timeline.times.any { it == t })
+                if (dt > 1e-4f && bend.step / dt > MAX_BEND_SPEED) report("${bend.name} deprisa", bend.step / dt) {
+                    "${bend.name} va a ${(bend.step / dt).roundToInt()} mm/s respecto a ${bend.from} (como mucho $MAX_BEND_SPEED)"
+                }
+                if (bend.turns > 1) report("${bend.name} vaivén", bend.turns.toDouble()) {
+                    "${bend.name} va y viene ${bend.turns} veces entre dos fotogramas (más de $REVERSAL_MM mm cada vez): da otro polo o mueve el agarre"
+                }
+            }
+            for (r in stage.results()) {
                 val name = r.limb.id
                 if (r.residualMm > MAX_RESIDUAL_MM) report("$name mm", r.residualMm.toDouble()) { "$name se queda a ${r.residualMm.toInt() + 1} mm de su objetivo" }
                 if (r.orientationErrorDeg > if (r.limb.hand) MAX_HAND_TILT_DEG else MAX_FOOT_TILT_DEG) report("$name giro", r.orientationErrorDeg.toDouble()) {
@@ -269,10 +313,10 @@ class Clip internal constructor(
                     "${if (r.limb.hand) "el codo" else "la rodilla"} de $name se aparta ${abs(r.swivelDeg).toInt()}° del polo para respetar los límites"
                 }
             }
-            for (problem in skeleton.checkLimits(player.body.toPose())) report(problem.substringBefore(':'), 1.0) { problem }
-            player.underFloor { what, depth -> report("$what suelo", depth) { "$what queda ${depth.roundToInt()} mm bajo el suelo" } }
+            for (problem in skeleton.checkLimits(stage.body.toPose())) report(problem.substringBefore(':'), 1.0) { problem }
+            stage.underFloor { what, depth -> report("$what suelo", depth) { "$what queda ${depth.roundToInt()} mm bajo el suelo" } }
             for (i in joints.indices) {
-                val now = player.body.world[i]
+                val now = stage.body.world[i]
                 if (t > 0) {
                     val turned = now.degreesTo(before[i])
                     if (turned > MAX_STEP_DEG) report("${joints[i].id} salto", turned) { "${joints[i].id} salta ${turned.toInt()}° de un cuadro a otro (prueba otro polo)" }
@@ -284,7 +328,21 @@ class Clip internal constructor(
     }
 }
 
+/** Un pie fijado: grados hacia fuera (desde el frente, −y) de la punta y de la rodilla. */
+data class FootTurn(val limb: Limb, val toesDeg: Float, val kneeDeg: Float) {
+    val outsideKneeDeg: Float get() = ((toesDeg - kneeDeg + 540) % 360) - 180
+}
+
 private const val MAX_RESIDUAL_MM = 2f
+
+/** Velocidad del codo respecto al hombro, o de la rodilla respecto a la cadera, que ya no es de un ejercicio (mm/s). */
+private const val MAX_BEND_SPEED = 1700.0
+
+/** Un cambio de sentido del codo o la rodilla cuenta si después recorre más que esto. */
+private const val REVERSAL_MM = 15.0
+
+/** Más que esto no es un roce. */
+private const val MAX_CONTACT_MM = 40f
 
 /** Una barra cruza la palma en diagonal, no justo a lo largo del pulgar: hasta aquí se da por bueno. */
 private const val MAX_HAND_TILT_DEG = 20f
@@ -318,33 +376,78 @@ private val BALLS = listOf(
 /** Los puntos de la mano y el pie que cuentan para la caja, con el radio alrededor. */
 private val END_BALLS = mapOf("grip" to 60.0, "palm" to 45.0, "heel" to 15.0, "ball" to 15.0, "toe" to 15.0)
 
-internal class Box {
-    val min = DoubleArray(3) { Double.MAX_VALUE }
-    val max = DoubleArray(3) { -Double.MAX_VALUE }
+/**
+ * Recorrido de un codo (o rodilla) respecto a su hombro (o cadera). Entre dos fotogramas todo lo que escribe el autor va en línea
+ * recta, así que el codo puede salir y volver una vez, pero no más: si `turns` pasa de 1 es que la solución salta de un lado a otro.
+ */
+internal class Bend(private val body: BodyState, val limb: Limb) {
+    val name = (if (limb.hand) "el codo" else "la rodilla") + " de ${limb.id}"
+    val from = if (limb.hand) "el hombro" else "la cadera"
+    private val ball = body.skeleton.requireJoint(limb.joints[0])
+    private val hinge = body.skeleton.requireJoint(limb.joints[1])
+    private val at = DoubleArray(3)
+    private val now = DoubleArray(3)
+    private val far = DoubleArray(3)
+    private val way = IntArray(3)
+    private val turned = IntArray(3)
+    var time = -1f; private set
+    /** Milímetros desde la vez anterior. */
+    var step = 0.0; private set
+    val turns get() = turned.max()
 
-    fun add(p: DoubleArray, radius: Double) {
+    fun move(t: Float, key: Boolean) {
+        body.world[hinge].apply(body.skeleton.joints[hinge].center.toArray(), now)
+        body.world[ball].apply(body.skeleton.joints[ball].center.toArray(), at.also { at.copyInto(last) })
+        for (k in 0..2) at[k] = now[k] - at[k]
+        step = if (time < 0) 0.0 else sqrt((0..2).sumOf { (at[it] - last[it]) * (at[it] - last[it]) })
         for (k in 0..2) {
-            min[k] = minOf(min[k], p[k] - radius)
-            max[k] = maxOf(max[k], p[k] + radius)
+            val d = at[k] - far[k]
+            when {
+                time < 0 -> far[k] = at[k]
+                way[k] != 0 && d * way[k] >= 0 -> far[k] = at[k] // sigue igual: `far` es lo más lejos que ha llegado
+                abs(d) > REVERSAL_MM -> {
+                    if (way[k] != 0) turned[k]++
+                    way[k] = if (d > 0) 1 else -1
+                    far[k] = at[k]
+                }
+            }
+            if (key) { way[k] = 0; turned[k] = 0; far[k] = at[k] }
         }
+        time = t
     }
 
-    /** Las ocho esquinas de la caja de una malla, ya en el mundo. */
+    private val last = DoubleArray(3)
+}
+
+/** Puntos del mundo, seguidos. */
+internal class PointList {
+    private val values = ArrayList<Float>()
+    private val scratch = DoubleArray(3)
+
+    fun toArray() = values.toFloatArray()
+
+    /** Las seis puntas de una bola. */
+    fun addBall(p: DoubleArray, radius: Double) {
+        for (k in 0..2) for (side in intArrayOf(-1, 1)) for (c in 0..2) values += (p[c] + if (c == k) side * radius else 0.0).toFloat()
+    }
+
+    fun add(at: Rigid, local: DoubleArray) {
+        at.apply(local, scratch)
+        for (c in 0..2) values += scratch[c].toFloat()
+    }
+
+    /** Las esquinas de cada sólido de la malla. */
     fun add(part: EquipmentPart) {
         val m = part.transform
-        for (corner in 0..7) {
-            val x = part.corner(corner and 1, 0); val y = part.corner(corner shr 1 and 1, 1); val z = part.corner(corner shr 2, 2)
-            for (k in 0..2) {
-                val w = (m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]).toDouble()
-                min[k] = minOf(min[k], w)
-                max[k] = maxOf(max[k], w)
-            }
+        for (box in part.solidBoxes) for (corner in 0..7) {
+            val x = box[3 * (corner and 1)]; val y = box[1 + 3 * (corner shr 1 and 1)]; val z = box[2 + 3 * (corner shr 2)]
+            for (c in 0..2) values += m[c] * x + m[4 + c] * y + m[8 + c] * z + m[12 + c]
         }
     }
 }
 
 /** Un clip con un esqueleto y un material concretos, y todos los números intermedios ya reservados. */
-internal class ClipPlayer(val clip: Clip, skeleton: Skeleton, private val scene: EquipmentScene) {
+internal class ClipStage(val clip: Clip, skeleton: Skeleton, private val scene: EquipmentScene) {
     val body = BodyState(skeleton)
     private val slots = IntArray(clip.angles.size) { k ->
         val a = clip.angles[k]
@@ -467,10 +570,29 @@ internal class ClipPlayer(val clip: Clip, skeleton: Skeleton, private val scene:
         LimbResult(it.limb, s.residualMm, s.orientationErrorDeg, s.swivelDeg)
     }
 
-    fun addBody(box: Box) {
+    /** Los codos y rodillas que decide la cinemática inversa. */
+    fun bends(): List<Bend> = clip.steps.mapNotNull { it.limb }.map { Bend(body, it.limb) }
+
+    /** Pies planos y fijados: hacia dónde van la punta y la rodilla. */
+    fun footTurns(): List<FootTurn> = clip.steps.mapNotNull { it.limb }.filter { !it.limb.hand && it.orient == Orient.FLAT && pinned[it.limb.ordinal] }.map { track ->
+        val limb = track.limb
+        val out = if (limb.side == "R") -1.0 else 1.0
+        fun outward(v: DoubleArray) = atan2(v[0] * out, -v[1]) * 180 / Math.PI
+        val skeleton = body.skeleton
+        val foot = EndFrame(skeleton, limb).second.copyOf()
+        body.world[skeleton.requireJoint(limb.joints[2])].turn(foot, foot)
+        // El eje de la rodilla apunta a la izquierda del cuerpo; delante = arriba × izquierda, vuelto a poner horizontal.
+        val knee = skeleton.requireJoint(limb.joints[1])
+        val hinge = DoubleArray(3) { skeleton.axisVectors[knee][3 * skeleton.axisNames[knee].indexOf("flex") + it] }
+        body.world[knee].turn(hinge, hinge)
+        val ahead = doubleArrayOf(hinge[1], -hinge[0], 0.0)
+        FootTurn(limb, outward(foot).toFloat(), outward(ahead).toFloat())
+    }
+
+    fun addBody(out: PointList) {
         for (p in restPoints) {
             body.world[p.joint].apply(p.rest, other)
-            box.add(other, p.radius)
+            out.addBall(other, p.radius)
         }
     }
 
@@ -699,12 +821,22 @@ private class ClipCompiler(written: ClipDto, private val skeleton: Skeleton) {
         for (i in scene.pieces.indices) scene.anchor(i)?.joint?.let { if (skeleton.indexOf(it) < 0) bad("material «${scene.pieces[i].id}»: attachTo «$it» no es una mano, un pie ni una articulación") }
         val limbs = limbs()
         return Clip(
-            dto.id, dto.nameEs, !loops, dto.durationS, dto.equipment, dto.view,
+            dto.id, dto.nameEs, !loops, dto.durationS, dto.equipment, dto.view, contacts(),
             timeline = Timeline(FloatArray(dto.keys.size) { dto.keys[it].t }, eases.toTypedArray(), if (loops) dto.durationS else null),
             position = track("la raíz", DoubleArray(0)) { key -> key.root?.position?.let { triple(it, "root.position") } },
             turn = track("el giro de la raíz", Quat.IDENTITY) { key -> key.root?.rotationDeg?.let { euler(it, "root.rotationDeg") } },
             angles = angles(limbs), pieces = pieces(), steps = steps(limbs),
         )
+    }
+
+    private fun contacts(): List<ContactDto> {
+        for (c in dto.contacts) {
+            if (scene.indexOf(c.piece) < 0) bad("contacts: no hay ninguna pieza «${c.piece}»")
+            if (c.body.isEmpty()) bad("contacts: «${c.piece}» no dice con qué parte del cuerpo")
+            for (id in c.body) if (skeleton.indexOf(id) < 0) bad("contacts: «$id» no es una articulación")
+            if (!(c.mm > 0f && c.mm <= MAX_CONTACT_MM)) bad("contacts: «${c.piece}»: mm va de 0 a $MAX_CONTACT_MM y pone ${c.mm}")
+        }
+        return dto.contacts
     }
 
     private fun euler(v: List<Float>, what: String): Quat {

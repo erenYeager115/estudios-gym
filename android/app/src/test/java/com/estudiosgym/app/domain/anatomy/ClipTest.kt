@@ -255,21 +255,35 @@ class ClipTest {
 
     // --- Encuadre ---
 
-    @Test fun boundsHoldTheWholeRealBodyAndTheEquipmentAtEveryInstant() {
+    /** Caja de unos puntos: x, y, z mínimos y después máximos. */
+    private fun box(p: FloatArray) = FloatArray(6) { k -> if (k < 3) (k until p.size step 3).minOf { p[it] } else (k - 3 until p.size step 3).maxOf { p[it] } }
+
+    @Test fun framePointsHoldTheWholeRealBodyAndTheEquipmentAtEveryInstant() {
         val model = MeasuredSkeleton.model
         val s = MeasuredSkeleton.body
-        val (min, max) = clip("""{"t":0}""").let { it.bounds(s, it.scene()) }
+        val body = box(clip("""{"t":0}""").let { it.framePoints(s, it.scene()) })
         // El cuerpo de reposo, con las plantas en z = 0 y la pelvis en x = y = 0.
         val dz = -s.joints[s.indexOf("ankle_L")].center.z + 71.4f; val dy = 78.7f
-        val real = listOf(model.min.x, model.min.y + dy, model.min.z + dz) to listOf(model.max.x, model.max.y + dy, model.max.z + dz)
-        listOf(min.x, min.y, min.z).zip(real.first).forEach { (box, body) -> assertTrue("$min ${real.first}", box <= body + 5 && box > body - 90) }
-        listOf(max.x, max.y, max.z).zip(real.second).forEach { (box, body) -> assertTrue("$max ${real.second}", box >= body - 5 && box < body + 90) }
+        val low = listOf(model.min.x, model.min.y + dy, model.min.z + dz); val high = listOf(model.max.x, model.max.y + dy, model.max.z + dz)
+        for (k in 0..2) {
+            assertTrue("${body.toList()} $low", body[k] <= low[k] + 5 && body[k] > low[k] - 90)
+            assertTrue("${body.toList()} $high", body[3 + k] >= high[k] - 5 && body[3 + k] < high[k] + 90)
+        }
 
         val press = clips(s).getValue("press")
-        val (a, b) = press.bounds(s, press.scene())
-        assertTrue("$a $b", b.x - a.x >= 2199 && b.z > 1000 && a.z > -30)
+        val all = box(press.framePoints(s, press.scene()))
+        assertTrue("${all.toList()}", all[3] - all[0] >= 2199 && all[5] > 1000 && all[2] > -30)
         // El suelo, tan grande, no cuenta.
-        assertTrue("$a $b", b.y - a.y < 2400)
+        assertTrue("${all.toList()}", all[4] - all[1] < 2400)
+    }
+
+    /** Con los postes de la barra de dominadas dentro, el cuerpo se quedaba en un tercio de la vista. */
+    @Test fun tallStructuresDoNotShrinkTheBody() {
+        val s = MeasuredSkeleton.body
+        val all = box(clip("""{"t":0}""", """{"id":"barra","kind":"PULLUP_BAR"},{"id":"polea","kind":"CABLE","attachTo":"hand_R","position":[0,400,0],"params":{"heightMm":1200}}""").let { it.framePoints(s, it.scene()) })
+        assertTrue("${all.toList()}", all[3] < 400 && all[0] > -400)
+        assertEquals("la barra sí", 2300f, all[5], 1f)
+        assertTrue("la polea sí: ${all.toList()}", all[4] >= 399f)
     }
 
     // --- Errores ---
@@ -479,7 +493,7 @@ class ClipTest {
     @Test fun shippedClipsAreValid() {
         for (s in MeasuredSkeleton.all) {
             val shipped = parseClips(File("src/main/assets/exercise_clips.json").readText(), s)
-            assertEquals(listOf("sentadilla-barra", "press-banca-barra", "dominada", "remo-mancuerna-una-mano"), shipped.map { it.id })
+            assertEquals(listOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion", "remo-mancuerna-una-mano"), shipped.map { it.id })
             for (clip in shipped) assertEquals(emptyList<String>(), clip.check(s))
         }
     }
@@ -492,6 +506,42 @@ class ClipTest {
         for (wrong in listOf("""{"yawDeg":200}""", """{"pitchDeg":85}""")) {
             assertTrue("view" in assertThrows(AnatomyFormatException::class.java) { view(""""view":$wrong,""") }.message!!)
         }
+    }
+
+    @Test fun contactsAreReadAndChecked() {
+        fun contacts(c: String) = one("""{"id":"malo","nameEs":"M","durationS":1,"equipment":[$bar],"contacts":[$c],"keys":[{"t":0}]}""").contacts
+        assertEquals(listOf(ContactDto("barra", listOf("thoracic"), 8f)), contacts("""{"piece":"barra","body":["thoracic"],"mm":8}"""))
+        for ((wrong, word) in listOf(
+            """{"piece":"disco","body":["thoracic"]}""" to "disco", """{"piece":"barra","body":["pecho"]}""" to "pecho",
+            """{"piece":"barra","body":[]}""" to "parte del cuerpo", """{"piece":"barra","body":["neck"],"mm":90}""" to "mm",
+        )) assertTrue(wrong, word in assertThrows(wrong, AnatomyFormatException::class.java) { contacts(wrong) }.message!!)
+    }
+
+    /** La dominada de la primera versión: la muñeca topa con su límite y el codo salta adelante y atrás a mitad de subida. */
+    @Test fun checkReportsAnElbowThatGoesBackAndForth() {
+        val s = MeasuredSkeleton.model.skeleton
+        fun pull(grip: Int, end: String) = parseClips("""[{"id":"tirón","nameEs":"T","durationS":1.5,"mirror":true,
+            "equipment":[{"id":"barra","kind":"PULLUP_BAR","params":{"gripMm":$grip}}],"keys":[
+            {"t":0,"root":{"position":[0,20,1170]},"angles":{"scapula_R.uprot":55},"ik":[{"limb":"hand_R","target":"barra.grip_R","pole":[-1,0,-0.6]}]},
+            {"t":1.5,"root":{"position":[0,45,1705],"rotationDeg":[-14,0,0]},"angles":{"scapula_R.uprot":15}$end}]}]""", s).single().check(s)
+        val bad = pull(300, "")
+        assertTrue("$bad", bad.any { "codo de hand_R va y viene" in it })
+        assertTrue("$bad", bad.any { "codo de hand_R va a" in it && "mm/s" in it })
+        val good = pull(340, ""","ik":[{"limb":"hand_R","target":"barra.grip_R","pole":[-0.6,0,-1]}]""")
+        assertTrue("$good", good.none { "va y viene" in it || "mm/s" in it })
+    }
+
+    /** Un pie fijado con la rodilla al frente: la diferencia es la que ya trae el pie de reposo, hasta que el tobillo pueda girar. */
+    @Test fun toesAndKneeAreMeasuredFromTheFront() {
+        val s = MeasuredSkeleton.model.skeleton
+        fun turn(pole: String) = parseClips("""[{"id":"pie","nameEs":"P","durationS":1,"mirror":true,"keys":[
+            {"t":0,"root":{"position":[0,0,700]},"ik":[{"limb":"foot_R","target":"world:-87,-60,0","pole":$pole}]}]}]""", s).single().toesOutsideKnee(s)
+        val ahead = turn("[0,-1,0]"); val out = turn("[-0.7,-1,0]")
+        assertEquals(setOf(Limb.FOOT_L, Limb.FOOT_R), ahead.keys)
+        assertEquals("simétrico", ahead.getValue(Limb.FOOT_L).toesDeg, ahead.getValue(Limb.FOOT_R).toesDeg, 0.1f)
+        assertEquals(0f, ahead.getValue(Limb.FOOT_R).kneeDeg, 3f)
+        assertEquals(35f, out.getValue(Limb.FOOT_R).kneeDeg, 4f)
+        assertEquals(20f, ahead.getValue(Limb.FOOT_R).outsideKneeDeg, 5f)
     }
 
     @Test fun aFrameIsCheap() {

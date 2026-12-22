@@ -43,7 +43,6 @@ import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.Clip
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.PieceStyle
-import com.estudiosgym.app.domain.anatomy.Vec3
 import com.estudiosgym.app.domain.anatomy.sceneAt
 import java.util.Locale
 import kotlin.math.PI
@@ -152,8 +151,8 @@ private fun ClipBody(
 ) {
     val camera = rememberSaveable(saver = CameraSaver) { OrbitCamera(yaw = radians(clip.view.yawDeg), pitch = radians(clip.view.pitchDeg)) }
     // El recorrido entero tarda unos milisegundos: se mide en otro hilo y con otro material, porque medir también lo mueve.
-    val frame by produceState<Pair<Vec3, Vec3>?>(null, model, clip) {
-        value = withContext(Dispatchers.Default) { clip.bounds(model.skeleton, clip.scene()) }
+    val frame by produceState<FloatArray?>(null, model, clip) {
+        value = withContext(Dispatchers.Default) { clip.framePoints(model.skeleton, clip.scene()) }
     }
     val gear = remember(clip) { clip.scene() }
     val scene = remember(model, gear, styles, seconds) { clip.sceneAt(seconds, model.skeleton, gear, styles) }
@@ -165,8 +164,7 @@ private fun ClipBody(
             scene = scene,
             camera = camera,
             modifier = Modifier.fillMaxSize(),
-            frameMin = box.first,
-            frameMax = box.second,
+            framePoints = box,
             description = clipDescription(clip),
             onUnavailable = onUnavailable,
         )

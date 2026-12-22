@@ -6,9 +6,12 @@ import kotlin.math.sin
 
 /**
  * Malla lista para subir a la GPU: `positions` y `normals` (x, y, z por vértice, en mm) e `indices` de triángulos (u16), con
- * la cara de delante en sentido contrario a las agujas del reloj.
+ * la cara de delante en sentido contrario a las agujas del reloj. `solids`: en qué posición de `indices` empieza cada caja, cilindro
+ * o bola, todos convexos (un suelo no es un sólido y no tiene ninguno).
  */
-class EquipmentMesh(val positions: FloatArray, val normals: FloatArray, val indices: ShortArray) {
+class EquipmentMesh internal constructor(
+    val positions: FloatArray, val normals: FloatArray, val indices: ShortArray, internal val solids: IntArray,
+) {
     val triangleCount: Int get() = indices.size / 3
 }
 
@@ -17,6 +20,7 @@ internal class MeshBuilder {
     private val positions = ArrayList<Float>()
     private val normals = ArrayList<Float>()
     private val indices = ArrayList<Short>()
+    private val solids = ArrayList<Int>()
 
     private fun vertex(p: DoubleArray, n: DoubleArray): Int {
         for (k in 0..2) positions += p[k].toFloat()
@@ -31,6 +35,7 @@ internal class MeshBuilder {
 
     /** Caja de centro `c` y tamaño total `size`; con `at`, colocada por ese movimiento. */
     fun box(c: DoubleArray, size: DoubleArray, at: Rigid? = null) {
+        solids += indices.size
         for (axis in 0..2) for (sign in intArrayOf(-1, 1)) {
             val u = (axis + 1) % 3
             val v = (axis + 2) % 3
@@ -54,6 +59,7 @@ internal class MeshBuilder {
 
     /** Cilindro macizo de `a` a `b`, con sus dos tapas. */
     fun cylinder(a: DoubleArray, b: DoubleArray, radius: Double, around: Int = 16) {
+        solids += indices.size
         val d = doubleArrayOf(b[0] - a[0], b[1] - a[1], b[2] - a[2])
         normalize(d)
         val u = cross(if (kotlin.math.abs(d[2]) < 0.9) doubleArrayOf(0.0, 0.0, 1.0) else doubleArrayOf(1.0, 0.0, 0.0), d)
@@ -82,6 +88,7 @@ internal class MeshBuilder {
     }
 
     fun sphere(c: DoubleArray, radius: Double, around: Int = 20, rings: Int = 12) {
+        solids += indices.size
         val grid = Array(rings + 1) { r ->
             val lat = PI * r / rings
             IntArray(around) { k ->
@@ -106,5 +113,5 @@ internal class MeshBuilder {
         triangle(c[0], c[1], c[2]); triangle(c[0], c[2], c[3])
     }
 
-    fun build() = EquipmentMesh(positions.toFloatArray(), normals.toFloatArray(), indices.toShortArray())
+    fun build() = EquipmentMesh(positions.toFloatArray(), normals.toFloatArray(), indices.toShortArray(), solids.toIntArray())
 }

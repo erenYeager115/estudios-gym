@@ -42,7 +42,7 @@ class ClipSamplesTest {
     }
 
     @Test fun theFourSamplesAreThere() {
-        assertEquals(setOf("sentadilla-barra", "press-banca-barra", "dominada", "remo-mancuerna-una-mano"), clips.keys)
+        assertEquals(setOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion", "remo-mancuerna-una-mano"), clips.keys)
     }
 
     @Test fun jointsStayWithinTheirLimits() {
@@ -63,7 +63,7 @@ class ClipSamplesTest {
                 assertTrue("$id t=${m.at}: ${limb.id} a $off mm de $point", off < 2f)
             }
         }
-        for (id in listOf("sentadilla-barra", "press-banca-barra", "dominada")) {
+        for (id in listOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion")) {
             check(id, Limb.HAND_R, "barra.grip_R")
             check(id, Limb.HAND_L, "barra.grip_L")
         }
@@ -80,6 +80,35 @@ class ClipSamplesTest {
             moments(clip).flatMap { m -> edgeStretch(model, m.pose).violations.map { "${clip.id} t=%.2f $it".format(m.at) } }
         }
         assertTrue("fuera de margen (${failures.size}):\n${failures.joinToString("\n")}", failures.isEmpty())
+    }
+
+    /** La piel no se mete en el material (ni en el suelo) más que donde el clip lo dice. */
+    @Test fun skinStaysOutOfTheGear() {
+        val found = clips.values.flatMap { clip -> skinInGear(model, clip).map { clip.id to it } }
+        println(found.joinToString("\n") { (id, o) -> "$id $o" })
+        val bad = found.filter { !it.second.ok }
+        assertTrue("la piel entra en el material:\n${bad.joinToString("\n") { (id, o) -> "$id $o" }}", bad.isEmpty())
+    }
+
+    /** El remo de la primera versión: la mancuerna subía por dentro del muslo. Lo que el clip declara, se perdona hasta donde dice. */
+    @Test fun aDumbbellThroughTheThighIsFound() {
+        fun row(contacts: String) = skinInGear(model, parseClips("""[{"id":"r","nameEs":"R","durationS":1.2,"contacts":[$contacts],
+            "equipment":[{"id":"mancuerna","kind":"DUMBBELL","attachTo":"hand_R"}],"keys":[
+            {"t":0,"root":{"position":[0,0,790],"rotationDeg":[74,0,0]},"ik":[{"limb":"foot_R","target":"world:-160,-60,0","pole":[-0.2,-1,0]},
+             {"limb":"hand_R","target":"world:-190,-490,370","orient":"over","dir":[0,-1,0],"pole":[-0.2,0.6,1]}]},
+            {"t":1.2,"ik":[{"limb":"hand_R","target":"world:-205,-210,735"}]}]}]""", skeleton).single())
+        val thigh = row("").filter { it.joint == "hip_R" }
+        assertTrue("$thigh", thigh.single().let { it.piece == "mancuerna" && "quadriceps" in it.muscle && it.mm > 25f && !it.ok })
+        assertTrue(row("""{"piece":"mancuerna","body":["hip_R"],"mm":40}""").single { it.joint == "hip_R" }.ok)
+        assertTrue("la mano que la agarra sí puede", row("").filter { it.joint == "wrist_R" }.all { it.ok })
+    }
+
+    /** Solo informa: el umbral se pondrá cuando el tobillo pueda girar (`ankle.rot`). */
+    @Test fun toesAndKneesAreReported() {
+        for (clip in clips.values) for (turn in clip.toesOutsideKnee(skeleton).values) {
+            println("${clip.id} ${turn.limb.id}: punta %.0f°, rodilla %.0f°, diferencia %.0f°".format(turn.toesDeg, turn.kneeDeg, turn.outsideKneeDeg))
+            assertTrue(turn.outsideKneeDeg.isFinite())
+        }
     }
 
     // --- La técnica (los pasos de la ficha de cada ejercicio) ---
@@ -115,10 +144,14 @@ class ClipSamplesTest {
     }
 
     @Test fun pullUpStartsHangingAndEndsWithTheChinOverTheBar() {
-        val all = moments(clips.getValue("dominada")).toList()
+        val all = moments(clips.getValue("dominada-pronacion")).toList()
         for (m in all) assertTrue("t=${m.at}: la barra toca la cabeza o el tronco", m.fromBar("barra", "skull_C", "mandible_C", "sternum_C", "chest_upper_R") > 40f)
         val angles = all.first().pose.angles.first { it.joint == "elbow_R" && it.axis == "flex" }
-        assertTrue("cuelga con los brazos casi rectos: ${angles.deg}°", angles.deg < 20f)
+        assertTrue("cuelga con los brazos rectos: ${angles.deg}°", angles.deg < 5f)
+        // Antes de doblar los codos, los hombros bajan: se alejan de las orejas con los brazos todavía rectos.
+        fun shrug(m: Moment) = m.joint("shoulder_R").z - m.joint("neck").z
+        val set = all.filter { m -> m.pose.angles.first { it.joint == "elbow_R" && it.axis == "flex" }.deg < 10f }
+        assertTrue("los hombros bajan solo ${shrug(all.first()) - shrug(set.last())} mm", shrug(all.first()) - shrug(set.last()) > 30f)
         assertTrue("la barbilla pasa la barra", lowest(all.last().skin("mandible_C")) > all.last().gear.point("barra.center").z)
     }
 
@@ -130,6 +163,7 @@ class ClipSamplesTest {
         }
         val down = all.first(); val up = all.last()
         assertEquals("cuelga bajo el hombro", down.joint("shoulder_R").y, down.gear.point("mancuerna.grip").y, 40f)
+        assertTrue("empieza con el brazo recto", down.pose.angles.first { it.joint == "elbow_R" && it.axis == "flex" }.deg < 5f)
         assertTrue("el codo pasa del tronco", up.joint("elbow_R").z > up.joint("shoulder_R").z)
         assertTrue("acaba en la cintura", up.gear.point("mancuerna.grip").y in -260f..-120f)
     }

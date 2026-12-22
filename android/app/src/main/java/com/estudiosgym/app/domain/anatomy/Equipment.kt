@@ -61,6 +61,14 @@ class EquipmentPart internal constructor(val mesh: EquipmentMesh) {
     private val low = FloatArray(3) { k -> (k until mesh.positions.size step 3).minOf { mesh.positions[it] } }
     private val high = FloatArray(3) { k -> (k until mesh.positions.size step 3).maxOf { mesh.positions[it] } }
 
+    /** Caja (mín. y máx., x, y, z) de cada caja, cilindro o bola de la malla. */
+    internal val solidBoxes: List<FloatArray> by lazy {
+        mesh.solids.indices.map { s ->
+            val used = (mesh.solids[s] until mesh.solids.getOrElse(s + 1) { mesh.indices.size }).map { 3 * (mesh.indices[it].toInt() and 0xFFFF) }
+            FloatArray(6) { k -> if (k < 3) used.minOf { mesh.positions[it + k] } else used.maxOf { mesh.positions[it + k - 3] } }
+        }
+    }
+
     /** Lado bajo (0) o alto (1) de la caja de la malla en el eje `k`. */
     internal fun corner(side: Int, k: Int) = if (side == 0) low[k] else high[k]
 
@@ -114,7 +122,7 @@ class EquipmentScene(val equipment: List<EquipmentDto>) {
     val triangleCount: Int get() = pieces.sumOf { piece -> piece.parts.sumOf { it.mesh.triangleCount } }
 
     /** Lo que el clip que la usa tiene ya preparado entre cuadros. */
-    internal var player: ClipPlayer? = null
+    internal var stage: ClipStage? = null
 
     private val indexById = HashMap<String, Int>()
     private val anchors: Array<Anchor?>
