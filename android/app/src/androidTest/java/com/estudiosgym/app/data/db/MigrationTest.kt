@@ -321,4 +321,44 @@ class MigrationTest {
             assertEquals(listOf<String?>("hola", null), strings(db, "SELECT note FROM sessions ORDER BY id"))
         }
     }
+
+    /** La versión 5 con entrenos, rutinas y pesos pasa a la 6 sin perder nada; las notas nacen vacías. */
+    @Test
+    fun version5DataSurvivesVersion6() {
+        helper.createDatabase("migration56.db", 4).use { fillVersion4(it) }
+        helper.runMigrationsAndValidate("migration56.db", 5, true, MIGRATION_4_5).use { db ->
+            db.execSQL("UPDATE sessions SET note = 'nota' WHERE id = 1")
+        }
+        helper.runMigrationsAndValidate("migration56.db", 6, true).use { db ->
+            assertEquals(1, count(db, "profile"))
+            assertEquals(1, count(db, "routine"))
+            assertEquals(1, count(db, "studies"))
+            assertEquals(1, count(db, "saved"))
+            assertEquals(1, count(db, "body_weights"))
+            assertEquals(1, count(db, "increments"))
+            assertEquals(3, count(db, "sessions"))
+            assertEquals(3, count(db, "session_exercises"))
+            assertEquals(4, count(db, "sets"))
+            assertEquals(1, count(db, "technique_analysis"))
+            assertEquals(1, count(db, "technique_marker"))
+            assertEquals(listOf<String?>("nota", null, null), strings(db, "SELECT note FROM sessions ORDER BY id"))
+            assertEquals(listOf<Long?>(1000, 5000, 9000), longs(db, "SELECT startedAt FROM sessions ORDER BY id"))
+            assertEquals(listOf<Long?>(2000, 3000, 9100, null), longs(db, "SELECT doneAt FROM sets ORDER BY id"))
+            assertTrue(strings(db, "SELECT json FROM routine WHERE id = 1").single()!!.contains("\"lastId\":2"))
+            db.query("SELECT kg FROM body_weights").use { it.moveToFirst(); assertEquals(75.5, it.getDouble(0), 0.0) }
+            assertEquals(0, count(db, "exercise_rating"))
+        }
+        // Room abre de verdad la base migrada.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val room = androidx.room.Room.databaseBuilder(context, AppDatabase::class.java, "migration56.db")
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5).build()
+        try {
+            kotlinx.coroutines.runBlocking {
+                assertEquals(3, room.training().allSessions().size)
+                assertEquals(0, room.training().ratingList().size)
+            }
+        } finally {
+            room.close()
+        }
+    }
 }

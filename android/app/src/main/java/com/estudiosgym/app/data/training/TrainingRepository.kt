@@ -3,6 +3,7 @@ package com.estudiosgym.app.data.training
 import androidx.room.withTransaction
 import com.estudiosgym.app.data.db.AppDatabase
 import com.estudiosgym.app.data.db.BodyWeightEntity
+import com.estudiosgym.app.data.db.ExerciseRatingEntity
 import com.estudiosgym.app.data.db.IncrementEntity
 import com.estudiosgym.app.data.db.ProfileEntity
 import com.estudiosgym.app.data.db.RoutineEntity
@@ -25,6 +26,7 @@ import com.estudiosgym.app.domain.training.MAX_WEIGHT_KG
 import com.estudiosgym.app.domain.training.Measure
 import com.estudiosgym.app.domain.training.Performance
 import com.estudiosgym.app.domain.training.PlannedSet
+import com.estudiosgym.app.domain.training.RATING_STARS
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
@@ -142,6 +144,21 @@ class TrainingRepository(
     /** Todos los entrenos terminados con sus series, del más antiguo al más reciente (para las estadísticas por franja). */
     val finishedSessions: Flow<List<SessionDetail>> =
         dao.finishedSessions().map { list -> list.map { detail(it, suggestions = false) } }.flowOn(io)
+
+    // ── Notas de los ejercicios ──────────────────────────────────────────────
+
+    /** Las estrellas puestas por el usuario, por id de ejercicio. */
+    val ratings: Flow<Map<String, Int>> =
+        dao.ratings().map { list -> list.associate { it.exerciseId to it.stars } }.distinctUntilChanged()
+
+    /** Pone las estrellas de un ejercicio; null las quita. */
+    suspend fun setRating(exerciseId: String, stars: Int?) {
+        require(stars == null || stars in RATING_STARS) { "nota fuera de rango" }
+        write {
+            if (stars == null) dao.deleteRating(exerciseId)
+            else dao.setRating(ExerciseRatingEntity(exerciseId, stars, clock.millis()))
+        }
+    }
 
     // ── Perfil y rutina ──────────────────────────────────────────────────────
 
@@ -549,6 +566,7 @@ class TrainingRepository(
                 savedStudies = db.dao().savedIdList(),
                 techniqueAnalyses = db.technique().allWithMarkers().map(::backupAnalysis),
                 trainingSettings = settings.current,
+                exerciseRatings = dao.ratingList().associate { it.exerciseId to it.stars },
             ),
         )
     }
@@ -569,15 +587,24 @@ class TrainingRepository(
         val now = clock.millis()
         backup.savedStudies.forEachIndexed { i, id -> db.dao().insertSaved(SavedEntity(id, now - i)) }
         backup.techniqueAnalyses.forEach { insertAnalysis(it) }
+        // Las notas solo se sustituyen si la copia las trae (formato 5 en adelante).
+        backup.exerciseRatings?.let { saved ->
+            dao.deleteRatings()
+            importableRatings(saved) { catalog.find(it) != null }
+                .forEach { (id, stars) -> dao.setRating(ExerciseRatingEntity(id, stars, now)) }
+        }
     }.also {
         // Los ajustes solo se pisan si la copia los trae (las anteriores al formato 4 no); ya vienen corregidos.
         backup.trainingSettings?.let { saved -> settings.update { saved } }
     }
 
-    /** Borra los datos de entreno. Los estudios guardados y los análisis de técnica no se tocan. */
-    suspend fun clearTraining() = write { deleteTraining() }
+    /** Borra los datos de entreno y las notas. Los estudios guardados y los análisis de técnica no se tocan. */
+    suspend fun clearTraining() = write {
+        deleteTraining()
+        dao.deleteRatings()
+    }
 
-    /** También lo usa la importación, antes de meter los datos nuevos. */
+    /** También lo usa la importación, antes de meter los datos nuevos (las notas van aparte). */
     private suspend fun deleteTraining() {
         computed.clear()
         dao.deleteSessions()

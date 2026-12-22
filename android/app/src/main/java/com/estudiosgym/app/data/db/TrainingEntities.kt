@@ -78,6 +78,10 @@ data class BodyWeightEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, v
 @Entity(tableName = "increments")
 data class IncrementEntity(@PrimaryKey val exerciseId: String, val kg: Double)
 
+/** Las estrellas (1 a 5) que el usuario ha puesto a un ejercicio. */
+@Entity(tableName = "exercise_rating")
+data class ExerciseRatingEntity(@PrimaryKey val exerciseId: String, val stars: Int, val updatedAt: Long)
+
 data class SessionExerciseWithSets(
     @Embedded val exercise: SessionExerciseEntity,
     @Relation(parentColumn = "id", entityColumn = "sessionExerciseId") val sets: List<SetEntity>,

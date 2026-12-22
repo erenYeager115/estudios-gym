@@ -37,7 +37,7 @@ private const val TOO_NEW = "La copia es de una versión más nueva: actualiza l
 
 /** Lo que se avisa al importar; con un entreno en marcha, que también se descarta (con su cronómetro y su notificación). */
 fun importWarning(workoutInProgress: Boolean): String =
-    "Se sustituirán tus datos de entreno y, si la copia los trae, tus ajustes de entreno (descanso, barra, discos…); " +
+    "Se sustituirán tus datos de entreno y, si la copia los trae, tus ajustes de entreno (descanso, barra, discos…) y las estrellas de los ejercicios; " +
         "los análisis de técnica se conservan." +
         if (workoutInProgress) " El entreno en curso se descartará: se perderán sus series y se parará el cronómetro." else ""
 
@@ -104,7 +104,7 @@ fun MyData(training: TrainingRepository, technique: TechniqueRepository) {
     if (clearing) AlertDialog(
         onDismissRequest = { clearing = false },
         title = { Text("Borrar datos de entreno") },
-        text = { Text("Se borrarán tu rutina, tus respuestas, el historial y el peso apuntado. No se puede deshacer.") },
+        text = { Text("Se borrarán tu rutina, tus respuestas, el historial, el peso apuntado y las estrellas de los ejercicios. No se puede deshacer.") },
         confirmButton = {
             TextButton(onClick = {
                 clearing = false

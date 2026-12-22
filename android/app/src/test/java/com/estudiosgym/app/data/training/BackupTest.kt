@@ -58,8 +58,8 @@ class BackupTest {
 
     @Test fun truncatedFileIsNotABackup() = encodeBackup(backup()).let { assertRejected(it.take(it.length / 2)) }
 
-    @Test fun format5IsTooNew() {
-        assertEquals(BackupResult.TooNew, decodeBackup("""{"app":"estudios-gym","format":5,"otra":true}"""))
+    @Test fun format6IsTooNew() {
+        assertEquals(BackupResult.TooNew, decodeBackup("""{"app":"estudios-gym","format":6,"otra":true}"""))
     }
 
     @Test fun outOfRangeValuesAreRejected() {
@@ -141,7 +141,7 @@ class BackupTest {
         }
     }
 
-    @Test fun formatFourRoundTrips() {
+    @Test fun currentFormatRoundTrips() {
         val planned = RoutineExercise("press-banca-barra", 2, 5, 8, 90, listOf(PlannedSet(8, 60.0), PlannedSet(6, 62.5)))
         val original = backup(
             listOf(
@@ -150,7 +150,7 @@ class BackupTest {
             ),
         ).copy(routine = Routine(listOf(RoutineDay("A", listOf(planned), 7), RoutineDay("B", emptyList(), 9)), lastId = 9))
         val text = encodeBackup(original)
-        assertEquals(4, original.format)
+        assertEquals(5, original.format)
         assertEquals(BackupResult.Ok(original), decodeBackup(text))
     }
 
@@ -233,5 +233,37 @@ class BackupTest {
         val read = (decodeBackup(encodeBackup(backup(listOf(session(60.0, 8).copy(pausedMs = 9_999_999), session(60.0, 8).copy(pausedMs = -5)))))
             as BackupResult.Ok).backup
         assertEquals(listOf(3_600_000L, 0L), read.sessions.map { it.pausedMs })
+    }
+
+    @Test fun ratingsTravelInTheBackup() {
+        val original = backup().copy(exerciseRatings = mapOf("press-banca-barra" to 4, "sentadilla-barra" to 1, "peso-muerto" to 5))
+        val text = encodeBackup(original)
+        assertTrue(text.contains("\"format\":5"))
+        assertEquals(BackupResult.Ok(original), decodeBackup(text))
+    }
+
+    @Test fun olderBackupsCarryNoRatings() {
+        (1..4).forEach { format ->
+            val text = encodeBackup(backup().copy(format = format)).replace(Regex(",\"exerciseRatings\":null"), "")
+            assertTrue(!text.contains("exerciseRatings"))
+            assertNull((decodeBackup(text) as BackupResult.Ok).backup.exerciseRatings)
+        }
+        // Un formato antiguo con notas añadidas a mano tampoco toca las actuales.
+        val odd = backup().copy(format = 4, exerciseRatings = mapOf("press-banca-barra" to 4))
+        assertNull((decodeBackup(encodeBackup(odd)) as BackupResult.Ok).backup.exerciseRatings)
+    }
+
+    @Test fun ratingsOutOfRangeAreIgnoredWithoutRejectingTheBackup() {
+        val original = backup().copy(exerciseRatings = mapOf("a" to 9, "b" to 0, "c" to -2, "d" to 6, "press-banca-barra" to 3))
+        val read = (decodeBackup(encodeBackup(original)) as BackupResult.Ok).backup
+        assertEquals(mapOf("press-banca-barra" to 3), read.exerciseRatings)
+        assertEquals(1, read.sessions.size)
+    }
+
+    /** Los ids que no están en el catálogo y las notas imposibles no se guardan al importar. */
+    @Test fun onlyKnownExercisesWithValidStarsAreImported() {
+        val saved = mapOf("press-banca-barra" to 4, "no-existe" to 5, "sentadilla-barra" to 9, "peso-muerto" to 0)
+        val known = setOf("press-banca-barra", "sentadilla-barra", "peso-muerto")
+        assertEquals(mapOf("press-banca-barra" to 4), importableRatings(saved) { it in known })
     }
 }

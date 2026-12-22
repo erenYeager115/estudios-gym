@@ -189,4 +189,19 @@ interface TrainingDao {
 
     @Query("DELETE FROM increments")
     suspend fun deleteIncrements()
+
+    @Query("SELECT * FROM exercise_rating")
+    fun ratings(): Flow<List<ExerciseRatingEntity>>
+
+    @Query("SELECT * FROM exercise_rating")
+    suspend fun ratingList(): List<ExerciseRatingEntity>
+
+    @Upsert
+    suspend fun setRating(rating: ExerciseRatingEntity)
+
+    @Query("DELETE FROM exercise_rating WHERE exerciseId = :exerciseId")
+    suspend fun deleteRating(exerciseId: String)
+
+    @Query("DELETE FROM exercise_rating")
+    suspend fun deleteRatings()
 }

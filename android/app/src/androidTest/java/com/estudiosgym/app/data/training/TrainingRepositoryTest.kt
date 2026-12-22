@@ -439,6 +439,49 @@ class TrainingRepositoryTest {
         assertNull(repo.profile.first())
     }
 
+    // ── Notas de los ejercicios (estrellas) ──────────────────────────────────
+
+    @Test
+    fun ratingsAreSetChangedAndRemoved() = runBlocking {
+        assertTrue(repo.ratings.first().isEmpty())
+        repo.setRating("press-banca-barra", 4)
+        repo.setRating("sentadilla-barra", 2)
+        repo.setRating("sentadilla-barra", 5)
+        assertEquals(mapOf("press-banca-barra" to 4, "sentadilla-barra" to 5), repo.ratings.first())
+        repo.setRating("press-banca-barra", null)
+        assertEquals(mapOf("sentadilla-barra" to 5), repo.ratings.first())
+        listOf(0, 6).forEach { stars ->
+            try {
+                repo.setRating("sentadilla-barra", stars)
+                fail("$stars")
+            } catch (expected: IllegalArgumentException) {
+            }
+        }
+        assertEquals(mapOf("sentadilla-barra" to 5), repo.ratings.first())
+    }
+
+    @Test
+    fun clearTrainingAlsoRemovesTheRatings() = runBlocking {
+        repo.setRating("press-banca-barra", 4)
+        repo.clearTraining()
+        assertTrue(repo.ratings.first().isEmpty())
+    }
+
+    @Test
+    fun ratingsTravelInTheBackupAndOlderOnesKeepTheCurrentOnes() = runBlocking {
+        repo.setRating("press-banca-barra", 4)
+        val text = repo.export()
+        repo.setRating("press-banca-barra", 1)
+        repo.setRating("sentadilla-barra", 2)
+        val backup = (decodeBackup(text) as BackupResult.Ok).backup
+        repo.import(backup.copy(format = 4, exerciseRatings = null))
+        assertEquals(mapOf("press-banca-barra" to 1, "sentadilla-barra" to 2), repo.ratings.first())
+        repo.import(backup)
+        assertEquals(mapOf("press-banca-barra" to 4), repo.ratings.first())
+        repo.import(backup.copy(exerciseRatings = mapOf("no-existe" to 3, "sentadilla-barra" to 9, "peso-muerto" to 5)))
+        assertEquals(mapOf("peso-muerto" to 5), repo.ratings.first())
+    }
+
     // ── Rutinas por id, entreno libre, pausas ────────────────────────────────
 
     @Test

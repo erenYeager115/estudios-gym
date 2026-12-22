@@ -39,6 +39,7 @@ class SafeLaunchTest {
     @Test fun importWarnsOnlyWhenAWorkoutIsInProgress() {
         // También avisa de que cambia los ajustes de entreno cuando la copia los trae.
         assertTrue("ajustes de entreno" in importWarning(false))
+        assertTrue("estrellas" in importWarning(false))
         assertFalse("entreno en curso" in importWarning(false))
         assertTrue("entreno en curso" in importWarning(true))
         assertTrue(importWarning(true).startsWith(importWarning(false)))
