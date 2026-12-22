@@ -149,7 +149,7 @@ class TrainingRepository(
 
     /** Las estrellas puestas por el usuario, por id de ejercicio. */
     val ratings: Flow<Map<String, Int>> =
-        dao.ratings().map { list -> list.associate { it.exerciseId to it.stars } }.distinctUntilChanged()
+        dao.ratings().map { list -> list.associate { it.exerciseId to it.stars } }.distinctUntilChanged().flowOn(io)
 
     /** Pone las estrellas de un ejercicio; null las quita. */
     suspend fun setRating(exerciseId: String, stars: Int?) {
