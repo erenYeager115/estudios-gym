@@ -1,5 +1,8 @@
 package com.estudiosgym.app.ui.anatomy
 
+import android.content.res.Configuration
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,8 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,7 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -100,6 +110,10 @@ fun MuscleScreen(
     // Aquí arriba para que lo escrito y la posición se conserven al cambiar de pestaña, girar o volver de una ficha.
     var exerciseQuery by rememberSaveable(muscle) { mutableStateOf("") }
     val exerciseList = rememberLazyListState()
+    // Con el teclado abierto se quitan el 3D, la cabecera y el pie: si no, no se ven los resultados. La cámara se guarda aquí.
+    val typing = tab == MuscleTab.EXERCISES && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val short = typing && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    ResizeForKeyboard()
     val info: MuscleInfo? = infoResult?.getOrNull()?.get(muscle)
     val zones: List<MuscleZone> = zonesResult?.getOrNull()?.get(muscle).orEmpty()
 
@@ -124,8 +138,10 @@ fun MuscleScreen(
     }
     val showTop3d = tab != MuscleTab.DOES
 
-    Scaffold(topBar = { BackTopBar(muscle.label, onBack) }) { padding ->
-        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+    // En horizontal y escribiendo tampoco caben la barra de arriba ni las pestañas.
+    Scaffold(topBar = { if (!short) BackTopBar(muscle.label, onBack) }) { padding ->
+        // Apaisado o no se decide con el alto sin teclado: si cambiara al abrirlo, el buscador perdería el foco.
+        BoxWithConstraints(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             val header = @Composable { Header(muscle, info) }
             val view3d = @Composable { modifier: Modifier ->
                 Box(modifier) {
@@ -168,7 +184,7 @@ fun MuscleScreen(
                             }
                         }
                     }
-                    Text(
+                    if (!typing) Text(
                         EDUCATIONAL_NOTE,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -179,24 +195,39 @@ fun MuscleScreen(
 
             if (wide) {
                 // Horizontal: el 3D a un lado y cabecera, pestañas y texto al otro.
-                Row(Modifier.fillMaxSize()) {
-                    if (showTop3d) view3d(Modifier.weight(1f).fillMaxSize().padding(start = 12.dp, bottom = 8.dp))
+                Row(Modifier.fillMaxSize().imePadding()) {
+                    if (showTop3d && !typing) view3d(Modifier.weight(1f).fillMaxSize().padding(start = 12.dp, bottom = 8.dp))
                     Column(Modifier.weight(1f).fillMaxSize()) {
-                        if (showTop3d) header() // en «Qué hace» la pantalla horizontal es baja: sin cabecera caben más tarjetas
-                        tabs()
+                        if (showTop3d && !typing) header() // en «Qué hace» la pantalla horizontal es baja: sin cabecera caben más tarjetas
+                        if (!typing) tabs()
                         content(Modifier.weight(1f))
                     }
                 }
             } else {
-                Column(Modifier.fillMaxSize()) {
-                    header()
+                Column(Modifier.fillMaxSize().imePadding()) {
+                    if (!typing) header()
                     // Sin 3D el aviso ocupa solo lo que mide y el texto gana el resto del alto.
-                    if (showTop3d) view3d((if (no3d != null) Modifier else Modifier.weight(0.9f)).fillMaxWidth().padding(horizontal = 12.dp))
+                    if (showTop3d && !typing) view3d((if (no3d != null) Modifier else Modifier.weight(0.9f)).fillMaxWidth().padding(horizontal = 12.dp))
                     tabs()
                     content(Modifier.weight(1f))
                 }
             }
         }
+    }
+}
+
+/**
+ * Mientras la ficha está a la vista, el teclado avisa de su alto en vez de desplazar la ventana (en Android 8 a 10 es la
+ * única forma de saberlo). Al salir se deja como estaba.
+ */
+@Composable
+private fun ResizeForKeyboard() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val before = window.attributes.softInputMode
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { window.setSoftInputMode(before) }
     }
 }
 

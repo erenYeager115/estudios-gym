@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,8 +54,8 @@ const val UNKNOWN_EXERCISE = "No encuentro este ejercicio"
 /** Cuántas alternativas se enseñan; el resto se encuentra en la biblioteca. */
 private const val MAX_ALTERNATIVES = 6
 
-/** Si aún se están leyendo los textos, `Result` es null. */
-private class Texts(val info: ExerciseInfo?)
+/** Lo que hay que saber antes de pintar la página: los textos (null si fallaron) y si lleva animación. */
+private class Page(val info: ExerciseInfo?, val animated: Boolean)
 
 /**
  * La ficha de la biblioteca: animación, nota, explicaciones, músculos, material y alternativas.
@@ -81,16 +82,29 @@ fun ExerciseInfoScreen(
             }
             return@Scaffold
         }
+        // Los textos se leen fuera del hilo principal (unos 200 KB la primera vez).
+        val page by produceState<Page?>(null, exercise.id) {
+            val info = withContext(Dispatchers.IO) { app.exercises.info(exercise.id) }
+            // Si no se pueden leer los clips se pinta el hueco, que es donde sale el aviso.
+            value = Page(info, app.anatomy.hasClip(exercise.id).getOrDefault(true))
+        }
+        // La posición guardada no se engancha a la página hasta que está entera: si no, se recortaría contra una página corta.
+        val scroll = rememberScrollState()
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+            val loaded = page
+            if (loaded == null) {
+                CircularProgressIndicator(Modifier.align(Alignment.TopCenter).padding(16.dp))
+                return@BoxWithConstraints
+            }
             // Alto del 3D: casi toda la pantalla si es baja (horizontal) y con un tope en vertical.
             val playerHeight = (maxHeight * 0.85f).coerceIn(240.dp, 440.dp)
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ExerciseAnimation(app.anatomy, exercise, playerHeight)
+                if (loaded.animated) ExerciseAnimation(app.anatomy, exercise, playerHeight) else NoClipLine()
                 Rating(app, exercise.id)
-                Explanations(app, exercise.id)
+                Explanations(loaded.info)
                 Facts(app, exercise, onMuscle, onExercise)
             }
         }
@@ -113,16 +127,17 @@ private fun Rating(app: App, id: String) {
             }
         }
         Text(RATING_CAPTION, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (failed) Text(SAVE_FAILED_TEXT, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (failed) Text(
+            SAVE_FAILED_TEXT,
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
-/** Los textos se leen fuera del hilo principal (unos 200 KB la primera vez). */
 @Composable
-private fun Explanations(app: App, id: String) {
-    val texts by produceState<Texts?>(null, id) { value = withContext(Dispatchers.IO) { Texts(app.exercises.info(id)) } }
-    val loaded = texts ?: return
-    val info = loaded.info
+private fun Explanations(info: ExerciseInfo?) {
     if (info == null) {
         Text(
             "No se han podido cargar las explicaciones de este ejercicio.",

@@ -61,7 +61,18 @@ private sealed interface ClipState {
     data class Failed(val reason: String) : ClipState
 }
 
-/** El hueco de la animación en la ficha: cargando, el reproductor, o una línea corta si no hay clip o no hay 3D. */
+/** Lo que sale en lugar de la animación cuando el ejercicio no la tiene. */
+@Composable
+fun NoClipLine() {
+    Text(
+        NO_CLIP_TEXT,
+        Modifier.padding(vertical = 4.dp),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** La animación de un ejercicio que la tiene: cargando, el reproductor, o un aviso corto si no hay 3D. */
 @Composable
 fun ExerciseAnimation(anatomy: AnatomyRepository, exercise: Exercise, height: Dp) {
     val context = LocalContext.current
@@ -79,13 +90,12 @@ fun ExerciseAnimation(anatomy: AnatomyRepository, exercise: Exercise, height: Dp
     val shown = no3d?.let { ClipState.Failed(it) } ?: state
 
     when (shown) {
-        ClipState.Loading -> Box(Modifier.fillMaxWidth().height(height), Alignment.Center) { CircularProgressIndicator() }
-        ClipState.Missing -> Text(
-            NO_CLIP_TEXT,
-            Modifier.padding(vertical = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // Con el pie de atribución ya puesto: la carga mide lo mismo que el reproductor y la página no se mueve.
+        ClipState.Loading -> {
+            Box(Modifier.fillMaxWidth().height(height), Alignment.Center) { CircularProgressIndicator() }
+            BodyCredits(Modifier.padding(top = 4.dp))
+        }
+        ClipState.Missing -> NoClipLine()
         is ClipState.Failed -> ClipUnavailable(shown.reason, Modifier.fillMaxWidth())
         is ClipState.Ready -> {
             ExerciseClipView(shown.model, shown.clip, exercise, { no3d = it }, Modifier.fillMaxWidth().height(height))

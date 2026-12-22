@@ -266,8 +266,13 @@ fun AppNav(
                     app,
                     onBack = { nav.popBackStack() },
                     // Sin launchSingleTop: de una ficha se pasa a otra (misma ruta, otro argumento) y atrás vuelve.
-                    onMuscle = { nav.navigate("anatomy/${it.name}") },
-                    onExercise = { nav.navigate("library/" + android.net.Uri.encode(it)) },
+                    onMuscle = { nav.navigate("anatomy/${it.name}") { launchSingleTop = true } },
+                    // De ficha a ficha no vale launchSingleTop (sustituiría la actual): solo navega la que está delante.
+                    onExercise = {
+                        if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                            nav.navigate("library/" + android.net.Uri.encode(it))
+                        }
+                    },
                 )
             }
             composable("exercise/{id}") { entry ->
@@ -279,7 +284,7 @@ fun AppNav(
                     onBack = { nav.popBackStack() },
                     onStudies = { nav.navigate("category/$it") { launchSingleTop = true } },
                     onMuscle = { nav.navigate("anatomy/${it.name}") },
-                    onHowTo = { nav.navigate("library/" + android.net.Uri.encode(exerciseId)) },
+                    onHowTo = { nav.navigate("library/" + android.net.Uri.encode(exerciseId)) { launchSingleTop = true } },
                 )
             }
             composable("category/{code}") { entry ->
@@ -404,7 +409,7 @@ fun AppNav(
                         onBack = { nav.popBackStack() },
                         // Sin launchSingleTop: de una ficha se puede ir a la de otro músculo (misma ruta, otro argumento).
                         onMuscle = { nav.navigate("anatomy/${it.name}") },
-                        onExercise = { nav.navigate("library/" + android.net.Uri.encode(it)) },
+                        onExercise = { nav.navigate("library/" + android.net.Uri.encode(it)) { launchSingleTop = true } },
                     )
                 }
             }

@@ -1,6 +1,7 @@
 package com.estudiosgym.app.ui.library
 
 import android.accessibilityservice.AccessibilityService
+import android.app.UiAutomation
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -204,6 +205,49 @@ class ExerciseInfoFlowTest {
             // En la ficha nueva el título es la alternativa y su nota vuelve a estar arriba.
             waitFor("la ficha de la alternativa") { other.name in it && RATING_CAPTION in it && "ALTERNATIVAS" !in it }
         }
+    }
+
+    /** Sin desplazar después de volver ni de girar: lo que se veía abajo tiene que seguir ahí. */
+    @Test fun thePlaceInThePageSurvivesGoingBackAndRotating() {
+        val bench = app.exercises.find(BENCH)!!
+        val last = alternatives(bench, app.exercises, null).take(6).last().name
+        fun visible(text: String = last) = nodes().any { it.isVisibleToUser && label(it) == text }
+        // La nota, arriba del todo, no se ve desde abajo.
+        fun atTheBottom() = visible() && !visible(RATING_CAPTION)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                waitFor("Entreno") { "Entreno" in it }
+                click("Biblioteca de ejercicios")
+                type("press banca con barra")
+                click(bench.name)
+                reach(last)
+                // Hasta el final del todo.
+                while (scroll()) Thread.sleep(300)
+                waitFor("la última alternativa") { visible() }
+                click(last)
+                waitFor("su ficha, desde arriba") { visible(RATING_CAPTION) }
+                instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                waitFor("de vuelta") { bench.name in it }
+                Thread.sleep(1_500) // que acabe la transición: la otra ficha no cuenta
+                waitFor("sigue abajo al volver") { atTheBottom() }
+                rotate(UiAutomation.ROTATION_FREEZE_90, landscape = true)
+                waitFor("sigue abajo al girar") { atTheBottom() }
+            }
+        } finally {
+            instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+        }
+    }
+
+    private fun rotate(rotation: Int, landscape: Boolean) {
+        instrumentation.uiAutomation.setRotation(rotation)
+        fun turned(): Boolean {
+            val bounds = Rect()
+            (instrumentation.uiAutomation.rootInActiveWindow ?: return false).getBoundsInScreen(bounds)
+            return (bounds.width() > bounds.height()) == landscape
+        }
+        val limit = System.currentTimeMillis() + 15_000
+        while (!turned() && System.currentTimeMillis() < limit) Thread.sleep(100)
+        assertTrue("la pantalla no ha girado", turned())
     }
 
     @Test fun theRoutinePageLinksToTheLibraryPage() {
