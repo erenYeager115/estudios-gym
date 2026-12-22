@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.anatomy.AnatomyScreen
 import com.estudiosgym.app.ui.anatomy.AnatomyViewModel
+import com.estudiosgym.app.ui.anatomy.ClipPreviewScreen
 import com.estudiosgym.app.ui.anatomy.MuscleScreen
 import com.estudiosgym.app.ui.routine.RoutineScreen
 import com.estudiosgym.app.ui.routine.ExerciseScreen
@@ -364,6 +365,7 @@ fun AppNav(
                     onOpenMuscle = { nav.navigate("anatomy/${it.name}") { launchSingleTop = true } },
                 )
             }
+            composable("anatomy/clips") { ClipPreviewScreen(app.anatomy, onBack = { nav.popBackStack() }) }
             composable("anatomy/{muscle}") { entry ->
                 val muscle = Muscle.entries.firstOrNull { it.name == entry.arguments?.getString("muscle") }
                 if (muscle == null) {
@@ -429,6 +431,7 @@ fun AppNav(
                     viewModel { TrainingSettingsViewModel(app.settings) },
                     onBack = { nav.popBackStack() },
                     onOverlay = { nav.navigate("overlay") { launchSingleTop = true } },
+                    onClips = { nav.navigate("anatomy/clips") { launchSingleTop = true } },
                 )
             }
             composable("overlay") { OverlayPermissionScreen(onBack = { nav.popBackStack() }) }

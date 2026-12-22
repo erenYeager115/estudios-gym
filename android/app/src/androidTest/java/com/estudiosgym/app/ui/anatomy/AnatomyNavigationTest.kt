@@ -12,6 +12,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.estudiosgym.app.MainActivity
+import com.estudiosgym.app.domain.anatomy.Clip
+import com.estudiosgym.app.domain.anatomy.parseAnatomy
+import com.estudiosgym.app.domain.anatomy.parseClips
 import com.estudiosgym.app.domain.training.Muscle
 import java.io.File
 import org.junit.After
@@ -112,10 +115,10 @@ class AnatomyNavigationTest {
     }
 
     /** Dónde está el cuerpo en 3D en la pantalla. Vacía antes el caché del árbol, que a veces sigue en la pantalla anterior. */
-    private fun bodyBounds(): Rect? {
+    private fun bodyBounds(description: String = BODY_DESCRIPTION): Rect? {
         if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         fun walk(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            if (node.contentDescription?.toString() == BODY_DESCRIPTION) return node
+            if (node.contentDescription?.toString() == description) return node
             for (i in 0 until node.childCount) node.getChild(i)?.let { child -> walk(child)?.let { return it } }
             return null
         }
@@ -123,8 +126,8 @@ class AnatomyNavigationTest {
     }
 
     /** Píxeles de músculo (rojizos) y de tinta de las líneas (pardo oscuro casi gris) dentro del cuerpo en 3D. */
-    private fun musclesAndInk(): Pair<Int, Int> {
-        val bounds = bodyBounds() ?: return 0 to 0
+    private fun musclesAndInk(description: String = BODY_DESCRIPTION): Pair<Int, Int> {
+        val bounds = bodyBounds(description) ?: return 0 to 0
         val shot = instrumentation.uiAutomation.takeScreenshot() ?: return 0 to 0
         val copy = shot.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
         if (!bounds.intersect(0, 0, copy.width, copy.height)) return 0 to 0
@@ -202,6 +205,71 @@ class AnatomyNavigationTest {
             assertNoCentreLine("trapecio", 0.22f, 0.32f)
             assertNoCentreLine("dorsal", 0.37f, 0.43f)
         }
+    }
+
+    /** Baja por la pantalla hasta que aparezca ese texto (Compose no publica lo que queda fuera). */
+    private fun scrollTo(label: String) {
+        fun scrollable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.isScrollable) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let { child -> scrollable(child)?.let { return it } }
+            return null
+        }
+        repeat(30) {
+            if (findNode(label) != null) return
+            instrumentation.uiAutomation.rootInActiveWindow?.let(::scrollable)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            Thread.sleep(300)
+        }
+        assertTrue("no aparece «$label» al bajar. En pantalla: ${visibleTexts()}", findNode(label) != null)
+    }
+
+    /** Ajustes › Animaciones de prueba: se abre la lista y cada clip se dibuja, se pausa y sigue tras recrear la pantalla. */
+    @Test fun everySampleClipIsDrawnFromSettings() {
+        val context = instrumentation.targetContext
+        val model = parseAnatomy(context.assets.open("anatomy.bin").use { it.readBytes() })
+        val clips = parseClips(context.assets.open("exercise_clips.json").bufferedReader().use { it.readText() }, model.skeleton)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitFor("botón Ajustes") { "Ajustes" in it }
+            clickDescribed("Ajustes")
+            waitFor("pantalla de Ajustes") { "Actualizar ahora" in it || "Actualizando…" in it }
+            scrollTo(CLIP_PREVIEW_TITLE)
+            click(CLIP_PREVIEW_TITLE)
+            for ((i, clip) in clips.withIndex()) {
+                waitFor("la lista de clips") { texts -> clips.all { it.nameEs in texts } }
+                click(clip.nameEs)
+                waitForClip(clip)
+                if (i == 0) {
+                    if ("Pausar" in visibleTexts()) click("Pausar")
+                    waitFor("el reproductor en pausa") { "Reproducir" in it }
+                    scenario.recreate()
+                    waitForClip(clip)
+                    waitFor("sigue en pausa") { "Reproducir" in it }
+                }
+                assertFalse("${clip.id}: aviso de que no hay 3D", ANIMATION_UNAVAILABLE in visibleTexts())
+                assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+            }
+        }
+    }
+
+    private fun waitForClip(clip: Clip) {
+        val limit = System.currentTimeMillis() + 15_000
+        var seen = musclesAndInk(clipDescription(clip))
+        while (seen.first < 3_000 && System.currentTimeMillis() < limit) {
+            Thread.sleep(200)
+            seen = musclesAndInk(clipDescription(clip))
+        }
+        assertTrue("${clip.id}: solo ${seen.first} px de músculo", seen.first >= 3_000)
+    }
+
+    /** Toca un icono por su descripción. */
+    private fun clickDescribed(label: String) {
+        fun walk(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.contentDescription?.toString() == label) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let { child -> walk(child)?.let { return it } }
+            return null
+        }
+        var target = instrumentation.uiAutomation.rootInActiveWindow?.let(::walk)
+        while (target != null && !target.isClickable) target = target.parent
+        assertTrue("«$label» no se puede tocar", target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
     }
 
     private companion object {

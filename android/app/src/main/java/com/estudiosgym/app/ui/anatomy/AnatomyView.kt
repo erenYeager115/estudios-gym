@@ -26,14 +26,11 @@ import com.estudiosgym.app.BuildConfig
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.BodyPose
-import com.estudiosgym.app.domain.anatomy.Clip
 import com.estudiosgym.app.domain.anatomy.JointAngle
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.SceneState
-import com.estudiosgym.app.domain.anatomy.Skeleton
 import com.estudiosgym.app.domain.anatomy.Vec3
 import com.estudiosgym.app.domain.anatomy.bothSides
-import com.estudiosgym.app.domain.anatomy.parseClips
 import com.estudiosgym.app.domain.training.Muscle
 import java.io.File
 
@@ -274,18 +271,6 @@ internal object AnatomyDebug {
         if (!file.exists()) return null
         val (target, angles) = parsePose(file.readText()) ?: return null
         return if (target == muscle) bothSides(angles) else null
-    }
-
-    /**
-     * Un clip parado en un instante, para ver el material sin la pantalla de animaciones. El archivo `debug_anatomy_clip` lleva
-     * en la primera línea el id y el segundo (`press 0.6`) y, desde la segunda, la lista JSON de clips. Lo dibuja la pantalla
-     * de Anatomía. Si está mal escrito, se cierra con el error: es de depuración. En release no existe, como [pose].
-     */
-    fun clip(context: Context, skeleton: Skeleton): Pair<Clip, Float>? {
-        if (!flag(context, "debug_anatomy_clip")) return null
-        val text = File(context.filesDir, "debug_anatomy_clip").readText()
-        val (id, seconds) = text.lineSequence().first().trim().split(' ')
-        return parseClips(text.substringAfter('\n'), skeleton).first { it.id == id } to seconds.toFloat()
     }
 
     /**

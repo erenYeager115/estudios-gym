@@ -59,7 +59,6 @@ import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.SceneState
-import com.estudiosgym.app.domain.anatomy.sceneAt
 import com.estudiosgym.app.domain.training.Muscle
 import kotlin.math.PI
 import kotlinx.coroutines.Job
@@ -160,13 +159,8 @@ private fun Body(
     val context = LocalContext.current
     // Solo en depuración: una postura fija desde un archivo (ver `AnatomyDebug.pose`). En release es siempre `null`.
     val pose = remember(model) { AnatomyDebug.pose(context, null) }
-    val debugClip = remember(model) { AnatomyDebug.clip(context, model.skeleton) }
-    val equipment = remember(debugClip) { debugClip?.first?.scene() }
-    val frame = remember(debugClip) { equipment?.let { debugClip?.first?.bounds(model.skeleton, it) } ?: (model.min to model.max) }
-    val scene = remember(model, state, pose, debugClip) {
-        val styles = sceneStyles(model, state.selectedMuscle, selectedPiece, state.visibleFromLayer)
-        if (debugClip != null && equipment != null) debugClip.first.sceneAt(debugClip.second, model.skeleton, equipment, styles)
-        else SceneState(styles, animation = pose)
+    val scene = remember(model, state, pose) {
+        SceneState(sceneStyles(model, state.selectedMuscle, selectedPiece, state.visibleFromLayer), animation = pose)
     }
 
     val controls = @Composable {
@@ -189,8 +183,6 @@ private fun Body(
                 camera = camera,
                 modifier = Modifier.fillMaxSize(),
                 redraw = redraw,
-                frameMin = frame.first,
-                frameMax = frame.second,
                 onPick = viewModel::pick,
                 onUnavailable = onUnavailable,
             )

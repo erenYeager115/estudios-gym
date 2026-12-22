@@ -59,7 +59,7 @@
     "id": "remo-mancuerna-una-mano", "nameEs": "Remo con una mancuerna", "loop": "pingpong", "durationS": 1.2,
     "view": {"yawDeg": -120, "pitchDeg": 15},
     "equipment": [
-      {"id": "suelo", "kind": "FLOOR"},
+      {"id": "suelo", "kind": "FLOOR", "position": [0, -750, 0], "params": {"lengthMm": 3000}},
       {"id": "banco", "kind": "FLAT_BENCH", "position": [170, -1150, 0]},
       {"id": "mancuerna", "kind": "DUMBBELL", "attachTo": "hand_R"}
     ],

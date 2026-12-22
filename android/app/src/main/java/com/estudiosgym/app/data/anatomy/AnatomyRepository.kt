@@ -2,9 +2,11 @@ package com.estudiosgym.app.data.anatomy
 
 import android.content.res.AssetManager
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.Clip
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
+import com.estudiosgym.app.domain.anatomy.parseClips
 import com.estudiosgym.app.domain.anatomy.parseMuscleInfo
 import com.estudiosgym.app.domain.anatomy.parseZones
 import com.estudiosgym.app.domain.training.Muscle
@@ -15,8 +17,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Lee de los recursos el modelo 3D con su esqueleto (`anatomy.bin`), los textos (`anatomy_es.json`) y las zonas de unión
- * (`anatomy_zones.json`), cada uno **una sola vez** y en el hilo de entrada/salida, y guarda el resultado
+ * Lee de los recursos el modelo 3D con su esqueleto (`anatomy.bin`), los textos (`anatomy_es.json`), las zonas de unión
+ * (`anatomy_zones.json`) y los clips de ejercicios (`exercise_clips.json`), cada uno **una sola vez** y en el hilo de entrada/salida, y guarda el resultado
  * (también si falló) mientras viva la app. Un archivo roto no estropea a los otros: la lista de músculos
  * y las fichas siguen funcionando sin el 3D, y el 3D sin los textos.
  */
@@ -27,6 +29,7 @@ class AnatomyRepository(private val assets: AssetManager) {
     private val model = AnatomyCached { parseAnatomy(assets.open("anatomy.bin").use { it.readBytes() }) }
     private val info = AnatomyCached { parseMuscleInfo(text("anatomy_es.json")) }
     private val zones = AnatomyCached { parseZones(text("anatomy_zones.json")) }
+    private val clips = AnatomyCached { parseClips(text("exercise_clips.json"), model().getOrThrow().skeleton) }
 
     suspend fun model(): Result<AnatomyModel> = model.get()
 
@@ -35,6 +38,9 @@ class AnatomyRepository(private val assets: AssetManager) {
 
     /** Zonas de origen e inserción (lado derecho y centro) de cada músculo. */
     suspend fun zones(): Result<Map<Muscle, List<MuscleZone>>> = zones.get()
+
+    /** Las animaciones de ejercicios, preparadas para el esqueleto del modelo: sin modelo tampoco las hay. */
+    suspend fun clips(): Result<List<Clip>> = clips.get()
 }
 
 /**
@@ -42,7 +48,7 @@ class AnatomyRepository(private val assets: AssetManager) {
  * (`OutOfMemoryError`) el fallo se devuelve pero **no se guarda**, para que la siguiente vez que se abra se reintente
  * en vez de quedarse sin 3D hasta cerrar la app.
  */
-internal class AnatomyCached<T>(private val read: () -> T) {
+internal class AnatomyCached<T>(private val read: suspend () -> T) {
     private val lock = Mutex()
     private var loaded: Result<T>? = null
 
