@@ -6,27 +6,24 @@ import com.estudiosgym.app.domain.anatomy.PieceStyle
 import com.estudiosgym.app.domain.anatomy.ZoneKind
 
 /**
- * Colores de las piezas (RGB de 0 a 1), iguales con tema claro u oscuro. Hueso marfil; músculo rojizo
- * y más oscuro cuanto más profundo; los músculos que la app no lista (`muscle == null`) más apagados;
- * el cuerpo base, un tono de músculo oscuro.
+ * Colores de las piezas (RGB de 0 a 1), iguales con tema claro u oscuro (§4.1.1 del diseño). Músculo coral cálido en la
+ * capa superficial y algo más apagado en las de debajo; hueso marfil claro; el cuerpo base, un tono de músculo oscurecido.
  */
 internal object PieceColors {
-    private val BONE = floatArrayOf(0.93f, 0.89f, 0.78f)
-    private val MUSCLE = floatArrayOf(0.74f, 0.27f, 0.25f)
-    private val BASE_BODY = floatArrayOf(0.42f, 0.16f, 0.15f)
+    private val BONE = rgb(0xF4EFE4)
+    private val MUSCLE = rgb(0xE2786A)
+    private val DEEP_MUSCLE = rgb(0xC99088)
+    private val BASE_BODY = rgb(0x9A5249)
     val SELECTED = floatArrayOf(1.00f, 0.60f, 0.00f)
     val SYNERGIST = floatArrayOf(0.26f, 0.52f, 0.96f)
     val ANTAGONIST = floatArrayOf(0.62f, 0.36f, 0.84f)
-    private val LAYER_SHADE = floatArrayOf(1.00f, 0.82f, 0.66f)
 
-    /** Color de la pieza sin estilo: depende del tipo, la capa y si la app conoce el músculo. */
-    fun base(piece: Piece): FloatArray {
-        if (piece.kind == PieceKind.BONE) return BONE.copyOf()
-        if (piece.kind == PieceKind.BASE) return BASE_BODY.copyOf()
-        val shade = LAYER_SHADE[piece.layer.coerceIn(0, LAYER_SHADE.size - 1)]
-        val color = FloatArray(3) { MUSCLE[it] * shade }
-        return if (piece.muscle == null) mix(color, gray(color), 0.55f) else color
-    }
+    /** Color de la pieza sin estilo: depende del tipo y, en los músculos, de la capa. */
+    fun base(piece: Piece): FloatArray = when (piece.kind) {
+        PieceKind.BONE -> BONE
+        PieceKind.BASE -> BASE_BODY
+        PieceKind.MUSCLE -> if (piece.layer == 0) MUSCLE else DEEP_MUSCLE
+    }.copyOf()
 
     /** Color final según el estilo. `HIDDEN` no llega a pedirse: no se dibuja. */
     fun styled(piece: Piece, style: PieceStyle, base: FloatArray): FloatArray = when (style) {
@@ -37,6 +34,8 @@ internal object PieceColors {
         // Desaturado y algo más claro: se distingue de lo vivo sin hacerse transparente.
         PieceStyle.DIMMED -> mix(mix(base, gray(base), 0.85f), floatArrayOf(0.75f, 0.75f, 0.75f), 0.35f)
     }
+
+    private fun rgb(hex: Int) = floatArrayOf(((hex shr 16) and 0xFF) / 255f, ((hex shr 8) and 0xFF) / 255f, (hex and 0xFF) / 255f)
 
     private fun gray(c: FloatArray): FloatArray {
         val l = 0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2]

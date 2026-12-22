@@ -12,7 +12,8 @@ const val BODYPARTS3D_ATTRIBUTION =
 
 /** Nota de cambios que exige la misma licencia. */
 const val BODYPARTS3D_MODIFIED =
-    "Modificado: mallas simplificadas y dos músculos (dorsal ancho y recto abdominal) añadidos por el autor de la app"
+    "Modificado: mallas simplificadas y suavizadas, un cuerpo base generado y dos músculos (dorsal ancho y recto abdominal) " +
+        "añadidos por el autor de la app"
 
 /** Atribución y nota de modificado, juntas (pantalla de Anatomía y Ajustes › Fuentes y licencias). */
 const val BODYPARTS3D_CREDIT = BODYPARTS3D_ATTRIBUTION + "\n" + BODYPARTS3D_MODIFIED

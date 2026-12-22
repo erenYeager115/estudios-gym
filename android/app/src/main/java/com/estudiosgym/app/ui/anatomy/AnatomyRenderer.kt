@@ -50,15 +50,22 @@ import javax.microedition.khronos.opengles.GL10
  * dibujo es el de siempre. La elección al tocar sigue funcionando en modo animado: pinta las mismas piezas con
  * las mismas matrices. El bucle de dibujo no reserva memoria (matrices y tablas ya hechas, búsquedas por clave).
  *
+ * Estilo: la primera pasada pinta el cuerpo en el FBO de [OutlinePass] (color e identificadores) y la segunda lo lleva
+ * a la ventana con las líneas. Si ese FBO no está disponible (o `linesEnabled` es falso, solo en depuración) se pinta
+ * directamente en la ventana, sin líneas. `density` son los píxeles por dp: el grosor de las líneas va en dp.
+ *
  * Todo lo público salvo [scene], [rig] y [background] se llama desde el hilo de OpenGL.
  */
 internal class AnatomyRenderer(
     private val model: AnatomyModel,
     private val camera: OrbitCamera,
+    density: Float,
+    private val linesEnabled: Boolean = true,
     private val onFailure: (String) -> Unit,
 ) : GLSurfaceView.Renderer {
 
-    @Volatile var scene: SceneState = SceneState(Array(model.pieces.size) { PieceStyle.NORMAL })
+    /** Hasta que la vista pone la suya no se ve nada (con todo a la vista saldrían los tres cuerpos base a la vez). */
+    @Volatile var scene: SceneState = SceneState(Array(model.pieces.size) { PieceStyle.HIDDEN })
 
     /** El esqueleto, para dibujar `scene.animation`; mientras sea `null` la animación se ignora. */
     @Volatile var rig: Rig? = null
@@ -67,6 +74,13 @@ internal class AnatomyRenderer(
     @Volatile var background: FloatArray = floatArrayOf(1f, 1f, 1f)
 
     private val colors = PieceColorCache(model.pieces)
+    private val outlineKeys = OutlineIds.lineKeys(model.pieces)
+    private val outline = OutlinePass(density)
+
+    // Retoques por pieza que hace el sombreador de vértices (ver `uWeld` y `uSink`).
+    private val weldSides = FloatArray(model.pieces.size) { PieceShaping.weldSide(model.pieces[it]) }
+    private val weldNormals = FloatArray(model.pieces.size) { PieceShaping.weldNormal(model.pieces[it]) }
+    private val sinks = FloatArray(model.pieces.size) { PieceShaping.sinkMm(model.pieces[it]) }
     private val createdAt = SystemClock.elapsedRealtime()
     private var firstFrameLogged = false
 
@@ -74,16 +88,19 @@ internal class AnatomyRenderer(
     private var vbo = 0
     private var ibo = 0
     private var uMvp = -1
-    private var uNormal = -1
+    private var uView = -1
     private var uMin = -1
     private var uSize = -1
     private var uColor = -1
     private var uFlat = -1
+    private var uId = -1
     private var uZone = -1
     private var uZoneColor = -1
     private var uZoneMask = -1
     private var uModel = -1
     private var uQuant = -1
+    private var uWeld = -1
+    private var uSink = -1
     private var width = 0
     private var height = 0
     private var ready = false
@@ -96,7 +113,6 @@ internal class AnatomyRenderer(
 
     private val view = FloatArray(16)
     private val viewProjection = FloatArray(16)
-    private val normalMat = FloatArray(9)
     private val pickWindow = FloatArray(16)
     private val pickMvp = FloatArray(16)
     private val pickPixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
@@ -125,22 +141,26 @@ internal class AnatomyRenderer(
         ready = false
         Log.i(TAG, "contexto nuevo: se sube el modelo (${model.pieces.size} piezas)")
         try {
-            program = buildProgram()
+            program = GlPrograms.build(VERTEX_SHADER, FRAGMENT_SHADER)
             uMvp = GLES30.glGetUniformLocation(program, "uMvp")
-            uNormal = GLES30.glGetUniformLocation(program, "uNormalMat")
+            uView = GLES30.glGetUniformLocation(program, "uView")
             uMin = GLES30.glGetUniformLocation(program, "uMin")
             uSize = GLES30.glGetUniformLocation(program, "uSize")
             uColor = GLES30.glGetUniformLocation(program, "uColor")
             uFlat = GLES30.glGetUniformLocation(program, "uFlat")
+            uId = GLES30.glGetUniformLocation(program, "uId")
             uZone = GLES30.glGetUniformLocation(program, "uZone")
             uZoneColor = GLES30.glGetUniformLocation(program, "uZoneColor")
             uZoneMask = GLES30.glGetUniformLocation(program, "uZoneMask")
             uModel = GLES30.glGetUniformLocation(program, "uModel")
             uQuant = GLES30.glGetUniformLocation(program, "uQuant")
+            uWeld = GLES30.glGetUniformLocation(program, "uWeld")
+            uSink = GLES30.glGetUniformLocation(program, "uSink")
             upload()
+            outline.onContextCreated()
             GLES30.glDisable(GLES30.GL_DITHER) // con dither los colores planos del pase de elección no serían exactos
             GLES30.glEnable(GLES30.GL_DEPTH_TEST)
-            GLES30.glEnable(GLES30.GL_CULL_FACE)
+            GLES30.glDisable(GLES30.GL_CULL_FACE) // las láminas finas se ven por los dos lados
             GLES30.glEnableVertexAttribArray(0)
             GLES30.glEnableVertexAttribArray(1)
             ready = true
@@ -163,9 +183,12 @@ internal class AnatomyRenderer(
         val current = scene // una sola lectura por cuadro: la vista puede escribirla desde el hilo principal en cualquier momento
         if (!ready || width == 0 || height == 0) return
 
-        GLES30.glUseProgram(program)
         camera.matrices(width.toFloat() / height, view, viewProjection)
-        drawPieces(current, viewProjection, flat = false, prepareAnimation(current))
+        val animation = prepareAnimation(current)
+        val lines = linesEnabled && outline.begin(width, height, bg)
+        GLES30.glUseProgram(program)
+        drawPieces(current, viewProjection, flat = false, animation)
+        if (lines) outline.finish(view, viewProjection)
 
         if (!firstFrameLogged) {
             firstFrameLogged = true
@@ -180,10 +203,11 @@ internal class AnatomyRenderer(
      * [CleanupContextFactory] en el hilo de OpenGL, con el contexto que se va a destruir hecho actual.
      */
     fun onContextLost() {
-        // Se borra todo lo que este dibujador creó (modelo, VBO dinámico, programa, FBO de elección): si el contexto
+        // Se borra todo lo que este dibujador creó (modelo, VBO dinámico, programa, FBO de líneas y de elección): si el contexto
         // sigue siendo el actual, así la memoria de la GPU y del controlador se libera ya y no cuando se destruya el contexto.
         val current = EGL14.eglGetCurrentContext() != EGL14.EGL_NO_CONTEXT
         releaseAnimation(deleteBuffer = current)
+        outline.release(contextIsCurrent = current)
         if (current) {
             if (vbo != 0 || ibo != 0) GLES30.glDeleteBuffers(2, intArrayOf(vbo, ibo), 0)
             if (program != 0) GLES30.glDeleteProgram(program)
@@ -246,9 +270,7 @@ internal class AnatomyRenderer(
         prepareZones(current.zones)
         val paint = paintsZones && !flat
         GLES30.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
-        // La vista solo gira, así que su parte 3×3 sirve para las normales.
-        for (col in 0..2) for (row in 0..2) normalMat[col * 3 + row] = view[col * 4 + row]
-        GLES30.glUniformMatrix3fv(uNormal, 1, false, normalMat, 0)
+        GLES30.glUniformMatrix4fv(uView, 1, false, view, 0)
         GLES30.glUniform1i(uFlat, if (flat) 1 else 0)
         GLES30.glUniformMatrix4fv(uModel, 1, false, identity, 0)
         if (paint) {
@@ -282,6 +304,9 @@ internal class AnatomyRenderer(
 
             GLES30.glUniform3f(uMin, piece.min.x, piece.min.y, piece.min.z)
             GLES30.glUniform3f(uSize, piece.max.x - piece.min.x, piece.max.y - piece.min.y, piece.max.z - piece.min.z)
+            GLES30.glUniform2f(uWeld, weldSides[piece.index], weldNormals[piece.index])
+            // Un hueso con zonas teñidas no se hunde: el origen y la inserción tienen que verse enteros.
+            GLES30.glUniform1f(uSink, if (paintsZones && pieceZoneMasks[piece.index] != 0) 0f else sinks[piece.index])
             GLES30.glUniform1i(uZoneMask, if (paint) pieceZoneMasks[piece.index] else 0)
             if (flat) {
                 val id = pickId(piece) // 0 en el cuerpo base: tapa, pero no se elige
@@ -291,6 +316,10 @@ internal class AnatomyRenderer(
             } else {
                 val c = colors.color(piece, style)
                 GLES30.glUniform3f(uColor, c[0], c[1], c[2])
+                val id = OutlineIds.encode(outlineKeys[piece.index], piece.side, piece.group, piece.kind, style == PieceStyle.SELECTED)
+                GLES30.glUniform4f(
+                    uId, (id ushr 24) / 255f, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f,
+                )
             }
             if (slot >= 0) {
                 // Pieza deformada: flotantes en el VBO dinámico (posiciones y, tras ellas, normales de la pieza).
@@ -446,67 +475,72 @@ internal class AnatomyRenderer(
         onFailure(reason)
     }
 
-    private fun buildProgram(): Int {
-        val vertex = compile(GLES30.GL_VERTEX_SHADER, VERTEX_SHADER)
-        val fragment = compile(GLES30.GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
-        val program = GLES30.glCreateProgram()
-        GLES30.glAttachShader(program, vertex)
-        GLES30.glAttachShader(program, fragment)
-        GLES30.glLinkProgram(program)
-        val status = IntArray(1)
-        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
-        check(status[0] == GLES30.GL_TRUE) { "no se pudo enlazar el programa: ${GLES30.glGetProgramInfoLog(program)}" }
-        GLES30.glDeleteShader(vertex)
-        GLES30.glDeleteShader(fragment)
-        return program
-    }
-
-    private fun compile(type: Int, source: String): Int {
-        val shader = GLES30.glCreateShader(type)
-        GLES30.glShaderSource(shader, source)
-        GLES30.glCompileShader(shader)
-        val status = IntArray(1)
-        GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, status, 0)
-        check(status[0] == GLES30.GL_TRUE) { "no se pudo compilar un sombreador: ${GLES30.glGetShaderInfoLog(shader)}" }
-        return shader
-    }
-
     private companion object {
         const val TAG = "AnatomyGL"
 
         // Posición: int16 normalizado (q / 32767) → (q + 32768) / 65535 dentro de la caja de la pieza.
         const val VERTEX_SHADER = """#version 300 es
 uniform mat4 uMvp;
-uniform mat3 uNormalMat;
+uniform mat4 uView;
 uniform mat4 uModel;
 uniform vec3 uMin;
 uniform vec3 uSize;
 uniform int uQuant;
+uniform vec2 uWeld;
+uniform float uSink;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 out vec3 vNormal;
 out vec3 vPos;
+out vec3 vEye;
+const float WELD_REACH_MM = 5.5;
+const float WELD_OVERLAP_MM = 0.3;
+const float WELD_SHADE_MM = 45.0;
 void main() {
     // uQuant = 1: vértice cuantizado del modelo; 0: ya en milímetros (músculo deformado en la CPU).
     vec3 p = (uQuant == 1) ? uMin + (aPos * 32767.0 + 32768.0) / 65535.0 * uSize : aPos;
+    // Entre las mitades izquierda y derecha de un músculo queda una rendija de 1 a 5 mm por la que asomaba lo de detrás
+    // como una línea en el centro del cuerpo. uWeld.x (+1 izquierda, -1 derecha, 0 nada) lleva ese borde al plano x = 0,
+    // pasándose un poco para que se solapen. Es la misma malla en el dibujo y en el pase de elección.
+    if (uWeld.x != 0.0 && uQuant == 1) {
+        float side = p.x * uWeld.x;
+        if (side > -WELD_OVERLAP_MM && side < WELD_REACH_MM) p.x = -WELD_OVERLAP_MM * uWeld.x;
+    }
+    vec3 n = aNormal;
+    // En los músculos del tronco (uWeld.y: -1 los de delante, +1 los de detrás) la normal pasa a mirar de frente al llegar
+    // al centro: así las dos mitades tienen el mismo tono y el borde no se marca como un escalón.
+    if (uWeld.y != 0.0) n = mix(vec3(0.0, uWeld.y, 0.5 * n.z), n, smoothstep(0.0, WELD_SHADE_MM, abs(p.x)));
     vPos = p; // el reposo: las zonas teñidas siguen al hueso
-    vNormal = uNormalMat * (mat3(uModel) * aNormal);
-    gl_Position = uMvp * (uModel * vec4(p, 1.0));
+    vec4 world = uModel * vec4(p, 1.0);
+    vNormal = mat3(uView) * (mat3(uModel) * n); // la vista solo gira y desplaza
+    vEye = (uView * world).xyz;
+    gl_Position = uMvp * world;
+    if (uSink > 0.0) {
+        // La profundidad que tendría el mismo punto uSink mm más lejos de la cámara, en su mismo píxel.
+        vec4 away = uMvp * (world + vec4(-uView[0][2], -uView[1][2], -uView[2][2], 0.0) * uSink);
+        gl_Position.z = away.z / away.w * gl_Position.w;
+    }
 }
 """
 
-        // Luz suave desde arriba a la izquierda y delante de la cámara, sin brillos ni sombras.
+        // Tres tonos de luz (fija a la vista) más un borde iluminado suave, sin brillos; las caras traseras se pintan como
+        // las delanteras. La segunda salida son los `OutlineIds`; al dibujar en la ventana o al elegir, OpenGL la ignora.
         const val FRAGMENT_SHADER = """#version 300 es
 precision highp float;
+precision highp int;
 uniform vec3 uColor;
+uniform vec4 uId;
 uniform int uFlat;
 uniform vec4 uZone[$MAX_PAINTED_ZONES];
 uniform vec3 uZoneColor[$MAX_PAINTED_ZONES];
 uniform int uZoneMask;
 in vec3 vNormal;
 in vec3 vPos;
-out vec4 outColor;
+in vec3 vEye;
+layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec4 outId;
 void main() {
+    outId = uId;
     if (uFlat == 1) {
         outColor = vec4(uColor, 1.0);
         return;
@@ -520,9 +554,14 @@ void main() {
             base = mix(base, uZoneColor[i], t);
         }
     }
-    vec3 light = normalize(vec3(-0.35, 0.55, 0.80));
-    float d = dot(normalize(vNormal), light) * 0.5 + 0.5;
-    outColor = vec4(base * (0.40 + 0.70 * d * d), 1.0);
+    vec3 toEye = normalize(-vEye);
+    vec3 n = normalize(vNormal);
+    if (dot(n, toEye) < 0.0) n = -n; // cara trasera
+    float d = dot(n, normalize(vec3(-0.4, 0.6, 0.7)));
+    float soft = max(fwidth(d), 0.03); // el paso de un tono a otro, sin dientes de sierra
+    float tone = 0.66 + 0.16 * smoothstep(0.18 - soft, 0.18 + soft, d) + 0.18 * smoothstep(0.55 - soft, 0.55 + soft, d);
+    float rim = pow(1.0 - max(dot(n, toEye), 0.0), 3.0) * 0.25;
+    outColor = vec4(base * tone + rim, 1.0);
 }
 """
     }

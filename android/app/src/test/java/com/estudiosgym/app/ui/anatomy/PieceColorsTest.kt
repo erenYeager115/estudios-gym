@@ -49,34 +49,35 @@ class PieceColorsTest {
         }
     }
 
-    @Test fun theBaseBodyHasADarkMuscleTone() {
-        val base = PieceColors.base(pieces[4])
-        val muscle = PieceColors.base(pieces[0])
-        // Rojizo como el músculo, pero más oscuro que el superficial.
-        assertTrue(base[0] < muscle[0] && base[1] < muscle[1] && base[2] < muscle[2])
-        assertTrue(base[0] > 2 * base[1])
+    private fun rgb(hex: Int) = floatArrayOf(((hex shr 16) and 0xFF) / 255f, ((hex shr 8) and 0xFF) / 255f, (hex and 0xFF) / 255f)
+
+    private val oneLevel = 1f / 255f + 1e-6f
+
+    @Test fun baseColorsAreTheApprovedOnes() {
+        val coral = rgb(0xE2786A)
+        val deep = rgb(0xC99088)
+        for (muscle in listOf(Muscle.entries.first(), null)) { // la app no distingue por color los músculos sin ficha
+            assertArrayEquals(coral, PieceColors.base(piece(0, PieceKind.MUSCLE, muscle, 0)), oneLevel)
+            assertArrayEquals(deep, PieceColors.base(piece(0, PieceKind.MUSCLE, muscle, 1)), oneLevel)
+            assertArrayEquals(deep, PieceColors.base(piece(0, PieceKind.MUSCLE, muscle, 2)), oneLevel)
+        }
+        assertArrayEquals(rgb(0xF4EFE4), PieceColors.base(pieces[3]), oneLevel)
+        for (layer in 0..2) assertArrayEquals(rgb(0x9A5249), PieceColors.base(piece(0, PieceKind.BASE, null, layer)), oneLevel)
     }
 
-    @Test fun valuesAreTheOnesTheRendererAlwaysUsed() {
+    @Test fun styledColors() {
         val cache = PieceColorCache(pieces)
-        // Músculo superficial: rojizo sin oscurecer; hueso: marfil; seleccionado: ámbar vivo.
-        assertArrayEquals(floatArrayOf(0.74f, 0.27f, 0.25f), cache.color(pieces[0], PieceStyle.NORMAL), 1e-6f)
-        assertArrayEquals(floatArrayOf(0.93f, 0.89f, 0.78f), cache.color(pieces[3], PieceStyle.NORMAL), 1e-6f)
-        assertArrayEquals(floatArrayOf(1.00f, 0.60f, 0.00f), cache.color(pieces[0], PieceStyle.SELECTED), 1e-6f)
+        assertArrayEquals(PieceColors.base(pieces[0]), cache.color(pieces[0], PieceStyle.NORMAL), 0f)
+        assertArrayEquals(PieceColors.SELECTED, cache.color(pieces[0], PieceStyle.SELECTED), 0f)
         assertArrayEquals(floatArrayOf(0.26f, 0.52f, 0.96f), cache.color(pieces[0], PieceStyle.SYNERGIST), 1e-6f)
         assertArrayEquals(floatArrayOf(0.62f, 0.36f, 0.84f), cache.color(pieces[0], PieceStyle.ANTAGONIST), 1e-6f)
         // Atenuado: 85 % hacia el gris y luego 35 % hacia un gris claro.
-        val base = floatArrayOf(0.74f, 0.27f, 0.25f)
+        val base = PieceColors.base(pieces[0])
         val l = 0.299f * base[0] + 0.587f * base[1] + 0.114f * base[2]
         val expected = FloatArray(3) {
             val m = base[it] + (l - base[it]) * 0.85f
             m + (0.75f - m) * 0.35f
         }
         assertArrayEquals(expected, cache.color(pieces[0], PieceStyle.DIMMED), 1e-6f)
-        // Más profundo, más oscuro; sin músculo conocido, más apagado (menos saturado).
-        val deep = cache.color(pieces[1], PieceStyle.NORMAL)
-        assertTrue(deep[0] < base[0] && deep[1] < base[1])
-        val muted = cache.color(pieces[2], PieceStyle.NORMAL)
-        assertTrue(muted[0] - muted[1] < (0.74f * 0.82f) - (0.27f * 0.82f))
     }
 }

@@ -154,7 +154,9 @@ private fun createGlView(
         }
         Unit
     }
-    val renderer = AnatomyRenderer(model, camera) { reason -> report(reason) }
+    val renderer = AnatomyRenderer(
+        model, camera, context.resources.displayMetrics.density, linesEnabled = !AnatomyDebug.forcedNoLines(context),
+    ) { reason -> report(reason) }
     // Encuadra con la proporción real en cuanto se conoce el tamaño y cada vez que cambia.
     var framedAspect = 0f
     view.addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
@@ -241,6 +243,11 @@ internal object AnatomyDebug {
 
     /** `true` si hay que tratar el modelo como dañado. */
     fun forcedBadModel(context: Context): Boolean = flag(context, "debug_anatomy_bad_model")
+
+    /** `true` si hay que dibujar sin la pasada de líneas, como cuando el móvil no admite su FBO (`debug_anatomy_no_lines`). */
+    fun forcedNoLines(context: Context): Boolean = flag(context, NO_LINES_FLAG)
+
+    const val NO_LINES_FLAG = "debug_anatomy_no_lines"
 
     /**
      * Pose fija para ver la deformación en la ficha de un músculo sin la interfaz de animaciones. Un archivo de
