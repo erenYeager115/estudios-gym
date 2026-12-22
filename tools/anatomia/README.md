@@ -39,6 +39,38 @@ también `generated_zones.json` junto al script. Al terminar imprime la tabla de
 pide la tabla, se para con un error. Las etiquetas y la lista de músculos válidos se leen de
 `domain/training/Muscles.kt` (otra ruta con `--muscles`). Tarda unos segundos.
 
+> Desde la v2, lo que escribe `convertir.py` (v1) es un paso intermedio: escríbelo en un temporal y pásalo por
+> `cuerpo.py` (sección siguiente). La app lleva la v2.
+
+## Cuerpo nuevo (v2) (`cuerpo.py`)
+
+```
+git show feat/mejoras:android/app/src/main/assets/anatomy.bin > <v1.bin>
+python -I cuerpo.py <v1.bin> ../../android/app/src/main/assets/anatomy.bin
+python -I cuerpo.py --check ../../android/app/src/main/assets/anatomy.bin
+python -I test_cuerpo.py -v
+```
+
+Convierte el `anatomy.bin` v1 en v2 sin el zip de BodyParts3D (tarda unos minutos; solo numpy). No
+escribe nada si un músculo no tiene grupo, si no cabe en el presupuesto o si la comprobación falla.
+
+- **Suavizado**: Taubin solo en la dirección de la normal (en los huesos largos, el normal arrastraba vértices
+  decenas de mm), con bordes abiertos fijos y 4 mm de tope por vértice.
+- **Grupos**: tabla `GRUPOS`, 16 grupos de músculos; huesos `bone`, cuerpos base `base`.
+- **Piezas rehechas con vóxeles** (mismo id, mallas cerradas): `hand_bones_*` y `foot_bones_*` (huesecillos y
+  tendones con 3 mm de «carne», cortados en la muñeca y el tobillo), `skull_C` y `mandible_C` (agujeros pequeños
+  cerrados, órbitas abiertas) y `obliques_*` (la malla v1 eran láminas que se atravesaban y salían manchas).
+- **Cuerpos base** `body_base_0_C`, `_1_C`, `_2_C`: el interior del cuerpo que ve cada capa (por partes: tronco,
+  brazos y piernas), sin lo que ocupan sus piezas y 2,5 mm hacia dentro. El tórax
+  y, en la capa 0, el vientre bajo se rellenan corte a corte (`cavidades`). La cabeza no lleva.
+- **Presupuesto**: ≤ 350 000 triángulos por capa visible (músculos con `layer` ≥ capa + huesos + su cuerpo base) y
+  ≤ 12 MB. Si no cabe, simplifica por orden: músculos de la capa 2, vértebras y costillas, capa 1, capa 0
+  (ninguna pieza baja de la mitad).
+- **Formato**: el de la v1 (más abajo) con `version` 2, `group` en cada pieza y `kind` también `base` (su `layer`
+  es la única capa visible en la que se dibuja). `vertexStride` sigue en 10.
+- `visor.html`: abre un `anatomy.bin` v2 en el navegador con el estilo de la app (líneas por grupos y capas).
+- `convertir.py --check`, `zonas.py` y `rig.py` siguen pensados para la v1.
+
 ## Músculos generados (`faltantes.py`)
 
 BodyParts3D no trae el dorsal ancho ni el recto abdominal; `faltantes.py` los modela con forma
@@ -210,4 +242,5 @@ huesos ≈ 60 000, ≤ 65 535 vértices por pieza; el script deja un hueco para 
 ## Atribución
 
 BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.
-Modificado: mallas simplificadas y dos músculos añadidos por el autor de la app.
+Modificado: mallas simplificadas y suavizadas (manos, pies, cráneo y oblicuos rehechos), dos músculos añadidos y
+un cuerpo base generado por el autor de la app.

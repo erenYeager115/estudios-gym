@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Visor de anatomy.bin v2</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--
+  Herramienta de desarrollo (no va en la app): abre un anatomy.bin versión 2 y lo dibuja con el
+  estilo de §4.1 del diseño (docs/superpowers/specs/2026-12-20-cuerpo-design.md):
+  - Tres tonos de luz más borde iluminado, sin brillo; las caras traseras se pintan como las delanteras.
+  - Primera pasada a una textura doble: color y (pieza, profundidad, grupo).
+  - Segunda pasada: líneas en pantalla. Gruesa (~2 dp): contorno del cuerpo y frontera entre músculos
+    de grupos distintos (de cualquier capa). Media (~1,2 dp, más clara): músculo contra hueso. Fina
+    (~0,6 dp, suave): entre piezas del mismo grupo y en saltos de profundidad.
+  Capa visible k: músculos con layer ≥ k, huesos y el cuerpo base de la capa k.
+  No lleva datos dentro: se elige el archivo con el botón (o ?bin=ruta si se sirve por http).
+-->
+<style>
+ html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#f6f4f0;color:#222}
+ #ui{position:absolute;top:0;left:0;right:0;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:rgba(246,244,240,.92);z-index:2}
+ button{border:1px solid #bbb;background:#fff;border-radius:18px;padding:6px 13px;font-size:14px;cursor:pointer}
+ button.on{background:#ffe3c2;border-color:#e0a060}
+ label{font-size:14px;display:flex;align-items:center;gap:4px}
+ #msg{position:absolute;bottom:10px;left:14px;font-size:13px;color:#555;max-width:90%}
+ canvas{display:block;width:100%;height:100%;touch-action:none}
+ .sep{width:1px;height:24px;background:#ccc;margin:0 4px}
+</style></head><body>
+<div id="ui">
+ <input type="file" id="file" accept=".bin">
+ <span class="sep"></span>
+ <b>Capa:</b>
+ <button data-l="0" class="on">0 · Superficie</button><button data-l="1">1 · Media</button><button data-l="2">2 · Profunda</button>
+ <span class="sep"></span>
+ <label><input type="checkbox" id="lines" checked> Líneas</label>
+ <label><input type="checkbox" id="base" checked> Cuerpo base</label>
+ <span class="sep"></span>
+ <button id="front">Frente</button><button id="back">Espalda</button><button id="side">Lado</button>
+</div>
+<canvas id="c"></canvas>
+<div id="msg">Elige un anatomy.bin versión 2.</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const msg = $('msg'), cv = $('c');
+const gl = cv.getContext('webgl2', {antialias: false});
+if (!gl) { msg.textContent = 'Este navegador no tiene WebGL2.'; throw 0; }
+if (!gl.getExtension('EXT_color_buffer_float')) { msg.textContent = 'Falta EXT_color_buffer_float.'; throw 0; }
+
+// Mismo orden que NOMBRES_GRUPO en cuerpo.py (solo para dar un número a cada grupo).
+const GROUPS = ['chest','shoulder','neck','scap_retractors','lats','erectors','elbow_flexors','elbow_extensors',
+                'forearm','core','glutes','quads','hamstrings','adductors','shin','calves'];
+// Valor de «grupo» en la textura de ids: 0 fondo, 1 hueso, 2 cuerpo base, 3 + i músculo del grupo i.
+const G_BONE = 1, G_BASE = 2;
+
+// ---------- lectura de anatomy.bin v2 ----------
+function parse(buf) {
+  const raw = new Uint8Array(buf), dv = new DataView(buf);
+  if (String.fromCharCode(...raw.subarray(0, 4)) !== 'ANAT') throw new Error('no empieza por ANAT');
+  const H = dv.getUint32(4, true);
+  const head = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + H)));
+  if (head.version !== 2) throw new Error(`versión ${head.version}: este visor lee la v2`);
+  const vBase = (8 + H + 3) & ~3, iBase = vBase + head.vertexBytes, stride = head.vertexStride;
+  const pieces = head.pieces.map(p => {
+    const n = p.vertexCount, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const o = vBase + p.vertexOffset + i * stride;
+      for (let k = 0; k < 3; k++) {
+        pos[i*3+k] = p.min[k] + (dv.getInt16(o + 2*k, true) + 32768) / 65535 * (p.max[k] - p.min[k]);
+        nor[i*3+k] = dv.getInt8(o + 6 + k) / 127;
+      }
+    }
+    const idx = new Uint16Array(buf, iBase + p.indexOffset, p.indexCount).slice();
+    let g;
+    if (p.kind === 'bone') g = G_BONE;
+    else if (p.kind === 'base') g = G_BASE;
+    else { const i = GROUPS.indexOf(p.group); if (i < 0) throw new Error(`${p.id}: grupo ${p.group} desconocido`); g = 3 + i; }
+    return {p, pos, nor, idx, g};
+  });
+  return {head, pieces};
+}
+
+// ---------- colores (§4.1.1, valores de propuesta) ----------
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const C_SURF = hex('#e2786a'), C_DEEP = hex('#c99088'), C_BONE = hex('#f4efe4'), C_BASE = hex('#9a5249');
+function pieceColor(p) {
+  if (p.kind === 'bone') return C_BONE;
+  if (p.kind === 'base') return C_BASE;
+  return p.layer === layer ? C_SURF : C_DEEP;
+}
+
+// ---------- mallas en la GPU ----------
+let model = null, gpu = [];
+function upload(m) {
+  for (const g of gpu) { gl.deleteVertexArray(g.vao); g.bufs.forEach(b => gl.deleteBuffer(b)); }
+  gpu = m.pieces.map((pc, i) => {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const b1 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b1); gl.bufferData(gl.ARRAY_BUFFER, pc.pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const b2 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b2); gl.bufferData(gl.ARRAY_BUFFER, pc.nor, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    const b3 = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b3); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, pc.idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return {pc, id: i + 1, vao, bufs: [b1, b2, b3], count: pc.idx.length};
+  });
+}
+
+// ---------- sombreadores ----------
+function prog(vs, fs) {
+  const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p;
+}
+const sceneP = prog(`#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor;
+uniform mat4 uMVP, uView; out vec3 vN; out vec3 vV;
+void main(){ gl_Position = uMVP*vec4(aPos,1.); vN = mat3(uView)*aNor; vV = (uView*vec4(aPos,1.)).xyz; }`,
+`#version 300 es
+precision highp float; in vec3 vN; in vec3 vV;
+uniform vec3 uCol; uniform float uId; uniform float uGroup;
+layout(location=0) out vec4 oCol; layout(location=1) out vec4 oId;
+void main(){
+  vec3 n = normalize(vN); if(!gl_FrontFacing) n = -n;      // caras traseras como las delanteras
+  vec3 v = normalize(-vV), l = normalize(vec3(-0.4,0.6,0.7));
+  float d = max(dot(n,l),0.);
+  float band = d>0.55?1.0:(d>0.18?0.82:0.66);               // tres tonos
+  float rim = pow(1.-max(dot(n,v),0.),3.)*0.25;             // borde iluminado suave
+  oCol = vec4(uCol*band + rim, 1.);
+  oId = vec4(uId, gl_FragCoord.z, uGroup, 1.);
+}`);
+const postP = prog(`#version 300 es
+const vec2 q[3]=vec2[](vec2(-1,-1),vec2(3,-1),vec2(-1,3));
+void main(){ gl_Position=vec4(q[gl_VertexID],0.,1.); }`,
+`#version 300 es
+precision highp float; uniform sampler2D uCol, uId; uniform int uLines; uniform vec2 uPx; uniform float uDp;
+out vec4 o;
+// Cobertura de una línea de ancho w (px) cuando el píxel distinto más cercano está a distancia r.
+float cov(float r, float w){ return 1. - smoothstep(w*0.5 - 0.5, w*0.5 + 0.5, r); }
+void main(){
+  vec2 uv = gl_FragCoord.xy*uPx; vec4 c = texture(uCol,uv); vec3 me = texture(uId,uv).xyz;
+  bool meBg = me.x < 0.5, meMus = me.z >= 3.;
+  float thick = 0., mid = 0., thin = 0.;
+  if (uLines == 1) {
+    float wT = 2.0*uDp, wM = 1.2*uDp, wF = 0.6*uDp;
+    int R = int(ceil(wT + 1.));
+    for (int dx = -6; dx <= 6; dx++) for (int dy = -6; dy <= 6; dy++) {
+      if (abs(dx) > R || abs(dy) > R) continue;
+      float r = length(vec2(dx, dy)); if (r < 0.5) continue;
+      vec3 ot = texture(uId, uv + vec2(dx, dy)*uPx).xyz;
+      bool oBg = ot.x < 0.5, oMus = ot.z >= 3.;
+      // las líneas se dibujan sobre el lado del cuerpo (no sobre el fondo); r - 0.5: borde entre píxeles
+      if (meBg) continue;
+      float rr = r - 0.5;
+      // cov(rr, w): línea de ancho w centrada en la frontera (cada lado pinta w/2); el contorno solo
+      // tiene el lado del cuerpo, que pinta el ancho entero.
+      if (oBg) thick = max(thick, cov(rr, 2.*wT));                                    // contorno del cuerpo
+      else if (meMus && oMus && abs(ot.z - me.z) > 0.5) thick = max(thick, cov(rr, wT)); // grupos distintos
+      else if ((me.z == 1. && oMus) || (meMus && ot.z == 1.)) mid = max(mid, cov(rr, wM)); // músculo y hueso
+      else if (abs(ot.x - me.x) > 0.5) thin = max(thin, cov(rr, wF));                // otra pieza del mismo grupo
+      else if (abs(ot.y - me.y) > 0.002 * r) thin = max(thin, cov(rr, wF));          // pliegue (salto de profundidad)
+    }
+  }
+  vec3 bg = vec3(0.965,0.957,0.941);
+  vec3 col = meBg ? bg : c.rgb;
+  vec3 ink = vec3(0.23,0.17,0.17);
+  col = mix(col, ink, thin*0.35);
+  col = mix(col, ink, mid*0.55);
+  col = mix(col, ink, thick*0.85);
+  o = vec4(col, 1.);
+}`);
+
+// ---------- cámara ----------
+let yaw = 0, pitch = 0, dist = 3300, panZ = 60, ctr = [0, -100, 800];
+function mat(){
+  const w = cv.width, h = cv.height, f = 1/Math.tan(0.35), a = w/h, near = 50, far = 8000;
+  const P = [f/a,0,0,0, 0,f,0,0, 0,0,(far+near)/(near-far),-1, 0,0,2*far*near/(near-far),0];
+  // Mundo: z arriba, la cara mira hacia -y. El ojo gira alrededor del centro.
+  const cp = Math.cos(pitch), tgt = [ctr[0], ctr[1], ctr[2] + panZ];
+  const eye = [tgt[0] + dist*cp*Math.sin(yaw), tgt[1] - dist*cp*Math.cos(yaw), tgt[2] + dist*Math.sin(pitch)];
+  const norm = v => { const l = Math.hypot(...v); return v.map(x => x/l); };
+  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const fw = norm([tgt[0]-eye[0], tgt[1]-eye[1], tgt[2]-eye[2]]);
+  const rt = norm(cross(fw, [0,0,1])), up = cross(rt, fw);
+  const V = [rt[0], up[0], -fw[0], 0,  rt[1], up[1], -fw[1], 0,  rt[2], up[2], -fw[2], 0,
+             -dot(rt, eye), -dot(up, eye), dot(fw, eye), 1];
+  const M = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += P[k*4+r]*V[c*4+k]; M[c*4+r] = s; }
+  return {MVP: M, V: new Float32Array(V)};
+}
+
+// ---------- framebuffer con color e ids ----------
+let fb, tCol, tId, rb, fw = 0, fh = 0;
+function ensureFb(w, h){
+  if (w === fw && h === fh) return; fw = w; fh = h;
+  if (fb) { gl.deleteFramebuffer(fb); gl.deleteTexture(tCol); gl.deleteTexture(tId); gl.deleteRenderbuffer(rb); }
+  const tex = (ifmt, fmt, type) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  tCol = tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); tId = tex(gl.RGBA32F, gl.RGBA, gl.FLOAT);
+  rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+  fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tCol, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, tId, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+}
+
+let layer = 0;
+function visible(p) {
+  if (p.kind === 'bone') return true;
+  if (p.kind === 'base') return p.layer === layer && $('base').checked;
+  return p.layer >= layer;
+}
+function draw(){
+  if (!model) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.floor(cv.clientWidth*dpr), h = Math.floor(cv.clientHeight*dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  ensureFb(w, h);
+  const {MVP, V} = mat();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h);
+  gl.clearBufferfv(gl.COLOR, 0, [0,0,0,0]); gl.clearBufferfv(gl.COLOR, 1, [0,1,0,0]); gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.useProgram(sceneP);
+  gl.uniformMatrix4fv(gl.getUniformLocation(sceneP,'uMVP'), false, MVP);
+  gl.uniformMatrix4fv(gl.getUniformLocation(sceneP,'uView'), false, V);
+  for (const g of gpu) {
+    const p = g.pc.p; if (!visible(p)) continue;
+    gl.uniform3fv(gl.getUniformLocation(sceneP,'uCol'), pieceColor(p));
+    // izquierda y derecha del mismo músculo comparten id: no hay línea en el centro del cuerpo
+    gl.uniform1f(gl.getUniformLocation(sceneP,'uId'), sharedId(g));
+    gl.uniform1f(gl.getUniformLocation(sceneP,'uGroup'), g.pc.g);
+    gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
+  }
+  gl.bindVertexArray(null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(postP);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tCol); gl.uniform1i(gl.getUniformLocation(postP,'uCol'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tId); gl.uniform1i(gl.getUniformLocation(postP,'uId'), 1);
+  gl.uniform1i(gl.getUniformLocation(postP,'uLines'), $('lines').checked ? 1 : 0);
+  gl.uniform2f(gl.getUniformLocation(postP,'uPx'), 1/w, 1/h);
+  gl.uniform1f(gl.getUniformLocation(postP,'uDp'), dpr);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+// id compartido por los dos lados de la misma pieza (sin _L/_R)
+const sharedIds = new Map();
+function sharedId(g) {
+  const key = g.pc.p.id.replace(/_[LRC]$/, '');
+  if (!sharedIds.has(key)) sharedIds.set(key, sharedIds.size + 1);
+  return sharedIds.get(key);
+}
+let pending = false;
+function redraw(){ if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; draw(); }); } }
+
+// ---------- gestos ----------
+const ptrs = new Map(); let lastD = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); });
+cv.addEventListener('pointerup', e => { ptrs.delete(e.pointerId); lastD = 0; });
+cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); lastD = 0; });
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const [x, y] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) { yaw -= (e.clientX - x)*0.01; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - y)*0.006)); }
+  else { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0]-b[0], a[1]-b[1]); if (lastD) dist = Math.max(250, Math.min(4000, dist*lastD/d)); lastD = d; }
+  redraw();
+});
+cv.addEventListener('wheel', e => { e.preventDefault();
+  if (e.shiftKey) panZ += e.deltaY*0.8; else dist = Math.max(250, Math.min(4000, dist*Math.exp(e.deltaY*0.001)));
+  redraw(); }, {passive: false});
+document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
+  layer = +b.dataset.l; document.querySelectorAll('[data-l]').forEach(x => x.classList.toggle('on', x === b)); redraw(); });
+$('lines').onchange = redraw; $('base').onchange = redraw;
+$('front').onclick = () => { yaw = 0; pitch = 0; redraw(); };
+$('back').onclick = () => { yaw = Math.PI; pitch = 0; redraw(); };
+$('side').onclick = () => { yaw = Math.PI/2; pitch = 0; redraw(); };
+window.addEventListener('resize', redraw);
+// Para las pruebas: window.view({yaw, pitch, dist, panZ, layer})
+window.view = o => { ({yaw = yaw, pitch = pitch, dist = dist, panZ = panZ} = o);
+  if (o.layer !== undefined) document.querySelector(`[data-l="${o.layer}"]`).click(); redraw(); };
+
+const HELP = 'Arrastra para girar · rueda (o pellizco) para acercar · Mayús + rueda para subir y bajar.';
+function load(buf, name) {
+  try {
+    model = parse(buf);
+    ctr = [0, (model.head.min[1] + model.head.max[1]) / 2, (model.head.min[2] + model.head.max[2]) / 2];
+    sharedIds.clear(); upload(model);
+    const tris = model.pieces.reduce((s, pc) => s + pc.idx.length / 3, 0);
+    msg.textContent = `${name}: ${model.pieces.length} piezas, ${tris.toLocaleString('es')} triángulos. ${HELP}`;
+    redraw();
+  } catch (e) { msg.textContent = 'No se puede leer: ' + e.message; }
+}
+$('file').onchange = () => { const f = $('file').files[0]; if (f) f.arrayBuffer().then(b => load(b, f.name)); };
+const q = new URLSearchParams(location.search).get('bin');
+if (q) fetch(q).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+  .then(b => load(b, q)).catch(e => { msg.textContent = 'No se puede cargar ' + q + ': ' + e.message; });
+</script></body></html>
