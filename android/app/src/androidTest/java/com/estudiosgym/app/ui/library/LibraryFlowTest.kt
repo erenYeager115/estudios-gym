@@ -159,10 +159,12 @@ class LibraryFlowTest {
                 waitFor("ordenada por nota") { visibleExercises().take(3) == names }
                 click(names[0])
                 waitFor("la ficha") { RATING_CAPTION in it }
+                // Más que los 5 s de `WhileSubscribed` ANTES de puntuar: así la lista ya ha dejado de escuchar, vuelve con
+                // las notas viejas (con la fila puntuada arriba) y las nuevas le llegan con ella ya pintada. Puntuando antes,
+                // las nuevas llegarían mientras aún escucha y al volver no se movería nada.
+                Thread.sleep(6_000)
                 click("1 de 5 estrellas")
                 waitFor("guardada") { runBlocking { app.training.ratings.first()["curl-barra"] } == 1 }
-                // Más que los 5 s de `WhileSubscribed`: la lista vuelve con las notas viejas y le llegan después las nuevas.
-                Thread.sleep(6_000)
                 click("Volver")
                 waitFor("arriba sigue lo que ahora es lo primero") {
                     RATING_CAPTION !in it && "Filtros" in it && visibleExercises().take(3) == listOf(names[1], names[2], names[0])
