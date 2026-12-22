@@ -1,17 +1,17 @@
 package com.estudiosgym.app.ui.anatomy
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SoftInputHoldTest {
-    private val original = 0
+    private val original = 0 // «sin especificar», lo que tiene la ventana de la app
     private val resize = 16
-    private var mode = original
+    private val window = object : SoftInputWindow { override var softInputMode = original }
+    private val mode get() = window.softInputMode
     private val hold = SoftInputHold(resize)
 
-    private fun enter() { mode = hold.acquire(mode) }
-    private fun leave() { hold.release()?.let { mode = it } }
+    private fun enter() = hold.enter(window)
+    private fun leave() = hold.leave(window)
 
     @Test fun aSinglePageRestoresTheOriginalMode() {
         enter(); assertEquals(resize, mode)
@@ -40,7 +40,7 @@ class SoftInputHoldTest {
 
     @Test fun afterEveryoneLeftTheNextPageReadsTheModeAgain() {
         enter(); leave()
-        mode = 48
+        window.softInputMode = 48
         enter(); leave()
         assertEquals(48, mode)
     }
@@ -53,7 +53,9 @@ class SoftInputHoldTest {
         assertEquals(original, mode)
     }
 
-    @Test fun releasingWithoutHoldersDoesNothing() {
-        assertNull(hold.release())
+    @Test fun leavingWithoutHoldersDoesNothing() {
+        window.softInputMode = 48
+        leave()
+        assertEquals(48, mode)
     }
 }

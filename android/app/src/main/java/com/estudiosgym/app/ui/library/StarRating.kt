@@ -24,6 +24,7 @@ private fun icon(filled: Boolean) = if (filled) Icons.Filled.Star else Icons.Fil
 @Composable
 fun StarRating(stars: Int?, onRate: (Int?) -> Unit) {
     Row {
+        // Sin papel de botón de opción a propósito: Compose no deja tocar el ya marcado, y tocarlo quita la nota.
         RATING_STARS.forEach { n ->
             IconButton(
                 onClick = { onRate(tappedRating(stars, n)) },

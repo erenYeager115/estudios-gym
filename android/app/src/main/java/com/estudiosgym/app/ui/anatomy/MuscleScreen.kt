@@ -231,8 +231,13 @@ private fun ResizeForKeyboard() {
     DisposableEffect(window) {
         @Suppress("DEPRECATION")
         val hold = softInputHolds.getOrPut(window) { SoftInputHold(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
-        window.setSoftInputMode(hold.acquire(window.attributes.softInputMode))
-        onDispose { hold.release()?.let(window::setSoftInputMode) }
+        val target = object : SoftInputWindow {
+            override var softInputMode: Int
+                get() = window.attributes.softInputMode
+                set(value) { window.attributes = window.attributes.apply { softInputMode = value } }
+        }
+        hold.enter(target)
+        onDispose { hold.leave(target) }
     }
 }
 

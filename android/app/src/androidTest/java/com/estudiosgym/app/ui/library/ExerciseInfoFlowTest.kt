@@ -75,19 +75,32 @@ class ExerciseInfoFlowTest {
         assertTrue("no se vio: $what. En pantalla: $seen", check(seen))
     }
 
+    private fun bounds(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
+
+    /** El desplazable más alto que se ve: la página, y no una tira pequeña. */
     private fun scroll(): Boolean =
-        nodes().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+        nodes().filter { it.isScrollable && it.isVisibleToUser }.maxByOrNull { bounds(it).height() }
+            ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+
+    /** Lo que se ve y dónde: si no cambia al desplazar, la página no se ha movido. */
+    private fun snapshot(): List<String> =
+        nodes().filter { it.isVisibleToUser && label(it) != null }.map { "${label(it)}@${bounds(it).top}" }
 
     private fun find(text: String) = nodes().firstOrNull { !it.isEditable && label(it) == text }
 
-    /** Baja por la página hasta que aparezca. */
+    /** Baja por la página hasta que aparezca; se rinde cuando deja de moverse, no por reloj (hay máquinas lentas). */
     private fun reach(text: String): AccessibilityNodeInfo {
-        val limit = System.currentTimeMillis() + 15_000
+        val limit = System.currentTimeMillis() + 120_000
         var target = find(text)
-        while (target == null && System.currentTimeMillis() < limit) {
+        var before = emptyList<String>()
+        var stuck = 0
+        while (target == null && stuck < 15 && System.currentTimeMillis() < limit) {
             scroll()
             Thread.sleep(300)
             target = find(text)
+            val now = snapshot()
+            stuck = if (now == before) stuck + 1 else 0
+            before = now
         }
         assertTrue("no hay «$text» en pantalla: ${texts()}", target != null)
         return target!!
@@ -104,6 +117,9 @@ class ExerciseInfoFlowTest {
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
         assertTrue("no se pudo escribir", nodes().first { it.isEditable }.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
     }
+
+    /** La ficha a la vista y la lista (la que tiene buscador) ya fuera. */
+    private fun waitForThePage() = waitFor("la ficha, sin la lista") { RATING_CAPTION in it && nodes().none { n -> n.isEditable } }
 
     private fun show(content: @Composable () -> Unit, check: () -> Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -168,7 +184,7 @@ class ExerciseInfoFlowTest {
         val before = runBlocking { app.training.ratings.first()["curl-barra"] }
         runBlocking { app.training.setRating("curl-barra", null) }
         fun saved() = runBlocking { app.training.ratings.first()["curl-barra"] }
-        fun selected() = find("4 de 5 estrellas")?.isSelected == true
+        fun selected() = find("4 de 5 estrellas")?.isChecked == true
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 waitFor("Entreno") { "Entreno" in it }
@@ -197,6 +213,7 @@ class ExerciseInfoFlowTest {
             click("Biblioteca de ejercicios")
             type("press banca con barra")
             click(bench.name)
+            waitForThePage()
             click("Ver en anatomía: ${bench.primary.first().label}")
             waitFor("la ficha del músculo") { MuscleTab.WORKS_WITH.label in it }
             instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -220,6 +237,7 @@ class ExerciseInfoFlowTest {
                 click("Biblioteca de ejercicios")
                 type("press banca con barra")
                 click(bench.name)
+                waitForThePage()
                 reach(last)
                 // Hasta el final del todo.
                 while (scroll()) Thread.sleep(300)
