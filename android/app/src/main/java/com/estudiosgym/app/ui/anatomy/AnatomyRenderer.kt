@@ -292,7 +292,7 @@ internal class AnatomyRenderer(
                 )
             }
         }
-        current.equipment?.let { equipment.addBounds(it, area, viewProjection) }
+        current.equipment?.let { equipment.addBounds(it, area, view, viewProjection) }
         area.finish(width, height, outlineMargin)
     }
 

@@ -81,8 +81,8 @@ internal class EquipmentRenderer(private val fragmentShader: String) {
     }
 
     /** Añade a `area` la caja de cada malla, si se está dibujando. */
-    fun addBounds(frame: EquipmentFrame, area: ScreenBounds, viewProjection: FloatArray) {
-        if (!broken) addBounds(frame, area, viewProjection, transform)
+    fun addBounds(frame: EquipmentFrame, area: ScreenBounds, view: FloatArray, viewProjection: FloatArray) {
+        if (!broken) addBounds(frame, area, view, viewProjection, transform)
     }
 
     private fun prepare(scene: EquipmentScene): Boolean {
@@ -178,7 +178,7 @@ internal class EquipmentRenderer(private val fragmentShader: String) {
         }
 
         /** `scratch`: 16 números de trabajo, para no reservar memoria en cada cuadro. */
-        fun addBounds(frame: EquipmentFrame, area: ScreenBounds, viewProjection: FloatArray, scratch: FloatArray) {
+        fun addBounds(frame: EquipmentFrame, area: ScreenBounds, view: FloatArray, viewProjection: FloatArray, scratch: FloatArray) {
             var k = 0
             val pieces = frame.scene.pieces
             for (i in 0 until pieces.size) {
@@ -186,12 +186,24 @@ internal class EquipmentRenderer(private val fragmentShader: String) {
                 for (p in 0 until parts.size) {
                     val part = parts[p]
                     System.arraycopy(frame.transforms, 16 * k++, scratch, 0, 16)
+                    if (pieces[i].kind == EquipmentKind.FLOOR && !facesEye(view, scratch)) continue // desde abajo no se dibuja
                     area.add(
                         viewProjection, scratch,
                         part.corner(0, 0), part.corner(0, 1), part.corner(0, 2), part.corner(1, 0), part.corner(1, 1), part.corner(1, 2),
                     )
                 }
             }
+        }
+
+        /** Si la cara de arriba (+z) de una lámina colocada con `model` mira hacia el ojo de `view`. */
+        private fun facesEye(view: FloatArray, model: FloatArray): Boolean {
+            // El ojo en el mundo es −Rᵀ·t.
+            var toward = 0f
+            for (k in 0..2) {
+                val eye = -(view[4 * k] * view[12] + view[4 * k + 1] * view[13] + view[4 * k + 2] * view[14])
+                toward += model[8 + k] * (eye - model[12 + k])
+            }
+            return toward > 0
         }
 
         // Las mismas salidas que el sombreador del cuerpo: comparten el de fragmentos. La malla del cable se estira a lo largo de

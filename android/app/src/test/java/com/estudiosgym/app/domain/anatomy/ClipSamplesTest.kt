@@ -1,0 +1,141 @@
+package com.estudiosgym.app.domain.anatomy
+
+import java.io.File
+import kotlin.math.hypot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Los cuatro clips de muestra, sobre el cuerpo de verdad (`anatomy.bin`). Las medidas salen de la piel ya movida y no de
+ * [Clip.check], que no sabe si el cuerpo atraviesa el material.
+ */
+class ClipSamplesTest {
+    private val model = MeasuredSkeleton.model
+    private val skeleton = model.skeleton
+    private val clips = parseClips(File("src/main/assets/exercise_clips.json").readText(), skeleton).associateBy { it.id }
+
+    private class Moment(val at: Float, val pose: BodyPose, val gear: EquipmentScene, val bones: FloatArray)
+
+    private fun moments(clip: Clip, count: Int = INSTANTS): Sequence<Moment> {
+        return (0 until count).asSequence().map { i ->
+            val t = clip.durationS * i / (count - 1)
+            val gear = clip.scene() // uno por momento: poseAt lo mueve
+            val pose = clip.poseAt(t, skeleton, gear)
+            Moment(t, pose, gear, FloatArray(skeleton.joints.size * FLOATS_PER_JOINT).also { skeleton.solveInto(pose, it) })
+        }
+    }
+
+    private fun Moment.skin(id: String): FloatArray {
+        val piece = model.byId(id)!!
+        return skinAll(model.positions(piece), model.segmentIndices(piece), model.segmentWeights(piece), bones)
+    }
+
+    private fun Moment.joint(id: String): Vec3 = skeleton.indexOf(id).let { skeleton.solve(pose)[it].apply(skeleton.joints[it].center) }
+
+    private fun lowest(p: FloatArray) = (2 until p.size step 3).minOf { p[it] }
+
+    /** Lo que separa el eje de una barra a lo largo de x de lo más cercano de unas piezas (en el ancho del tronco). */
+    private fun Moment.fromBar(bar: String, vararg pieces: String): Float {
+        val c = gear.point("$bar.center")
+        return pieces.minOf { id -> skin(id).let { p -> (p.indices step 3).minOf { hypot(p[it + 1] - c.y, p[it + 2] - c.z) } } }
+    }
+
+    @Test fun theFourSamplesAreThere() {
+        assertEquals(setOf("sentadilla-barra", "press-banca-barra", "dominada", "remo-mancuerna-una-mano"), clips.keys)
+    }
+
+    @Test fun jointsStayWithinTheirLimits() {
+        for (clip in clips.values) for (m in moments(clip)) assertEquals("${clip.id} ${m.at}", emptyList<String>(), skeleton.checkLimits(m.pose))
+    }
+
+    @Test fun feetStayAboveTheFloor() {
+        for (clip in clips.values) for (m in moments(clip)) for (side in listOf("R", "L")) {
+            val low = lowest(m.skin("foot_bones_$side"))
+            assertTrue("${clip.id} t=${m.at}: el pie $side baja a $low mm", low > -5f)
+        }
+    }
+
+    @Test fun handsStayOnTheirGrips() {
+        fun check(id: String, limb: Limb, point: String, contact: String = "grip") {
+            for (m in moments(clips.getValue(id))) {
+                val off = MeasuredSkeleton.distance(MeasuredSkeleton.contact(skeleton, m.pose, limb, contact), m.gear.point(point))
+                assertTrue("$id t=${m.at}: ${limb.id} a $off mm de $point", off < 2f)
+            }
+        }
+        for (id in listOf("sentadilla-barra", "press-banca-barra", "dominada")) {
+            check(id, Limb.HAND_R, "barra.grip_R")
+            check(id, Limb.HAND_L, "barra.grip_L")
+        }
+        check("remo-mancuerna-una-mano", Limb.HAND_L, "banco.head", "palm")
+        check("remo-mancuerna-una-mano", Limb.HAND_R, "mancuerna.grip")
+    }
+
+    /**
+     * El criterio de la piel (§4.3.2) en 31 instantes. Si falla solo por los pesos de `anatomy.bin`, se arreglan los pesos: ni el
+     * margen ni el recorrido.
+     */
+    @Test fun theSkinKeepsItsShape() {
+        val failures = clips.values.flatMap { clip ->
+            moments(clip).flatMap { m -> edgeStretch(model, m.pose).violations.map { "${clip.id} t=%.2f $it".format(m.at) } }
+        }
+        assertTrue("fuera de margen (${failures.size}):\n${failures.joinToString("\n")}", failures.isEmpty())
+    }
+
+    // --- La técnica (los pasos de la ficha de cada ejercicio) ---
+
+    @Test fun squatRestsOnTheTrapeziusAndGoesDownToHorizontalThighs() {
+        val all = moments(clips.getValue("sentadilla-barra")).toList()
+        for (m in all) {
+            val gap = m.fromBar("barra", "traps_mid_R", "traps_mid_L", "traps_upper_R", "traps_upper_L") - BAR_RADIUS
+            assertTrue("t=${m.at}: la barra está a $gap mm del trapecio", gap in -3f..15f)
+            // La barra se queda encima del medio del pie.
+            assertTrue("t=${m.at}: barra en y = ${m.gear.point("barra.center").y}", m.gear.point("barra.center").y in -130f..40f)
+        }
+        val bottom = all.last()
+        assertEquals("muslos casi horizontales", bottom.joint("knee_R").z, bottom.joint("hip_R").z, 80f)
+        assertTrue(all.first().joint("hip_R").z > 850f)
+    }
+
+    @Test fun benchPressKeepsBackAndHeadOnTheBenchAndTouchesTheChest() {
+        val all = moments(clips.getValue("press-banca-barra")).toList()
+        for (m in all) {
+            val top = m.gear.point("banco.top").z
+            for (id in listOf("skull_C", "traps_mid_R", "glute_max_R")) {
+                assertEquals("t=${m.at}: $id sobre el banco", 0f, lowest(m.skin(id)) - top, 12f)
+            }
+            val gap = m.fromBar("barra", "chest_mid_R", "chest_mid_L", "sternum_C") - BAR_RADIUS
+            assertTrue("t=${m.at}: la barra se mete $gap mm en el pecho", gap > -2f)
+        }
+        val up = all.first(); val down = all.last()
+        assertEquals("arriba, encima de los hombros", up.joint("shoulder_R").y, up.gear.point("barra.center").y, 30f)
+        assertTrue("abajo toca el pecho", down.fromBar("barra", "chest_mid_R", "chest_mid_L", "sternum_C") - BAR_RADIUS < 15f)
+        val elbow = down.joint("elbow_R"); val wrist = down.joint("wrist_R")
+        assertTrue("antebrazo vertical", hypot(elbow.x - wrist.x, elbow.y - wrist.y) < 50f)
+    }
+
+    @Test fun pullUpStartsHangingAndEndsWithTheChinOverTheBar() {
+        val all = moments(clips.getValue("dominada")).toList()
+        for (m in all) assertTrue("t=${m.at}: la barra toca la cabeza o el tronco", m.fromBar("barra", "skull_C", "mandible_C", "sternum_C", "chest_upper_R") > 40f)
+        val angles = all.first().pose.angles.first { it.joint == "elbow_R" && it.axis == "flex" }
+        assertTrue("cuelga con los brazos casi rectos: ${angles.deg}°", angles.deg < 20f)
+        assertTrue("la barbilla pasa la barra", lowest(all.last().skin("mandible_C")) > all.last().gear.point("barra.center").z)
+    }
+
+    @Test fun rowBringsTheDumbbellFromUnderTheShoulderToTheWaist() {
+        val all = moments(clips.getValue("remo-mancuerna-una-mano")).toList()
+        for (m in all) {
+            val lean = m.joint("shoulder_R").let { s -> val h = m.joint("hip_R"); Math.toDegrees(kotlin.math.atan2((s.z - h.z).toDouble(), (h.y - s.y).toDouble())) }
+            assertTrue("t=${m.at}: tronco a $lean° del suelo", lean in 0.0..25.0)
+        }
+        val down = all.first(); val up = all.last()
+        assertEquals("cuelga bajo el hombro", down.joint("shoulder_R").y, down.gear.point("mancuerna.grip").y, 40f)
+        assertTrue("el codo pasa del tronco", up.joint("elbow_R").z > up.joint("shoulder_R").z)
+        assertTrue("acaba en la cintura", up.gear.point("mancuerna.grip").y in -260f..-120f)
+    }
+
+    private companion object {
+        const val INSTANTS = 31
+        const val BAR_RADIUS = 14f
+    }
+}

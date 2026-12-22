@@ -385,6 +385,20 @@ class ClipTest {
         bad("centrada", """{"t":0,"root":{"rotationDeg":[0,0,30]},"ik":[{"limb":"foot_R","target":"world:-100,0,0"}]}""")
         val hold = ik("hand_R", "world:-250,-300,1200")
         bad("mancuerna", hold, """{"id":"mancuerna","kind":"DUMBBELL","attachTo":"hand_R"}""")
+        // El material que se agarra también tiene que ser simétrico: si no, la mano izquierda iría a un sitio inventado.
+        val grip = ik("hand_R", "barra.grip_R")
+        fun barbell(rest: String) = """{"id":"barra","kind":"BARBELL",$rest}"""
+        bad("«barra» no está centrada", grip, barbell(""""position":[60,-300,1200]"""))
+        bad("«barra» no está centrada", grip, barbell(""""position":[0,-300,1200],"rotationDeg":[0,0,20]"""))
+        bad("«barra» no está centrada", """$grip,{"t":1,"move":{"barra":{"position":[80,-300,1200]}}}""", barbell(""""position":[0,-300,1200]"""))
+        bad("«barra» va en hand_L", ik("foot_R", "barra.grip_R"), barbell(""""attachTo":"hand_L""""))
+        fun boxes(left: String) = """{"id":"cajon_R","kind":"FLAT_BENCH","position":[-300,0,0],"rotationDeg":[0,0,10]},{"id":"cajon_L","kind":"FLAT_BENCH",$left}"""
+        val step = ik("foot_R", "cajon_R.top")
+        bad("«cajon_R» y «cajon_L»", step, boxes(""""position":[340,0,0],"rotationDeg":[0,0,-10]"""))
+        bad("«cajon_R» y «cajon_L»", step, boxes(""""position":[300,0,0],"rotationDeg":[0,0,10]"""))
+        bad("«cajon_R» y «cajon_L»", """$step,{"t":1,"move":{"cajon_R":{"position":[-350,0,0]}}}""", boxes(""""position":[300,0,0],"rotationDeg":[0,0,-10]"""))
+        mirrored(step, boxes(""""position":[300,0,0],"rotationDeg":[0,0,-10]"""))
+        mirrored("""$grip,{"t":1,"move":{"barra":{"position":[0,-300,1400],"rotationDeg":[15,0,0]}}}""", barbell(""""position":[0,-300,1200]"""))
         // De espaldas, o con la pareja puesta, sí se entiende.
         mirrored("""{"t":0,"root":{"rotationDeg":[0,0,180]},"ik":[{"limb":"foot_R","target":"world:100,0,0"}]}""")
         mirrored(hold, """{"id":"a","kind":"DUMBBELL","attachTo":"hand_R"},{"id":"b","kind":"DUMBBELL","attachTo":"hand_L"}""")
@@ -463,8 +477,20 @@ class ClipTest {
     }
 
     @Test fun shippedClipsAreValid() {
-        for (s in MeasuredSkeleton.all) for (clip in parseClips(File("src/main/assets/exercise_clips.json").readText(), s)) {
-            assertEquals(emptyList<String>(), clip.check(s))
+        for (s in MeasuredSkeleton.all) {
+            val shipped = parseClips(File("src/main/assets/exercise_clips.json").readText(), s)
+            assertEquals(listOf("sentadilla-barra", "press-banca-barra", "dominada", "remo-mancuerna-una-mano"), shipped.map { it.id })
+            for (clip in shipped) assertEquals(emptyList<String>(), clip.check(s))
+        }
+    }
+
+    /** Desde dónde se mira al empezar: lo dice el clip; sin decirlo, de frente y un poco de lado. */
+    @Test fun viewIsReadAndChecked() {
+        fun view(v: String) = one("""{"id":"v","nameEs":"V","durationS":1,$v"keys":[{"t":0}]}""").view
+        assertEquals(ViewDto(-140f, 12f), view(""""view":{"yawDeg":-140,"pitchDeg":12},"""))
+        assertEquals(ViewDto(), view(""))
+        for (wrong in listOf("""{"yawDeg":200}""", """{"pitchDeg":85}""")) {
+            assertTrue("view" in assertThrows(AnatomyFormatException::class.java) { view(""""view":$wrong,""") }.message!!)
         }
     }
 

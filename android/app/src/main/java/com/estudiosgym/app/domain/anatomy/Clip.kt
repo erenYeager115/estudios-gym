@@ -32,7 +32,15 @@ data class ClipDto(
     val mirror: Boolean = false,
     val equipment: List<EquipmentDto> = emptyList(),
     val keys: List<KeyDto>,
+    val view: ViewDto = ViewDto(),
 )
+
+/**
+ * Desde dónde se mira al empezar (después se gira con el dedo). `yawDeg` (−180…180): 0 de frente, −90 desde la derecha del cuerpo,
+ * 180 por detrás; `pitchDeg` (−80…80) > 0, desde arriba. Hay que elegirla para que el material no tape los músculos que trabajan.
+ */
+@Serializable
+data class ViewDto(val yawDeg: Float = -35f, val pitchDeg: Float = 8f)
 
 /**
  * Un fotograma clave. Cada eje, la raíz, cada miembro y cada pieza se interpolan **por separado** entre los fotogramas que los
@@ -168,6 +176,7 @@ class Clip internal constructor(
     val pingpong: Boolean,
     val durationS: Float,
     val equipment: List<EquipmentDto>,
+    val view: ViewDto,
     internal val timeline: Timeline,
     internal val position: Track<DoubleArray>,
     internal val turn: Track<Quat>,
@@ -565,6 +574,7 @@ private class Mirror(private val dto: ClipDto, private val scene: EquipmentScene
         val pins = limbs.filter { right(it) == it && other(it) != it && other(it) !in limbs }.toSet()
         if (copied.isEmpty() && pins.isEmpty()) bad("mirror: no hay nada que copiar del lado derecho")
         if (pins.any { limb -> dto.keys.any { key -> key.ik.any { it.limb == limb && it.target != FREE } } }) checkCentred()
+        for (key in dto.keys) for (ik in key.ik) if (ik.limb in pins && ik.target != FREE && !ik.target.startsWith(WORLD)) checkSymmetric(ik.target.substringBefore('.'))
         checkHeld()
         return dto.copy(keys = dto.keys.map { key ->
             key.copy(
@@ -594,6 +604,39 @@ private class Mirror(private val dto: ClipDto, private val scene: EquipmentScene
         val out = "$piece.${other(ik.target.substringAfter('.'))}"
         if (out == ik.target) bad("mirror: «$out» no tiene pareja _L; escribe tú ${other(ik.limb)}")
         return out
+    }
+
+    /**
+     * El material que agarra un miembro copiado tiene que ser su propio reflejo en x = 0, o el de su pareja (`cajon_R` ↔ `cajon_L`), en
+     * su sitio y en cada fotograma que lo mueve. Si no, el lado izquierdo iría a un punto que no es el reflejo del derecho.
+     */
+    private fun checkSymmetric(id: String) {
+        val pair = other(id).takeIf { scene.indexOf(it) >= 0 } ?: id
+        val a = dto.equipment.firstOrNull { it.id == id } ?: return // el nombre malo lo cuenta flipTarget
+        val b = dto.equipment.first { it.id == pair }
+        val holder = a.attachTo
+        if (pair == id && holder != null && other(holder) != holder) bad("mirror: «$id» va en $holder, que es de un lado; escribe los dos lados")
+        fun check(at: String, one: MoveDto?, two: MoveDto?) {
+            if (reflected(one, two)) return
+            if (pair == id) bad("mirror: $at: «$id» no está centrada en x = 0 o está girada hacia un lado; escribe los dos lados")
+            bad("mirror: $at: «$id» y «$pair» no son el reflejo una de otra en x = 0; escribe los dos lados")
+        }
+        val twins = a.kind == b.kind && a.params == b.params && b.attachTo == holder?.let(::other)
+        check("en su sitio", MoveDto(a.position, a.rotationDeg), if (twins) MoveDto(b.position, b.rotationDeg) else null)
+        for (key in dto.keys) check("t = ${key.t}", key.move[id], key.move[pair])
+    }
+
+    private fun reflected(a: MoveDto?, b: MoveDto?): Boolean {
+        if (a == null || b == null) return a == b
+        val p = a.position?.let { triple(it, "position") }
+        val q = b.position?.let { triple(it, "position") }
+        if ((p == null) != (q == null) || (a.rotationDeg == null) != (b.rotationDeg == null) || a.leverDeg != b.leverDeg) return false
+        if (p != null && q != null && (abs(p[0] + q[0]) > 1 || abs(p[1] - q[1]) > 1 || abs(p[2] - q[2]) > 1)) return false
+        if (a.rotationDeg == null || b.rotationDeg == null) return true
+        triple(a.rotationDeg, "rotationDeg"); triple(b.rotationDeg, "rotationDeg")
+        val r = a.rotationDeg.let { eulerDegrees(it[0], it[1], it[2]) }
+        val s = b.rotationDeg.let { eulerDegrees(it[0], it[1], it[2]) }
+        return abs(r.x * s.x - r.y * s.y - r.z * s.z + r.w * s.w) > 1 - 1e-6f // el reflejo de (x, y, z, w) es (x, −y, −z, w)
     }
 
     private fun checkCentred() {
@@ -641,6 +684,8 @@ private class ClipCompiler(written: ClipDto, private val skeleton: Skeleton) {
     init {
         if (written.loop != "loop" && written.loop != "pingpong") bad("loop «${written.loop}»: tiene que ser loop o pingpong")
         if (!(written.durationS > 0) || !written.durationS.isFinite()) bad("durationS tiene que ser mayor que 0")
+        val view = written.view
+        if (!(abs(view.yawDeg) <= 180) || !(abs(view.pitchDeg) <= 80)) bad("view: yawDeg va de −180 a 180 y pitchDeg de −80 a 80, y pone $view")
         if (written.keys.isEmpty()) bad("no tiene ningún fotograma")
         if (written.keys[0].t != 0f) bad("el primer fotograma tiene que estar en t = 0")
         written.keys.zipWithNext { a, b -> if (!(b.t > a.t)) bad("los fotogramas no van en orden: ${a.t} y ${b.t}") }
@@ -654,7 +699,7 @@ private class ClipCompiler(written: ClipDto, private val skeleton: Skeleton) {
         for (i in scene.pieces.indices) scene.anchor(i)?.joint?.let { if (skeleton.indexOf(it) < 0) bad("material «${scene.pieces[i].id}»: attachTo «$it» no es una mano, un pie ni una articulación") }
         val limbs = limbs()
         return Clip(
-            dto.id, dto.nameEs, !loops, dto.durationS, dto.equipment,
+            dto.id, dto.nameEs, !loops, dto.durationS, dto.equipment, dto.view,
             timeline = Timeline(FloatArray(dto.keys.size) { dto.keys[it].t }, eases.toTypedArray(), if (loops) dto.durationS else null),
             position = track("la raíz", DoubleArray(0)) { key -> key.root?.position?.let { triple(it, "root.position") } },
             turn = track("el giro de la raíz", Quat.IDENTITY) { key -> key.root?.rotationDeg?.let { euler(it, "root.rotationDeg") } },

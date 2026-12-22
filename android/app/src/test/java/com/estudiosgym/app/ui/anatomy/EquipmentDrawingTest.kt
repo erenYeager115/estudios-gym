@@ -50,7 +50,7 @@ class EquipmentDrawingTest {
         camera.matrices(0.6f, view, vp)
         val area = ScreenBounds()
         area.reset()
-        EquipmentRenderer.addBounds(frame, area, vp, FloatArray(16))
+        EquipmentRenderer.addBounds(frame, area, view, vp, FloatArray(16))
         area.finish(600, 1000, 0)
         assertTrue("${area.width}×${area.height}", area.width < 600 && area.height < 1000)
         for (part in scene.pieces.flatMap { it.parts }) for (i in part.mesh.positions.indices step 3) {
@@ -62,6 +62,27 @@ class EquipmentDrawingTest {
             val y = (c[1] / c[3] * 0.5f + 0.5f) * 1000
             assertTrue("$x, $y", x >= area.x - 0.1f && x <= area.x + area.width + 0.1f && y >= area.y - 0.1f && y <= area.y + area.height + 0.1f)
         }
+    }
+
+    /** El suelo solo se dibuja desde arriba: desde abajo no puede agrandar el recorte de las líneas. */
+    @Test fun theFloorCountsOnlyWhenItIsDrawn() {
+        fun width(kinds: List<String>, pitch: Float): Int {
+            val camera = OrbitCamera(pitch = pitch)
+            camera.frame(Vec3(-3000f, -3000f, 0f), Vec3(3000f, 3000f, 2400f), 0.6f)
+            val view = FloatArray(16)
+            val vp = FloatArray(16)
+            camera.matrices(0.6f, view, vp)
+            val area = ScreenBounds()
+            area.reset()
+            val scene = EquipmentScene(kinds.map { EquipmentDto(it.lowercase(), it) })
+            EquipmentRenderer.addBounds(EquipmentFrame(scene), area, view, vp, FloatArray(16))
+            area.finish(600, 1000, 0)
+            return area.width
+        }
+        val rack = listOf("RACK")
+        assertTrue("desde arriba cuenta", width(rack + "FLOOR", 0.3f) > width(rack, 0.3f))
+        assertEquals("desde abajo no", width(rack, -0.3f), width(rack + "FLOOR", -0.3f))
+        assertEquals(0, width(listOf("FLOOR"), -0.3f))
     }
 
     /** Todas las piezas en un solo búfer: los índices de cada una tienen que apuntar a sus propios vértices. */

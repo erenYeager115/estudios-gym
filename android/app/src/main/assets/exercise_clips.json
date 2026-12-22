@@ -1,1 +1,80 @@
-[]
+[
+  {
+    "id": "sentadilla-barra", "nameEs": "Sentadilla con barra", "loop": "pingpong", "durationS": 1.6, "mirror": true,
+    "view": {"yawDeg": -125, "pitchDeg": 10},
+    "equipment": [
+      {"id": "suelo", "kind": "FLOOR"},
+      {"id": "barra", "kind": "BARBELL", "attachTo": "thoracic", "position": [0, 122, 265], "params": {"gripMm": 420}}
+    ],
+    "keys": [
+      {
+        "t": 0, "ease": "in", "root": {"position": [0, -60, 872], "rotationDeg": [9, 0, 0]},
+        "angles": {"wrist_R.flex": -40, "scapula_R.retr": 15},
+        "ik": [
+          {"limb": "foot_R", "target": "world:-190,0,0", "pole": [-0.45, -1, 0]},
+          {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.5, 0.35, -1]}
+        ]
+      },
+      {"t": 0.8, "ease": "out", "root": {"position": [0, 160, 695], "rotationDeg": [35, 0, 0]}, "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.5, 0.9, -0.9]}]},
+      {"t": 1.6, "root": {"position": [0, 240, 485], "rotationDeg": [38, 0, 0]}, "angles": {"lumbar.flex": 8, "neck.flex": -20}, "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.5, 1, -0.8]}]}
+    ]
+  },
+  {
+    "id": "press-banca-barra", "nameEs": "Press banca con barra", "loop": "pingpong", "durationS": 1.4, "mirror": true,
+    "view": {"yawDeg": -40, "pitchDeg": 30},
+    "equipment": [
+      {"id": "suelo", "kind": "FLOOR"},
+      {"id": "banco", "kind": "FLAT_BENCH"},
+      {"id": "barra", "kind": "BARBELL", "position": [0, 258, 1056], "params": {"gripMm": 360}}
+    ],
+    "keys": [
+      {
+        "t": 0, "root": {"position": [0, -240, 545], "rotationDeg": [-90, 0, 0]},
+        "angles": {"scapula_R.retr": 12, "wrist_R.flex": -15},
+        "ik": [
+          {"limb": "foot_R", "target": "world:-230,-600,0"},
+          {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.8, -0.6, -0.8]}
+        ]
+      },
+      {"t": 1.4, "move": {"barra": {"position": [0, 155, 699]}}}
+    ]
+  },
+  {
+    "id": "dominada", "nameEs": "Dominada", "loop": "pingpong", "durationS": 1.5, "mirror": true,
+    "view": {"yawDeg": -150, "pitchDeg": 0},
+    "equipment": [
+      {"id": "suelo", "kind": "FLOOR"},
+      {"id": "barra", "kind": "PULLUP_BAR", "params": {"gripMm": 300}}
+    ],
+    "keys": [
+      {
+        "t": 0, "root": {"position": [0, 20, 1170]},
+        "angles": {"scapula_R.uprot": 55, "knee_R.flex": 40, "hip_R.flex": 10},
+        "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-1, 0, -0.6]}]
+      },
+      {"t": 1.5, "root": {"position": [0, 45, 1705], "rotationDeg": [-14, 0, 0]}, "angles": {"scapula_R.uprot": 15, "neck.flex": -10}}
+    ]
+  },
+  {
+    "id": "remo-mancuerna-una-mano", "nameEs": "Remo con una mancuerna", "loop": "pingpong", "durationS": 1.2,
+    "view": {"yawDeg": -120, "pitchDeg": 15},
+    "equipment": [
+      {"id": "suelo", "kind": "FLOOR"},
+      {"id": "banco", "kind": "FLAT_BENCH", "position": [170, -1150, 0]},
+      {"id": "mancuerna", "kind": "DUMBBELL", "attachTo": "hand_R"}
+    ],
+    "keys": [
+      {
+        "t": 0, "root": {"position": [0, 0, 790], "rotationDeg": [74, 0, 0]},
+        "angles": {"neck.flex": -15},
+        "ik": [
+          {"limb": "foot_R", "target": "world:-160,-60,0", "pole": [-0.2, -1, 0]},
+          {"limb": "foot_L", "target": "world:140,-200,0", "pole": [0.2, -1, 0]},
+          {"limb": "hand_L", "target": "banco.head", "orient": "flat", "dir": [0, 0.17, 1], "fingers": [0.35, -1, 0], "pole": [0.5, 1, 0]},
+          {"limb": "hand_R", "target": "world:-190,-490,370", "orient": "over", "dir": [0, -1, 0], "pole": [-0.2, 0.6, 1]}
+        ]
+      },
+      {"t": 1.2, "angles": {"scapula_R.retr": 15}, "ik": [{"limb": "hand_R", "target": "world:-205,-210,735"}]}
+    ]
+  }
+]
