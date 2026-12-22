@@ -6,6 +6,7 @@ import android.opengl.GLSurfaceView
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.view.View
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,7 +53,8 @@ private const val RADIANS_PER_PIXEL = 0.005f
  * `scene` y `camera` pueden cambiar entre recomposiciones; el modelo es el mismo mientras viva la vista.
  * `redraw` es un contador: al cambiar (p. ej. durante una animación de la cámara hecha desde fuera) se pide un cuadro nuevo.
  * Se encuadra la caja `frameMin`..`frameMax` (por omisión el cuerpo entero) con la proporción real de la
- * vista, también al girar la pantalla; el doble toque vuelve a ese encuadre.
+ * vista, también al girar la pantalla; el doble toque vuelve a ese encuadre. Con `framePoints` (x, y, z seguidos, siempre el
+ * mismo arreglo) se ajusta a esos puntos en vez de a la caja.
  * `interactive = false` (las tarjetas de «Qué hace», dentro de una lista que se desplaza) no instala ningún gesto: los
  * toques y arrastres pasan a la lista en vez de girar o acercar el cuerpo.
  */
@@ -65,6 +67,7 @@ fun AnatomyView(
     redraw: Int = 0,
     frameMin: Vec3 = model.min,
     frameMax: Vec3 = model.max,
+    framePoints: FloatArray? = null,
     description: String = BODY_DESCRIPTION,
     interactive: Boolean = true,
     onPick: ((Piece?) -> Unit)? = null,
@@ -82,11 +85,11 @@ fun AnatomyView(
 
     val surface = MaterialTheme.colorScheme.surface
     val pickable = onPick != null
-    val glView = remember(model, camera, frameMin, frameMax, pickable, description, interactive) {
+    val glView = remember(model, camera, frameMin, frameMax, framePoints, pickable, description, interactive) {
         // Encuadra una sola vez: al girar la pantalla la cámara guardada conserva la vista del usuario.
-        if (!camera.isFramed) camera.frame(frameMin, frameMax)
+        if (!camera.isFramed) if (framePoints != null) camera.frame(framePoints) else camera.frame(frameMin, frameMax)
         val pick: ((Piece?) -> Unit)? = if (pickable) { piece -> currentOnPick?.invoke(piece) } else null
-        createGlView(context, model, camera, frameMin, frameMax, description, probe.depthBits, interactive, pick, { currentOnUnavailable(it) })
+        createGlView(context, model, camera, frameMin, frameMax, framePoints, description, probe.depthBits, interactive, pick, { currentOnUnavailable(it) })
     }
 
     // Al pasar a segundo plano el contexto de OpenGL se pierde; al volver el dibujador lo rehace desde el modelo.
@@ -108,7 +111,7 @@ fun AnatomyView(
 
     // Con `key` con las mismas claves que el `remember`: si cambia alguna, `AndroidView` vuelve a llamar a `factory`
     // y se pega la vista nueva (si no, quedaría la vieja pausada y el 3D congelado).
-    key(model, camera, frameMin, frameMax, pickable, description, interactive) {
+    key(model, camera, frameMin, frameMax, framePoints, pickable, description, interactive) {
         AndroidView(
             factory = { glView.view },
             modifier = modifier,
@@ -133,6 +136,7 @@ private fun createGlView(
     camera: OrbitCamera,
     frameMin: Vec3,
     frameMax: Vec3,
+    framePoints: FloatArray?,
     description: String,
     depthBits: Int,
     interactive: Boolean,
@@ -166,11 +170,17 @@ private fun createGlView(
             val aspect = w.toFloat() / h
             if (aspect != framedAspect) {
                 framedAspect = aspect
-                camera.refit(frameMin, frameMax, aspect)
+                if (framePoints != null) camera.refit(framePoints, aspect) else camera.refit(frameMin, frameMax, aspect)
                 (v as GLSurfaceView).requestRender()
             }
         }
     }
+    // `SurfaceView` crea su superficie justo antes del siguiente dibujado de la ventana. Si la vista llega tarde a una pantalla
+    // quieta (animaciones del sistema desactivadas), ese dibujado no llega nunca y se quedaría en blanco: se pide uno.
+    view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) { v.post { v.rootView.invalidate() } }
+        override fun onViewDetachedFromWindow(v: View) = Unit
+    })
     view.setEGLContextClientVersion(3)
     // Selector propio que nunca lanza (el de serie cierra la app si no hay una config de ventana con alfa 0).
     view.setEGLConfigChooser(SafeConfigChooser(depthBits) { report("no hay una configuración gráfica adecuada.") })

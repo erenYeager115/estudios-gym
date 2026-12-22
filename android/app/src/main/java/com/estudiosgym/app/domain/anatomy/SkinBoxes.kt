@@ -7,8 +7,10 @@ import kotlin.math.sqrt
  * pieza, la caja en reposo de los vértices que lo siguen (aunque sea en parte).
  *
  * Un vértice que sigue a un solo segmento cae en la caja de ese segmento movida con él. Uno mezclado entre dos se mueve por un
- * arco entre sus dos sitios y puede abombarse fuera de las dos cajas; [bulge] dice cuánto como mucho. Las dos cosas juntas
- * contienen la pieza entera, de forma prudente. Inmutable: se comparte entre las vistas 3D.
+ * arco entre sus dos sitios y puede abombarse fuera de las dos cajas; [bulge] calcula cuánto crecerlas. No es una cota
+ * demostrada: es una estimación holgada que `SkinStretchTest` comprueba en las animaciones y en posturas al azar dentro de los
+ * límites. Si alguna vez se queda corta, a una línea le falta un trozo en el borde del recorte. Inmutable: se comparte entre
+ * las vistas 3D.
  */
 class SkinBoxes internal constructor(model: AnatomyModel) {
     private val skeleton = model.skeleton
@@ -62,9 +64,10 @@ class SkinBoxes internal constructor(model: AnatomyModel) {
     fun edge(piece: Int, k: Int, side: Int): Float = boxes[piece][6 * k + side]
 
     /**
-     * Cuántos mm hay que crecer las cajas de la pieza por cada lado con los movimientos `bones` de [solveInto]. Entre un segmento
-     * y su padre, girados un ángulo θ uno respecto a otro, el arco se separa de la cuerda como mucho `radio · (1 − cos(θ/2))`, y
-     * `cos(θ/2)` es el producto de sus dos cuaterniones. No reserva memoria.
+     * Cuántos mm crecer las cajas de la pieza por cada lado con los movimientos `bones` de [solveInto]. Al girar un ángulo θ
+     * alrededor de una articulación, un arco se separa de su cuerda `radio · (1 − cos(θ/2))` como mucho, y `cos(θ/2)` es el
+     * producto de los dos cuaterniones. Eso vale para un vértice repartido entre un segmento y su padre; para los repartidos entre
+     * más segmentos (hombro, cadera) se **suman** los de cada articulación, que es una aproximación. No reserva memoria.
      */
     fun bulge(piece: Int, bones: FloatArray): Float {
         var sum = 0f

@@ -1,9 +1,12 @@
 package com.estudiosgym.app.ui.anatomy
 
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.BodyPose
+import com.estudiosgym.app.domain.anatomy.INFLUENCES
 import com.estudiosgym.app.domain.anatomy.Movement
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
+import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
 import com.estudiosgym.app.domain.anatomy.PieceVertex
@@ -76,37 +79,61 @@ fun widenBox(box: Pair<Vec3, Vec3>, margin: Float): Pair<Vec3, Vec3> {
     return Vec3(min.x - dx, min.y - dy, min.z - dz) to Vec3(max.x + dx, max.y + dy, max.z + dz)
 }
 
-/** Instantes de la animación que se miran para encuadrarla (el recorrido es un arco: los extremos no bastan). */
-private val FRAME_INSTANTS = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+/** Instantes de la animación que se miran para encuadrarla, además del primero (el recorrido es un arco: los extremos no bastan). */
+private const val FRAME_STEPS = 8
 
 /** Para el encuadre basta con uno de cada tantos vértices del músculo. */
 private const val FRAME_VERTEX_STEP = 16
 
+/** Qué parte del hueso que se mueve tiene que caber: se entiende igual y el músculo sale más grande que con el hueso entero. */
+private const val FRAME_LIMB_PART = 0.6f
+
 /**
- * Caja que encuadra la animación de `movement`: la de [sheetFrameBox] más, a lo largo del recorrido, el propio músculo (lado
- * derecho y centro) y el centro de cada articulación derecha de `movement.reach` (la parte del cuerpo que se aleja), ampliada
- * un poco. `null` si el músculo no tiene piezas en ese lado. Una articulación que el esqueleto no tiene se ignora.
+ * Los puntos (x, y, z seguidos) que tienen que caber en la animación de `movement`, a lo largo de todo el recorrido: el músculo
+ * (lado derecho y centro), el centro de sus zonas de unión, que siguen a su hueso, y un buen trozo del hueso que acaba en cada
+ * articulación derecha de `movement.reach`. `null` si el músculo no tiene piezas en ese lado.
+ *
+ * Una articulación de `reach` que el esqueleto no tiene se ignora; si no la tiene la postura, se encuadra el reposo, que es lo
+ * que dibuja entonces la vista. Tarda unos milisegundos: no se llama desde el hilo principal.
  */
-fun movementFrameBox(model: AnatomyModel, muscle: Muscle, movement: Movement, zones: List<MuscleZone>): Pair<Vec3, Vec3>? {
-    val base = sheetFrameBox(model, muscle, zones) ?: return null
-    var min = base.first
-    var max = base.second
-    fun add(p: Vec3) {
-        min = Vec3(minOf(min.x, p.x), minOf(min.y, p.y), minOf(min.z, p.z))
-        max = Vec3(maxOf(max.x, p.x), maxOf(max.y, p.y), maxOf(max.z, p.z))
-    }
-    val skeleton = model.skeleton
+fun movementFramePoints(model: AnatomyModel, muscle: Muscle, movement: Movement, zones: List<MuscleZone>): FloatArray? {
     val own = model.piecesOf(muscle).filter { it.side != Side.LEFT }
-    for (t in FRAME_INSTANTS) {
-        val moved = skeleton.solve(poseAt(movement, t))
-        for (piece in own) for (v in 0 until piece.vertexCount step FRAME_VERTEX_STEP) add(skinVertex(model, PieceVertex(piece, v), moved))
+    if (own.isEmpty()) return null
+    val skeleton = model.skeleton
+    val attached = zones.mapNotNull { zone -> model.byId(zone.pieceId)?.let { nearestSegment(model, it, zone.center) to zone.center } }
+    val out = ArrayList<Vec3>()
+    for (step in 0..FRAME_STEPS) {
+        val moved = try {
+            skeleton.solve(poseAt(movement, step / FRAME_STEPS.toFloat()))
+        } catch (e: IllegalArgumentException) {
+            skeleton.solve(BodyPose())
+        }
+        for (piece in own) for (v in 0 until piece.vertexCount step FRAME_VERTEX_STEP) out += skinVertex(model, PieceVertex(piece, v), moved)
+        for ((segment, center) in attached) out += moved[segment].apply(center)
         for (id in movement.reach) {
             val joint = skeleton.joints.getOrNull(skeleton.indexOf("${id}_R")) ?: continue
-            // El centro de una articulación lo lleva el segmento del que cuelga.
-            add(moved[skeleton.indexOf(joint.parent ?: continue)].apply(joint.center))
+            // El hueso que acaba en una articulación es el segmento del que ella cuelga.
+            val bone = skeleton.indexOf(joint.parent ?: continue)
+            val from = skeleton.joints[bone].center
+            fun part(a: Float, b: Float) = a + (b - a) * FRAME_LIMB_PART
+            out += moved[bone].apply(Vec3(part(from.x, joint.center.x), part(from.y, joint.center.y), part(from.z, joint.center.z)))
         }
     }
-    return widenBox(min to max, 0.08f)
+    return FloatArray(3 * out.size) { i -> val p = out[i / 3]; if (i % 3 == 0) p.x else if (i % 3 == 1) p.y else p.z }
+}
+
+/** El segmento que mueve la parte de `piece` más cercana a un punto del reposo (los huesos del pie van en dos segmentos). */
+private fun nearestSegment(model: AnatomyModel, piece: Piece, at: Vec3): Int {
+    var best = 0
+    var least = Float.MAX_VALUE
+    val p = model.positions(piece)
+    for (v in 0 until piece.vertexCount) {
+        val x = p[3 * v] - at.x; val y = p[3 * v + 1] - at.y; val z = p[3 * v + 2] - at.z
+        val d = x * x + y * y + z * z
+        if (d < least) { least = d; best = v }
+    }
+    val top = (0 until INFLUENCES).maxByOrNull { model.segmentWeight(piece, best, it) } ?: 0
+    return model.segmentIndex(piece, best, top)
 }
 
 /**

@@ -181,7 +181,14 @@ class SkinStretchTest {
     /** La piel posada cabe en las cajas de sus segmentos crecidas lo que dice [SkinBoxes.bulge]: de ahí sale el recorte en pantalla. */
     @Test fun skinBoxesContainThePosedBody() {
         val lying = BodyPose(v(100f, -50f, -300f), Quat.about(v(1f, 0f, 0f), 80f), squat.angles)
-        val poses = MOVEMENTS.values.map { poseAt(it, 1f) } + listOf(armsUp, armsUpSide, squat, lying)
+        // Al azar, a medias y con todas las articulaciones a la vez: `bulge` es una estimación y aquí se ve si se queda corta.
+        val random = kotlin.random.Random(7)
+        val mixed = List(60) {
+            BodyPose(angles = model.skeleton.joints.flatMap { j ->
+                j.limits.map { (axis, range) -> JointAngle(j.id, axis, range.start + (range.endInclusive - range.start) * random.nextFloat()) }
+            })
+        }
+        val poses = MOVEMENTS.values.flatMap { listOf(poseAt(it, 0.5f), poseAt(it, 1f)) } + listOf(armsUp, armsUpSide, squat, lying) + mixed
         val boxes = model.skinBoxes
         val matrices = Array(model.skeleton.joints.size) { FloatArray(16) }
         for ((n, pose) in poses.withIndex()) {

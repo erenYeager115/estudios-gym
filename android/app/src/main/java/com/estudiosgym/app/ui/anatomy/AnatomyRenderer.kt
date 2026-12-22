@@ -10,6 +10,7 @@ import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.BodyPose
 import com.estudiosgym.app.domain.anatomy.FLOATS_PER_JOINT
 import com.estudiosgym.app.domain.anatomy.INFLUENCES
+import com.estudiosgym.app.domain.anatomy.MAX_JOINTS
 import com.estudiosgym.app.domain.anatomy.MAX_PAINTED_ZONES
 import com.estudiosgym.app.domain.anatomy.Mat4
 import com.estudiosgym.app.domain.anatomy.MuscleZone
@@ -133,10 +134,6 @@ internal class AnatomyRenderer(
     private var poseIsValid = false
     private var badPoseLogged = false
     private val identity = Mat4.identity().m
-
-    init {
-        require(model.skeleton.joints.size <= MAX_BONES) { "el esqueleto tiene ${model.skeleton.joints.size} segmentos; caben $MAX_BONES" }
-    }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         // El contexto anterior (si lo hubo) ya no existe: todos los identificadores valen de nuevo desde cero.
@@ -449,9 +446,6 @@ internal class AnatomyRenderer(
         /** La unión de mitades saca algún vértice unas décimas fuera de la caja de su pieza. */
         const val BOX_PAD_MM = 0.5f
 
-        /** Matriz de uniformes con dos `vec4` por segmento: tiene que caber el esqueleto de `anatomy.bin`. */
-        const val MAX_BONES = 32
-
         // Posición: int16 normalizado (q / 32767) → (q + 32768) / 65535 dentro de la caja de la pieza.
         const val VERTEX_SHADER = """#version 300 es
 uniform mat4 uMvp;
@@ -461,7 +455,7 @@ uniform vec3 uSize;
 uniform vec2 uWeld;
 uniform float uSink;
 uniform int uSkinned;
-uniform vec4 uBones[${2 * MAX_BONES}];
+uniform vec4 uBones[${2 * MAX_JOINTS}];
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in uvec4 aSegments;
@@ -496,6 +490,14 @@ void main() {
             dual += aWeights[k] * uBones[at + 1];
         }
         float size = length(real);
+        if (size < 1e-4) {
+            // Se anulan entre sí (dos segmentos girados 360° uno respecto a otro): manda el de más peso, como en `blend`.
+            int top = 0;
+            for (int k = 1; k < 4; k++) if (aWeights[k] > aWeights[top]) top = k;
+            real = uBones[2 * int(aSegments[top])];
+            dual = uBones[2 * int(aSegments[top]) + 1];
+            size = 1.0;
+        }
         real /= size;
         dual /= size;
         p += 2.0 * (cross(real.xyz, cross(real.xyz, p) + real.w * p) + real.w * dual.xyz - dual.w * real.xyz + cross(real.xyz, dual.xyz));

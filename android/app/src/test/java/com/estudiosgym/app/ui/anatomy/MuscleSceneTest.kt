@@ -222,34 +222,60 @@ class MuscleSceneTest {
     private val realModel by lazy { parseAnatomy(File("src/main/assets/anatomy.bin").readBytes()) }
     private val realZones by lazy { parseZones(File("src/main/assets/anatomy_zones.json").readText()) }
 
-    @Test fun movementFrameBoxContainsTheMuscleAndTheJointsThatTravel() {
+    private fun FloatArray.has(p: Vec3, tolerance: Float = 0.5f) = (indices step 3).any {
+        kotlin.math.abs(this[it] - p.x) < tolerance && kotlin.math.abs(this[it + 1] - p.y) < tolerance && kotlin.math.abs(this[it + 2] - p.z) < tolerance
+    }
+
+    @Test fun movementFramePointsFollowTheMuscleItsTendonsAndTheMovingBone() {
         val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("elbow-flexion")
-        val box = movementFrameBox(realModel, Muscle.BICEPS_BRACHII, m, realZones.getValue(Muscle.BICEPS_BRACHII))!!
-        val sheet = sheetFrameBox(realModel, Muscle.BICEPS_BRACHII, realZones.getValue(Muscle.BICEPS_BRACHII))!!
-        // Contiene la caja de la ficha...
-        assertTrue(box.first.x <= sheet.first.x && box.first.y <= sheet.first.y && box.first.z <= sheet.first.z)
-        assertTrue(box.second.x >= sheet.second.x && box.second.y >= sheet.second.y && box.second.z >= sheet.second.z)
-        // ...y la muñeca, tanto colgando (t = 0) como con el codo flexionado (t = 1), que la lleva hacia delante.
+        val zones = realZones.getValue(Muscle.BICEPS_BRACHII)
+        val points = movementFramePoints(realModel, Muscle.BICEPS_BRACHII, m, zones)!!
         val s = realModel.skeleton
         val wrist = s.joints[s.indexOf("wrist_R")].center
         for (t in listOf(0f, 0.5f, 1f)) {
-            val p = s.solve(poseAt(m, t))[s.indexOf("forearm_R")].apply(wrist)
-            assertTrue("t=$t: $p fuera de ${box.first}..${box.second}",
-                p.x in box.first.x..box.second.x && p.y in box.first.y..box.second.y && p.z in box.first.z..box.second.z)
+            val moved = s.solve(poseAt(m, t))
+            val radius = zones.first { it.pieceId.startsWith("radius") }
+            // El tendón va con el radio (codo o antebrazo, según a qué segmento siga esa parte del hueso).
+            assertTrue("t=$t", points.has(moved[s.indexOf("elbow_R")].apply(radius.center)) || points.has(moved[s.indexOf("forearm_R")].apply(radius.center)))
+            val from = s.joints[s.indexOf("forearm_R")].center
+            // El 60 % del antebrazo, tanto colgando como con el codo doblado.
+            val end = Vec3(from.x + (wrist.x - from.x) * 0.6f, from.y + (wrist.y - from.y) * 0.6f, from.z + (wrist.z - from.z) * 0.6f)
+            assertTrue("t=$t", points.has(moved[s.indexOf("forearm_R")].apply(end)))
         }
     }
 
-    @Test fun movementFrameBoxKeepsTheForwardLimbOfAHipFlexionInView() {
-        val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("hip-flexion")
-        val box = movementFrameBox(realModel, Muscle.QUADRICEPS, m, realZones.getValue(Muscle.QUADRICEPS))!!
-        val sheet = sheetFrameBox(realModel, Muscle.QUADRICEPS, realZones.getValue(Muscle.QUADRICEPS))!!
-        // Con la cadera a 90° la rodilla va hacia delante (y más negativa): el encuadre se ensancha por ese lado.
-        assertTrue("${box.first.y} vs ${sheet.first.y}", box.first.y < sheet.first.y - 50f)
+    /** Una postura con una articulación que no existe no cierra la app: se encuadra el reposo, que es lo que dibuja la vista. */
+    @Test fun anUnknownJointFramesTheBodyAtRest() {
+        val bad = com.estudiosgym.app.domain.anatomy.Movement("x", emptyList(), listOf(com.estudiosgym.app.domain.anatomy.JointRotation("ala", "flex", 0f, 90f)))
+        val points = movementFramePoints(realModel, Muscle.QUADRICEPS, bad, emptyList())!!
+        val (min, max) = sheetFrameBox(realModel, Muscle.QUADRICEPS, emptyList())!!
+        for (i in points.indices step 3) assertTrue(points[i] in min.x - 1f..max.x + 1f && points[i + 2] in min.z - 1f..max.z + 1f)
     }
 
-    @Test fun frameBoxIsNullForAMuscleWithoutPieces() {
+    /** Todas las tarjetas: lo que hay que ver cabe, está centrado y llena la vista de 932×630 del móvil de prueba. */
+    @Test fun everyCardFillsItsView() {
+        val aspect = 932f / 630f
+        val info = com.estudiosgym.app.domain.anatomy.parseMuscleInfo(File("src/main/assets/anatomy_es.json").readText())
+        for ((muscle, i) in info) for (f in i.functions) {
+            val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue(f.movement)
+            val points = movementFramePoints(realModel, muscle, m, realZones[muscle].orEmpty())!!
+            val camera = movementCamera(realModel, muscle, m).also { it.frame(points, aspect) }
+            val vp = FloatArray(16).also { camera.viewProjection(aspect, it) }
+            var x0 = 9f; var x1 = -9f; var y0 = 9f; var y1 = -9f
+            for (k in points.indices step 3) {
+                fun row(r: Int) = vp[r] * points[k] + vp[4 + r] * points[k + 1] + vp[8 + r] * points[k + 2] + vp[12 + r]
+                x0 = minOf(x0, row(0) / row(3)); x1 = maxOf(x1, row(0) / row(3)); y0 = minOf(y0, row(1) / row(3)); y1 = maxOf(y1, row(1) / row(3))
+            }
+            val what = "$muscle ${f.movement}: x $x0..$x1, y $y0..$y1"
+            assertTrue(what, x0 >= -1f && x1 <= 1f && y0 >= -1f && y1 <= 1f)
+            assertTrue("descentrado: $what", kotlin.math.abs(x0 + x1) < 0.05f && kotlin.math.abs(y0 + y1) < 0.05f)
+            if (camera.distance > camera.minDistance) assertTrue("pequeño: $what", maxOf(x1 - x0, y1 - y0) > 1.7f)
+        }
+    }
+
+    @Test fun framePointsAreNullForAMuscleWithoutPieces() {
         val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("elbow-flexion")
-        assertEquals(null, movementFrameBox(tiny, Muscle.QUADRICEPS, m, emptyList()))
+        assertEquals(null, movementFramePoints(tiny, Muscle.QUADRICEPS, m, emptyList()))
     }
 
     @Test fun liveCardsAreTheOnesMostlyInView() {

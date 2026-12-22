@@ -245,7 +245,7 @@ class SkeletonTest {
         bad("límites de otro eje", root, a.copy(limits = a.limits + ("rot" to 0f..1f)))
         bad("mínimo mayor que máximo", root, a.copy(limits = mapOf("flex" to 10f..-10f)))
         bad("límite no finito", root, a.copy(limits = mapOf("flex" to 0f..Float.POSITIVE_INFINITY)))
-        bad("demasiadas", root, *Array(256) { a.copy(id = "j$it") })
+        bad("demasiadas", root, *Array(32) { a.copy(id = "j$it") })
     }
 
     // --- Archivo ---

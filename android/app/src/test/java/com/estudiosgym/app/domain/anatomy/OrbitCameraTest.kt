@@ -36,6 +36,40 @@ class OrbitCameraTest {
         }
     }
 
+    /** Lo que ocupa en pantalla una nube de puntos: x mín., x máx., y mín., y máx. (−1 a 1). */
+    private fun extent(m: FloatArray, points: FloatArray): FloatArray {
+        val c = points.toList().chunked(3).map { clip(m, Vec3(it[0], it[1], it[2])) }
+        assertTrue(c.all { it[3] > 0f })
+        return floatArrayOf(c.minOf { it[0] / it[3] }, c.maxOf { it[0] / it[3] }, c.minOf { it[1] / it[3] }, c.maxOf { it[1] / it[3] })
+    }
+
+    @Test fun framingPointsFillsTheViewAndCentresThem() {
+        // Un arco en diagonal: su caja está casi vacía. Desde arriba y girado, como las tarjetas de «Qué hace».
+        val points = FloatArray(60) { i -> val a = i / 3 / 19f; when (i % 3) { 0 -> -700f * a; 1 -> -500f * a * a; else -> 900f + 500f * a } }
+        for (aspect in listOf(0.5f, 1.5f)) for (pitch in listOf(0.1f, 0.9f)) for (yaw in listOf(0f, -1.57f, 2.5f)) {
+            val camera = OrbitCamera(yaw = yaw, pitch = pitch)
+            camera.frame(points, aspect)
+            val e = extent(matrix(camera, aspect), points)
+            assertTrue("${e.toList()}", e[0] >= -1f && e[1] <= 1f && e[2] >= -1f && e[3] <= 1f)
+            assertEquals("centrado en x", 0f, e[0] + e[1], 0.04f)
+            assertEquals("centrado en y", 0f, e[2] + e[3], 0.04f)
+            if (camera.distance > camera.minDistance) assertTrue("llena un lado: ${e.toList()}", maxOf(e[1] - e[0], e[3] - e[2]) > 1.7f)
+        }
+    }
+
+    @Test fun refittingPointsKeepsTheUsersTurnAndZoom() {
+        val points = floatArrayOf(-300f, 0f, 0f, 300f, 0f, 1800f)
+        val camera = OrbitCamera()
+        camera.frame(points, 0.5f)
+        camera.rotate(1f, 0.2f)
+        camera.zoom(2f)
+        val yaw = camera.yaw
+        camera.refit(points, 2f)
+        val reference = OrbitCamera().also { it.frame(points, 2f) }
+        assertEquals(yaw, camera.yaw, 1e-5f)
+        assertEquals(reference.distance / 2, camera.distance, 1f)
+    }
+
     @Test fun frameDoesNotLeaveTheBodyTiny() {
         val camera = OrbitCamera()
         camera.frame(boxMin, boxMax, 0.5f)

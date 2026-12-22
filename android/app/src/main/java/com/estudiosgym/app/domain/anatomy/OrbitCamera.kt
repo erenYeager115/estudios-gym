@@ -82,19 +82,74 @@ class OrbitCamera(
     }
 
     /**
+     * Como el otro [frame], pero ajustado a unos puntos (x, y, z seguidos) y no a las esquinas de una caja: con la cámara
+     * inclinada o con lo que se mueve en diagonal, las esquinas están vacías y el dibujo quedaba pequeño y descentrado.
+     */
+    @Synchronized
+    fun frame(points: FloatArray, aspect: Float = 0.5f) {
+        require(points.size >= 3 && points.size % 3 == 0) { "faltan puntos que encuadrar" }
+        val ratio = if (aspect.isFinite() && aspect > 0.05f) aspect else 0.5f
+        computeBasis()
+        val b = basisScratch
+        val tanY = tan(FOV_Y / 2) * FIT_MARGIN
+        val tanX = tanY * ratio
+        // En los ejes de la cámara: `seen` son los puntos y `middle`, el centro de la vista.
+        val seen = FloatArray(points.size) { i -> val p = i - i % 3; val k = 3 * (i % 3); points[p] * b[k] + points[p + 1] * b[k + 1] + points[p + 2] * b[k + 2] }
+        val low = FloatArray(3) { k -> (k until seen.size step 3).minOf { seen[it] } }
+        val high = FloatArray(3) { k -> (k until seen.size step 3).maxOf { seen[it] } }
+        val middle = FloatArray(3) { (low[it] + high[it]) / 2 }
+        fun needed(): Float {
+            var d = minDistance
+            for (i in seen.indices step 3) {
+                d = max(d, max(abs(seen[i] - middle[0]) / tanX, abs(seen[i + 1] - middle[1]) / tanY) - (seen[i + 2] - middle[2]))
+            }
+            return d
+        }
+        var d = needed()
+        // Lo cercano se ve más grande, así que el centro en pantalla no es el de los puntos: se corrige unas pocas veces.
+        repeat(6) {
+            for (k in 0..1) {
+                var least = Float.MAX_VALUE
+                var most = -Float.MAX_VALUE
+                for (i in seen.indices step 3) {
+                    val at = (seen[i + k] - middle[k]) / (d + seen[i + 2] - middle[2])
+                    least = min(least, at); most = max(most, at)
+                }
+                middle[k] += (least + most) / 2 * d
+            }
+            d = needed()
+        }
+        target = Vec3(
+            middle[0] * b[0] + middle[1] * b[3] + middle[2] * b[6],
+            middle[0] * b[1] + middle[1] * b[4] + middle[2] * b[7],
+            middle[0] * b[2] + middle[1] * b[5] + middle[2] * b[8],
+        )
+        distance = d.coerceIn(minDistance, maxDistance)
+        homeDistance = distance
+        homeTarget = target
+        isFramed = true
+    }
+
+    /**
      * Vuelve a encuadrar para una vista de proporción `aspect` (p. ej. al girar la pantalla o cambiar el
      * espacio disponible) sin perder lo que hizo el usuario: conserva el giro actual y cuánto acercó o
      * alejó respecto de la vista encuadrada. [reset] vuelve al nuevo encuadre.
      */
     @Synchronized
-    fun refit(min: Vec3, max: Vec3, aspect: Float) {
+    fun refit(min: Vec3, max: Vec3, aspect: Float) = refit { frame(min, max, aspect) }
+
+    /** Lo mismo con el encuadre ajustado a unos puntos. */
+    @Synchronized
+    fun refit(points: FloatArray, aspect: Float) = refit { frame(points, aspect) }
+
+    private inline fun refit(frame: () -> Unit) {
         val zoomRatio = if (isFramed && homeDistance > 0f) distance / homeDistance else 1f
         val userYaw = yaw
         val userPitch = pitch
         // El encuadre se calcula con la orientación inicial, no con la que tenga ahora el cuerpo.
         yaw = homeYaw
         pitch = homePitch
-        frame(min, max, aspect)
+        frame()
         yaw = userYaw
         pitch = userPitch
         distance = (homeDistance * zoomRatio).coerceIn(minDistance, maxDistance)

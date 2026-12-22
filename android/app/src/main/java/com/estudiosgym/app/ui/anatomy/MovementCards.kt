@@ -25,6 +25,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +50,8 @@ import com.estudiosgym.app.domain.anatomy.loopT
 import com.estudiosgym.app.domain.anatomy.poseAt
 import com.estudiosgym.app.domain.training.Muscle
 import kotlin.math.PI
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Aviso de la pestaña «Qué hace» cuando no se puede dibujar (con el motivo debajo): las tarjetas siguen con su texto. */
 const val ANIMATION_UNAVAILABLE = "No se puede mostrar la animación."
@@ -199,6 +202,9 @@ private fun MovementCard(
     }
 }
 
+/** Los puntos que encuadra una tarjeta, ya calculados (`null` = el cuerpo entero). */
+private class Framing(val points: FloatArray?)
+
 /**
  * La animación de una tarjeta: un solo `AnatomyView` con su cámara y su encuadre, y un reloj que, mientras `playing`,
  * mueve `t` de 0 a 1 y de vuelta ([loopT], unos 30 cuadros por segundo). La postura solo cambia cuando cambia
@@ -217,7 +223,10 @@ private fun AnimatedMovementView(
 ) {
     val model = state.model
     val camera = rememberSaveable(muscle, movement.id, saver = CameraSaver) { movementCamera(model, muscle, movement) }
-    val box = remember(model, muscle, movement, state.zones) { movementFrameBox(model, muscle, movement, state.zones) }
+    // El encuadre tarda unos milisegundos: se calcula fuera del hilo principal y la vista 3D se crea cuando ya se sabe.
+    val framing by produceState<Framing?>(null, model, muscle, movement, state.zones) {
+        value = withContext(Dispatchers.Default) { Framing(movementFramePoints(model, muscle, movement, state.zones)) }
+    }
     val styles = remember(model, muscle, info) { muscleSheetStyles(model, muscle, MuscleTab.DOES, info) }
 
     // Segundos dentro del ciclo (no es estado: lo lee solo el reloj) y el `t` que se dibuja (estado, a ≤ 30 Hz).
@@ -244,13 +253,13 @@ private fun AnimatedMovementView(
     }
 
     val scene = remember(styles, movement, t) { SceneState(styles, emptyList(), poseAt(movement, t)) }
+    val ready = framing ?: return
     AnatomyView(
         model = model,
         scene = scene,
         camera = camera,
         modifier = Modifier.fillMaxSize(),
-        frameMin = box?.first ?: model.min,
-        frameMax = box?.second ?: model.max,
+        framePoints = ready.points,
         description = description,
         interactive = false, // las tarjetas solo animan: el arrastre desplaza la lista
         onUnavailable = onUnavailable,
