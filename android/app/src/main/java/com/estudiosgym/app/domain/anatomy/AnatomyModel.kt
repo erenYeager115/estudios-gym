@@ -44,6 +44,8 @@ class AnatomyFormatException(message: String) : Exception(message)
  * El cuerpo en 3D. `vertexData` e `indexData` son las zonas del archivo tal cual (little-endian,
  * solo lectura, memoria directa) para subirlas a la GPU sin tocarlas; `vertexStride` es el tamaño
  * en bytes de un vértice: `int16 x, y, z` cuantizados en la caja de la pieza, `int8 nx, ny, nz` y relleno.
+ * Con `skeleton`, el vértice sigue con 4 índices de segmento (u8, desde [SEGMENT_INDEX_OFFSET]; son posiciones en
+ * `skeleton.joints`) y 4 pesos (u8, desde [SEGMENT_WEIGHT_OFFSET]) que suman 255.
  * Los índices son `u16` y cuentan desde el primer vértice de su pieza. Todas las lecturas son
  * absolutas, así que no dependen de la posición del búfer.
  */
@@ -54,6 +56,8 @@ class AnatomyModel(
     val vertexData: ByteBuffer,
     val indexData: ByteBuffer,
     val vertexStride: Int,
+    /** `null` si el archivo todavía no lo trae. Provisional: la tarea 7 lo hace obligatorio. */
+    val skeleton: Skeleton? = null,
 ) {
     private val byMuscle: Map<Muscle, List<Piece>> = pieces.filter { it.muscle != null }.groupBy { it.muscle!! }
     private val byId: Map<String, Piece> = pieces.associateBy { it.id }
@@ -77,6 +81,41 @@ class AnatomyModel(
         return out
     }
 
+    /** Posición (mm) de un solo vértice; la misma que da [positions]. */
+    fun position(piece: Piece, vertex: Int): Vec3 {
+        val at = vertexAt(piece, vertex)
+        return Vec3(
+            piece.min.x + (vertexData.getShort(at) + 32768) * ((piece.max.x - piece.min.x) / 65535f),
+            piece.min.y + (vertexData.getShort(at + 2) + 32768) * ((piece.max.y - piece.min.y) / 65535f),
+            piece.min.z + (vertexData.getShort(at + 4) + 32768) * ((piece.max.z - piece.min.z) / 65535f),
+        )
+    }
+
+    /** Segmento (posición en `skeleton.joints`) de la influencia `k` (0 a 3) de un vértice. */
+    fun segmentIndex(piece: Piece, vertex: Int, k: Int): Int = influence(piece, vertex, SEGMENT_INDEX_OFFSET, k)
+
+    /** Peso (0 a 255) de la influencia `k` (0 a 3) de un vértice; los cuatro suman 255. */
+    fun segmentWeight(piece: Piece, vertex: Int, k: Int): Int = influence(piece, vertex, SEGMENT_WEIGHT_OFFSET, k)
+
+    /** Los cuatro [segmentIndex] de cada vértice, seguidos. */
+    fun segmentIndices(piece: Piece): IntArray =
+        IntArray(piece.vertexCount * INFLUENCES) { segmentIndex(piece, it / INFLUENCES, it % INFLUENCES) }
+
+    /** Los cuatro [segmentWeight] de cada vértice, seguidos. */
+    fun segmentWeights(piece: Piece): IntArray =
+        IntArray(piece.vertexCount * INFLUENCES) { segmentWeight(piece, it / INFLUENCES, it % INFLUENCES) }
+
+    private fun influence(piece: Piece, vertex: Int, offset: Int, k: Int): Int {
+        require(skeleton != null) { "el modelo no trae esqueleto ni pesos" }
+        require(k in 0 until INFLUENCES) { "influencia $k" }
+        return vertexData.get(vertexAt(piece, vertex) + offset + k).toInt() and 0xFF
+    }
+
+    private fun vertexAt(piece: Piece, vertex: Int): Int {
+        require(vertex in 0 until piece.vertexCount) { "${piece.id}: vértice $vertex de ${piece.vertexCount}" }
+        return piece.vertexOffset + vertex * vertexStride
+    }
+
     /** nx, ny, nz de cada vértice (longitud ≈ 1). */
     fun normals(piece: Piece): FloatArray {
         val out = FloatArray(piece.vertexCount * 3)
@@ -97,6 +136,15 @@ class AnatomyModel(
 private const val SUPPORTED_VERSION = 2
 private const val MAX_PIECE_VERTICES = 65_535
 
+/** Segmentos a los que sigue como mucho un vértice. */
+const val INFLUENCES = 4
+
+/** Byte del vértice donde empiezan los índices de segmento. */
+const val SEGMENT_INDEX_OFFSET = 10
+
+/** Byte del vértice donde empiezan los pesos. */
+const val SEGMENT_WEIGHT_OFFSET = SEGMENT_INDEX_OFFSET + INFLUENCES
+
 @Serializable
 private class HeaderDto(
     val version: Int,
@@ -106,7 +154,23 @@ private class HeaderDto(
     val vertexBytes: Int,
     val indexBytes: Int,
     val pieces: List<PieceDto>,
+    val skeleton: SkeletonDto? = null,
 )
+
+@Serializable
+private class SkeletonDto(val joints: List<SkeletonJointDto>, val segments: List<SkeletonSegmentDto>)
+
+@Serializable
+private class SkeletonJointDto(
+    val id: String,
+    val parent: String?,
+    val center: List<Float>,
+    val axes: Map<String, List<Float>>,
+    val limits: Map<String, List<Float>>,
+)
+
+@Serializable
+private class SkeletonSegmentDto(val id: String, val joint: String)
 
 @Serializable
 private class PieceDto(
@@ -178,9 +242,50 @@ private fun parse(bytes: ByteArray): AnatomyModel {
     val indexData = zone(bytes, indexStart.toInt(), header.indexBytes)
 
     val pieces = header.pieces.mapIndexed { i, dto -> piece(i, dto, header, indexData) }
+    val skeleton = header.skeleton?.let(::skeleton)
+    if (skeleton != null) {
+        if (header.vertexStride < SEGMENT_WEIGHT_OFFSET + INFLUENCES) fail("vértice de ${header.vertexStride} bytes: no caben los pesos")
+        for (piece in pieces) checkWeights(piece, vertexData, header.vertexStride, skeleton.joints.size)
+    }
     return AnatomyModel(
-        pieces, vec(header.min, "min"), vec(header.max, "max"), vertexData, indexData, header.vertexStride,
+        pieces, vec(header.min, "min"), vec(header.max, "max"), vertexData, indexData, header.vertexStride, skeleton,
     )
+}
+
+private fun skeleton(dto: SkeletonDto): Skeleton {
+    // Un segmento por articulación, con su id y en su orden: así el índice de los vértices vale para los dos.
+    if (dto.segments.size != dto.joints.size) failSkeleton("${dto.segments.size} segmentos y ${dto.joints.size} articulaciones")
+    dto.segments.forEachIndexed { i, s ->
+        if (s.joint != dto.joints[i].id || s.id != s.joint) failSkeleton("el segmento $i (${s.id}) no es el de la articulación ${dto.joints[i].id}")
+    }
+    return Skeleton(
+        dto.joints.map { j ->
+            // La herramienta encadena los giros en el orden de la cabecera y la app en el de AXIS_ORDER: tienen que ser el mismo.
+            if (j.axes.keys.toList() != AXIS_ORDER.filter { it in j.axes }) failSkeleton("${j.id}: ejes ${j.axes.keys} desconocidos o en otro orden")
+            Joint2(
+                j.id, j.parent, vec(j.center, "${j.id} centro"),
+                j.axes.mapValues { (name, a) -> vec(a, "${j.id}.$name") },
+                j.limits.mapValues { (name, l) ->
+                    if (l.size != 2) failSkeleton("${j.id}.$name: se esperaban dos límites")
+                    l[0]..l[1]
+                },
+            )
+        },
+    )
+}
+
+/** Los pesos de cada vértice suman 255 y sus cuatro índices existen (también con peso 0: la tarjeta gráfica los lee igual). */
+private fun checkWeights(piece: Piece, vertexData: ByteBuffer, stride: Int, segments: Int) {
+    for (v in 0 until piece.vertexCount) {
+        val at = piece.vertexOffset + v * stride
+        var sum = 0
+        for (k in 0 until INFLUENCES) {
+            val segment = vertexData.get(at + SEGMENT_INDEX_OFFSET + k).toInt() and 0xFF
+            if (segment >= segments) fail("${piece.id}: el vértice $v sigue al segmento $segment de $segments")
+            sum += vertexData.get(at + SEGMENT_WEIGHT_OFFSET + k).toInt() and 0xFF
+        }
+        if (sum != 255) fail("${piece.id}: los pesos del vértice $v suman $sum")
+    }
 }
 
 /** Copia una zona a memoria directa little-endian de solo lectura (así la puede tomar OpenGL tal cual). */

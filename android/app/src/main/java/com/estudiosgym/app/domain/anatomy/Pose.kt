@@ -105,10 +105,12 @@ class Mat4(val m: FloatArray) {
 }
 
 /**
- * Orden fijo de los ejes de una articulación, sea cual sea el orden de la lista de ángulos: `flex`, `abd` y
- * `rot` en las esféricas (hombro, cadera, lumbar) y `elev` y `retr` en la escápula.
+ * **Orden de los ejes de una articulación**, sea cual sea el de la lista de ángulos: `L = R(primero) · R(segundo) · R(tercero)`,
+ * es decir, a un punto se le aplica antes el último. Es el único sitio donde se define en la app (lo usan [segmentTransforms]
+ * y [solveInto]) y tiene que ser igual que `ORDEN_EJES` de `tools/anatomia/rig.py`, que es también el orden de `axes` en la
+ * cabecera de `anatomy.bin`. El sombreador no lo necesita: recibe los giros ya encadenados.
  */
-private val AXIS_ORDER = listOf("flex", "elev", "abd", "retr", "rot")
+internal val AXIS_ORDER = listOf("flex", "elev", "abd", "inv", "retr", "uprot", "rot", "pron")
 
 /**
  * Transformación de cada segmento respecto al reposo (identidad con todos los ángulos a 0), para los ángulos
