@@ -8,7 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 class AnatomyModelTest {
@@ -103,23 +102,69 @@ class AnatomyModelTest {
         assertTrue(model.pieces.any { it.generated })
     }
 
-    @Test fun visibilityFollowsLayersAndSkeleton() {
+    @Test fun visibilityFollowsLayers() {
         val muscle = { layer: Int -> piece(PieceKind.MUSCLE, layer) }
         val bone = piece(PieceKind.BONE, 2)
         // Capa 0 superficial, 2 profunda: «visibleFromLayer» oculta las capas de arriba.
-        assertTrue(isVisible(muscle(0), 0, false))
-        assertTrue(isVisible(muscle(1), 0, false))
-        assertTrue(isVisible(muscle(2), 0, false))
-        assertTrue(!isVisible(muscle(0), 1, false))
-        assertTrue(isVisible(muscle(1), 1, false))
-        assertTrue(!isVisible(muscle(1), 2, false))
-        assertTrue(isVisible(muscle(2), 2, false))
-        // Los huesos solo salen con el esqueleto, sea cual sea la capa.
-        assertTrue(!isVisible(bone, 0, false))
-        assertTrue(isVisible(bone, 0, true))
-        assertTrue(isVisible(bone, 2, true))
-        // El esqueleto no desoculta músculos.
-        assertTrue(!isVisible(muscle(0), 1, true))
+        assertTrue(isVisible(muscle(0), 0))
+        assertTrue(isVisible(muscle(1), 0))
+        assertTrue(isVisible(muscle(2), 0))
+        assertTrue(!isVisible(muscle(0), 1))
+        assertTrue(isVisible(muscle(1), 1))
+        assertTrue(!isVisible(muscle(1), 2))
+        assertTrue(isVisible(muscle(2), 2))
+        // Los huesos salen siempre.
+        for (layer in 0..2) assertTrue(isVisible(bone, layer))
+        // El cuerpo base solo con su capa.
+        for (own in 0..2) for (from in 0..2) {
+            assertEquals("base $own desde $from", own == from, isVisible(piece(PieceKind.BASE, own), from))
+        }
+    }
+
+    @Test fun realModelHasOneBasePiecePerLayer() {
+        val base = model.pieces.filter { it.kind == PieceKind.BASE }
+        assertEquals(listOf(0, 1, 2), base.map { it.layer }.sorted())
+        for (piece in base) {
+            assertNull(piece.id, piece.muscle)
+            assertNull(piece.id, piece.group)
+        }
+        for (from in 0..2) {
+            val shown = base.filter { isVisible(it, from) }
+            assertEquals("capa $from", listOf(from), shown.map { it.layer })
+        }
+    }
+
+    @Test fun everyMuscleHasAGroupAndBonesDoNot() {
+        for (piece in model.pieces) {
+            if (piece.kind == PieceKind.MUSCLE) assertNotNull(piece.id, piece.group)
+            else assertNull(piece.id, piece.group)
+        }
+        assertEquals(MuscleGroup.entries.toSet(), model.pieces.mapNotNull { it.group }.toSet())
+        assertEquals(MuscleGroup.ELBOW_FLEXORS, model.byId("biceps_brachii_R")!!.group)
+    }
+
+    @Test fun groupsAreReadFromTheirWireName() {
+        assertEquals(MuscleGroup.SCAP_RETRACTORS, MuscleGroup.fromWire("scap_retractors"))
+        assertEquals(MuscleGroup.CHEST, MuscleGroup.fromWire("chest"))
+        assertNull(MuscleGroup.fromWire("CHEST"))
+        assertNull(MuscleGroup.fromWire("bone"))
+        assertNull(MuscleGroup.fromWire("base"))
+    }
+
+    @Test fun onlyTheBaseBodyCannotBePicked() {
+        for (piece in model.pieces) assertEquals(piece.id, piece.kind != PieceKind.BASE, piece.isPickable())
+    }
+
+    @Test fun versionOneIsNoLongerAccepted() {
+        val old = withHeader { it.replace("\"version\":2", "\"version\":1") }
+        val error = assertFormatError { parseAnatomy(old) }
+        assertEquals("versión 1 ya no se admite", error.message)
+    }
+
+    @Test fun unknownOrMissingMuscleGroupIsRejected() {
+        val unknown = assertFormatError { parseAnatomy(withHeader { it.replaceFirst("\"group\":\"", "\"group\":\"otro_") }) }
+        assertTrue(unknown.message, unknown.message!!.contains("grupo"))
+        assertFormatError { parseAnatomy(withHeader { it.replaceFirst("\"group\":", "\"grupo\":") }) }
     }
 
     @Test fun wrongMagicIsRejected() {
@@ -128,7 +173,7 @@ class AnatomyModelTest {
     }
 
     @Test fun unknownVersionIsRejected() {
-        assertFormatError { parseAnatomy(withHeader { it.replace("\"version\":1", "\"version\":99") }) }
+        assertFormatError { parseAnatomy(withHeader { it.replace("\"version\":2", "\"version\":99") }) }
     }
 
     @Test fun brokenHeaderIsRejected() {
@@ -191,12 +236,12 @@ class AnatomyModelTest {
         return head + header + padding + bytes.copyOfRange(8 + padded, bytes.size)
     }
 
-    private fun assertFormatError(message: String = "", block: () -> Unit) {
+    private fun assertFormatError(message: String = "", block: () -> Unit): AnatomyFormatException {
         try {
             block()
-            fail("$message: debía lanzar AnatomyFormatException")
-        } catch (_: AnatomyFormatException) {
-            // lo esperado
+        } catch (e: AnatomyFormatException) {
+            return e // lo esperado
         }
+        throw AssertionError("$message: debía lanzar AnatomyFormatException")
     }
 }

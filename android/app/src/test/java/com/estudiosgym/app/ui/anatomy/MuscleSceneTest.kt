@@ -83,6 +83,15 @@ class MuscleSceneTest {
         }
     }
 
+    @Test fun theBaseBodyIsHiddenInEveryTab() {
+        val base = real.pieces.filter { it.kind == PieceKind.BASE }
+        assertEquals(3, base.size)
+        for (muscle in Muscle.entries) for (tab in MuscleTab.entries) {
+            val s = muscleSheetStyles(real, muscle, tab, infos.getValue(muscle))
+            assertTrue("$muscle $tab", base.all { s[it.index] == PieceStyle.HIDDEN })
+        }
+    }
+
     // --- Trabaja con ---
 
     @Test fun worksWithColoursSynergistsAndAntagonists() {

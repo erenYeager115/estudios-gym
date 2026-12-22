@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -28,7 +27,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -78,7 +76,7 @@ private val LAYER_LABELS = listOf("Superficial", "Intermedia", "Profunda")
 private val CARD_HEIGHT = 76.dp
 
 /**
- * Pantalla de Anatomía: el cuerpo en 3D con Frente/Espalda, Capas, Esqueleto y Lista. Si no hay 3D
+ * Pantalla de Anatomía: el cuerpo en 3D con Frente/Espalda, Capas y Lista. Si no hay 3D
  * (móvil sin OpenGL ES 3.0, fallo al dibujar o modelo dañado) avisa y deja solo la lista, que abre las fichas.
  */
 @Composable
@@ -159,25 +157,22 @@ private fun Body(
 
     val selectedPiece = state.selectedPieceIndex?.let { model.pieces.getOrNull(it) }
     val scene = remember(model, state) {
-        SceneState(sceneStyles(model, state.selectedMuscle, selectedPiece, state.visibleFromLayer, state.skeleton))
+        SceneState(sceneStyles(model, state.selectedMuscle, selectedPiece, state.visibleFromLayer))
     }
 
-    val controls = @Composable { landscape: Boolean ->
+    val controls = @Composable {
         Controls(
-            skeletonChip = landscape,
             layer = state.visibleFromLayer,
-            skeleton = state.skeleton,
             onFront = { turnTo(0f) },
             onBack = { turnTo(PI.toFloat()) },
             onList = { sheetOpen = true },
             onLayer = viewModel::setLayer,
-            onSkeleton = viewModel::setSkeleton,
         )
     }
     val card = @Composable {
         SelectionCard(model, state, onOpenMuscle)
     }
-    val body = @Composable { modifier: Modifier, chipOverBody: Boolean ->
+    val body = @Composable { modifier: Modifier ->
         Box(modifier) {
             AnatomyView(
                 model = model,
@@ -188,8 +183,6 @@ private fun Body(
                 onPick = viewModel::pick,
                 onUnavailable = onUnavailable,
             )
-            // En vertical el interruptor va sobre el hueco que deja el cuerpo, para no robarle alto.
-            if (chipOverBody) SkeletonChip(state.skeleton, viewModel::setSkeleton, Modifier.align(Alignment.TopStart))
         }
     }
 
@@ -198,22 +191,22 @@ private fun Body(
             // Horizontal: el cuerpo ocupa el alto entero (con la atribución debajo) y los controles van en una columna al lado.
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxSize().padding(start = 12.dp)) {
-                    body(Modifier.weight(1f).fillMaxWidth(), false)
+                    body(Modifier.weight(1f).fillMaxWidth())
                     BodyCredits(Modifier.padding(vertical = 4.dp))
                 }
                 Column(
                     Modifier.width(360.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    controls(true)
+                    controls()
                     card()
                 }
             }
         } else {
             Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.height(4.dp))
-                controls(false)
-                body(Modifier.weight(1f).fillMaxWidth(), true)
+                controls()
+                body(Modifier.weight(1f).fillMaxWidth())
                 card()
                 BodyCredits(Modifier.padding(bottom = 8.dp))
             }
@@ -236,13 +229,10 @@ private fun Body(
 @Composable
 private fun Controls(
     layer: Int,
-    skeleton: Boolean,
     onFront: () -> Unit,
     onBack: () -> Unit,
     onList: () -> Unit,
     onLayer: (Int) -> Unit,
-    onSkeleton: (Boolean) -> Unit,
-    skeletonChip: Boolean,
 ) {
     val tight = PaddingValues(horizontal = 14.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -269,21 +259,7 @@ private fun Controls(
                 }
             }
         }
-        if (skeletonChip) SkeletonChip(skeleton, onSkeleton)
     }
-}
-
-@Composable
-private fun SkeletonChip(skeleton: Boolean, onSkeleton: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    FilterChip(
-        selected = skeleton,
-        onClick = { onSkeleton(!skeleton) },
-        label = { Text("Esqueleto") },
-        leadingIcon = if (skeleton) {
-            { Icon(Icons.Filled.Check, contentDescription = null) }
-        } else null,
-        modifier = modifier,
-    )
 }
 
 /** Nombre del músculo o pieza elegida y «Ver ficha» si es de los 27; sin selección, una pista. */

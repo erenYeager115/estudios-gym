@@ -25,7 +25,7 @@ enum class MuscleTab(val label: String) {
  * Estilo de cada pieza (en el orden de `model.pieces`) para la ficha de [muscle]. Solo se ve el lado
  * derecho y el centro: el músculo (`SELECTED`) sobre los huesos de ese lado y los centrales (`DIMMED`);
  * en «Trabaja con» los sinergistas van `SYNERGIST` y los antagonistas `ANTAGONIST`. El resto de músculos
- * (también los que la app no lista) y todo el lado izquierdo son `HIDDEN`. Si un músculo sale en las
+ * (también los que la app no lista), el cuerpo base y todo el lado izquierdo son `HIDDEN`. Si un músculo sale en las
  * dos listas manda sinergista; el propio músculo nunca cambia de estilo.
  */
 fun muscleSheetStyles(model: AnatomyModel, muscle: Muscle, tab: MuscleTab, info: MuscleInfo): Array<PieceStyle> {
@@ -33,7 +33,7 @@ fun muscleSheetStyles(model: AnatomyModel, muscle: Muscle, tab: MuscleTab, info:
     return Array(model.pieces.size) { i ->
         val piece = model.pieces[i]
         when {
-            piece.side == Side.LEFT -> PieceStyle.HIDDEN
+            piece.side == Side.LEFT || piece.kind == PieceKind.BASE -> PieceStyle.HIDDEN
             piece.kind == PieceKind.BONE -> PieceStyle.DIMMED
             piece.muscle == muscle -> PieceStyle.SELECTED
             relatives && piece.muscle != null && piece.muscle in info.synergists -> PieceStyle.SYNERGIST

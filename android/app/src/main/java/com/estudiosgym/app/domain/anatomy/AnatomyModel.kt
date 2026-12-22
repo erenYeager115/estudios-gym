@@ -8,13 +8,14 @@ import kotlinx.serialization.json.Json
 
 data class Vec3(val x: Float, val y: Float, val z: Float)
 
-enum class PieceKind { MUSCLE, BONE }
+/** `BASE` es el cuerpo liso de relleno que va debajo de los músculos; no se puede elegir. */
+enum class PieceKind { MUSCLE, BONE, BASE }
 
 /** Lado del cuerpo; el modelo tiene +x hacia la izquierda del cuerpo (LEFT: x > 0, RIGHT: x < 0). */
 enum class Side { LEFT, RIGHT, CENTER }
 
 /**
- * Una pieza del modelo (un músculo de un lado o un hueso). Los desplazamientos son bytes dentro de
+ * Una pieza del modelo (un músculo de un lado, un hueso o un cuerpo base). Los desplazamientos son bytes dentro de
  * su zona: `vertexOffset` en `vertexData` e `indexOffset` en `indexData`.
  */
 class Piece(
@@ -32,6 +33,8 @@ class Piece(
     val indexCount: Int,
     val vertexOffset: Int,
     val indexOffset: Int,
+    /** Grupo muscular; `null` en huesos y cuerpo base. */
+    val group: MuscleGroup? = null,
 )
 
 /** El archivo no es un `anatomy.bin` válido (magia, versión, cabecera o tamaños incorrectos). */
@@ -91,7 +94,7 @@ class AnatomyModel(
 
 // --- Lectura del archivo ---
 
-private const val SUPPORTED_VERSION = 1
+private const val SUPPORTED_VERSION = 2
 private const val MAX_PIECE_VERTICES = 65_535
 
 @Serializable
@@ -110,6 +113,7 @@ private class PieceDto(
     val id: String,
     val nameEs: String,
     val kind: String,
+    val group: String? = null,
     val muscle: String? = null,
     val side: String,
     val layer: Int,
@@ -159,6 +163,7 @@ private fun parse(bytes: ByteArray): AnatomyModel {
     } catch (e: Exception) {
         fail("cabecera ilegible: ${e.message}")
     }
+    if (header.version == 1) fail("versión 1 ya no se admite")
     if (header.version != SUPPORTED_VERSION) fail("versión ${header.version} no soportada")
     if (header.vertexStride < 9) fail("tamaño de vértice ${header.vertexStride} no válido")
     if (header.vertexBytes < 0 || header.indexBytes < 0) fail("zonas con tamaño negativo")
@@ -190,13 +195,20 @@ private fun piece(index: Int, dto: PieceDto, header: HeaderDto, indexData: ByteB
     val kind = when (dto.kind) {
         "muscle" -> PieceKind.MUSCLE
         "bone" -> PieceKind.BONE
+        "base" -> PieceKind.BASE
         else -> fail("$id: tipo «${dto.kind}» desconocido")
     }
     val muscle = dto.muscle?.let { name ->
         Muscle.entries.firstOrNull { it.name == name } ?: fail("$id: músculo «$name» desconocido")
     }
     // Hay músculos del modelo que la app no usa (p. ej. pectoral menor): kind muscle y muscle null.
-    if (kind == PieceKind.BONE && muscle != null) fail("$id: un hueso no puede tener músculo")
+    if (kind != PieceKind.MUSCLE && muscle != null) fail("$id: solo un músculo puede tener músculo")
+    val group = if (kind == PieceKind.MUSCLE) {
+        val name = dto.group ?: fail("$id: músculo sin grupo")
+        MuscleGroup.fromWire(name) ?: fail("$id: grupo «$name» desconocido")
+    } else {
+        null
+    }
     val side = when (dto.side) {
         "L" -> Side.LEFT
         "R" -> Side.RIGHT
@@ -220,6 +232,6 @@ private fun piece(index: Int, dto: PieceDto, header: HeaderDto, indexData: ByteB
     return Piece(
         index, id, dto.nameEs, kind, muscle, side, dto.layer, dto.generated,
         vec(dto.min, "$id min"), vec(dto.max, "$id max"),
-        dto.vertexCount, dto.indexCount, dto.vertexOffset, dto.indexOffset,
+        dto.vertexCount, dto.indexCount, dto.vertexOffset, dto.indexOffset, group,
     )
 }

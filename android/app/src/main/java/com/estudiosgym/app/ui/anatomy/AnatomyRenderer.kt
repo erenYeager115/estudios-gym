@@ -20,6 +20,7 @@ import com.estudiosgym.app.domain.anatomy.PieceStyle
 import com.estudiosgym.app.domain.anatomy.Rig
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.Side
+import com.estudiosgym.app.domain.anatomy.isPickable
 import com.estudiosgym.app.domain.anatomy.zoneMasks
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -195,7 +196,7 @@ internal class AnatomyRenderer(
     }
 
     /**
-     * Pase de identificadores: pinta cada pieza visible de un color plano `índice + 1` en un FBO de 1×1
+     * Pase de identificadores: pinta cada pieza visible y elegible de un color plano `índice + 1` en un FBO de 1×1
      * con la matriz desplazada para que ocupe solo el píxel tocado, y lee ese único píxel.
      * `x` e `y` son píxeles de la vista, con el origen arriba a la izquierda. Devuelve `null` si cae en el fondo.
      */
@@ -264,6 +265,7 @@ internal class AnatomyRenderer(
             val piece = pieces[i]
             val style = styles.getOrNull(piece.index) ?: PieceStyle.NORMAL
             if (style == PieceStyle.HIDDEN || piece.indexCount == 0) continue
+            if (flat && !piece.isPickable()) continue // el cuerpo base se ve pero no se elige
 
             var slot = -1
             if (animation != null) {

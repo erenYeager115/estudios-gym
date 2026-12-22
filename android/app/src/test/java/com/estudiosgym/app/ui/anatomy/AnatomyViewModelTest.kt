@@ -37,17 +37,21 @@ class AnatomyViewModelTest {
         piece(6, "skull_C", PieceKind.BONE, null, Side.CENTER, 2),
         piece(7, "rib_7_L", PieceKind.BONE, null, Side.LEFT, 2),
         piece(8, "rib_7_R", PieceKind.BONE, null, Side.RIGHT, 2),
+        piece(9, "body_base_0_C", PieceKind.BASE, null, Side.CENTER, 0),
+        piece(10, "body_base_1_C", PieceKind.BASE, null, Side.CENTER, 1),
+        piece(11, "body_base_2_C", PieceKind.BASE, null, Side.CENTER, 2),
     )
     private val tiny = AnatomyModel(
         pieces, Vec3(0f, 0f, 0f), Vec3(1f, 1f, 1f), ByteBuffer.allocate(0), ByteBuffer.allocate(0), 10,
     )
 
     private fun styles(
-        selected: Muscle? = null, other: Piece? = null, layer: Int = 0, skeleton: Boolean = true,
-    ) = sceneStyles(tiny, selected, other, layer, skeleton).toList()
+        selected: Muscle? = null, other: Piece? = null, layer: Int = 0,
+    ) = sceneStyles(tiny, selected, other, layer).toList()
 
     @Test fun withoutSelectionEverythingVisibleIsNormal() {
-        assertEquals(List(pieces.size) { PieceStyle.NORMAL }, styles())
+        // Todo normal salvo el cuerpo base de las otras capas.
+        assertEquals(List(9) { PieceStyle.NORMAL } + listOf(PieceStyle.NORMAL, PieceStyle.HIDDEN, PieceStyle.HIDDEN), styles())
     }
 
     @Test fun selectedMuscleHighlightsBothSides() {
@@ -72,10 +76,14 @@ class AnatomyViewModelTest {
         assertEquals(PieceStyle.NORMAL, s[6])
     }
 
-    @Test fun skeletonOffHidesBones() {
-        val s = styles(skeleton = false)
-        assertTrue(s.drop(6).all { it == PieceStyle.HIDDEN })
-        assertTrue(s.take(6).all { it == PieceStyle.NORMAL })
+    @Test fun onlyTheBaseBodyOfTheChosenLayerIsShown() {
+        for (layer in 0..2) {
+            val s = styles(layer = layer)
+            for (own in 0..2) {
+                val expected = if (own == layer) PieceStyle.NORMAL else PieceStyle.HIDDEN
+                assertEquals("base $own desde $layer", expected, s[9 + own])
+            }
+        }
     }
 
     @Test fun selectedMuscleHiddenByLayerDoesNotBreak() {
@@ -93,14 +101,11 @@ class AnatomyViewModelTest {
         assertEquals(PieceStyle.NORMAL, s[3])
     }
 
-    @Test fun selectedBoneWithoutSkeletonIsHidden() {
-        val s = styles(other = pieces[7], skeleton = false)
-        assertTrue(s.none { it == PieceStyle.SELECTED })
-        assertEquals(PieceStyle.HIDDEN, s[7])
-        val withSkeleton = styles(other = pieces[7], skeleton = true)
-        assertEquals(PieceStyle.SELECTED, withSkeleton[7])
-        assertEquals(PieceStyle.SELECTED, withSkeleton[8])
-        assertEquals(PieceStyle.NORMAL, withSkeleton[6])
+    @Test fun selectedBoneHighlightsBothSides() {
+        val s = styles(other = pieces[7])
+        assertEquals(PieceStyle.SELECTED, s[7])
+        assertEquals(PieceStyle.SELECTED, s[8])
+        assertEquals(PieceStyle.NORMAL, s[6])
     }
 
     @Test fun centralPieceIsHighlightedAlone() {
@@ -159,12 +164,10 @@ class AnatomyViewModelTest {
         assertNull(vm.state.value.selectedPieceIndex)
     }
 
-    @Test fun layerAndSkeletonAreKept() {
+    @Test fun layerIsKeptInsideItsRange() {
         val vm = AnatomyViewModel()
         vm.setLayer(2)
-        vm.setSkeleton(false)
         assertEquals(2, vm.state.value.visibleFromLayer)
-        assertEquals(false, vm.state.value.skeleton)
         vm.setLayer(9)
         assertEquals(2, vm.state.value.visibleFromLayer)
         vm.setLayer(-3)
@@ -187,7 +190,7 @@ class AnatomyViewModelTest {
         // Un músculo superficial vuelve a mostrarse y quita lo que lo tapaba.
         vm.selectFromList(Muscle.BICEPS_BRACHII, tiny)
         assertEquals(0, vm.state.value.visibleFromLayer)
-        val s = sceneStyles(tiny, vm.state.value.selectedMuscle, null, vm.state.value.visibleFromLayer, vm.state.value.skeleton)
+        val s = sceneStyles(tiny, vm.state.value.selectedMuscle, null, vm.state.value.visibleFromLayer)
         assertEquals(PieceStyle.SELECTED, s[0])
     }
 
@@ -225,7 +228,7 @@ class AnatomyViewModelTest {
             vm.setLayer(2)
             vm.selectFromList(m, real)
             val st = vm.state.value
-            val s = sceneStyles(real, st.selectedMuscle, null, st.visibleFromLayer, st.skeleton)
+            val s = sceneStyles(real, st.selectedMuscle, null, st.visibleFromLayer)
             assertTrue("$m", real.piecesOf(m).all { s[it.index] == PieceStyle.SELECTED })
         }
     }

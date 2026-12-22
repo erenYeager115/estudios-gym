@@ -24,6 +24,7 @@ class PieceColorsTest {
         piece(1, PieceKind.MUSCLE, Muscle.entries.first(), 2),
         piece(2, PieceKind.MUSCLE, null, 1),
         piece(3, PieceKind.BONE, null, 2),
+        piece(4, PieceKind.BASE, null, 0),
     )
 
     @Test fun cacheReturnsTheSameInstanceForTheSameStyle() {
@@ -46,6 +47,14 @@ class PieceColorsTest {
             val expected = PieceColors.styled(p, style, PieceColors.base(p))
             assertArrayEquals("$style ${p.index}", expected, cache.color(p, style), 0f)
         }
+    }
+
+    @Test fun theBaseBodyHasADarkMuscleTone() {
+        val base = PieceColors.base(pieces[4])
+        val muscle = PieceColors.base(pieces[0])
+        // Rojizo como el músculo, pero más oscuro que el superficial.
+        assertTrue(base[0] < muscle[0] && base[1] < muscle[1] && base[2] < muscle[2])
+        assertTrue(base[0] > 2 * base[1])
     }
 
     @Test fun valuesAreTheOnesTheRendererAlwaysUsed() {
