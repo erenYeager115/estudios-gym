@@ -647,6 +647,10 @@ private val clipJson = Json { ignoreUnknownKeys = false }
  * agarre, tiempos y dependencias circulares. Cualquier fallo es una [AnatomyFormatException] que nombra el clip. Lo que depende
  * del movimiento (si las manos llegan, si un pie atraviesa el suelo) lo dice [Clip.check].
  */
+fun parseClipIds(json: String): Set<String> =
+    clipJson.decodeFromString<List<JsonObject>>(json).mapNotNull { (it["id"] as? JsonPrimitive)?.content }.toSet()
+
+/** Los clips preparados para [skeleton]; lanza [AnatomyFormatException] si algo no vale. */
 fun parseClips(json: String, skeleton: Skeleton): List<Clip> {
     val list = try {
         clipJson.decodeFromString<List<JsonObject>>(json)

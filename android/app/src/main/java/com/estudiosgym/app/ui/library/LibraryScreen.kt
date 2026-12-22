@@ -20,8 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -41,10 +39,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +78,12 @@ fun LibraryScreen(
     val results = remember(filter, ratings) { ratings?.let { searchExercises(catalog.all, filter, it) } }
     // Fuera de la condición de abajo: la posición guardada no se toca mientras no haya lista.
     val list = rememberLazyListState()
+    // Por nota, una fila cambia de sitio al puntuarla: la lista se queda donde estaba en vez de seguirla.
+    if (filter.order == LibraryOrder.RATING) remember(results) {
+        Snapshot.withoutReadObservation {
+            list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+        }
+    }
     // Solo al cambiar la búsqueda o los filtros (no al restaurarlos): se vuelve arriba, donde están los mejores.
     fun change(new: LibraryFilter) {
         if (new == viewModel.filter) return
@@ -241,16 +245,7 @@ private fun ExerciseRow(exercise: Exercise, stars: Int?, onExercise: (String) ->
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (stars != null) Row(Modifier.clearAndSetSemantics { contentDescription = "Mi nota: $stars de 5 estrellas" }) {
-            (1..5).forEach {
-                Icon(
-                    if (it <= stars) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = null,
-                    Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
+        if (stars != null) SmallStars(stars)
     }
     HorizontalDivider()
 }

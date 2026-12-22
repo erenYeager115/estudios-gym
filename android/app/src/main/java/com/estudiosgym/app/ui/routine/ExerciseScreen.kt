@@ -49,6 +49,7 @@ fun ExerciseScreen(
     onBack: () -> Unit,
     onStudies: (String) -> Unit,
     onMuscle: (Muscle) -> Unit,
+    onHowTo: () -> Unit,
 ) {
     val exercise = catalog.find(id)
     // El historial solo se lee mientras la ficha está a la vista.
@@ -64,6 +65,7 @@ fun ExerciseScreen(
             }
             SectionHeader("Cómo hacerlo")
             exercise.cues.forEach { Text("• $it", style = MaterialTheme.typography.bodyLarge) }
+            OutlinedButton(onClick = onHowTo) { Text("Ver cómo se hace") }
             SectionHeader("Músculos")
             Text("Principales: " + exercise.primary.joinToString { it.label })
             if (exercise.secondary.isNotEmpty()) Text("Secundarios: " + exercise.secondary.joinToString { it.label })

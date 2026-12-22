@@ -6,6 +6,7 @@ import com.estudiosgym.app.domain.anatomy.Clip
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
+import com.estudiosgym.app.domain.anatomy.parseClipIds
 import com.estudiosgym.app.domain.anatomy.parseClips
 import com.estudiosgym.app.domain.anatomy.parseMuscleInfo
 import com.estudiosgym.app.domain.anatomy.parseZones
@@ -31,7 +32,14 @@ class AnatomyRepository(private val assets: AssetManager) {
     private val zones = AnatomyCached { parseZones(text("anatomy_zones.json")) }
     private val clips = AnatomyCached { parseClips(text("exercise_clips.json"), model().getOrThrow().skeleton) }
 
+    private val clipIds = AnatomyCached { parseClipIds(text("exercise_clips.json")) }
+
     suspend fun model(): Result<AnatomyModel> = model.get()
+
+    /** La animación de un ejercicio, o null si no tiene. Para los que no tienen no se carga el modelo. */
+    suspend fun clipFor(exerciseId: String): Result<Clip?> = clipIds.get().mapCatching { ids ->
+        if (exerciseId !in ids) null else clips().getOrThrow().firstOrNull { it.id == exerciseId }
+    }
 
     /** Los textos de los 27 músculos; fallo si el JSON está roto o incompleto. */
     suspend fun muscleInfo(): Result<Map<Muscle, MuscleInfo>> = info.get()
