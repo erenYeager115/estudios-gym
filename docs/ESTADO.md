@@ -151,6 +151,23 @@ Son dos entregas. **Entrega 1 (aspecto): hecha. El usuario todavía NO ha visto 
 
 **Lo que viene:** Entrega 2 (esqueleto completo con pesos y cuaterniones duales, «Qué hace» con recorrido de libro, animaciones, cinemática inversa, material y pantalla de prueba; versión 2.6); después, la **biblioteca de ejercicios** (bloque 2) y el **resto de Anatomía** (zoom localizado, origen e inserción, girar dentro de las animaciones). Los diseños de esos bloques se escriben sin aprobación previa, marcando cada decisión como propuesta, en ramas propias encadenadas. Sin push ni fusiones.
 
+## 4f. EN PAUSA (2026-12-22, a petición del usuario): por dónde seguir
+
+**Lo más reciente manda sobre §2 y §4e.** El usuario ya tiene la 2.6-prueba en su móvil y ve bien el cuerpo; también ve bien los diseños de la biblioteca y del resto de Anatomía (`docs/superpowers/specs/2026-12-22-*`).
+
+- `feat/cuerpo` (03ef983): esqueleto, pesos, «Qué hace» completo, material y cuatro animaciones de muestra. Pruebas de Kotlin 1115 sin fallos según el informe de la tarea; Python 35 de 38.
+- `feat/biblioteca` (1b03575, copia de trabajo en `.superpowers/wt-biblioteca`): textos, nota, buscador, ficha y reparto de animaciones (tareas 1–4). Aún no tiene los dos últimos commits de `feat/cuerpo` (473d3aa y 03ef983).
+- Nada subido ni fusionado.
+
+**Para seguir, en este orden:**
+1. Decidir las 3 pruebas de Python en rojo y revisar 473d3aa..03ef983; pasar la prueba de que `--pesos` da lo mismo que la conversión completa (~30 min).
+2. T5b: dedos que se cierran en los agarres y giro del pie (`ankle.rot`). Sentadilla y press no se entregan sin esto.
+3. T11: versión 2.6 (versionCode 9), revisión final y APK.
+4. Llevar `feat/cuerpo` a `feat/biblioteca` y hacer las animaciones por familias (tareas 5–11, versión 2.7).
+5. Plan y ejecución del resto de Anatomía (versión 2.8).
+
+Antes de publicar, el usuario debe leer los textos de los ejercicios (14 puntos dudosos en `.superpowers/sdd/2026-12-22-biblioteca/review.md`). El detalle y las decisiones están en los `progress.md` de `.superpowers/sdd/2026-12-20-cuerpo/` y `.superpowers/sdd/2026-12-22-biblioteca/` (no versionados: no los borres).
+
 ## 5. Entorno (Windows)
 
 - Android SDK en `%LOCALAPPDATA%\Android\Sdk`; emulador: `emulator.exe -avd Medium_Phone_API_37.0` (1080×2400). **Móvil real conectado: no tocar.** `adb -s emulator-5554 …` siempre.
