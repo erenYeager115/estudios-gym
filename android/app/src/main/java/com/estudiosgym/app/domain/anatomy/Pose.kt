@@ -5,7 +5,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Ángulo (en grados) de un eje de una articulación: p. ej. `JointAngle("elbow", "flex", 90f)`. Positivo = giro positivo alrededor del eje del rig. */
+/** Ángulo (en grados) de un eje de una articulación: p. ej. `JointAngle("elbow", "flex", 90f)`. Positivo = giro positivo alrededor del eje del esqueleto. */
 data class JointAngle(val joint: String, val axis: String, val deg: Float)
 
 /**
@@ -106,50 +106,8 @@ class Mat4(val m: FloatArray) {
 
 /**
  * **Orden de los ejes de una articulación**, sea cual sea el de la lista de ángulos: `L = R(primero) · R(segundo) · R(tercero)`,
- * es decir, a un punto se le aplica antes el último. Es el único sitio donde se define en la app (lo usan [segmentTransforms]
- * y [solveInto]) y tiene que ser igual que `ORDEN_EJES` de `tools/anatomia/rig.py`, que es también el orden de `axes` en la
+ * es decir, a un punto se le aplica antes el último. Es el único sitio donde se define en la app (lo usa
+ * [solveInto]) y tiene que ser igual que `ORDEN_EJES` de `tools/anatomia/rig.py`, que es también el orden de `axes` en la
  * cabecera de `anatomy.bin`. El sombreador no lo necesita: recibe los giros ya encadenados.
  */
 internal val AXIS_ORDER = listOf("flex", "elev", "abd", "inv", "retr", "uprot", "rot", "pron")
-
-/**
- * Transformación de cada segmento respecto al reposo (identidad con todos los ángulos a 0), para los ángulos
- * dados. Los hijos siguen al padre: `T_hijo = T_padre · L_hijo`, con `L_hijo` el giro de su propia articulación.
- * Los ejes del rig están dados en el reposo, respecto al padre. En una articulación esférica los giros se
- * **encadenan** en el orden anatómico estándar: `L = Rflex · Rabd · Rrot` (a un punto se le aplica primero `rot`,
- * luego `abd` y al final `flex`; en la escápula `L = Relev · Rretr`). Así `rot` es siempre la rotación axial sobre
- * el eje real del hueso (con el brazo ya levantado un punto sobre el hueso no se mueve con `rot`) y `abd` gira
- * alrededor del eje que `flex` ya ha movido: la abducción/aducción horizontal del hombro es **flex 90° con abd
- * variable**. Los giros de un solo eje no dependen del orden. Varios ángulos del mismo eje se suman; un ángulo no
- * finito cuenta como 0. Una articulación o un eje que el esqueleto no tiene es un `IllegalArgumentException`.
- */
-fun segmentTransforms(rig: Rig, angles: List<JointAngle>): Map<String, Mat4> {
-    val sums = HashMap<String, Float>()
-    for (a in angles) {
-        require(a.joint in rig.jointIds) { "articulación «${a.joint}» desconocida" }
-        val joint = rig.joint(a.joint)
-        require(a.axis in joint.axes) { "la articulación «${a.joint}» no tiene el eje «${a.axis}»" }
-        if (a.deg.isFinite()) sums.merge("${a.joint}/${a.axis}", a.deg) { x, y -> x + y }
-    }
-    val result = LinkedHashMap<String, Mat4>()
-    for (id in rig.segmentIds) {
-        val segment = rig.segment(id)
-        val parent = segment.parent
-        if (parent == null) {
-            result[id] = Mat4.identity()
-            continue
-        }
-        val joint = rig.joint(segment.joint!!)
-        var local: Mat4? = null
-        for (axisName in AXIS_ORDER) {
-            val axis = joint.axes[axisName] ?: continue
-            val deg = sums["${joint.id}/$axisName"] ?: continue
-            if (deg == 0f) continue
-            val turn = Mat4.rotationAbout(axis, deg, joint.center)
-            local = if (local == null) turn else local * turn // el eje siguiente queda más dentro
-        }
-        val parentTransform = result.getValue(parent)
-        result[id] = if (local == null) parentTransform else parentTransform * local
-    }
-    return result
-}

@@ -49,8 +49,8 @@ internal object MeasuredSkeleton {
 
     val model: AnatomyModel by lazy { parseAnatomy(File("src/main/assets/anatomy.bin").readBytes()) }
 
-    /** El medido y, en cuanto `anatomy.bin` lo traiga, también el del archivo: nada se salta en silencio. */
-    val all: List<Skeleton> by lazy { listOf(body) + listOfNotNull(model.skeleton) }
+    /** El medido y el del archivo. */
+    val all: List<Skeleton> by lazy { listOf(body, model.skeleton) }
 
     fun distance(a: Vec3, b: Vec3) = sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z))
 

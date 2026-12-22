@@ -6,7 +6,11 @@ import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.Joint2
 import com.estudiosgym.app.domain.anatomy.Side
+import com.estudiosgym.app.domain.anatomy.Skeleton
+import com.estudiosgym.app.domain.anatomy.poseAt
+import com.estudiosgym.app.domain.anatomy.solve
 import com.estudiosgym.app.domain.anatomy.Vec3
 import com.estudiosgym.app.domain.anatomy.ZoneKind
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
@@ -41,7 +45,7 @@ class MuscleSceneTest {
         piece(10, "deltoid_C", PieceKind.MUSCLE, Muscle.DELT_FRONT, Side.CENTER),
     )
     private val tiny = AnatomyModel(
-        pieces, Vec3(0f, 0f, 0f), Vec3(1f, 1f, 1f), ByteBuffer.allocate(0), ByteBuffer.allocate(0), 10,
+        pieces, Vec3(0f, 0f, 0f), Vec3(1f, 1f, 1f), ByteBuffer.allocate(0), ByteBuffer.allocate(0), 18, Skeleton(listOf(Joint2("root", null, Vec3(0f, 0f, 0f), emptyMap(), emptyMap()))),
     )
 
     private fun info(synergists: List<Muscle> = emptyList(), antagonists: List<Muscle> = emptyList()) =
@@ -216,21 +220,20 @@ class MuscleSceneTest {
     // --- Encuadre de las animaciones y tarjetas vivas ---
 
     private val realModel by lazy { parseAnatomy(File("src/main/assets/anatomy.bin").readBytes()) }
-    private val realRig by lazy { com.estudiosgym.app.domain.anatomy.parseRig(File("src/main/assets/anatomy_rig.json").readText()) }
     private val realZones by lazy { parseZones(File("src/main/assets/anatomy_zones.json").readText()) }
 
     @Test fun movementFrameBoxContainsTheMuscleAndTheJointsThatTravel() {
         val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("elbow-flexion")
-        val box = movementFrameBox(realModel, realRig, Muscle.BICEPS_BRACHII, m, realZones.getValue(Muscle.BICEPS_BRACHII))!!
+        val box = movementFrameBox(realModel, Muscle.BICEPS_BRACHII, m, realZones.getValue(Muscle.BICEPS_BRACHII))!!
         val sheet = sheetFrameBox(realModel, Muscle.BICEPS_BRACHII, realZones.getValue(Muscle.BICEPS_BRACHII))!!
         // Contiene la caja de la ficha...
         assertTrue(box.first.x <= sheet.first.x && box.first.y <= sheet.first.y && box.first.z <= sheet.first.z)
         assertTrue(box.second.x >= sheet.second.x && box.second.y >= sheet.second.y && box.second.z >= sheet.second.z)
         // ...y la muñeca, tanto colgando (t = 0) como con el codo flexionado (t = 1), que la lleva hacia delante.
-        val wrist = realRig.joint("wrist").center
-        for (t in listOf(0f, 1f)) {
-            val p = com.estudiosgym.app.domain.anatomy.segmentTransforms(realRig, com.estudiosgym.app.domain.anatomy.anglesAt(m, t))
-                .getValue("FOREARM").transformPoint(wrist)
+        val s = realModel.skeleton
+        val wrist = s.joints[s.indexOf("wrist_R")].center
+        for (t in listOf(0f, 0.5f, 1f)) {
+            val p = s.solve(poseAt(m, t))[s.indexOf("forearm_R")].apply(wrist)
             assertTrue("t=$t: $p fuera de ${box.first}..${box.second}",
                 p.x in box.first.x..box.second.x && p.y in box.first.y..box.second.y && p.z in box.first.z..box.second.z)
         }
@@ -238,7 +241,7 @@ class MuscleSceneTest {
 
     @Test fun movementFrameBoxKeepsTheForwardLimbOfAHipFlexionInView() {
         val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("hip-flexion")
-        val box = movementFrameBox(realModel, realRig, Muscle.QUADRICEPS, m, realZones.getValue(Muscle.QUADRICEPS))!!
+        val box = movementFrameBox(realModel, Muscle.QUADRICEPS, m, realZones.getValue(Muscle.QUADRICEPS))!!
         val sheet = sheetFrameBox(realModel, Muscle.QUADRICEPS, realZones.getValue(Muscle.QUADRICEPS))!!
         // Con la cadera a 90° la rodilla va hacia delante (y más negativa): el encuadre se ensancha por ese lado.
         assertTrue("${box.first.y} vs ${sheet.first.y}", box.first.y < sheet.first.y - 50f)
@@ -246,7 +249,7 @@ class MuscleSceneTest {
 
     @Test fun frameBoxIsNullForAMuscleWithoutPieces() {
         val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("elbow-flexion")
-        assertEquals(null, movementFrameBox(tiny, realRig, Muscle.QUADRICEPS, m, emptyList()))
+        assertEquals(null, movementFrameBox(tiny, Muscle.QUADRICEPS, m, emptyList()))
     }
 
     @Test fun liveCardsAreTheOnesMostlyInView() {

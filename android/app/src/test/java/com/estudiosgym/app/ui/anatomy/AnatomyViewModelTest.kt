@@ -4,7 +4,9 @@ import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.Joint2
 import com.estudiosgym.app.domain.anatomy.Side
+import com.estudiosgym.app.domain.anatomy.Skeleton
 import com.estudiosgym.app.domain.anatomy.Vec3
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import com.estudiosgym.app.domain.training.Muscle
@@ -42,7 +44,7 @@ class AnatomyViewModelTest {
         piece(11, "body_base_2_C", PieceKind.BASE, null, Side.CENTER, 2),
     )
     private val tiny = AnatomyModel(
-        pieces, Vec3(0f, 0f, 0f), Vec3(1f, 1f, 1f), ByteBuffer.allocate(0), ByteBuffer.allocate(0), 10,
+        pieces, Vec3(0f, 0f, 0f), Vec3(1f, 1f, 1f), ByteBuffer.allocate(0), ByteBuffer.allocate(0), 18, Skeleton(listOf(Joint2("root", null, Vec3(0f, 0f, 0f), emptyMap(), emptyMap()))),
     )
 
     private fun styles(

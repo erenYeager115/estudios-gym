@@ -17,7 +17,7 @@ class AnatomyModelTest {
 
     @Test fun realModelIsRead() {
         assertTrue("${model.pieces.size}", model.pieces.size > 100)
-        assertTrue(model.vertexStride >= 9)
+        assertEquals(18, model.vertexStride)
         assertTrue(model.vertexData.isReadOnly && model.indexData.isReadOnly)
         assertEquals(ByteOrder.LITTLE_ENDIAN, model.vertexData.order())
         assertEquals(ByteOrder.LITTLE_ENDIAN, model.indexData.order())

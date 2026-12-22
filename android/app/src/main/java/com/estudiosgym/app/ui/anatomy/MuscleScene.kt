@@ -6,11 +6,12 @@ import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
-import com.estudiosgym.app.domain.anatomy.Rig
+import com.estudiosgym.app.domain.anatomy.PieceVertex
 import com.estudiosgym.app.domain.anatomy.Side
 import com.estudiosgym.app.domain.anatomy.Vec3
-import com.estudiosgym.app.domain.anatomy.anglesAt
-import com.estudiosgym.app.domain.anatomy.segmentTransforms
+import com.estudiosgym.app.domain.anatomy.poseAt
+import com.estudiosgym.app.domain.anatomy.skinVertex
+import com.estudiosgym.app.domain.anatomy.solve
 import com.estudiosgym.app.domain.training.Muscle
 
 /** Las cuatro pestañas de la ficha de un músculo. */
@@ -75,25 +76,34 @@ fun widenBox(box: Pair<Vec3, Vec3>, margin: Float): Pair<Vec3, Vec3> {
     return Vec3(min.x - dx, min.y - dy, min.z - dz) to Vec3(max.x + dx, max.y + dy, max.z + dz)
 }
 
+/** Instantes de la animación que se miran para encuadrarla (el recorrido es un arco: los extremos no bastan). */
+private val FRAME_INSTANTS = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+
+/** Para el encuadre basta con uno de cada tantos vértices del músculo. */
+private const val FRAME_VERTEX_STEP = 16
+
 /**
- * Caja que encuadra la animación de `movement`: la de [sheetFrameBox] más el centro de cada articulación de
- * `movement.reach` en `t = 0` y en `t = 1` (la parte del cuerpo que se aleja con el movimiento), ampliada un poco.
- * `null` si el músculo no tiene piezas en el lado derecho o el centro. Una articulación que el esqueleto no tiene se ignora.
+ * Caja que encuadra la animación de `movement`: la de [sheetFrameBox] más, a lo largo del recorrido, el propio músculo (lado
+ * derecho y centro) y el centro de cada articulación derecha de `movement.reach` (la parte del cuerpo que se aleja), ampliada
+ * un poco. `null` si el músculo no tiene piezas en ese lado. Una articulación que el esqueleto no tiene se ignora.
  */
-fun movementFrameBox(model: AnatomyModel, rig: Rig, muscle: Muscle, movement: Movement, zones: List<MuscleZone>): Pair<Vec3, Vec3>? {
+fun movementFrameBox(model: AnatomyModel, muscle: Muscle, movement: Movement, zones: List<MuscleZone>): Pair<Vec3, Vec3>? {
     val base = sheetFrameBox(model, muscle, zones) ?: return null
     var min = base.first
     var max = base.second
-    val segments = rig.segmentIds.map { rig.segment(it) }
-    for (t in listOf(0f, 1f)) {
-        val transforms = segmentTransforms(rig, anglesAt(movement, t))
-        for (jointId in movement.reach) {
-            if (jointId !in rig.jointIds) continue
-            // El centro de una articulación lo lleva el padre del segmento que ella mueve.
-            val carrier = segments.firstOrNull { it.joint == jointId }?.parent ?: continue
-            val p = transforms.getValue(carrier).transformPoint(rig.joint(jointId).center)
-            min = Vec3(minOf(min.x, p.x), minOf(min.y, p.y), minOf(min.z, p.z))
-            max = Vec3(maxOf(max.x, p.x), maxOf(max.y, p.y), maxOf(max.z, p.z))
+    fun add(p: Vec3) {
+        min = Vec3(minOf(min.x, p.x), minOf(min.y, p.y), minOf(min.z, p.z))
+        max = Vec3(maxOf(max.x, p.x), maxOf(max.y, p.y), maxOf(max.z, p.z))
+    }
+    val skeleton = model.skeleton
+    val own = model.piecesOf(muscle).filter { it.side != Side.LEFT }
+    for (t in FRAME_INSTANTS) {
+        val moved = skeleton.solve(poseAt(movement, t))
+        for (piece in own) for (v in 0 until piece.vertexCount step FRAME_VERTEX_STEP) add(skinVertex(model, PieceVertex(piece, v), moved))
+        for (id in movement.reach) {
+            val joint = skeleton.joints.getOrNull(skeleton.indexOf("${id}_R")) ?: continue
+            // El centro de una articulación lo lleva el segmento del que cuelga.
+            add(moved[skeleton.indexOf(joint.parent ?: continue)].apply(joint.center))
         }
     }
     return widenBox(min to max, 0.08f)

@@ -1,20 +1,23 @@
 package com.estudiosgym.app.domain.anatomy
 
-import com.estudiosgym.app.domain.training.Muscle
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pruebas de [MOVEMENTS] y [anglesAt]: contrato, direcciones sobre el esqueleto real y deformación de los 27 músculos. */
+/**
+ * Pruebas de [MOVEMENTS], [anglesAt] y [poseAt]: contrato, recorrido de libro y direcciones sobre el esqueleto real. La
+ * deformación de la piel se comprueba en `SkinStretchTest`.
+ */
 class MovementsTest {
 
     // Compartidos entre pruebas (parsear el modelo es lo más lento).
     private companion object {
         val model by lazy { parseAnatomy(File("src/main/assets/anatomy.bin").readBytes()) }
-        val rig by lazy { parseRig(File("src/main/assets/anatomy_rig.json").readText()) }
+        val skeleton by lazy { model.skeleton }
         val info by lazy { parseMuscleInfo(File("src/main/assets/anatomy_es.json").readText()) }
     }
 
@@ -28,11 +31,12 @@ class MovementsTest {
         for ((key, m) in MOVEMENTS) assertEquals(key, m.id)
     }
 
-    @Test fun everyMovementUsesJointsAndAxesTheRigHas() {
+    /** Todos los instantes caben en los límites de goniometría del esqueleto (y los ejes existen: si no, lanza). */
+    @Test fun everyMovementStaysInsideTheLimits() {
         for (m in MOVEMENTS.values) {
             assertTrue("${m.id}: sin movimiento", m.move.isNotEmpty())
-            for (t in listOf(0f, 0.5f, 1f)) segmentTransforms(rig, anglesAt(m, t)) // lanza si hay articulación o eje desconocido
-            for (j in m.reach) assertNotNull("${m.id}: reach «$j» no existe", rig.joint(j))
+            for (i in 0..10) assertEquals("${m.id} t=${i / 10f}", emptyList<String>(), skeleton.checkLimits(poseAt(m, i / 10f)))
+            for (j in m.reach) assertTrue("${m.id}: reach «$j» no existe", skeleton.indexOf("${j}_R") >= 0)
         }
     }
 
@@ -63,6 +67,11 @@ class MovementsTest {
         val half = anglesAt(m, 0.5f)
         assertEquals(45f, half.deg("shoulder", "abd"), 1e-4f)
         assertEquals(30f, half.deg("shoulder", "flex"), 1e-4f)
+    }
+
+    @Test fun lateRotationsHappenMostlyAtTheEnd() {
+        val m = Movement("x", emptyList(), listOf(JointRotation("shoulder", "abd", 10f, 50f, late = true)))
+        for ((t, deg) in listOf(0f to 10f, 0.5f to 15f, 1f to 50f)) assertEquals(deg, anglesAt(m, t).single().deg, 1e-4f)
     }
 
     @Test fun anglesAtClampsTAndIgnoresNaN() {
@@ -108,33 +117,54 @@ class MovementsTest {
         assertTrue(loopT(-0.3f) in 0f..1f)
     }
 
-    /** Lo que se mueve el giro principal del movimiento. */
-    private fun usedExtent(m: Movement) = m.move.maxOf { Math.abs(it.toDeg - it.fromDeg) }
+    // --- recorrido de libro ---
 
-    @Test fun everyMovementHasABookRange() {
+    /** Lo que se mueve en total: se suman los tramos de la cadena (escápula y hombro, lumbar y tórax), sin lo que solo acompaña. */
+    private fun usedExtent(m: Movement) = m.move.filter { !it.accompanies }.sumOf { abs(it.toDeg - it.fromDeg).toDouble() }.toFloat()
+
+    @Test fun everyMovementReachesTheBookRange() {
         assertEquals(MOVEMENT_IDS, BOOK_RANGE_DEG.keys)
-        assertTrue(BOOK_RANGE_DEG.values.all { it > 0f })
+        for (m in MOVEMENTS.values) {
+            val book = BOOK_RANGE_DEG.getValue(m.id)
+            assertTrue("${m.id}: ${usedExtent(m)}° de $book°", usedExtent(m) >= book - 1e-3f)
+        }
+        // Escritas a mano, para que no se cumpla recortando la tabla.
+        val expected = mapOf(
+            "shoulder-flexion" to 180f, "shoulder-abduction" to 180f, "elbow-flexion" to 150f, "elbow-extension" to 150f,
+            "hip-flexion" to 120f, "knee-flexion" to 135f, "knee-extension" to 135f, "trunk-flexion" to 80f, "wrist-flexion" to 80f,
+        )
+        for ((id, deg) in expected) assertEquals(id, deg, BOOK_RANGE_DEG.getValue(id), 0f)
     }
 
-    @Test fun everyNarrowedEntryIsCompleteAndMatchesTheRealRange() {
-        val ids = NARROWED.map { it.movement }
-        assertEquals("movimiento repetido", ids.size, ids.toSet().size)
-        for (n in NARROWED) {
-            val m = MOVEMENTS.getValue(n.movement)
-            assertEquals("${n.movement}: rango de libro", BOOK_RANGE_DEG.getValue(n.movement), n.bookDeg, 1e-4f)
-            assertEquals("${n.movement}: rango usado", usedExtent(m), n.usedDeg, 1e-4f)
-            assertTrue("${n.movement}: el rango usado no es menor que el de libro", n.usedDeg < n.bookDeg)
-            assertTrue("${n.movement}: sin músculo limitante", n.limitedBy.isNotBlank())
-            assertTrue("${n.movement}: sin razón medida (×)", n.measured.contains('×') && n.measured.any { it.isDigit() })
-            assertTrue("${n.movement}: sin motivo", n.reason.isNotBlank())
+    /** 180° en total: un tercio la escápula y dos el hombro. Más que eso rompe la piel (y no lo hace nadie). */
+    @Test fun raisedArmIsNeverMoreThanStraightUp() {
+        for (m in MOVEMENTS.values) for (i in 0..10) {
+            val a = poseAt(m, i / 10f).angles
+            fun deg(joint: String, axis: String) = a.filter { it.joint == joint && it.axis == axis }.sumOf { it.deg.toDouble() }
+            val raised = deg("scapula_R", "uprot") + maxOf(deg("shoulder_R", "flex"), deg("shoulder_R", "abd"))
+            assertTrue("${m.id}: $raised°", raised <= 180.0 + 1e-3)
+            assertTrue("${m.id}: retracción", deg("scapula_R", "retr") <= 15.0)
         }
     }
 
-    @Test fun everyMovementBelowSixtyPercentOfTheBookIsInTheNarrowedTable() {
-        val listed = NARROWED.map { it.movement }.toSet()
+    /** Con los brazos arriba del todo el brazo queda casi vertical y las manos no se cruzan delante de la cara. */
+    @Test fun raisedArmsPointStraightUp() {
+        for (id in listOf("shoulder-flexion", "shoulder-abduction")) {
+            val s = shoulder.at(mid(id), 1f); val e = elbow.at(mid(id), 1f); val w = wrist.at(mid(id), 1f)
+            val tilt = Math.toDegrees(kotlin.math.acos(((e.z - s.z) / dist(s, e)).toDouble()))
+            println("$id: brazo a $tilt° de la vertical; hombro $s, codo $e, muñeca $w")
+            assertTrue("$id: el brazo queda a $tilt° de la vertical", tilt < 25.0)
+            assertTrue("$id: la muñeca derecha queda en x = ${w.x}", w.x < -90f)
+        }
+    }
+
+    /** Los dos lados hacen lo mismo: cada articulación con lado va con el mismo ángulo a derecha e izquierda. */
+    @Test fun bothSidesMoveAlike() {
         for (m in MOVEMENTS.values) {
-            val ratio = usedExtent(m) / BOOK_RANGE_DEG.getValue(m.id)
-            if (ratio < NARROWED_BELOW_FRACTION) assertTrue("${m.id} está al ${(ratio * 100).toInt()} % del libro y falta en NARROWED", m.id in listed)
+            val a = poseAt(m, 0.7f).angles
+            fun of(side: String) = a.filter { it.joint.endsWith(side) }.map { Triple(it.joint.dropLast(2), it.axis, it.deg) }
+            assertEquals(m.id, of("_R"), of("_L"))
+            assertEquals(m.id, anglesAt(m, 0.7f).size, a.count { !it.joint.endsWith("_L") })
         }
     }
 
@@ -154,23 +184,25 @@ class MovementsTest {
 
     private fun jointRef(joint: String): Ref {
         // El centro de una articulación lo lleva el padre del segmento que ella mueve.
-        val child = rig.segmentIds.map { rig.segment(it) }.single { it.joint == joint }
-        return Ref(child.parent!!, rig.joint(joint).center)
+        val j = skeleton.joints[skeleton.indexOf("${joint}_R")]
+        return Ref(j.parent!!, j.center)
     }
+
+    private fun Ref.at(m: Movement, t: Float) = skeleton.solve(poseAt(m, t))[skeleton.indexOf(segment)].apply(at)
 
     private val shoulder get() = jointRef("shoulder")
     private val elbow get() = jointRef("elbow")
-    private val wrist get() = jointRef("wrist").let { Ref("FOREARM", it.at) } // la muñeca es el final del antebrazo
+    private val wrist get() = jointRef("wrist")
     private val knee get() = jointRef("knee")
     private val ankle get() = jointRef("ankle")
-    private val handCentre get() = Ref("HAND", point(model, "hand_bones_R"))
-    private val footCentre get() = Ref("FOOT", point(model, "foot_bones_R"))
+    private val handCentre get() = Ref("wrist_R", point(model, "hand_bones_R"))
+    private val footCentre get() = Ref("ankle_R", point(model, "foot_bones_R"))
 
     /** Desplazamiento de `ref` entre `t = 0` y `t = 1` del movimiento. */
     private fun delta(id: String, ref: Ref): Vec3 {
         val m = mid(id)
-        val p0 = segmentTransforms(rig, anglesAt(m, 0f)).getValue(ref.segment).transformPoint(ref.at)
-        val p1 = segmentTransforms(rig, anglesAt(m, 1f)).getValue(ref.segment).transformPoint(ref.at)
+        val p0 = ref.at(m, 0f)
+        val p1 = ref.at(m, 1f)
         return Vec3(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z)
     }
 
@@ -191,7 +223,10 @@ class MovementsTest {
     @Test fun shoulderMovementsMoveTheElbowTheRightWay() {
         check("shoulder-flexion", elbow, dyNeg, dzPos)
         check("shoulder-extension", elbow, dyPos)
-        check("shoulder-abduction", elbow, dxNeg, dzPos)
+        // De arriba a abajo el brazo vuelve casi a la misma x: hacia fuera va a mitad de camino.
+        check("shoulder-abduction", elbow, dzPos)
+        val abduction = mid("shoulder-abduction")
+        assertTrue(elbow.at(abduction, 0.5f).x < elbow.at(abduction, 0f).x - 150f)
         check("shoulder-adduction", elbow, dxPos, dzNeg)
         check("shoulder-horizontal-adduction", elbow, dyNeg, dxPos)
         check("shoulder-horizontal-abduction", elbow, dyPos, dxNeg)
@@ -212,12 +247,7 @@ class MovementsTest {
     @Test fun elbowFlexionBringsTheWristCloserToTheShoulderAndExtensionAwayFromIt() {
         for ((id, closer) in listOf("elbow-flexion" to true, "elbow-extension" to false)) {
             val m = mid(id)
-            fun d(t: Float): Float {
-                val tr = segmentTransforms(rig, anglesAt(m, t))
-                val s = tr.getValue("SCAPULA").transformPoint(shoulder.at)
-                val w = tr.getValue("FOREARM").transformPoint(wrist.at)
-                return dist(s, w)
-            }
+            fun d(t: Float) = dist(shoulder.at(m, t), wrist.at(m, t))
             if (closer) assertTrue("$id: ${d(0f)} → ${d(1f)}", d(1f) < d(0f) - 20f)
             else assertTrue("$id: ${d(0f)} → ${d(1f)}", d(1f) > d(0f) + 20f)
         }
@@ -247,58 +277,6 @@ class MovementsTest {
 
     @Test fun plantarflexionLowersTheFoot() {
         check("ankle-plantarflexion", footCentre, dzNeg)
-    }
-
-    // --- deformación de los músculos reales ---
-
-    private class Worst(var min: Float = Float.MAX_VALUE, var max: Float = 0f, var bad: Boolean = false)
-
-    /** Razones de longitud de arista (deformada / original) del músculo con los movimientos de la ficha, 11 valores de t. */
-    private fun worst(muscle: Muscle, movement: Movement): Worst {
-        val d = DeformedMuscle(model, rig, muscle)
-        val w = Worst()
-        for (i in 0..10) {
-            d.update(segmentTransforms(rig, anglesAt(movement, i / 10f)))
-            for ((slot, piece) in d.pieces.withIndex()) {
-                val src = model.positions(piece)
-                val out = FloatArray(3 * piece.vertexCount)
-                d.buffer.duplicate().apply { position(d.positionOffset(slot)) }.get(out)
-                if (out.any { !it.isFinite() }) w.bad = true
-                val idx = model.indices(piece)
-                for (k in idx.indices step 3) for (e in 0..2) {
-                    val a = idx[k + e]; val b = idx[k + (e + 1) % 3]
-                    val before = edge(src, a, b)
-                    if (before < 0.5f) continue // aristas casi nulas: la razón no significa nada
-                    val ratio = edge(out, a, b) / before
-                    if (ratio < w.min) w.min = ratio
-                    if (ratio > w.max) w.max = ratio
-                }
-            }
-        }
-        return w
-    }
-
-    private fun edge(arr: FloatArray, a: Int, b: Int) = sqrt(
-        (arr[3 * a] - arr[3 * b]).let { it * it } + (arr[3 * a + 1] - arr[3 * b + 1]).let { it * it } +
-            (arr[3 * a + 2] - arr[3 * b + 2]).let { it * it },
-    )
-
-    @Test fun everyFunctionOfEveryMuscleKeepsEdgesBetweenAFifthAndTripleTheirLength() {
-        val failures = ArrayList<String>()
-        var cases = 0
-        for (muscle in Muscle.entries) for (f in info.getValue(muscle).functions) {
-            cases++
-            val w = worst(muscle, mid(f.movement))
-            if (w.bad || w.min < 0.2f || w.max > 3f) {
-                failures += "$muscle ${f.movement}: ×${"%.2f".format(w.min)}–×${"%.2f".format(w.max)}${if (w.bad) " NaN" else ""}"
-            }
-        }
-        assertTrue("$cases casos; fuera de 0,2–3: ${failures.joinToString("; ")}", failures.isEmpty())
-    }
-
-    @Test fun gastrocnemiusPlantarflexionStaysInsideTheGateEvenIfItBarelyMoves() {
-        val w = worst(Muscle.GASTROCNEMIUS, mid("ankle-plantarflexion"))
-        assertTrue("×${w.min}–×${w.max}", !w.bad && w.min >= 0.2f && w.max <= 3f)
     }
 
     @Test fun everyMovementOfTheSheetsExists() {

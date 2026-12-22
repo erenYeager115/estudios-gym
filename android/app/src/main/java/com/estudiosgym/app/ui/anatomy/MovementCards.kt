@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
-import com.estudiosgym.app.domain.anatomy.AnimatedScene
 import com.estudiosgym.app.domain.anatomy.MOVEMENTS
 import com.estudiosgym.app.domain.anatomy.MOVEMENT_CYCLE_SECONDS
 import com.estudiosgym.app.domain.anatomy.Movement
@@ -45,11 +44,9 @@ import com.estudiosgym.app.domain.anatomy.MuscleFunction
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
-import com.estudiosgym.app.domain.anatomy.Rig
 import com.estudiosgym.app.domain.anatomy.SceneState
-import com.estudiosgym.app.domain.anatomy.anglesAt
 import com.estudiosgym.app.domain.anatomy.loopT
-import com.estudiosgym.app.domain.anatomy.segmentTransforms
+import com.estudiosgym.app.domain.anatomy.poseAt
 import com.estudiosgym.app.domain.training.Muscle
 import kotlin.math.PI
 
@@ -84,18 +81,18 @@ internal fun movementCamera(model: AnatomyModel, muscle: Muscle, movement: Movem
 }
 
 /**
- * Qué falta para poder dibujar las animaciones: el modelo, el esqueleto y las zonas (que cuentan para el encuadre)
- * se leen cada uno por su cuenta, así que cada estado tiene su aviso.
+ * Qué falta para poder dibujar las animaciones: el modelo y las zonas (que cuentan para el encuadre) se leen cada uno por su
+ * cuenta.
  */
 internal sealed interface DoesState {
     /** Todavía se está leyendo algo. */
     data object Loading : DoesState
 
-    /** No se puede dibujar (sin OpenGL ES 3.0, modelo o esqueleto dañados...): solo texto, con este motivo. */
+    /** No se puede dibujar (sin OpenGL ES 3.0, modelo dañado...): solo texto, con este motivo. */
     class Unavailable(val reason: String) : DoesState
 
     /** Todo listo. */
-    class Ready(val model: AnatomyModel, val rig: Rig, val zones: List<MuscleZone>) : DoesState
+    class Ready(val model: AnatomyModel, val zones: List<MuscleZone>) : DoesState
 }
 
 /**
@@ -204,9 +201,8 @@ private fun MovementCard(
 
 /**
  * La animación de una tarjeta: un solo `AnatomyView` con su cámara y su encuadre, y un reloj que, mientras `playing`,
- * mueve `t` de 0 a 1 y de vuelta ([loopT], unos 30 cuadros por segundo). La pose solo se recalcula cuando `t` cambia, aquí, en
- * el hilo principal: el dibujador recibe una `AnimatedScene` nueva y la deforma una sola vez. Con `startAtEnd` (animaciones
- * del sistema desactivadas) empieza en la pose final.
+ * mueve `t` de 0 a 1 y de vuelta ([loopT], unos 30 cuadros por segundo). La postura solo cambia cuando cambia
+ * `t`; la piel la mueve la tarjeta gráfica. Con `startAtEnd` (animaciones del sistema desactivadas) empieza en la pose final.
  */
 @Composable
 private fun AnimatedMovementView(
@@ -220,9 +216,8 @@ private fun AnimatedMovementView(
     onUnavailable: (String) -> Unit,
 ) {
     val model = state.model
-    val rig = state.rig
     val camera = rememberSaveable(muscle, movement.id, saver = CameraSaver) { movementCamera(model, muscle, movement) }
-    val box = remember(model, rig, muscle, movement, state.zones) { movementFrameBox(model, rig, muscle, movement, state.zones) }
+    val box = remember(model, muscle, movement, state.zones) { movementFrameBox(model, muscle, movement, state.zones) }
     val styles = remember(model, muscle, info) { muscleSheetStyles(model, muscle, MuscleTab.DOES, info) }
 
     // Segundos dentro del ciclo (no es estado: lo lee solo el reloj) y el `t` que se dibuja (estado, a ≤ 30 Hz).
@@ -248,14 +243,7 @@ private fun AnimatedMovementView(
         }
     }
 
-    val animation = remember(rig, muscle, movement, t) {
-        try {
-            AnimatedScene(segmentTransforms(rig, anglesAt(movement, t)), muscle)
-        } catch (_: IllegalArgumentException) {
-            null // articulación o eje que el esqueleto no tiene: se ve en reposo
-        }
-    }
-    val scene = remember(styles, animation) { SceneState(styles, emptyList(), animation) }
+    val scene = remember(styles, movement, t) { SceneState(styles, emptyList(), poseAt(movement, t)) }
     AnatomyView(
         model = model,
         scene = scene,
@@ -264,7 +252,6 @@ private fun AnimatedMovementView(
         frameMin = box?.first ?: model.min,
         frameMax = box?.second ?: model.max,
         description = description,
-        rig = rig,
         interactive = false, // las tarjetas solo animan: el arrastre desplaza la lista
         onUnavailable = onUnavailable,
     )

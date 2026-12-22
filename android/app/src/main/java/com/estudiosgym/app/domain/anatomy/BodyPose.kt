@@ -100,6 +100,26 @@ fun Skeleton.solveInto(pose: BodyPose, out: FloatArray) {
 }
 
 /**
+ * Los movimientos de [solveInto] como matrices 4×4 columna a columna (una por segmento, ya reservadas en `out`): para mover
+ * cajas en la CPU. No reserva memoria.
+ */
+fun boneMatrices(bones: FloatArray, out: Array<FloatArray>) {
+    for (i in out.indices) {
+        val o = i * FLOATS_PER_JOINT
+        val x = bones[o]; val y = bones[o + 1]; val z = bones[o + 2]; val w = bones[o + 3]
+        val a = bones[o + 4]; val b = bones[o + 5]; val c = bones[o + 6]; val d = bones[o + 7]
+        val m = out[i]
+        m[0] = 1 - 2 * (y * y + z * z); m[1] = 2 * (x * y + z * w); m[2] = 2 * (x * z - y * w); m[3] = 0f
+        m[4] = 2 * (x * y - z * w); m[5] = 1 - 2 * (x * x + z * z); m[6] = 2 * (y * z + x * w); m[7] = 0f
+        m[8] = 2 * (x * z + y * w); m[9] = 2 * (y * z - x * w); m[10] = 1 - 2 * (x * x + y * y); m[11] = 0f
+        m[12] = 2 * (w * a - d * x + y * c - z * b)
+        m[13] = 2 * (w * b - d * y + z * a - x * c)
+        m[14] = 2 * (w * c - d * z + x * b - y * a)
+        m[15] = 1f
+    }
+}
+
+/**
  * Los ejes que se salen de sus límites (p. ej. `knee_R.flex: 170° fuera de [0°, 150°]`), contando la suma de los ángulos
  * repetidos, y los ángulos que no son un número. Vacía = todo bien. Solo avisa: nada se recorta.
  */

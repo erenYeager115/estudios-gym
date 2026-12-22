@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * Una articulación del esqueleto completo y el segmento que mueve, que tiene su mismo id (sustituirá a [Joint] y [Segment]).
+ * Una articulación del esqueleto completo y el segmento que mueve, que tiene su mismo id.
  * `center` (mm) y `axes` (unitarios) están en coordenadas del modelo en reposo; `limits`, en grados, tiene los mismos ejes.
  */
 data class Joint2(

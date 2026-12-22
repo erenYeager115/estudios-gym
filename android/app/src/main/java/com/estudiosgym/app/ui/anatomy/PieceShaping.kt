@@ -11,6 +11,15 @@ import com.estudiosgym.app.domain.anatomy.Side
  * cerrar la rendija entre las dos mitades de un músculo y evitar que lo de debajo asome por las láminas finas.
  */
 internal object PieceShaping {
+    /** Los vértices de una mitad a menos de esto del plano central se llevan a él... */
+    const val WELD_REACH_MM = 5.5f
+
+    /** ...pasándose esto, para que las dos mitades se solapen. */
+    const val WELD_OVERLAP_MM = 0.3f
+
+    /** Ancho de la franja, a cada lado del centro, en la que la normal va pasando a mirar de frente. */
+    const val WELD_SHADE_MM = 45f
+
     /**
      * Hacia dónde queda la mitad (+1 izquierda, −1 derecha) en los músculos cuyas mitades se tocan en el centro; 0 = no se
      * une. Los glúteos, los pectorales y los oblicuos no están: entre sus mitades hay un hueco de verdad (el surco, el

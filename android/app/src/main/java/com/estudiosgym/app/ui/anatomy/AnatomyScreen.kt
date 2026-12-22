@@ -156,8 +156,11 @@ private fun Body(
     }
 
     val selectedPiece = state.selectedPieceIndex?.let { model.pieces.getOrNull(it) }
-    val scene = remember(model, state) {
-        SceneState(sceneStyles(model, state.selectedMuscle, selectedPiece, state.visibleFromLayer))
+    val context = LocalContext.current
+    // Solo en depuración: una postura fija desde un archivo (ver `AnatomyDebug.pose`). En release es siempre `null`.
+    val pose = remember(model) { AnatomyDebug.pose(context, null) }
+    val scene = remember(model, state, pose) {
+        SceneState(sceneStyles(model, state.selectedMuscle, selectedPiece, state.visibleFromLayer), animation = pose)
     }
 
     val controls = @Composable {

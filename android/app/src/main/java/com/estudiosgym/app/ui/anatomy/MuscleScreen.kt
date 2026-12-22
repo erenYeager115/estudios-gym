@@ -50,15 +50,12 @@ import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyFormatException
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
-import com.estudiosgym.app.domain.anatomy.AnimatedScene
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
-import com.estudiosgym.app.domain.anatomy.Rig
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.ZoneKind
 import com.estudiosgym.app.domain.anatomy.exercisesForMuscle
-import com.estudiosgym.app.domain.anatomy.segmentTransforms
 import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.components.BackTopBar
@@ -93,8 +90,6 @@ fun MuscleScreen(
     val context = LocalContext.current
     val infoResult by produceState<Result<Map<Muscle, MuscleInfo>>?>(null, app) { value = app.anatomy.muscleInfo() }
     val zonesResult by produceState<Result<Map<Muscle, List<MuscleZone>>>?>(null, app) { value = app.anatomy.zones() }
-    // El esqueleto es independiente: si falla (o tarda) el músculo se ve en reposo igual que antes.
-    val rigResult by produceState<Result<Rig>?>(null, app) { value = app.anatomy.rig() }
     // El modelo (lo más pesado) solo se lee si hay que dibujarlo.
     val modelResult by produceState<Result<AnatomyModel>?>(null, app, render3d) {
         value = if (render3d) app.anatomy.model() else null
@@ -126,9 +121,8 @@ fun MuscleScreen(
     // «Qué hace» tiene un 3D por tarjeta: el de arriba se quita en esa pestaña (así no hay dos vistas de OpenGL a la vez).
     val doesState: DoesState = when {
         no3d != null -> DoesState.Unavailable(no3d)
-        rigResult?.isFailure == true -> DoesState.Unavailable("No se pudo cargar el esqueleto: ${rigResult?.exceptionOrNull()?.message ?: "error desconocido"}.")
-        loading3d || rigResult == null -> DoesState.Loading
-        else -> DoesState.Ready(model!!.getOrThrow(), rigResult!!.getOrThrow(), zones)
+        loading3d -> DoesState.Loading
+        else -> DoesState.Ready(model!!.getOrThrow(), zones)
     }
     val showTop3d = tab != MuscleTab.DOES
 
@@ -147,7 +141,6 @@ fun MuscleScreen(
                             tab = tab,
                             info = info ?: EMPTY_INFO,
                             zones = zones,
-                            rig = rigResult?.getOrNull(),
                             approximate = info?.approximateNote != null,
                             onUnavailable = { unavailable = it },
                         )
@@ -241,20 +234,12 @@ private fun Muscle3D(
     tab: MuscleTab,
     info: MuscleInfo,
     zones: List<MuscleZone>,
-    rig: Rig?,
     approximate: Boolean,
     onUnavailable: (String) -> Unit,
 ) {
     val context = LocalContext.current
     // Solo en depuración: una pose fija desde un archivo (ver `AnatomyDebug.pose`). En release es siempre `null`.
-    val animation = remember(rig, muscle) {
-        val angles = AnatomyDebug.pose(context, muscle)
-        if (rig == null || angles == null) null else try {
-            AnimatedScene(segmentTransforms(rig, angles), muscle)
-        } catch (_: IllegalArgumentException) {
-            null // articulación o eje que el esqueleto no tiene: se ve en reposo
-        }
-    }
+    val animation = remember(model, muscle) { AnatomyDebug.pose(context, muscle) }
     // Un dorsal o un glúteo se ven desde la espalda: la vista inicial (y el doble toque) miran hacia donde está el músculo.
     // (Hasta que se encuadra por primera vez; después la cámara conserva lo que hizo el usuario.)
     remember(camera, model, muscle) { camera.setHomeOrientation(facingYaw(model, muscle)) }
@@ -276,7 +261,6 @@ private fun Muscle3D(
             frameMin = box?.first ?: model.min,
             frameMax = box?.second ?: model.max,
             description = MUSCLE_DESCRIPTION,
-            rig = rig,
             onUnavailable = onUnavailable,
         )
         if (approximate) {

@@ -11,10 +11,8 @@ import java.io.File
 import kotlin.math.sqrt
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** [Skeleton], [BodyPose] y la lectura de `skeleton` y de los pesos, con un cuerpo inventado y con el modelo real. */
@@ -52,19 +50,48 @@ class SkeletonTest {
         }
     }
 
-    /** El orden de los ejes y la cadena son los de [segmentTransforms], el código que se sustituye. */
-    @Test fun chainAndAxisOrderMatchSegmentTransforms() {
-        val rig = Rig(
-            body.joints.map { Segment(it.id, it.parent, if (it.parent == null) null else it.id) },
-            body.joints.filter { it.parent != null }.associate { it.id to Joint(it.id, it.center, it.axes) }, emptyMap(), emptyMap(),
-        )
+    /** Escrito a mano: es el mismo orden que `ORDEN_EJES` de la herramienta y el de la cabecera de `anatomy.bin`. */
+    @Test fun axisOrderIsTheOneOfTheTool() {
+        assertEquals(listOf("flex", "elev", "abd", "inv", "retr", "uprot", "rot", "pron"), AXIS_ORDER)
+    }
+
+    /** La cadena, hecha aparte con matrices: `T = T_padre · R(primer eje) · R(segundo) · R(tercero)`. */
+    @Test fun chainAndAxisOrderMatchTheProductOfMatrices() {
         // Todos los ejes de todas las articulaciones a la vez, y en la lista en orden contrario.
         val angles = body.joints.flatMap { j -> j.axes.keys.mapIndexed { k, a -> JointAngle(j.id, a, 25f + 13f * k) } }.reversed()
-        val expected = segmentTransforms(rig, angles)
+        val expected = HashMap<String, Mat4>()
+        for (j in body.joints) {
+            var m = j.parent?.let(expected::getValue) ?: Mat4.identity()
+            for (axis in listOf("flex", "elev", "abd", "inv", "retr", "uprot", "rot", "pron")) {
+                val deg = angles.firstOrNull { it.joint == j.id && it.axis == axis }?.deg ?: continue
+                m *= Mat4.rotationAbout(j.axes.getValue(axis), deg, j.center)
+            }
+            expected[j.id] = m
+        }
         val actual = body.solve(BodyPose(angles = angles))
         body.joints.forEachIndexed { i, j ->
             for (o in offsets) assertNear(expected.getValue(j.id).transformPoint(j.center + o), actual[i].apply(j.center + o), 0.01f, j.id)
         }
+    }
+
+    /**
+     * Valores calculados a mano (Rodrigues), fuera del código: punto 200 mm bajo el hombro; abd +90° alrededor de y lo lleva a
+     * (−200, 0, 0) y flex +90° alrededor de f = (−0,9859; 0; 0,1675) a (0; −33,5; 0) + 197,18·f = (−194,40; −33,50; 33,03).
+     */
+    @Test fun shoulderFlexion90PlusAbduction90GivesAHandComputedPoint() {
+        val s = MeasuredSkeleton.body
+        val c = s.joints[s.index("shoulder_R")].center
+        val q = s.solve(pose(JointAngle("shoulder_R", "flex", 90f), JointAngle("shoulder_R", "abd", 90f)))[s.index("shoulder_R")]
+        assertNear(v(c.x - 194.40f, c.y - 33.50f, c.z + 33.03f), q.apply(v(c.x, c.y, c.z - 200f)), 0.2f)
+    }
+
+    @Test fun boneMatricesMoveLikeTheDualQuaternions() {
+        val p = BodyPose(v(5f, 60f, 7f), Quat.about(v(0f, 0f, 1f), 40f), listOf(JointAngle("hip_L", "flex", 80f), JointAngle("knee_L", "flex", 70f)))
+        val packed = FloatArray(body.joints.size * FLOATS_PER_JOINT)
+        body.solveInto(p, packed)
+        val matrices = Array(body.joints.size) { FloatArray(16) }
+        boneMatrices(packed, matrices)
+        body.solve(p).forEachIndexed { i, q -> for (o in offsets) assertNear(q.apply(o), Mat4(matrices[i]).transformPoint(o), 0.01f) }
     }
 
     @Test fun rootMovesTheWholeBody() {
@@ -231,7 +258,7 @@ class SkeletonTest {
 
     @Test fun skeletonAndWeightsAreRead() {
         val model = parseAnatomy(fileWith(first = vertex(listOf(segments - 1, 3, 2, 1), listOf(128, 100, 20, 7))))
-        assertEquals(body.joints, model.skeleton!!.joints)
+        assertEquals(body.joints, model.skeleton.joints)
         assertArrayEquals(intArrayOf(segments - 1, 3, 2, 1, 1, 2, 0, 0, 1, 2, 0, 0), model.segmentIndices(model.pieces[0]))
         assertArrayEquals(intArrayOf(128, 100, 20, 7, 200, 55, 0, 0, 200, 55, 0, 0), model.segmentWeights(model.pieces[0]))
         assertNear(v(10f, 20f, 1200f), model.position(model.pieces[0], 1), 0.1f)
@@ -265,11 +292,8 @@ class SkeletonTest {
         bad("vértice sin sitio para los pesos", stride = 10)
     }
 
-    /** Provisional: el modelo de hoy no trae esqueleto y tiene que seguir cargando (la tarea 7 lo hace obligatorio). */
-    @Test fun fileWithoutSkeletonStillLoads() {
-        val model = parseAnatomy(fileWith(skeletonJson = null, stride = 10))
-        assertNull(model.skeleton)
-        assertThrows(IllegalArgumentException::class.java) { model.segmentWeights(model.pieces[0]) }
+    @Test fun fileWithoutSkeletonIsRejected() {
+        for (stride in listOf(10, 18)) assertThrows(AnatomyFormatException::class.java) { parseAnatomy(fileWith(skeletonJson = null, stride = stride)) }
     }
 
     // --- Piel ---
@@ -287,7 +311,7 @@ class SkeletonTest {
         val model = parseAnatomy(file(vertices, indices, json(body)))
         val piece = model.pieces[0]
         val rest = SkeletonFixtures.volume(List(piece.vertexCount) { model.position(piece, it) }, indices)
-        val dqs = model.skeleton!!.solve(pose(JointAngle("forearm_R", "pron", 90f)))
+        val dqs = model.skeleton.solve(pose(JointAngle("forearm_R", "pron", 90f)))
         val twisted = SkeletonFixtures.volume(List(piece.vertexCount) { skinVertex(model, PieceVertex(piece, it), dqs) }, indices)
         assertTrue("volumen ${twisted / rest}", twisted / rest in 0.9f..1.1f)
     }
@@ -311,13 +335,7 @@ class SkeletonTest {
 
     private val real by lazy { parseAnatomy(File("src/main/assets/anatomy.bin").readBytes()) }
 
-    @Test fun realSkeletonRestsInTheIdentity() {
-        assumeTrue("anatomy.bin todavía no trae esqueleto (tarea 5)", real.skeleton != null)
-        assertRestIsIdentity(real.skeleton!!)
-    }
+    @Test fun realSkeletonRestsInTheIdentity() = assertRestIsIdentity(real.skeleton)
 
-    @Test fun realSkeletonIsMirrored() {
-        assumeTrue("anatomy.bin todavía no trae esqueleto (tarea 5)", real.skeleton != null)
-        assertMirrored(real.skeleton!!)
-    }
+    @Test fun realSkeletonIsMirrored() = assertMirrored(real.skeleton)
 }

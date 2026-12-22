@@ -44,7 +44,7 @@ class AnatomyFormatException(message: String) : Exception(message)
  * El cuerpo en 3D. `vertexData` e `indexData` son las zonas del archivo tal cual (little-endian,
  * solo lectura, memoria directa) para subirlas a la GPU sin tocarlas; `vertexStride` es el tamaño
  * en bytes de un vértice: `int16 x, y, z` cuantizados en la caja de la pieza, `int8 nx, ny, nz` y relleno.
- * Con `skeleton`, el vértice sigue con 4 índices de segmento (u8, desde [SEGMENT_INDEX_OFFSET]; son posiciones en
+ * El vértice sigue con 4 índices de segmento (u8, desde [SEGMENT_INDEX_OFFSET]; son posiciones en
  * `skeleton.joints`) y 4 pesos (u8, desde [SEGMENT_WEIGHT_OFFSET]) que suman 255.
  * Los índices son `u16` y cuentan desde el primer vértice de su pieza. Todas las lecturas son
  * absolutas, así que no dependen de la posición del búfer.
@@ -56,11 +56,13 @@ class AnatomyModel(
     val vertexData: ByteBuffer,
     val indexData: ByteBuffer,
     val vertexStride: Int,
-    /** `null` si el archivo todavía no lo trae. Provisional: la tarea 7 lo hace obligatorio. */
-    val skeleton: Skeleton? = null,
+    val skeleton: Skeleton,
 ) {
     private val byMuscle: Map<Muscle, List<Piece>> = pieces.filter { it.muscle != null }.groupBy { it.muscle!! }
     private val byId: Map<String, Piece> = pieces.associateBy { it.id }
+
+    /** Cajas por segmento para saber dónde queda cada pieza al moverse el cuerpo; se calculan la primera vez que hacen falta. */
+    val skinBoxes: SkinBoxes by lazy { SkinBoxes(this) }
 
     fun piecesOf(muscle: Muscle): List<Piece> = byMuscle[muscle].orEmpty()
 
@@ -106,7 +108,6 @@ class AnatomyModel(
         IntArray(piece.vertexCount * INFLUENCES) { segmentWeight(piece, it / INFLUENCES, it % INFLUENCES) }
 
     private fun influence(piece: Piece, vertex: Int, offset: Int, k: Int): Int {
-        require(skeleton != null) { "el modelo no trae esqueleto ni pesos" }
         require(k in 0 until INFLUENCES) { "influencia $k" }
         return vertexData.get(vertexAt(piece, vertex) + offset + k).toInt() and 0xFF
     }
@@ -229,7 +230,7 @@ private fun parse(bytes: ByteArray): AnatomyModel {
     }
     if (header.version == 1) fail("versión 1 ya no se admite")
     if (header.version != SUPPORTED_VERSION) fail("versión ${header.version} no soportada")
-    if (header.vertexStride < 9) fail("tamaño de vértice ${header.vertexStride} no válido")
+    if (header.vertexStride < SEGMENT_WEIGHT_OFFSET + INFLUENCES) fail("tamaño de vértice ${header.vertexStride} no válido")
     if (header.vertexBytes < 0 || header.indexBytes < 0) fail("zonas con tamaño negativo")
 
     // Las zonas empiezan tras la cabecera, rellena de ceros hasta múltiplo de 4; los índices
@@ -242,11 +243,8 @@ private fun parse(bytes: ByteArray): AnatomyModel {
     val indexData = zone(bytes, indexStart.toInt(), header.indexBytes)
 
     val pieces = header.pieces.mapIndexed { i, dto -> piece(i, dto, header, indexData) }
-    val skeleton = header.skeleton?.let(::skeleton)
-    if (skeleton != null) {
-        if (header.vertexStride < SEGMENT_WEIGHT_OFFSET + INFLUENCES) fail("vértice de ${header.vertexStride} bytes: no caben los pesos")
-        for (piece in pieces) checkWeights(piece, vertexData, header.vertexStride, skeleton.joints.size)
-    }
+    val skeleton = skeleton(header.skeleton ?: failSkeleton("el archivo no lo trae"))
+    for (piece in pieces) checkWeights(piece, vertexData, header.vertexStride, skeleton.joints.size)
     return AnatomyModel(
         pieces, vec(header.min, "min"), vec(header.max, "max"), vertexData, indexData, header.vertexStride, skeleton,
     )

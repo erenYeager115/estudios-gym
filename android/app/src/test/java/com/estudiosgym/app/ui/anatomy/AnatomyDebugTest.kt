@@ -22,6 +22,10 @@ class AnatomyDebugTest {
         )
     }
 
+    @Test fun aPoseCanBeForTheWholeBody() {
+        assertEquals(null to listOf(JointAngle("hip_R", "flex", 90f)), AnatomyDebug.parsePose("CUERPO hip_R flex 90"))
+    }
+
     @Test fun rejectsAnythingElse() {
         assertNull(AnatomyDebug.parsePose(""))
         assertNull(AnatomyDebug.parsePose("BICEPS_BRACHII"))
