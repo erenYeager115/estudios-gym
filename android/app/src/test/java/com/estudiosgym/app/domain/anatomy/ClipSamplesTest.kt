@@ -90,7 +90,7 @@ class ClipSamplesTest {
         assertTrue("la piel entra en el material:\n${bad.joinToString("\n") { (id, o) -> "$id $o" }}", bad.isEmpty())
     }
 
-    /** El remo de la primera versión: la mancuerna subía por dentro del muslo. Lo que el clip declara, se perdona hasta donde dice. */
+    /** El remo de la primera versión: la mancuerna subía por dentro del muslo. Ni declarándolo se perdona. */
     @Test fun aDumbbellThroughTheThighIsFound() {
         fun row(contacts: String) = skinInGear(model, parseClips("""[{"id":"r","nameEs":"R","durationS":1.2,"contacts":[$contacts],
             "equipment":[{"id":"mancuerna","kind":"DUMBBELL","attachTo":"hand_R"}],"keys":[
@@ -99,8 +99,51 @@ class ClipSamplesTest {
             {"t":1.2,"ik":[{"limb":"hand_R","target":"world:-205,-210,735"}]}]}]""", skeleton).single())
         val thigh = row("").filter { it.joint == "hip_R" }
         assertTrue("$thigh", thigh.single().let { it.piece == "mancuerna" && "quadriceps" in it.muscle && it.mm > 25f && !it.ok })
-        assertTrue(row("""{"piece":"mancuerna","body":["hip_R"],"mm":40}""").single { it.joint == "hip_R" }.ok)
+        assertTrue("ni declarándolo", row("""{"piece":"mancuerna","body":["hip_R"],"mm":12}""").single { it.joint == "hip_R" }.let { !it.ok })
         assertTrue("la mano que la agarra sí puede", row("").filter { it.joint == "wrist_R" }.all { it.ok })
+    }
+
+    /** Un cuerpo quieto con una pieza sujeta a una articulación. */
+    private fun still(gear: String, contacts: String = "", angles: String = "", root: String = "\"position\":[0,0,881]") = skinInGear(model, parseClips("""[{"id":"q","nameEs":"Q",
+        "durationS":1,"equipment":[$gear],"contacts":[$contacts],"keys":[{"t":0,"root":{$root},"angles":{$angles}}]}]""", skeleton).single(), 2)
+
+    private fun bar(joint: String, y: Int, z: Int, turn: String = "[0,0,0]") = """{"id":"barra","kind":"BARBELL","attachTo":"$joint","position":[0,$y,$z],"rotationDeg":$turn}"""
+
+    /** Una barra tiene 14 mm de radio: declarar el contacto no puede tapar que atraviese el cuerpo, por ningún sitio. */
+    @Test fun aBarThroughTheBodyFailsEvenIfDeclared() {
+        val touching = """{"piece":"barra","body":["thoracic","lumbar","neck","scapula_R","scapula_L","shoulder_R","shoulder_L","root","hip_R","hip_L"],"mm":12}"""
+        for (y in -100..60 step 20) {
+            val chest = still(bar("thoracic", y, 150), touching)
+            assertTrue("pecho, y = $y: $chest", chest.any { it.joint == "thoracic" && !it.ok })
+        }
+        for (y in -80..20 step 20) assertTrue("vientre, y = $y", still(bar("root", y, 60), touching).any { it.joint == "root" && !it.ok })
+    }
+
+    @Test fun gearThatRestsOnTheBodyPassesWhenDeclared() {
+        val traps = """{"piece":"barra","body":["thoracic","scapula_R","scapula_L"]}"""
+        val hips = """{"piece":"barra","body":["root","hip_R","hip_L"]}"""
+        val seated = "\"hip_R.flex\":90,\"hip_L.flex\":90,\"knee_R.flex\":90,\"knee_L.flex\":90"
+        val bench = """{"id":"banco","kind":"FLAT_BENCH"}"""
+        val back = """{"piece":"banco","body":["thoracic","scapula_R","scapula_L","root","lumbar","neck","shoulder_R","shoulder_L"]}"""
+        fun lying(z: Int) = still(bench, back, seated, "\"position\":[0,-240,$z],\"rotationDeg\":[-90,0,0]").filter { "hip" !in it.joint && "knee" !in it.joint }
+        for ((what, found) in listOf(
+            "trapecio" to still(bar("thoracic", 104, 265), traps, "\"thoracic.flex\":10"),
+            "ingle" to still(bar("root", -140, 60), hips, seated), "pelvis" to still(bar("root", -120, 40), hips),
+            "espalda" to lying(535),
+        )) {
+            assertTrue("$what: $found", found.any { it.piece in setOf("barra", "banco") } && found.all { it.ok })
+        }
+        assertTrue("sin declararlo no pasa", still(bar("thoracic", 104, 265), "", "\"thoracic.flex\":10").any { !it.ok })
+        assertTrue("la espalda hundida en el banco", lying(515).any { !it.ok })
+    }
+
+    /** A la mano que agarra se le perdona la palma y los dedos, no que la pieza le cruce la muñeca o el antebrazo. */
+    @Test fun aGripGoesThroughThePalmOnly() {
+        val held = still(bar("hand_R", 0, 0)).filter { it.joint.endsWith("_R") } // la otra mano no la agarra
+        assertTrue("$held", held.all { it.ok })
+        for (z in listOf(70, 100, 200)) assertTrue("a $z mm del agarre", still(bar("hand_R", 0, z)).any { !it.ok && it.joint.endsWith("_R") })
+        val along = still("""{"id":"mancuerna","kind":"DUMBBELL","attachTo":"hand_R","rotationDeg":[0,90,0]}""")
+        assertTrue("a lo largo del antebrazo: $along", along.any { !it.ok })
     }
 
     /** Solo informa: el umbral se pondrá cuando el tobillo pueda girar (`ankle.rot`). */
@@ -164,6 +207,10 @@ class ClipSamplesTest {
         val down = all.first(); val up = all.last()
         assertEquals("cuelga bajo el hombro", down.joint("shoulder_R").y, down.gear.point("mancuerna.grip").y, 40f)
         assertTrue("empieza con el brazo recto", down.pose.angles.first { it.joint == "elbow_R" && it.axis == "flex" }.deg < 5f)
+        for (m in all) {
+            val support = m.pose.angles.first { it.joint == "elbow_L" && it.axis == "flex" }.deg
+            assertTrue("t=${m.at}: el brazo de apoyo está doblado $support°", support < 6f)
+        }
         assertTrue("el codo pasa del tronco", up.joint("elbow_R").z > up.joint("shoulder_R").z)
         assertTrue("acaba en la cintura", up.gear.point("mancuerna.grip").y in -260f..-120f)
     }

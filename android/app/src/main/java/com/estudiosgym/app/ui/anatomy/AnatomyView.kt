@@ -212,7 +212,8 @@ private fun createGlView(
 
         // Se espera a que no llegue un segundo toque: así el doble toque (reiniciar la vista) no cambia la selección.
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-            if (onPick == null) return true
+            // Sin pulsación larga (abajo), un dedo que se queda quieto mucho rato llega aquí al levantarse: no es un toque.
+            if (onPick == null || e.eventTime - e.downTime > ViewConfiguration.getLongPressTimeout()) return true
             val x = e.x.toInt()
             val y = e.y.toInt()
             // El pase de identificadores corre en el hilo de OpenGL; el resultado vuelve al principal.

@@ -12,8 +12,21 @@ internal data class Overlap(val piece: String, val joint: String, val mm: Float,
 /** Lo que puede entrar la piel en una pieza sin que el clip lo diga: menos que esto no se ve y la piel tampoco es más exacta. */
 internal const val SKIN_TOLERANCE_MM = 5f
 
-/** Lo que se hunde el material en la mano o el pie que lo agarra o lo lleva. */
-internal const val GRIP_MM = 20f
+/**
+ * Lo que se perdona a la mano que se apoya y al pie que pisa o lleva una pieza. A la palma y los dedos que agarran, en el sólido que
+ * pasa por el agarre, todo: los dedos lo rodean. A la muñeca y al antebrazo, nada: la barra cruza la palma.
+ */
+internal const val SUPPORT_MM = 10f
+
+/** Desde la muñeca hacia los dedos, donde empieza la palma. */
+private const val PALM_STARTS_MM = 35f
+
+/** Las 26 direcciones de un cubo: hacia dónde se prueba a sacar una pieza con muchas caras (una bola). */
+private val AROUND = (0 until 27).filter { it != 13 }.map { k ->
+    val v = floatArrayOf(k % 3 - 1f, k / 3 % 3 - 1f, k / 9 - 1f)
+    val n = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+    FloatArray(3) { v[it] / n }
+}
 
 /** Un sólido convexo de una malla, como planos hacia fuera (nx, ny, nz, d) y su caja, en coordenadas de la malla. */
 private class Solid(val planes: FloatArray, val low: FloatArray, val high: FloatArray) {
@@ -40,6 +53,48 @@ private class Solid(val planes: FloatArray, val low: FloatArray, val high: Float
         }
         return least
     }
+
+    private val ways = (planes.indices step 4).map { floatArrayOf(planes[it], planes[it + 1], planes[it + 2]) }.takeIf { it.size <= 40 } ?: AROUND
+
+    /**
+     * Lo menos que hay que mover la pieza, en la mejor dirección, para que no le quede dentro ninguno de esos puntos (x, y, z seguidos).
+     * Apoyada en la piel basta con lo que se ha hundido. Si la atraviesa, tiene piel por todos los lados: sacarla cuesta al menos su
+     * medio grosor (los 14 mm de una barra), por fina que sea, y la distancia de cada punto a la cara más cercana no lo vería.
+     */
+    fun push(points: FloatArray, count: Int): Float {
+        var best = Float.MAX_VALUE
+        for (u in ways) {
+            var need = 0f
+            for (i in 0 until 3 * count step 3) {
+                var exit = Float.MAX_VALUE
+                for (k in planes.indices step 4) {
+                    val along = planes[k] * u[0] + planes[k + 1] * u[1] + planes[k + 2] * u[2]
+                    if (along <= 1e-4f) continue
+                    val d = planes[k + 3] - planes[k] * points[i] - planes[k + 1] * points[i + 1] - planes[k + 2] * points[i + 2]
+                    if (d / along < exit) exit = d / along
+                }
+                if (exit > need) need = exit
+                if (need >= best) break
+            }
+            if (need < best) best = need
+        }
+        return best
+    }
+}
+
+/** Los puntos de la piel que quedan dentro de un sólido y se mueven con la misma articulación. */
+private class Inside {
+    var points = FloatArray(96)
+    var count = 0
+    var deepest = 0f
+    var muscle = ""
+
+    fun add(x: Float, y: Float, z: Float, depth: Float, from: String) {
+        if (3 * count == points.size) points = points.copyOf(2 * points.size)
+        points[3 * count] = x; points[3 * count + 1] = y; points[3 * count + 2] = z
+        count++
+        if (depth > deepest) { deepest = depth; muscle = from }
+    }
 }
 
 private fun solids(mesh: EquipmentMesh): List<Solid> = mesh.solids.mapIndexed { s, start ->
@@ -65,6 +120,14 @@ private fun solids(mesh: EquipmentMesh): List<Solid> = mesh.solids.mapIndexed { 
 /** Lo que no cambia entre clips de un modelo: la piel en reposo y con qué articulación se mueve más cada vértice. */
 private class SkinPiece(val id: String, val rest: FloatArray, val idx: IntArray, val w: IntArray) {
     val main = IntArray(rest.size / 3) { v -> idx[4 * v + (0 until INFLUENCES).maxBy { w[4 * v + it] }] }
+
+    /** Si el vértice que empieza en `rest[at]` es de la palma o los dedos, y no de la muñeca. */
+    fun isPalm(at: Int, skeleton: Skeleton, limb: Limb): Boolean {
+        val f = frames.getOrPut(limb) { EndFrame(skeleton, limb) }
+        return (0..2).sumOf { (rest[at + it] - f.center[it]) * f.third[it] } > PALM_STARTS_MM
+    }
+
+    private val frames = HashMap<Limb, EndFrame>()
 }
 
 private val skins = java.util.WeakHashMap<AnatomyModel, List<SkinPiece>>()
@@ -76,54 +139,78 @@ private fun joined(anchor: String?): List<String> = when (val limb = anchor?.let
 
 /**
  * Cuánto se mete la piel (todas las piezas de `model`, ya movidas) en el material a lo largo del clip, por pieza y articulación. Cada
- * caja, cilindro y bola del material es un sólido convexo y se mira cada vértice de la piel contra él; el suelo es todo lo que hay
- * bajo z = 0. Sale todo lo que pasa de [SKIN_TOLERANCE_MM], permitido o no ([Overlap.ok]): lo permitido es lo que agarra o lleva cada
- * mano y pie ([GRIP_MM]) y los `contacts` del clip. El cable en sí no se mira (es más fino que la distancia entre vértices).
+ * caja, cilindro y bola del material es un sólido convexo: se buscan los vértices de la piel que tiene dentro y se mide cuánto habría que
+ * apartarlo ([Solid.push]); el suelo es todo lo que hay bajo z = 0. Sale todo lo que pasa de [SKIN_TOLERANCE_MM], permitido o no
+ * ([Overlap.ok]): lo permitido son las manos y los pies que agarran o llevan la pieza ([SUPPORT_MM]) y los `contacts` del clip. El cable en
+ * sí no se mira (es más fino que la distancia entre vértices).
  */
 internal fun skinInGear(model: AnatomyModel, clip: Clip, instants: Int = 25): List<Overlap> {
     val pieces = synchronized(skins) { skins.getOrPut(model) { model.pieces.map { SkinPiece(it.id, model.positions(it), model.segmentIndices(it), model.segmentWeights(it)) } } }
-    val joints = model.skeleton.joints
+    val skeleton = model.skeleton
+    val joints = skeleton.joints
     val scene = clip.scene()
     val solids = scene.pieces.map { p -> p.parts.mapIndexed { k, part -> if (p.kind == EquipmentKind.CABLE && k == 1) emptyList() else solids(part.mesh) } }
     val floor = scene.pieces.firstOrNull { it.kind == EquipmentKind.FLOOR }?.id ?: "suelo"
 
     val allowed = HashMap<Pair<String, String>, Float>()
     fun allow(piece: String, ids: List<String>, mm: Float) = ids.forEach { allowed.merge(piece to it, mm, ::maxOf) }
-    for (e in clip.equipment) allow(e.id, joined(e.attachTo), GRIP_MM)
+    val hands = Limb.entries.filter { it.hand }.associate { skeleton.requireJoint(it.joints.last()) to it }
+    val grips = HashSet<Pair<String, Limb>>()
+    fun hold(piece: String, limb: Limb, gripping: Boolean) {
+        if (gripping) grips += piece to limb else allow(piece, joined(limb.id), SUPPORT_MM)
+    }
+    for (e in clip.equipment) e.attachTo?.let(Limb::of)?.let { hold(e.id, it, it.hand) }
     for (step in clip.steps) step.limb?.let { track ->
-        for (key in track.track.values) key.ref?.let { allow(scene.pieces[it.piece].id, joined(track.limb.id), GRIP_MM) }
+        for (key in track.track.values) key.ref?.let { hold(scene.pieces[it.piece].id, track.limb, track.limb.hand && track.orient != Orient.FLAT) }
     }
     for (c in clip.contacts) allow(c.piece, c.body, c.mm)
 
     val worst = HashMap<Pair<String, String>, Overlap>()
     val bones = FloatArray(joints.size * FLOATS_PER_JOINT)
     val low = FloatArray(3); val high = FloatArray(3)
-    val counts = HashMap<Pair<String, String>, Int>()
     for (i in 0 until instants) {
         val t = clip.durationS * i / (instants - 1)
-        model.skeleton.solveInto(clip.poseAt(t, model.skeleton, scene), bones)
-        counts.clear()
-        fun note(piece: String, joint: Int, muscle: String, mm: Float) {
+        val pose = clip.poseAt(t, skeleton, scene)
+        skeleton.solveInto(pose, bones)
+        val world = if (grips.isEmpty()) null else skeleton.solve(pose)
+        fun note(piece: String, joint: Int, muscle: String, mm: Float, vertices: Int) {
             val key = piece to joints[joint].id
-            val n = counts.merge(key, 1, Int::plus)!!
             val old = worst[key]
-            worst[key] = if (old == null || mm > old.mm) Overlap(piece, key.second, mm, allowed[key] ?: SKIN_TOLERANCE_MM, t, muscle, maxOf(n, old?.vertices ?: 0))
-            else if (n > old.vertices) old.copy(vertices = n) else old
+            if (old == null || mm > old.mm) worst[key] = Overlap(piece, key.second, mm, allowed[key] ?: SKIN_TOLERANCE_MM, t, muscle, vertices)
         }
+        val inside = HashMap<Triple<Int, Solid, Int>, Inside>() // pieza, sólido y articulación
         for (skin in pieces) {
             val p = skinAll(skin.rest, skin.idx, skin.w, bones)
             low.fill(Float.MAX_VALUE); high.fill(-Float.MAX_VALUE)
             for (k in p.indices) { val a = k % 3; if (p[k] < low[a]) low[a] = p[k]; if (p[k] > high[a]) high[a] = p[k] }
-            if (low[2] < -SKIN_TOLERANCE_MM) for (v in p.indices step 3) if (p[v + 2] < -SKIN_TOLERANCE_MM) note(floor, skin.main[v / 3], skin.id, -p[v + 2])
+            if (low[2] < -SKIN_TOLERANCE_MM) for ((joint, all) in (2 until p.size step 3).filter { p[it] < -SKIN_TOLERANCE_MM }.groupBy { skin.main[it / 3] }) {
+                note(floor, joint, skin.id, -all.minOf { p[it] }, all.size)
+            }
             for ((g, gear) in scene.pieces.withIndex()) for ((k, part) in gear.parts.withIndex()) for (solid in solids[g][k]) {
                 val m = part.transform
                 if (!solid.near(m, low, high)) continue
+                // Las manos cuyo agarre pasa por este sólido.
+                val held = hands.filterValues { limb ->
+                    (gear.id to limb) in grips && Contacts.rest(skeleton, limb, "grip").let { r ->
+                        val c = world!![skeleton.requireJoint(limb.joints.last())].apply(Vec3(r[0].toFloat(), r[1].toFloat(), r[2].toFloat()))
+                        val x = c.x - m[12]; val y = c.y - m[13]; val z = c.z - m[14]
+                        solid.depth(m[0] * x + m[1] * y + m[2] * z, m[4] * x + m[5] * y + m[6] * z, m[8] * x + m[9] * y + m[10] * z) > 0f
+                    }
+                }
                 for (v in p.indices step 3) {
                     val x = p[v] - m[12]; val y = p[v + 1] - m[13]; val z = p[v + 2] - m[14]
-                    val mm = solid.depth(m[0] * x + m[1] * y + m[2] * z, m[4] * x + m[5] * y + m[6] * z, m[8] * x + m[9] * y + m[10] * z)
-                    if (mm > SKIN_TOLERANCE_MM) note(gear.id, skin.main[v / 3], skin.id, mm)
+                    val a = m[0] * x + m[1] * y + m[2] * z; val b = m[4] * x + m[5] * y + m[6] * z; val c = m[8] * x + m[9] * y + m[10] * z
+                    val depth = solid.depth(a, b, c)
+                    if (depth <= 0f) continue
+                    val joint = skin.main[v / 3]
+                    if (held[joint]?.let { skin.isPalm(v, skeleton, it) } == true) continue
+                    inside.getOrPut(Triple(g, solid, joint), ::Inside).add(a, b, c, depth, skin.id)
                 }
             }
+        }
+        for ((key, found) in inside) {
+            val mm = key.second.push(found.points, found.count)
+            if (mm > SKIN_TOLERANCE_MM) note(scene.pieces[key.first].id, key.third, found.muscle, mm, found.count)
         }
     }
     return worst.values.sortedByDescending { it.mm - it.allowed }

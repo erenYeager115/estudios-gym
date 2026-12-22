@@ -513,7 +513,7 @@ class ClipTest {
         assertEquals(listOf(ContactDto("barra", listOf("thoracic"), 8f)), contacts("""{"piece":"barra","body":["thoracic"],"mm":8}"""))
         for ((wrong, word) in listOf(
             """{"piece":"disco","body":["thoracic"]}""" to "disco", """{"piece":"barra","body":["pecho"]}""" to "pecho",
-            """{"piece":"barra","body":[]}""" to "parte del cuerpo", """{"piece":"barra","body":["neck"],"mm":90}""" to "mm",
+            """{"piece":"barra","body":[]}""" to "parte del cuerpo", """{"piece":"barra","body":["neck"],"mm":13}""" to "mm",
         )) assertTrue(wrong, word in assertThrows(wrong, AnatomyFormatException::class.java) { contacts(wrong) }.message!!)
     }
 
@@ -529,6 +529,24 @@ class ClipTest {
         assertTrue("$bad", bad.any { "codo de hand_R va a" in it && "mm/s" in it })
         val good = pull(340, ""","ik":[{"limb":"hand_R","target":"barra.grip_R","pole":[-0.6,0,-1]}]""")
         assertTrue("$good", good.none { "va y viene" in it || "mm/s" in it })
+    }
+
+    private fun arm(flex: Int, turn: Int = 0) = """"root":{"position":[0,0,1500],"rotationDeg":[$turn,0,0]},"angles":{"shoulder_R.flex":$flex}"""
+
+    private fun swing(vararg keys: String) = MeasuredSkeleton.model.skeleton.let { s ->
+        parseClips("""[{"id":"v","nameEs":"V","durationS":${keys.size - 1},"keys":[${keys.withIndex().joinToString { (i, a) -> """{"t":$i,$a}""" }}]}]""", s)
+            .single().check(s).filter { "va y viene" in it }
+    }
+
+    /** El vaivén repartido: una vuelta en cada tramo, ninguna en el fotograma de en medio. También en un brazo puesto con ángulos. */
+    @Test fun reversalsAreCountedOverTheWholePath() {
+        // Subir el brazo de abajo a arriba por delante lleva el codo hacia delante y lo devuelve (una vuelta en y): eso vale.
+        assertEquals(emptyList<String>(), swing(arm(0), arm(100)))
+        // De −40° a 220° (160 del hombro y 60 del cuerpo) sin parar en ningún extremo: en altura, abajo (0°) y arriba (180°), una en cada tramo.
+        val split = swing(arm(-40), arm(60), arm(160, turn = -60))
+        assertTrue("$split", split.any { "codo de hand_R va y viene 2 veces" in it })
+        // Ir y volver con el cambio de sentido en el fotograma es del autor.
+        assertEquals(emptyList<String>(), swing(arm(0), arm(120), arm(0), arm(120)))
     }
 
     /** Un pie fijado con la rodilla al frente: la diferencia es la que ya trae el pie de reposo, hasta que el tobillo pueda girar. */

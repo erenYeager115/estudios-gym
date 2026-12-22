@@ -24,10 +24,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.estudiosgym.app.MainActivity
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
+import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import com.estudiosgym.app.domain.anatomy.parseClips
 import com.estudiosgym.app.ui.theme.EstudiosTheme
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -109,11 +111,22 @@ class EmbeddedAnatomyTest {
         Thread.sleep(400)
     }
 
-    private fun body(embedded: Boolean, test: (Rect, OrbitCamera) -> Unit) {
+    private fun press(x: Float, y: Float, ms: Long) {
+        val down = SystemClock.uptimeMillis()
+        for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue("no se pudo tocar", instrumentation.uiAutomation.injectInputEvent(event, true))
+            event.recycle()
+            if (action == MotionEvent.ACTION_DOWN) Thread.sleep(ms)
+        }
+    }
+
+    private fun body(embedded: Boolean, onPick: ((Piece?) -> Unit)? = null, test: (Rect, OrbitCamera) -> Unit) {
         val camera = OrbitCamera()
         page({
             val scene = remember { SceneState(sceneStyles(model, null, null, 0), emptyList(), null) }
-            AnatomyView(model, scene, camera, Modifier.fillMaxWidth().height(300.dp), embedded = embedded, onUnavailable = {})
+            AnatomyView(model, scene, camera, Modifier.fillMaxWidth().height(300.dp), embedded = embedded, onPick = onPick, onUnavailable = {})
         }) { scenario -> test(waitForGl(scenario, 1).single(), camera) }
     }
 
@@ -157,6 +170,20 @@ class EmbeddedAnatomyTest {
         val x = r.exactCenterX(); val y = r.exactCenterY()
         drag((x - 250 to y) to (x + 250 to y), hold = 700)
         assertTrue("el cuerpo no giró", abs(camera.yaw - yaw) > 1f)
+    }
+
+    /** Un toque elige un músculo; el dedo quieto más de lo que dura una pulsación larga, no. */
+    @Test fun aLongStillPressDoesNotSelect() {
+        val picks = AtomicInteger()
+        body(embedded = false, onPick = { picks.incrementAndGet() }) { r, _ ->
+            press(r.exactCenterX(), r.exactCenterY(), 1200)
+            Thread.sleep(2500)
+            assertEquals("la pulsación larga eligió", 0, picks.get())
+            press(r.exactCenterX(), r.exactCenterY(), 40)
+            val limit = SystemClock.uptimeMillis() + 10_000
+            while (picks.get() == 0 && SystemClock.uptimeMillis() < limit) Thread.sleep(100)
+            assertEquals("el toque no eligió", 1, picks.get())
+        }
     }
 
     /** En una tarjeta de 328 × 300 dp el cuerpo ocupa todo el ancho, y fuera de la vista no queda ninguna vista de OpenGL. */

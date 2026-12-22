@@ -33,7 +33,7 @@
         "t": 0, "root": {"position": [0, -240, 545], "rotationDeg": [-90, 0, 0]},
         "angles": {"scapula_R.retr": 12, "wrist_R.flex": -15},
         "ik": [
-          {"limb": "foot_R", "target": "world:-235,-600,0", "pole": [-0.1, -1, 0.3]},
+          {"limb": "foot_R", "target": "world:-235,-600,0", "pole": [-0.14, -1, 0.3]},
           {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.8, -0.6, -0.8]}
         ]
       },
@@ -65,21 +65,21 @@
     "view": {"yawDeg": -120, "pitchDeg": 15},
     "equipment": [
       {"id": "suelo", "kind": "FLOOR", "position": [0, -750, 0], "params": {"lengthMm": 3000}},
-      {"id": "banco", "kind": "FLAT_BENCH", "position": [170, -1150, 0]},
+      {"id": "banco", "kind": "FLAT_BENCH", "position": [170, -1180, 0]},
       {"id": "mancuerna", "kind": "DUMBBELL", "attachTo": "hand_R"}
     ],
     "keys": [
       {
-        "t": 0, "root": {"position": [0, 0, 790], "rotationDeg": [74, 0, 0]},
+        "t": 0, "root": {"position": [0, 0, 794], "rotationDeg": [74, 0, 0]},
         "angles": {"neck.flex": -15, "scapula_R.retr": -10},
         "ik": [
           {"limb": "foot_R", "target": "world:-150,-30,0", "pole": [0, -1, 0]},
           {"limb": "foot_L", "target": "world:140,-200,0", "pole": [0, -1, 0]},
           {"limb": "hand_L", "target": "banco.head", "orient": "flat", "dir": [0, 0.17, 1], "fingers": [0.35, -1, 0], "pole": [0.5, 1, 0]},
-          {"limb": "hand_R", "target": "world:-200,-490,322", "orient": "over", "dir": [0, -1, 0], "pole": [-0.2, 0.6, 1]}
+          {"limb": "hand_R", "target": "world:-200,-490,326", "orient": "over", "dir": [0, -1, 0], "pole": [-0.2, 0.6, 1]}
         ]
       },
-      {"t": 1.2, "angles": {"scapula_R.retr": 15}, "ik": [{"limb": "hand_R", "target": "world:-235,-250,760"}]}
+      {"t": 1.2, "angles": {"scapula_R.retr": 15}, "ik": [{"limb": "hand_R", "target": "world:-235,-250,764"}]}
     ]
   }
 ]

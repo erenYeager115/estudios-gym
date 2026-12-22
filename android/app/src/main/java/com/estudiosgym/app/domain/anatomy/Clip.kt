@@ -42,10 +42,11 @@ data class ClipDto(
  * Un roce **buscado** entre el cuerpo y una pieza: la barra en el trapecio, la espalda en el banco. La app no lo usa; es para el
  * repaso de los clips, que mide si la piel se mete en el material y avisa de todo lo que no esté aquí. `body` son articulaciones
  * (`thoracic` = la piel que se mueve con el pecho, `hip_R` = el muslo derecho; con los dos lados si toca con los dos) y `mm`, lo que se
- * deja que se hunda. Una mano o un pie que agarra la pieza o que la lleva no hace falta ponerlo.
+ * deja que se hunda (12 como mucho). Una pieza que atraviesa el cuerpo no es un roce: sale siempre, esté aquí o no. Una mano o un pie que
+ * agarra la pieza o que la lleva no hace falta ponerlo. La barra en el trapecio: `"body": ["thoracic", "scapula_R", "scapula_L"]`.
  */
 @Serializable
-data class ContactDto(val piece: String, val body: List<String>, val mm: Float = 15f)
+data class ContactDto(val piece: String, val body: List<String>, val mm: Float = 10f)
 
 /**
  * Desde dónde se mira al empezar (después se gira con el dedo). `yawDeg` (−180…180): 0 de frente, −90 desde la derecha del cuerpo,
@@ -286,7 +287,7 @@ class Clip internal constructor(
         }
         val joints = skeleton.joints
         val before = Array(joints.size) { Rigid() }
-        val bends = stage.bends()
+        val bends = stage.bends(timeline.times)
         // La vuelta de un pingpong pasa por las mismas posturas.
         val steps = ceil(durationS * 120 - 1e-3).toInt()
         val moments = ((0..steps).map { durationS * it / steps } + timeline.times.toList()).distinct().sorted()
@@ -295,12 +296,12 @@ class Clip internal constructor(
             stage.place(t)
             for (bend in bends) {
                 val dt = if (t > 0) t - bend.time else 0f
-                bend.move(t, timeline.times.any { it == t })
+                bend.move(t)
                 if (dt > 1e-4f && bend.step / dt > MAX_BEND_SPEED) report("${bend.name} deprisa", bend.step / dt) {
                     "${bend.name} va a ${(bend.step / dt).roundToInt()} mm/s respecto a ${bend.from} (como mucho $MAX_BEND_SPEED)"
                 }
                 if (bend.turns > 1) report("${bend.name} vaivén", bend.turns.toDouble()) {
-                    "${bend.name} va y viene ${bend.turns} veces entre dos fotogramas (más de $REVERSAL_MM mm cada vez): da otro polo o mueve el agarre"
+                    "${bend.name} va y viene ${bend.turns} veces fuera de los fotogramas (más de $REVERSAL_MM mm cada vez): da otro polo o mueve el agarre"
                 }
             }
             for (r in stage.results()) {
@@ -341,8 +342,11 @@ private const val MAX_BEND_SPEED = 1700.0
 /** Un cambio de sentido del codo o la rodilla cuenta si después recorre más que esto. */
 private const val REVERSAL_MM = 15.0
 
-/** Más que esto no es un roce. */
-private const val MAX_CONTACT_MM = 40f
+/** Más que esto no es un roce. Tiene que ser menos que el radio de la barra (14): lo que cuesta, como poco, sacarla del cuerpo si lo atraviesa. */
+private const val MAX_CONTACT_MM = 12f
+
+/** Un cambio de sentido a menos de esto de un fotograma es el del propio movimiento (s). */
+private const val KEY_MARGIN_S = 0.03f
 
 /** Una barra cruza la palma en diagonal, no justo a lo largo del pulgar: hasta aquí se da por bueno. */
 private const val MAX_HAND_TILT_DEG = 20f
@@ -377,10 +381,12 @@ private val BALLS = listOf(
 private val END_BALLS = mapOf("grip" to 60.0, "palm" to 45.0, "heel" to 15.0, "ball" to 15.0, "toe" to 15.0)
 
 /**
- * Recorrido de un codo (o rodilla) respecto a su hombro (o cadera). Entre dos fotogramas todo lo que escribe el autor va en línea
- * recta, así que el codo puede salir y volver una vez, pero no más: si `turns` pasa de 1 es que la solución salta de un lado a otro.
+ * Recorrido de un codo (o rodilla) respecto a su hombro (o cadera). Todo lo que escribe el autor va en línea recta de un fotograma a
+ * otro, así que el codo puede salir y volver una vez, pero no más: si `turns` pasa de 1 es que la solución salta de un lado a otro. Se
+ * cuenta en todo el recorrido, aunque el salto se reparta entre dos tramos; solo vuelve a empezar cuando el codo da la vuelta justo en
+ * un fotograma (`keys`), que es el autor cambiando de sentido.
  */
-internal class Bend(private val body: BodyState, val limb: Limb) {
+internal class Bend(private val body: BodyState, val limb: Limb, private val keys: FloatArray) {
     val name = (if (limb.hand) "el codo" else "la rodilla") + " de ${limb.id}"
     val from = if (limb.hand) "el hombro" else "la cadera"
     private val ball = body.skeleton.requireJoint(limb.joints[0])
@@ -388,6 +394,7 @@ internal class Bend(private val body: BodyState, val limb: Limb) {
     private val at = DoubleArray(3)
     private val now = DoubleArray(3)
     private val far = DoubleArray(3)
+    private val farAt = FloatArray(3)
     private val way = IntArray(3)
     private val turned = IntArray(3)
     var time = -1f; private set
@@ -395,7 +402,7 @@ internal class Bend(private val body: BodyState, val limb: Limb) {
     var step = 0.0; private set
     val turns get() = turned.max()
 
-    fun move(t: Float, key: Boolean) {
+    fun move(t: Float) {
         body.world[hinge].apply(body.skeleton.joints[hinge].center.toArray(), now)
         body.world[ball].apply(body.skeleton.joints[ball].center.toArray(), at.also { at.copyInto(last) })
         for (k in 0..2) at[k] = now[k] - at[k]
@@ -403,15 +410,15 @@ internal class Bend(private val body: BodyState, val limb: Limb) {
         for (k in 0..2) {
             val d = at[k] - far[k]
             when {
-                time < 0 -> far[k] = at[k]
-                way[k] != 0 && d * way[k] >= 0 -> far[k] = at[k] // sigue igual: `far` es lo más lejos que ha llegado
+                time < 0 -> { far[k] = at[k]; farAt[k] = t }
+                way[k] != 0 && d * way[k] >= 0 -> { far[k] = at[k]; farAt[k] = t } // sigue igual: `far` es lo más lejos que ha llegado
                 abs(d) > REVERSAL_MM -> {
-                    if (way[k] != 0) turned[k]++
+                    if (keys.any { abs(it - farAt[k]) < KEY_MARGIN_S }) turned[k] = 0 else if (way[k] != 0) turned[k]++
                     way[k] = if (d > 0) 1 else -1
                     far[k] = at[k]
+                    farAt[k] = t
                 }
             }
-            if (key) { way[k] = 0; turned[k] = 0; far[k] = at[k] }
         }
         time = t
     }
@@ -570,8 +577,8 @@ internal class ClipStage(val clip: Clip, skeleton: Skeleton, private val scene: 
         LimbResult(it.limb, s.residualMm, s.orientationErrorDeg, s.swivelDeg)
     }
 
-    /** Los codos y rodillas que decide la cinemática inversa. */
-    fun bends(): List<Bend> = clip.steps.mapNotNull { it.limb }.map { Bend(body, it.limb) }
+    /** Los codos y rodillas, los decida la cinemática inversa o los ángulos. */
+    fun bends(keys: FloatArray): List<Bend> = Limb.entries.filter { l -> l.joints.all { body.skeleton.indexOf(it) >= 0 } }.map { Bend(body, it, keys) }
 
     /** Pies planos y fijados: hacia dónde van la punta y la rodilla. */
     fun footTurns(): List<FootTurn> = clip.steps.mapNotNull { it.limb }.filter { !it.limb.hand && it.orient == Orient.FLAT && pinned[it.limb.ordinal] }.map { track ->
