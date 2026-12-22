@@ -3,6 +3,7 @@ package com.estudiosgym.app.ui.anatomy
 import com.estudiosgym.app.domain.anatomy.MuscleGroup
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
+import com.estudiosgym.app.domain.anatomy.PieceStyle
 import com.estudiosgym.app.domain.anatomy.Side
 
 /**
@@ -48,6 +49,13 @@ internal object PieceShaping {
             }
         }
     }
+
+    /**
+     * Lo que se hunde de verdad al dibujar. Con zonas teñidas (origen e inserción, en las fichas) no se hunden ni los
+     * huesos teñidos, que tienen que verse enteros, ni el músculo elegido, porque el hueso le taparía el borde.
+     */
+    fun drawnSinkMm(sink: Float, style: PieceStyle, zonesPainted: Boolean, hasZone: Boolean): Float =
+        if (zonesPainted && (hasZone || style == PieceStyle.SELECTED)) 0f else sink
 
     private val MEETS_AT_THE_CENTRE = setOf(
         "rectus_abdominis", "lats", "traps_upper", "traps_mid", "rhomboids", "erectors",

@@ -3,6 +3,7 @@ package com.estudiosgym.app.ui.anatomy
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -110,8 +111,9 @@ class AnatomyNavigationTest {
         noLinesFlag.delete()
     }
 
-    /** Dónde está el cuerpo en 3D en la pantalla. */
+    /** Dónde está el cuerpo en 3D en la pantalla. Vacía antes el caché del árbol, que a veces sigue en la pantalla anterior. */
     private fun bodyBounds(): Rect? {
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         fun walk(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             if (node.contentDescription?.toString() == BODY_DESCRIPTION) return node
             for (i in 0 until node.childCount) node.getChild(i)?.let { child -> walk(child)?.let { return it } }
@@ -140,6 +142,73 @@ class AnatomyNavigationTest {
         return muscle to ink
     }
 
+    /** Los píxeles de la pantalla en una franja de ±[STRIP] columnas alrededor del centro del cuerpo, fila a fila. */
+    private fun centralStrip(from: Float, to: Float): List<IntArray> {
+        val bounds = bodyBounds() ?: return emptyList()
+        val shot = instrumentation.uiAutomation.takeScreenshot() ?: return emptyList()
+        val copy = shot.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        val top = bounds.top + (bounds.height() * from).toInt()
+        val bottom = bounds.top + (bounds.height() * to).toInt()
+        return (top until bottom).map { y ->
+            IntArray(2 * STRIP + 1).also { copy.getPixels(it, 0, it.size, bounds.centerX() - STRIP, y, it.size, 1) }
+        }
+    }
+
+    private fun light(c: Int) = (Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)) / 10
+
+    /**
+     * Si la fila tiene una raya fina en el centro: más oscura que lo que hay a los dos lados. Se compara con los lados y
+     * no con el color de la tinta porque las líneas finas son la tinta mezclada con el músculo.
+     */
+    private fun hasCentreLine(row: IntArray): Boolean {
+        val centre = (STRIP - 3..STRIP + 3).minOf { light(row[it]) }
+        val left = (0..2).sumOf { light(row[it]) } / 3
+        val right = (row.size - 3 until row.size).sumOf { light(row[it]) } / 3
+        return centre < minOf(left, right) - LINE_DROP
+    }
+
+    private fun assertNoCentreLine(what: String, from: Float, to: Float) {
+        val rows = centralStrip(from, to)
+        assertTrue("$what: no hay franja que mirar", rows.size > 40)
+        val muscle = rows.count { row -> Color.red(row[0]) - Color.green(row[0]) > 40 && Color.red(row.last()) - Color.green(row.last()) > 40 }
+        assertTrue("$what: solo $muscle de ${rows.size} filas son músculo", muscle > rows.size * 9 / 10)
+        val lines = rows.count(::hasCentreLine)
+        assertTrue("$what: raya en el centro en $lines de ${rows.size} filas", lines <= rows.size / 10)
+    }
+
+    /** Espera a que en el centro del pecho se vea el esternón (de frente) o músculo (de espaldas). */
+    private fun waitForSide(front: Boolean) {
+        val limit = System.currentTimeMillis() + 15_000
+        fun muscleRows() = centralStrip(0.24f, 0.28f).let { rows ->
+            rows.isNotEmpty() && rows.count { Color.red(it[STRIP]) - Color.green(it[STRIP]) > 40 } > rows.size / 2
+        }
+        while (muscleRows() == front && System.currentTimeMillis() < limit) Thread.sleep(200)
+        assertTrue("no se ve el cuerpo ${if (front) "de frente" else "de espaldas"}", muscleRows() != front)
+        Thread.sleep(500) // que termine de girar
+    }
+
+    /** Las dos mitades del abdomen y de la espalda se ven como una sola pieza: sin raya en el centro. */
+    @Test fun thereIsNoLineDownTheMiddleOfTheBody() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("pestaña Anatomía") { "Anatomía" in it }
+            click("Anatomía")
+            waitForBody("con las líneas", lines = true)
+            click("Frente")
+            waitForSide(front = true)
+            assertNoCentreLine("abdomen", 0.34f, 0.46f)
+            click("Espalda")
+            waitForSide(front = false)
+            // Entre las dos franjas está la punta del trapecio, que sí lleva línea (son dos grupos).
+            assertNoCentreLine("trapecio", 0.22f, 0.32f)
+            assertNoCentreLine("dorsal", 0.37f, 0.43f)
+        }
+    }
+
+    private companion object {
+        const val STRIP = 9
+        const val LINE_DROP = 12
+    }
+
     private fun waitForBody(what: String, lines: Boolean) {
         val limit = System.currentTimeMillis() + 15_000
         var seen = musclesAndInk()
@@ -148,7 +217,7 @@ class AnatomyNavigationTest {
             Thread.sleep(200)
             seen = musclesAndInk()
         }
-        assertTrue("$what (líneas: $lines): músculo ${seen.first} px, tinta ${seen.second} px", good())
+        assertTrue("$what (líneas: $lines): músculo ${seen.first} px, tinta ${seen.second} px, cuerpo en ${bodyBounds()}", good())
     }
 
     /** Un toque de verdad en el centro del cuerpo, algo a un lado: cae en el recto abdominal. */

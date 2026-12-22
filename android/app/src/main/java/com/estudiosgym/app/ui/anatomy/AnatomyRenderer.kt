@@ -335,8 +335,8 @@ internal class AnatomyRenderer(
             GLES30.glUniform3f(uMin, piece.min.x, piece.min.y, piece.min.z)
             GLES30.glUniform3f(uSize, piece.max.x - piece.min.x, piece.max.y - piece.min.y, piece.max.z - piece.min.z)
             GLES30.glUniform2f(uWeld, weldSides[piece.index], weldNormals[piece.index])
-            // Un hueso con zonas teñidas no se hunde: el origen y la inserción tienen que verse enteros.
-            GLES30.glUniform1f(uSink, if (paintsZones && pieceZoneMasks[piece.index] != 0) 0f else sinks[piece.index])
+            val sink = PieceShaping.drawnSinkMm(sinks[piece.index], style, paintsZones, pieceZoneMasks[piece.index] != 0)
+            GLES30.glUniform1f(uSink, sink)
             GLES30.glUniform1i(uZoneMask, if (paint) pieceZoneMasks[piece.index] else 0)
             if (flat) {
                 val id = pickId(piece) // 0 en el cuerpo base: tapa, pero no se elige
@@ -591,7 +591,7 @@ void main() {
     vec3 n = normalize(vNormal);
     if (dot(n, toEye) < 0.0) n = -n; // cara trasera
     float d = dot(n, normalize(vec3(-0.4, 0.6, 0.7)));
-    float soft = max(fwidth(d), 0.03); // el paso de un tono a otro, sin dientes de sierra
+    float soft = max(fwidth(d), 0.12); // paso suave: con un corte duro, cualquier bulto pequeño salía como una mancha
     float tone = 0.66 + 0.16 * smoothstep(0.18 - soft, 0.18 + soft, d) + 0.18 * smoothstep(0.55 - soft, 0.55 + soft, d);
     float rim = pow(1.0 - clamp(dot(n, toEye), 0.0, 1.0), 3.0) * 0.25;
     outColor = vec4(base * tone + rim, 1.0);

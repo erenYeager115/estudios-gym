@@ -1,5 +1,6 @@
 package com.estudiosgym.app.ui.anatomy
 
+import com.estudiosgym.app.domain.anatomy.PieceStyle
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -56,5 +57,19 @@ class PieceShapingTest {
             "body_base_0_C" to 10f, "body_base_1_C" to 10f, "body_base_2_C" to 10f,
         )
         for ((id, mm) in expected) assertEquals(id, mm, PieceShaping.sinkMm(piece(id)), 0f)
+    }
+
+    /** En las fichas con origen e inserción teñidos, ni esos huesos ni el músculo elegido se hunden: el hueso taparía su borde. */
+    @Test fun withPaintedZonesTheSelectedMuscleAndItsBonesDoNotSink() {
+        fun drawn(id: String, style: PieceStyle, zonesPainted: Boolean, hasZone: Boolean) =
+            PieceShaping.drawnSinkMm(PieceShaping.sinkMm(piece(id)), style, zonesPainted, hasZone)
+
+        assertEquals(0f, drawn("erectors_L", PieceStyle.SELECTED, zonesPainted = true, hasZone = false), 0f)
+        assertEquals(0f, drawn("humerus_L", PieceStyle.DIMMED, zonesPainted = true, hasZone = true), 0f)
+        // Lo demás sigue como siempre.
+        assertEquals(6f, drawn("humerus_L", PieceStyle.DIMMED, zonesPainted = true, hasZone = false), 0f)
+        assertEquals(3f, drawn("erectors_L", PieceStyle.DIMMED, zonesPainted = true, hasZone = false), 0f)
+        assertEquals(3f, drawn("erectors_L", PieceStyle.SELECTED, zonesPainted = false, hasZone = false), 0f)
+        assertEquals(6f, drawn("humerus_L", PieceStyle.NORMAL, zonesPainted = false, hasZone = true), 0f)
     }
 }
