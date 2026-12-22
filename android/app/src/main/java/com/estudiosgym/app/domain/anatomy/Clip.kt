@@ -1,7 +1,10 @@
 package com.estudiosgym.app.domain.anatomy
 
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.acos
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -14,6 +17,11 @@ import kotlinx.serialization.json.JsonPrimitive
  * Una animación escrita a mano. Unidades: mm, grados y segundos; mundo con x = izquierda del cuerpo de pie, y = espalda, z =
  * arriba y el suelo en z = 0. `loop`: `pingpong` (va y vuelve; `durationS` es solo la ida) o `loop` (vuelve a empezar, y del último
  * fotograma al primero también se interpola).
+ *
+ * `mirror`: se escribe solo el lado derecho y el izquierdo sale de él: los ángulos `_R` pasan a `_L` tal cual, y las manos y pies
+ * fijados, reflejados en x = 0 (`world:`, `pole`, `dir` y `fingers` con la x cambiada de signo; los puntos y piezas `_R`, por su
+ * pareja `_L`). Un ángulo o un miembro `_L` que salga en algún fotograma es del autor en todo el clip y no se copia. El tronco y el
+ * material no se tocan. Lo que no se puede reflejar sin adivinar se rechaza (ver [Mirror]).
  */
 @Serializable
 data class ClipDto(
@@ -21,6 +29,7 @@ data class ClipDto(
     val nameEs: String,
     val loop: String = "pingpong",
     val durationS: Float,
+    val mirror: Boolean = false,
     val equipment: List<EquipmentDto> = emptyList(),
     val keys: List<KeyDto>,
 )
@@ -31,7 +40,9 @@ data class ClipDto(
  *
  * - `angles`: `"knee_L.flex": 90`.
  * - `move`: material que se mueve, por id.
- * - `ease`: cómo se va de aquí al siguiente: `smooth` (arranca y frena), `linear`, `in` (solo arranca despacio) u `out` (solo frena).
+ * - `ease`: cómo pasa el tiempo **para todo el clip** de aquí al fotograma siguiente: `smooth` (arranca y frena), `linear`, `in` (solo
+ *   arranca despacio) u `out` (solo frena). Lo que se salta un fotograma va al mismo paso que lo demás. Con `smooth` y `smooth` el
+ *   movimiento se para en el de en medio; para pasar de largo, `in` y después `out`.
  */
 @Serializable
 data class KeyDto(
@@ -99,9 +110,24 @@ internal class Span {
     var mix = 0.0
 }
 
+/**
+ * El tiempo del clip con el suavizado de cada tramo entre dos fotogramas seguidos ya aplicado. Se calcula una vez por cuadro y las
+ * pistas interpolan en línea recta sobre él: así todo arranca, frena y se para a la vez, nombre los fotogramas que nombre.
+ */
+internal class Timeline(val times: FloatArray, private val eases: Array<Ease>, private val wrapAt: Float?) {
+    fun eased(t: Float): Double {
+        var i = times.size - 1
+        while (i > 0 && times[i] > t) i--
+        val from = times[i].toDouble()
+        val length = (if (i < times.size - 1) times[i + 1] else wrapAt ?: return t.toDouble()) - from
+        return if (length <= 0) t.toDouble() else from + length * eases[i].at(((t - from) / length).coerceIn(0.0, 1.0))
+    }
+}
+
 /** Los valores de una sola cosa (un eje, la raíz, un miembro…) en los fotogramas que la nombran, el primero en t = 0. */
-internal class Track<T>(private val times: FloatArray, private val eases: Array<Ease>, val values: List<T>, private val wrapAt: Float?) {
-    fun locate(t: Float, out: Span) {
+internal class Track<T>(private val times: FloatArray, val values: List<T>, private val wrapAt: Float?) {
+    /** `t`: el de [Timeline.eased]. */
+    fun locate(t: Double, out: Span) {
         var i = values.size - 1
         while (i > 0 && times[i] > t) i--
         val last = i == values.size - 1
@@ -113,7 +139,7 @@ internal class Track<T>(private val times: FloatArray, private val eases: Array<
             return
         }
         out.to = if (last) 0 else i + 1
-        out.mix = eases[i].at(((t - times[i]) / (end - times[i])).toDouble().coerceIn(0.0, 1.0))
+        out.mix = ((t - times[i]) / (end.toDouble() - times[i])).coerceIn(0.0, 1.0)
     }
 }
 
@@ -142,6 +168,7 @@ class Clip internal constructor(
     val pingpong: Boolean,
     val durationS: Float,
     val equipment: List<EquipmentDto>,
+    internal val timeline: Timeline,
     internal val position: Track<DoubleArray>,
     internal val turn: Track<Quat>,
     internal val angles: List<AngleTrack>,
@@ -174,7 +201,7 @@ class Clip internal constructor(
         return player.body.toPose()
     }
 
-    /** Cómo de bien queda fijado cada miembro en ese segundo (los sueltos no salen). */
+    /** Cómo de bien queda fijado cada miembro en ese segundo (los sueltos o a medio soltar no salen). */
     fun limbResults(seconds: Float, skeleton: Skeleton, equipment: EquipmentScene): List<LimbResult> {
         val player = player(skeleton, equipment)
         player.place(phase(seconds))
@@ -203,44 +230,43 @@ class Clip internal constructor(
     }
 
     /**
-     * Repaso para quien escribe el clip, en `samples` instantes: manos o pies que no llegan a su sitio o no quedan como se
-     * pidió, codos y rodillas que no pueden ir hacia su polo, límites, y pies, manos o rodillas bajo el suelo. Además recorre
-     * el clip entero en pasos de 1/120 s buscando saltos (un codo que cambia de lado). Vacía = bien. De cada problema sale solo
-     * el peor momento.
+     * Repaso para quien escribe el clip, cada 1/120 s y en cada fotograma clave: manos o pies que no llegan a su sitio o no quedan
+     * como se pidió, codos y rodillas que no pueden ir hacia su polo, límites, partes del cuerpo o del material bajo el suelo y
+     * saltos de un cuadro a otro (un codo que cambia de lado). A un miembro a medio soltar no se le pide que llegue. Vacía = bien.
+     * De cada problema sale solo el peor momento.
      */
-    fun check(skeleton: Skeleton, samples: Int = 31): List<String> {
+    fun check(skeleton: Skeleton): List<String> {
         val player = player(skeleton, scene())
         val worst = LinkedHashMap<String, Pair<Double, String>>()
-        fun report(what: String, size: Double, text: String) {
-            if (size > (worst[what]?.first ?: 0.0)) worst[what] = size to text
-        }
-        for (k in 0 until samples) {
-            val t = if (samples == 1) 0f else durationS * k / (samples - 1)
-            player.place(t)
-            val at = "clip $id, t = %.2f s".format(java.util.Locale.ROOT, t)
-            for (r in player.results()) {
-                if (r.residualMm > MAX_RESIDUAL_MM) report("${r.limb} mm", r.residualMm.toDouble(), "$at: ${r.limb.id} se queda a ${r.residualMm.toInt() + 1} mm de su objetivo")
-                if (r.orientationErrorDeg > if (r.limb.hand) MAX_HAND_TILT_DEG else MAX_FOOT_TILT_DEG) {
-                    report("${r.limb} giro", r.orientationErrorDeg.toDouble(), "$at: ${r.limb.id} queda girado ${r.orientationErrorDeg.toInt()}° respecto a lo pedido (límites de muñeca, antebrazo o tobillo)")
-                }
-                if (abs(r.swivelDeg) > MAX_SWIVEL_DEG) {
-                    report("${r.limb} polo", abs(r.swivelDeg).toDouble(), "$at: el codo o la rodilla de ${r.limb.id} se aparta ${abs(r.swivelDeg).toInt()}° del polo para respetar los límites")
-                }
-            }
-            for (problem in skeleton.checkLimits(player.body.toPose())) report(problem.substringBefore(':'), 1.0, "$at: $problem")
-            player.underFloor { what, depth -> report("$what suelo", depth, "$at: $what queda ${depth.toInt()} mm bajo el suelo") }
+        var t = 0f
+        fun report(what: String, size: Double, text: () -> String) {
+            if (size > (worst[what]?.first ?: 0.0)) worst[what] = size to "clip $id, t = %.2f s: %s".format(Locale.ROOT, t, text())
         }
         val joints = skeleton.joints
         val before = Array(joints.size) { Rigid() }
-        val steps = (periodS * 120).toInt() + 1
-        for (k in 0..steps) {
-            val t = phase(periodS * k / steps)
+        // La vuelta de un pingpong pasa por las mismas posturas.
+        val steps = ceil(durationS * 120 - 1e-3).toInt()
+        val moments = ((0..steps).map { durationS * it / steps } + timeline.times.toList()).distinct().sorted()
+        for (moment in moments) {
+            t = moment
             player.place(t)
+            for (r in player.results()) {
+                val name = r.limb.id
+                if (r.residualMm > MAX_RESIDUAL_MM) report("$name mm", r.residualMm.toDouble()) { "$name se queda a ${r.residualMm.toInt() + 1} mm de su objetivo" }
+                if (r.orientationErrorDeg > if (r.limb.hand) MAX_HAND_TILT_DEG else MAX_FOOT_TILT_DEG) report("$name giro", r.orientationErrorDeg.toDouble()) {
+                    "$name queda girado ${r.orientationErrorDeg.toInt()}° respecto a lo pedido (límites de ${if (r.limb.hand) "muñeca o antebrazo" else "tobillo"})"
+                }
+                if (abs(r.swivelDeg) > MAX_SWIVEL_DEG) report("$name polo", abs(r.swivelDeg).toDouble()) {
+                    "${if (r.limb.hand) "el codo" else "la rodilla"} de $name se aparta ${abs(r.swivelDeg).toInt()}° del polo para respetar los límites"
+                }
+            }
+            for (problem in skeleton.checkLimits(player.body.toPose())) report(problem.substringBefore(':'), 1.0) { problem }
+            player.underFloor { what, depth -> report("$what suelo", depth) { "$what queda ${depth.roundToInt()} mm bajo el suelo" } }
             for (i in joints.indices) {
                 val now = player.body.world[i]
-                val turned = now.degreesTo(before[i])
-                if (k > 0 && turned > MAX_STEP_DEG) {
-                    report("${joints[i].id} salto", turned, "clip $id, t = %.2f s: ${joints[i].id} salta ${turned.toInt()}° de un cuadro a otro (prueba otro polo)".format(java.util.Locale.ROOT, t))
+                if (t > 0) {
+                    val turned = now.degreesTo(before[i])
+                    if (turned > MAX_STEP_DEG) report("${joints[i].id} salto", turned) { "${joints[i].id} salta ${turned.toInt()}° de un cuadro a otro (prueba otro polo)" }
                 }
                 before[i].set(now)
             }
@@ -251,28 +277,33 @@ class Clip internal constructor(
 
 private const val MAX_RESIDUAL_MM = 2f
 
-/** Una barra cruza la palma en diagonal y, apoyada, la muñeca se dobla unos 20° más que por sí sola: hasta aquí se da por bueno. */
-private const val MAX_HAND_TILT_DEG = 30f
+/** Una barra cruza la palma en diagonal, no justo a lo largo del pulgar: hasta aquí se da por bueno. */
+private const val MAX_HAND_TILT_DEG = 20f
 private const val MAX_FOOT_TILT_DEG = 5f
 private const val MAX_SWIVEL_DEG = 45f
 
-/** Giro máximo de una parte del cuerpo en 1/120 s: 1440° por segundo, más que cualquier ejercicio. */
-private const val MAX_STEP_DEG = 12.0
+/** Giro máximo de una parte del cuerpo en 1/120 s: 720° por segundo, más que cualquier ejercicio. */
+private const val MAX_STEP_DEG = 6.0
 
 /** Hasta dónde puede bajar de z = 0 la planta del pie (criterio del plan) y lo demás, cuyo grosor es aproximado. */
 private const val FOOT_UNDER_FLOOR_MM = 5.0
 private const val BODY_UNDER_FLOOR_MM = 25.0
+private const val EQUIPMENT_UNDER_FLOOR_MM = 5.0
 
 // --- Reproducción ---
 
-/** Bola que envuelve una parte del cuerpo: `x` hacia fuera (en las de lado), `y` y `z` desde el centro de la articulación. */
-private class Ball(val joint: String, val x: Double, val y: Double, val z: Double, val radius: Double, val checkFloor: String? = null)
+/**
+ * Bola que envuelve una parte del cuerpo: `x` hacia fuera (en las de lado), `y` y `z` desde el centro de la articulación. `radius` es
+ * para encuadrar y se pasa un poco; `floorRadius`, para el suelo, es lo que hay de verdad hasta la espalda, la nuca o la piel del
+ * codo (medido en las mallas): tumbarse en el suelo no es hundirse.
+ */
+private class Ball(val joint: String, val name: String, val y: Double, val z: Double, val radius: Double, val floorRadius: Double)
 
 private val BALLS = listOf(
-    Ball("root", 0.0, 0.0, 0.0, 130.0), Ball("lumbar", 0.0, 0.0, 0.0, 110.0), Ball("thoracic", 0.0, 0.0, 180.0, 140.0),
-    Ball("neck", 0.0, -13.0, 180.0, 110.0, "cabeza"),
-    Ball("shoulder", 0.0, 0.0, 0.0, 75.0), Ball("elbow", 0.0, 0.0, 0.0, 45.0, "codo"),
-    Ball("hip", 0.0, 0.0, 0.0, 110.0), Ball("knee", 0.0, 0.0, 0.0, 55.0, "rodilla"),
+    Ball("root", "pelvis", 0.0, 0.0, 130.0, 100.0), Ball("lumbar", "cintura", 0.0, 0.0, 110.0, 75.0),
+    Ball("thoracic", "pecho", 0.0, 180.0, 140.0, 110.0), Ball("neck", "cabeza", -13.0, 180.0, 110.0, 110.0),
+    Ball("shoulder", "hombro", 0.0, 0.0, 75.0, 50.0), Ball("elbow", "codo", 0.0, 0.0, 45.0, 45.0),
+    Ball("hip", "cadera", 0.0, 0.0, 110.0, 75.0), Ball("knee", "rodilla", 0.0, 0.0, 55.0, 55.0),
 )
 
 /** Los puntos de la mano y el pie que cuentan para la caja, con el radio alrededor. */
@@ -331,9 +362,8 @@ internal class ClipPlayer(val clip: Clip, skeleton: Skeleton, private val scene:
             val i = skeleton.indexOf(ball.joint + side)
             if (i < 0) continue
             val c = skeleton.joints[i].center.toArray()
-            c[0] += if (side == "_R") -ball.x else ball.x
             c[1] += ball.y; c[2] += ball.z
-            restPoints += RestPoint(i, c, ball.radius, ball.checkFloor?.let { it + side.replace('_', ' ') }, ball.radius, BODY_UNDER_FLOOR_MM)
+            restPoints += RestPoint(i, c, ball.radius, ball.name + side.replace('_', ' '), ball.floorRadius, BODY_UNDER_FLOOR_MM)
         }
         for (limb in Limb.entries) for (contact in if (limb.hand) Contacts.HAND else Contacts.FOOT + "toe") {
             val radius = END_BALLS[contact] ?: continue
@@ -345,8 +375,9 @@ internal class ClipPlayer(val clip: Clip, skeleton: Skeleton, private val scene:
         }
     }
 
-    /** Coloca el cuerpo y el material en el momento `t` (0 a `durationS`). */
-    fun place(t: Float) {
+    /** Coloca el cuerpo y el material en el momento `at` (0 a `durationS`). */
+    fun place(at: Float) {
+        val t = clip.timeline.eased(at)
         for (track in clip.pieces) {
             track.position.locate(t, span)
             mix(track.position.values[span.from], track.position.values[span.to], span.mix, other)
@@ -378,12 +409,12 @@ internal class ClipPlayer(val clip: Clip, skeleton: Skeleton, private val scene:
         scene.stretchCables(body)
     }
 
-    private fun pin(track: LimbTrack, t: Float) {
+    private fun pin(track: LimbTrack, t: Double) {
         track.track.locate(t, span)
         var a = track.track.values[span.from]
         var b = track.track.values[span.to]
         val weight = (if (a.free) 0.0 else 1 - span.mix) + if (b.free) 0.0 else span.mix
-        pinned[track.limb.ordinal] = weight > 0
+        pinned[track.limb.ordinal] = weight > 1 - 1e-9
         if (weight <= 0) return
         // Al soltarse, el objetivo se queda donde estaba y lo que cambia es cuánto cuenta.
         if (a.free) a = b else if (b.free) b = a
@@ -421,6 +452,7 @@ internal class ClipPlayer(val clip: Clip, skeleton: Skeleton, private val scene:
         normalize(out)
     }
 
+    /** Los de los miembros fijados del todo. */
     fun results(): List<LimbResult> = clip.steps.mapNotNull { it.limb }.filter { pinned[it.limb.ordinal] }.map {
         val s = solvers[it.limb.ordinal]!!
         LimbResult(it.limb, s.residualMm, s.orientationErrorDeg, s.swivelDeg)
@@ -439,6 +471,10 @@ internal class ClipPlayer(val clip: Clip, skeleton: Skeleton, private val scene:
             body.world[p.joint].apply(p.rest, other)
             val depth = p.floorRadius - other[2]
             if (depth > p.allowed) report(p.name, depth)
+        }
+        for (piece in scene.pieces) if (piece.kind != EquipmentKind.FLOOR) {
+            val depth = -piece.parts.minOf { it.lowest(-EQUIPMENT_UNDER_FLOOR_MM) }
+            if (depth > EQUIPMENT_UNDER_FLOOR_MM) report(piece.id, depth)
         }
     }
 }
@@ -494,20 +530,124 @@ fun parseClips(json: String, skeleton: Skeleton): List<Clip> {
 
 private fun bad(message: String): Nothing = throw AnatomyFormatException(message)
 
-private class ClipCompiler(private val dto: ClipDto, private val skeleton: Skeleton) {
+private const val FREE = "free"
+private const val WORLD = "world:"
+
+private fun triple(v: List<Float>, what: String): DoubleArray {
+    if (v.size != 3 || v.any { !it.isFinite() }) bad("$what: se esperaban tres números y hay $v")
+    return DoubleArray(3) { v[it].toDouble() }
+}
+
+private fun direction(v: List<Float>, what: String): DoubleArray = triple(v, what).also { if (normalize(it) < 1e-6) bad("$what: la dirección no puede ser cero") }
+
+private fun worldPoint(limb: String, target: String): List<Float> {
+    val numbers = target.removePrefix(WORLD).split(',').map { it.trim().toFloatOrNull() }
+    if (numbers.size != 3 || numbers.any { it == null || !it.isFinite() }) bad("$limb: «$target» no es world:x,y,z")
+    return numbers.filterNotNull()
+}
+
+/**
+ * Escribe el lado izquierdo de un clip con `mirror`. Se rechaza lo que habría que adivinar: un `_L` sin nada a la derecha con lo que
+ * hacer pareja, un punto sin pareja (dos manos en el mismo sitio), una raíz descentrada o girada hacia un lado con miembros
+ * fijados, y material que lleva solo la mano derecha.
+ */
+private class Mirror(private val dto: ClipDto, private val scene: EquipmentScene) {
+    private val angles = dto.keys.flatMap { it.angles.keys }.toSet()
+    private val limbs = dto.keys.flatMap { key -> key.ik.map { it.limb } }.toSet()
+
+    fun expand(): ClipDto {
+        for (name in angles) if (left(name)) {
+            val decidedByPin = Limb.entries.any { it.side == "R" && it.id in limbs && right(name.substringBefore('.')) in it.joints }
+            if (right(name) !in angles && !decidedByPin) bad("mirror: $name no tiene pareja ${right(name)}; con mirror se escribe el lado derecho")
+        }
+        for (limb in limbs) if (left(limb) && right(limb) !in limbs) bad("mirror: $limb no tiene pareja ${right(limb)}; con mirror se escribe el lado derecho")
+        val copied = angles.filter { right(it) == it && other(it) != it && other(it) !in angles }.toSet()
+        val pins = limbs.filter { right(it) == it && other(it) != it && other(it) !in limbs }.toSet()
+        if (copied.isEmpty() && pins.isEmpty()) bad("mirror: no hay nada que copiar del lado derecho")
+        if (pins.any { limb -> dto.keys.any { key -> key.ik.any { it.limb == limb && it.target != FREE } } }) checkCentred()
+        checkHeld()
+        return dto.copy(keys = dto.keys.map { key ->
+            key.copy(
+                angles = key.angles + key.angles.filterKeys { it in copied }.mapKeys { other(it.key) },
+                ik = key.ik + key.ik.filter { it.limb in pins }.map(::flip),
+            )
+        })
+    }
+
+    private fun flip(ik: IkDto) = ik.copy(
+        limb = other(ik.limb), target = flipTarget(ik),
+        pole = if (ik.pole.isEmpty()) ik.pole else flip(ik.pole, "${ik.limb}: pole"),
+        dir = ik.dir?.let { flip(it, "${ik.limb}: dir") }, fingers = ik.fingers?.let { flip(it, "${ik.limb}: fingers") },
+    )
+
+    private fun flip(v: List<Float>, what: String): List<Float> {
+        triple(v, what)
+        return listOf(-v[0], v[1], v[2])
+    }
+
+    private fun flipTarget(ik: IkDto): String {
+        if (ik.target == FREE) return FREE
+        if (ik.target.startsWith(WORLD)) return worldPoint(ik.limb, ik.target).let { "$WORLD${-it[0]},${it[1]},${it[2]}" }
+        scene.ref(ik.target)
+        val id = ik.target.substringBefore('.')
+        val piece = other(id).takeIf { scene.indexOf(it) >= 0 } ?: id
+        val out = "$piece.${other(ik.target.substringAfter('.'))}"
+        if (out == ik.target) bad("mirror: «$out» no tiene pareja _L; escribe tú ${other(ik.limb)}")
+        return out
+    }
+
+    private fun checkCentred() {
+        for (key in dto.keys) {
+            val x = key.root?.position?.let { triple(it, "root.position")[0] } ?: 0.0
+            val q = key.root?.rotationDeg?.let { triple(it, "root.rotationDeg"); eulerDegrees(it[0], it[1], it[2]) } ?: Quat.IDENTITY
+            // Reflejado en x = 0, un giro (x, y, z, w) es (x, −y, −z, w): solo valen los que se quedan igual.
+            val turned = minOf(maxOf(abs(q.y), abs(q.z)), maxOf(abs(q.x), abs(q.w)))
+            if (abs(x) > 1 || turned > 1e-3f) bad("mirror: t = ${key.t}: la raíz no está centrada en x = 0 o está girada hacia un lado; escribe los dos lados")
+        }
+    }
+
+    private fun checkHeld() {
+        for (piece in dto.equipment) {
+            val holder = piece.attachTo?.takeIf { '.' !in it && right(it) == it && other(it) != it } ?: continue
+            val limb = Limb.entries.firstOrNull { it.id == other(holder) || other(holder) in it.joints }
+            if (limb?.id in limbs) continue
+            if (dto.equipment.none { it.kind == piece.kind && it.attachTo == other(holder) }) {
+                bad("mirror: «${piece.id}» va en $holder y no hay otra en ${other(holder)}; ponla o escribe tú ${limb?.id ?: other(holder)}")
+            }
+        }
+    }
+
+    /** `knee_R.flex` ↔ `knee_L.flex`, `hand_R` ↔ `hand_L`, `grip_R` ↔ `grip_L`; lo que no es de un lado, igual. */
+    private fun other(name: String): String {
+        val head = name.substringBefore('.')
+        val swapped = when {
+            head.endsWith("_R") -> head.dropLast(1) + "L"
+            head.endsWith("_L") -> head.dropLast(1) + "R"
+            else -> head
+        }
+        return swapped + name.removePrefix(head)
+    }
+
+    private fun left(name: String) = name.substringBefore('.').endsWith("_L")
+    private fun right(name: String) = if (left(name)) other(name) else name
+}
+
+private class ClipCompiler(written: ClipDto, private val skeleton: Skeleton) {
     private val scene: EquipmentScene
+    private val dto: ClipDto
     private val eases: List<Ease>
-    private val loops = dto.loop == "loop"
+    private val loops = written.loop == "loop"
 
     init {
-        if (dto.loop != "loop" && dto.loop != "pingpong") bad("loop «${dto.loop}»: tiene que ser loop o pingpong")
-        if (!(dto.durationS > 0) || !dto.durationS.isFinite()) bad("durationS tiene que ser mayor que 0")
-        if (dto.keys.isEmpty()) bad("no tiene ningún fotograma")
-        if (dto.keys[0].t != 0f) bad("el primer fotograma tiene que estar en t = 0")
-        dto.keys.zipWithNext { a, b -> if (!(b.t > a.t)) bad("los fotogramas no van en orden: ${a.t} y ${b.t}") }
-        if (dto.keys.last().t > dto.durationS) bad("hay un fotograma en ${dto.keys.last().t} s y el clip dura ${dto.durationS}")
-        eases = dto.keys.map { key -> Ease.entries.firstOrNull { it.name.lowercase() == key.ease } ?: bad("t = ${key.t}: ease «${key.ease}» no es ${Ease.entries.map { it.name.lowercase() }}") }
-        scene = EquipmentScene(dto.equipment)
+        if (written.loop != "loop" && written.loop != "pingpong") bad("loop «${written.loop}»: tiene que ser loop o pingpong")
+        if (!(written.durationS > 0) || !written.durationS.isFinite()) bad("durationS tiene que ser mayor que 0")
+        if (written.keys.isEmpty()) bad("no tiene ningún fotograma")
+        if (written.keys[0].t != 0f) bad("el primer fotograma tiene que estar en t = 0")
+        written.keys.zipWithNext { a, b -> if (!(b.t > a.t)) bad("los fotogramas no van en orden: ${a.t} y ${b.t}") }
+        if (written.keys.last().t > written.durationS) bad("hay un fotograma en ${written.keys.last().t} s y el clip dura ${written.durationS}")
+        eases = written.keys.map { key -> Ease.entries.firstOrNull { it.name.lowercase() == key.ease } ?: bad("t = ${key.t}: ease «${key.ease}» no es ${Ease.entries.map { it.name.lowercase() }}") }
+        scene = EquipmentScene(written.equipment)
+        dto = if (written.mirror) Mirror(written, scene).expand() else written
     }
 
     fun compile(): Clip {
@@ -515,18 +655,12 @@ private class ClipCompiler(private val dto: ClipDto, private val skeleton: Skele
         val limbs = limbs()
         return Clip(
             dto.id, dto.nameEs, !loops, dto.durationS, dto.equipment,
+            timeline = Timeline(FloatArray(dto.keys.size) { dto.keys[it].t }, eases.toTypedArray(), if (loops) dto.durationS else null),
             position = track("la raíz", DoubleArray(0)) { key -> key.root?.position?.let { triple(it, "root.position") } },
             turn = track("el giro de la raíz", Quat.IDENTITY) { key -> key.root?.rotationDeg?.let { euler(it, "root.rotationDeg") } },
             angles = angles(limbs), pieces = pieces(), steps = steps(limbs),
         )
     }
-
-    private fun triple(v: List<Float>, what: String): DoubleArray {
-        if (v.size != 3 || v.any { !it.isFinite() }) bad("$what: se esperaban tres números y hay $v")
-        return DoubleArray(3) { v[it].toDouble() }
-    }
-
-    private fun direction(v: List<Float>, what: String): DoubleArray = triple(v, what).also { if (normalize(it) < 1e-6) bad("$what: la dirección no puede ser cero") }
 
     private fun euler(v: List<Float>, what: String): Quat {
         triple(v, what)
@@ -536,16 +670,21 @@ private class ClipCompiler(private val dto: ClipDto, private val skeleton: Skele
     /** Reúne los fotogramas que nombran una cosa; si el primero no lo hace, ahí vale `rest`. */
     private fun <T : Any> track(what: String, rest: T, same: (T, T) -> Boolean = ::sameValue, value: (KeyDto) -> T?): Track<T> {
         val times = ArrayList<Float>()
-        val ease = ArrayList<Ease>()
         val values = ArrayList<T>()
         dto.keys.forEachIndexed { k, key ->
             val x = try { value(key) } catch (e: AnatomyFormatException) { bad("t = ${key.t}: ${e.message}") } ?: if (k == 0) rest else return@forEachIndexed
-            times += key.t; ease += eases[k]; values += x
+            times += key.t; values += x
         }
         if (loops && times.last() == dto.durationS && values.size > 1 && !same(values.first(), values.last())) {
-            bad("$what salta al repetir: el fotograma de t = ${dto.durationS} no es igual que el primero (quítalo o iguálalos)")
+            bad("$what salta al repetir: el fotograma de t = ${dto.durationS} no es igual que el primero, contando pole, dir y fingers (quítalo o iguálalos)")
         }
-        return Track(times.toFloatArray(), ease.toTypedArray(), values, if (loops) dto.durationS else null)
+        return Track(times.toFloatArray(), values, if (loops) dto.durationS else null)
+    }
+
+    private fun sameKey(a: LimbKey, b: LimbKey): Boolean {
+        fun same(x: DoubleArray?, y: DoubleArray?) = x.contentEquals(y)
+        return a.ref?.piece == b.ref?.piece && a.ref?.point === b.ref?.point && same(a.world, b.world) &&
+            (a.free || same(a.pole, b.pole) && same(a.aim, b.aim) && same(a.fingers, b.fingers))
     }
 
     private fun sameValue(a: Any, b: Any) = if (a is DoubleArray && b is DoubleArray) a.contentEquals(b) else a == b
@@ -631,7 +770,7 @@ private class ClipCompiler(private val dto: ClipDto, private val skeleton: Skele
         var dir: DoubleArray? = null
         var fingers: DoubleArray? = null
         var started = false
-        val track = track(limb.id, LimbKey(FREE, null, null, null, null, null), { a, b -> a.name == b.name }) { key ->
+        val track = track(limb.id, LimbKey(FREE, null, null, null, null, null), ::sameKey) { key ->
             val ik = key.ik.firstOrNull { it.limb == limb.id } ?: return@track null
             if (ik.pole.isNotEmpty()) pole = direction(ik.pole, "${limb.id}: pole")
             ik.dir?.let { dir = direction(it, "${limb.id}: dir") }
@@ -642,9 +781,7 @@ private class ClipCompiler(private val dto: ClipDto, private val skeleton: Skele
             if (ik.target == FREE) return@track LimbKey(FREE, null, null, null, null, null)
             started = true
             val world = if (ik.target.startsWith(WORLD)) {
-                val numbers = ik.target.removePrefix(WORLD).split(',').map { it.trim().toFloatOrNull() }
-                if (numbers.size != 3 || numbers.any { it == null || !it.isFinite() }) bad("${limb.id}: «${ik.target}» no es world:x,y,z")
-                DoubleArray(3) { numbers[it]!!.toDouble() }
+                worldPoint(limb.id, ik.target).let { p -> DoubleArray(3) { p[it].toDouble() } }
             } else null
             val ref = if (world == null) scene.ref(ik.target) else null
             // Lo escrito en este fotograma manda; si no, lo del punto; si no, lo del fotograma anterior.
@@ -689,10 +826,5 @@ private class ClipCompiler(private val dto: ClipDto, private val skeleton: Skele
         limbs.forEach { visit(it.limb) }
         scene.pieces.indices.filter(scene::isAttached).forEach { visit(it) }
         return out
-    }
-
-    private companion object {
-        const val FREE = "free"
-        const val WORLD = "world:"
     }
 }

@@ -63,6 +63,18 @@ class EquipmentPart internal constructor(val mesh: EquipmentMesh) {
 
     /** Lado bajo (0) o alto (1) de la caja de la malla en el eje `k`. */
     internal fun corner(side: Int, k: Int) = if (side == 0) low[k] else high[k]
+
+    /** Altura (mm, mundo) del punto más bajo. Si la caja ya está por encima de `enough` vale con la suya, que es más rápida. */
+    internal fun lowest(enough: Double): Double {
+        val m = transform
+        var box = m[14].toDouble()
+        for (k in 0..2) box += m[4 * k + 2] * (if (m[4 * k + 2] > 0) low[k] else high[k])
+        if (box >= enough) return box
+        val p = mesh.positions
+        var least = Double.MAX_VALUE
+        for (i in p.indices step 3) least = minOf(least, (m[2] * p[i] + m[6] * p[i + 1] + m[10] * p[i + 2] + m[14]).toDouble())
+        return least
+    }
 }
 
 internal class EquipmentPoint(val name: String, val local: DoubleArray, val axis: DoubleArray?, val normal: DoubleArray?, val onLever: Boolean)

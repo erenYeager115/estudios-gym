@@ -93,7 +93,7 @@
     "equipment": [{"id": "suelo", "kind": "FLOOR"}],
     "keys": [
       {
-        "t": 0, "root": {"position": [0, 0, 384], "rotationDeg": [70, 0, 0]},
+        "t": 0, "root": {"position": [0, 0, 384], "rotationDeg": [72, 0, 0]},
         "angles": {"ankle_L.flex": -20, "ankle_R.flex": -20, "toes_L.flex": -60, "toes_R.flex": -60, "neck.flex": -10},
         "ik": [
           {"limb": "hand_L", "target": "world:240,-510,0", "orient": "flat", "dir": [0, 0, 1], "fingers": [0.35, -1, 0], "pole": [0.6, 1, 0]},

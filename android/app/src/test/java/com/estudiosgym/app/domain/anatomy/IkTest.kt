@@ -158,6 +158,52 @@ class IkTest {
         assertTrue("$front $out", front.y < -250 && out.x < front.x - 80)
     }
 
+    /** Cuántas de `count` posturas al azar dentro de los límites no se recuperan a partir de su contacto, su polo y su agarre. */
+    private fun misses(limb: Limb, orient: Orient, count: Int, seed: Int, abduction: ClosedFloatingPointRange<Float>? = null): List<Float> {
+        val s = MeasuredSkeleton.body
+        val random = Random(seed)
+        val out = ArrayList<Float>()
+        val (ball, hinge) = limb.joints
+        repeat(count) {
+            var angles: List<JointAngle>
+            do {
+                angles = limb.joints.flatMap { id ->
+                    s.joints[s.indexOf(id)].limits.map { (axis, limits) ->
+                        val r = if (id == ball && axis == "abd" && abduction != null) abduction else limits
+                        JointAngle(id, axis, r.start + (r.endInclusive - r.start) * random.nextFloat())
+                    }
+                }
+                // Las dos a la vez no son un hombro posible (ver la prueba de los hombros disfrazados).
+            } while (angles.filter { it.joint == ball && it.axis != "rot" }.all { it.deg > 90 })
+            val pose = BodyPose(angles = angles)
+            val dq = s.solve(pose)
+            fun at(id: String) = dq[s.indexOf(id)].apply(s.joints[s.indexOf(id)].center)
+            val a = at(ball); val b = at(hinge); val c = at(limb.joints.last())
+            val pole = b - v((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2)
+            val thumb = EndFrame(s, limb).first.let { v(it[0].toFloat(), it[1].toFloat(), it[2].toFloat()) }
+            // Se le da lo que pondría el autor: con agarre, la flexión de muñeca; sin él, todo lo de más abajo del codo.
+            val given = angles.filter { if (orient == Orient.GRIP) it.joint.startsWith("wrist") && it.axis == "flex" else it.joint != ball && it.joint != hinge }
+            val r = solve(s, limb, MeasuredSkeleton.contact(s, pose, limb), pole, base = BodyPose(angles = given), orient = orient, aim = dq[s.indexOf(limb.joints.last())].applyDirection(thumb))
+            assertEquals(emptyList<String>(), s.checkLimits(r.pose))
+            if (r.result.residualMm > 2) out += r.result.residualMm
+        }
+        println("ida y vuelta $limb $orient ${abduction ?: ""}: ${out.size} de $count, ${out.sortedDescending().take(5)}")
+        return out
+    }
+
+    /**
+     * Ida y vuelta: de una postura posible sale un contacto que se puede alcanzar. Lo difícil es la abducción del hombro cerca de
+     * 90°, donde flexión y rotación giran casi lo mismo y se topan con sus límites. Fija la tasa de fallos: si sube, algo empeoró.
+     */
+    @Test fun reachablePosesAreFoundAgain() {
+        assertTrue(misses(Limb.HAND_R, Orient.NONE, 6000, 1).size <= 2)
+        assertTrue(misses(Limb.HAND_R, Orient.NONE, 6000, 2, 84f..96f).size <= 4)
+        assertTrue(misses(Limb.FOOT_R, Orient.NONE, 6000, 3).size <= 2)
+        // Con agarre se puede girar la mano de dos maneras; con el brazo recto, la elegida puede quedarse a unos milímetros.
+        val grip = misses(Limb.HAND_R, Orient.GRIP, 6000, 4) + misses(Limb.HAND_R, Orient.GRIP, 6000, 5, 84f..96f)
+        assertTrue("$grip", grip.size <= 90 && grip.count { it > 7 } <= 6)
+    }
+
     /** Fuera del alcance: el brazo se estira hacia allí, lo que falta se dice y no se inventa nada fuera de límites. */
     @Test fun unreachableTargetsStretchAndReportTheGap() {
         for (s in MeasuredSkeleton.all) for (d in listOf(v(-300f, -1200f, 200f), v(-1500f, -300f, -100f), v(-100f, -200f, -2000f))) {

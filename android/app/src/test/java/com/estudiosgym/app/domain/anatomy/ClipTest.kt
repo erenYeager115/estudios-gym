@@ -6,6 +6,13 @@ import com.estudiosgym.app.domain.anatomy.SkeletonFixtures.v
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -29,7 +36,7 @@ class ClipTest {
     // --- Los clips de muestra ---
 
     @Test fun sampleClipsHaveNoProblems() {
-        for (s in MeasuredSkeleton.all) for (clip in clips(s).values) assertEquals(clip.id, emptyList<String>(), clip.check(s, 61))
+        for (s in MeasuredSkeleton.all) for (clip in clips(s).values) assertEquals(clip.id, emptyList<String>(), clip.check(s))
     }
 
     /** Comprobado con [solve], aparte del código que coloca: las manos no resbalan de la barra ni los pies del suelo. */
@@ -145,6 +152,36 @@ class ClipTest {
         assertEquals(-20f, c.at(.8f).angle("neck", "rot"), 0.01f)
     }
 
+    /** El suavizado es del clip, no de cada cosa: lo que se salta el fotograma de en medio va al paso de lo que no. */
+    @Test fun valuesThatSkipAKeyFollowTheClipsEasing() {
+        val z = { t: Int -> 880 - 100 * t / 10 }
+        val c = clip(
+            """{"t":0,"ease":"in","root":{"position":[0,0,${z(0)}]}},{"t":0.4,"ease":"out","root":{"position":[0,0,${z(4)}]}},
+               {"t":1,"root":{"position":[0,0,${z(10)}]},"angles":{"neck.flex":40}}""",
+        )
+        val start = c.at(0f).rootPosition.z
+        for (k in 0..50) {
+            val pose = c.at(k / 50f)
+            assertEquals("$k", (start - pose.rootPosition.z) / 100, pose.angle("neck", "flex") / 40, 1e-3f)
+        }
+        // Arranca y llega parado: en el primer y el último 2 % del tiempo recorre mucho menos del 2 %.
+        assertTrue("${c.at(.02f).angle("neck", "flex")}", c.at(.02f).angle("neck", "flex") < 0.1f)
+        assertTrue("${c.at(.98f).angle("neck", "flex")}", c.at(.98f).angle("neck", "flex") > 39.9f)
+        // Con smooth y smooth, en cambio, todo se para en el de en medio.
+        val pause = clip("""{"t":0},{"t":0.5},{"t":1,"angles":{"neck.flex":40}}""")
+        assertEquals(20f, pause.at(.5f).angle("neck", "flex"), 0.01f)
+        assertEquals(20f, pause.at(.52f).angle("neck", "flex"), 0.15f)
+    }
+
+    /** En `loop`, el tramo del último fotograma al final también lleva su suavizado para todo. */
+    @Test fun loopingValuesThatSkipAKeyFollowTheClipsEasing() {
+        val c = clip("""{"t":0},{"t":0.25,"ease":"linear","angles":{"neck.rot":40}},{"t":0.5,"ease":"in","angles":{"neck.flex":20}}""", loop = "loop")
+        // neck.rot baja de 40 a 0 entre 0,25 y 1; a mitad del tramo «in» de 0,5 a 1 lleva 0,25 de tiempo lineal y un cuarto del resto.
+        assertEquals(40f * (1 - (0.25f + 0.125f) / 0.75f), c.at(.75f).angle("neck", "rot"), 0.01f)
+        assertEquals(15f, c.at(.75f).angle("neck", "flex"), 0.01f)
+        assertTrue(abs(c.at(.9999f).angle("neck", "rot")) < 0.05f)
+    }
+
     @Test fun rootIsThePelvisInTheWorldAndDefaultsToStanding() {
         for (s in MeasuredSkeleton.all) {
             val standing = one("""{"id":"a","nameEs":"A","durationS":1,"keys":[{"t":0}]}""", s).at(0f, s)
@@ -174,11 +211,16 @@ class ClipTest {
     @Test fun aLimbCanBeReleased() {
         val c = clip(
             """{"t":0,"ik":[{"limb":"hand_L","target":"world:200,-400,1200"}]},
-               {"t":1,"angles":{"shoulder_L.flex":30},"ik":[{"limb":"hand_L","target":"free"}]}""",
+               {"t":1,"root":{"position":[0,900,881]},"angles":{"shoulder_L.flex":30},"ik":[{"limb":"hand_L","target":"free"}]}""",
         )
         assertTrue(distance(contact(MeasuredSkeleton.body, c.at(0f), Limb.HAND_L), v(200f, -400f, 1200f)) < 2f)
         assertEquals(30f, c.at(1f).angle("shoulder_L", "flex"), 1e-3f)
         assertEquals(0f, c.at(1f).angle("elbow_L", "flex"), 1e-3f)
+        // Soltándose, la mano se aparta de su objetivo a propósito: no es un fallo.
+        assertEquals(emptyList<String>(), c.check(MeasuredSkeleton.body))
+        // Pero mientras está fijada del todo, sí.
+        val far = clip("""{"t":0,"ik":[{"limb":"hand_L","target":"world:900,-900,1200"}]},{"t":1,"ik":[{"limb":"hand_L","target":"free"}]}""").check(MeasuredSkeleton.body)
+        assertTrue("$far", far.any { "mm de su objetivo" in it && "t = 0.00" in it })
     }
 
     /** La barra va en la mano derecha (prona: su x mira a la derecha del cuerpo) y la izquierda se agarra a ella, en ese orden. */
@@ -254,6 +296,12 @@ class ClipTest {
         assertBad("rebote", loop = "rebote")
         assertBad("suave", """{"t":0,"ease":"suave"}""")
         assertBad("salta", """{"t":0},{"t":1,"angles":{"neck.flex":10}}""", loop = "loop")
+        val pin = { t: String, extra: String -> """{"t":$t,"ik":[{"limb":"hand_R","target":"world:-250,-300,1200","orient":"flat"$extra}]}""" }
+        val all = ""","pole":[0,1,-1],"dir":[0,-1,0],"fingers":[0,0,1]"""
+        for (other in listOf(""","pole":[1,0,0]""", ""","dir":[0,-1,0.1]""", ""","fingers":[0.1,0,1]""")) {
+            assertBad("salta", "${pin("0", all)},${pin("0.5", other)},${pin("1", "")}", loop = "loop")
+        }
+        clip("${pin("0", all)},${pin("0.5", ""","pole":[1,0,0]""")},${pin("1", all)}", loop = "loop")
         assertBad("SOFA", equipment = """{"id":"x","kind":"SOFA"}""")
         assertBad("tres números", """{"t":0,"root":{"position":[1,2]}}""")
     }
@@ -272,6 +320,74 @@ class ClipTest {
         assertBad("pieza", """{"t":0,"move":{"nada":{"position":[0,0,0]}}}""")
         assertBad("leverDeg", """{"t":0,"move":{"barra":{"leverDeg":10}}}""", bar)
         assertBad("rodilla", equipment = """{"id":"x","kind":"DUMBBELL","attachTo":"rodilla"}""")
+    }
+
+    // --- Simetría ---
+
+    private fun Clip.assertSameAs(o: Clip) {
+        val s = MeasuredSkeleton.body
+        for (k in 0..10) {
+            val a = s.solve(at(durationS * k / 10)); val b = s.solve(o.at(durationS * k / 10))
+            for (i in a.indices) for (p in listOf(v(0f, 0f, 0f), v(0f, 900f, 0f))) assertTrue("${s.joints[i].id} $k", distance(a[i].apply(p), b[i].apply(p)) < 0.01f)
+        }
+    }
+
+    private fun mirrored(keys: String, equipment: String = "", duration: Float = 1f) =
+        one("""{"id":"espejo","nameEs":"Espejo","durationS":$duration,"mirror":true,"equipment":[$equipment],"keys":[$keys]}""")
+
+    /** Los clips de muestra a dos manos, escritos solo con el lado derecho, dan lo mismo que enteros. */
+    @Test fun mirrorFillsTheLeftSide() {
+        for (id in listOf("sentadilla", "press", "dominada", "flexion")) {
+            val dto = Json.parseToJsonElement(text).jsonArray.map { it.jsonObject }.first { it.getValue("id").jsonPrimitive.content == id }
+            val keys = dto.getValue("keys").jsonArray.map { key ->
+                JsonObject(key.jsonObject.mapValues { (name, value) ->
+                    when (name) {
+                        "angles" -> JsonObject(value.jsonObject.filterKeys { "_L" !in it })
+                        "ik" -> JsonArray(value.jsonArray.filter { "_L" !in it.jsonObject.getValue("limb").jsonPrimitive.content })
+                        else -> value
+                    }
+                })
+            }
+            one(JsonObject(dto + mapOf("keys" to JsonArray(keys), "mirror" to JsonPrimitive(true))).toString()).assertSameAs(clips(MeasuredSkeleton.body).getValue(id))
+        }
+    }
+
+    @Test fun whatTheLeftSideSaysWinsForTheWholeClip() {
+        val c = mirrored(
+            """{"t":0,"angles":{"knee_R.flex":20,"hip_R.flex":10},"ik":[{"limb":"hand_R","target":"world:-250,-400,1200"},{"limb":"hand_L","target":"free"}]},
+               {"t":1,"angles":{"knee_R.flex":60,"knee_L.flex":30,"hip_R.flex":30,"shoulder_L.abd":40}}""",
+        )
+        assertEquals(0f, c.at(0f).angle("knee_L", "flex"), 1e-3f)
+        assertEquals(30f, c.at(1f).angle("knee_L", "flex"), 1e-3f)
+        assertEquals(30f, c.at(1f).angle("hip_L", "flex"), 1e-3f)
+        assertEquals(40f, c.at(1f).angle("shoulder_L", "abd"), 1e-3f)
+    }
+
+    /** Dos piezas `_R` y `_L` también son pareja. */
+    @Test fun mirrorPairsPiecesByTheirId() {
+        val steps = """{"id":"cajon_R","kind":"FLAT_BENCH","position":[-300,-300,0]},{"id":"cajon_L","kind":"FLAT_BENCH","position":[300,-300,0]}"""
+        val keys = """{"t":0,"root":{"position":[0,0,900]},"ik":[{"limb":"foot_R","target":"cajon_R.top"}]}"""
+        mirrored(keys, steps).assertSameAs(clip("""{"t":0,"root":{"position":[0,0,900]},"ik":[{"limb":"foot_R","target":"cajon_R.top"},{"limb":"foot_L","target":"cajon_L.top"}]}""", steps))
+    }
+
+    @Test fun ambiguousMirrorsAreRejected() {
+        fun bad(expected: String, keys: String, equipment: String = "") {
+            val e = assertThrows(expected, AnatomyFormatException::class.java) { mirrored(keys, equipment) }
+            assertTrue("«${e.message}» no dice «$expected»", expected in e.message!! && "espejo" in e.message!!)
+        }
+        bad("nada que copiar", """{"t":0,"angles":{"neck.flex":10}}""")
+        bad("knee_L.flex", """{"t":0,"angles":{"knee_L.flex":10,"hip_R.flex":10}}""")
+        bad("foot_L", """{"t":0,"ik":[{"limb":"foot_L","target":"world:100,0,0"},{"limb":"hand_R","target":"world:-250,-300,1200"}]}""")
+        bad("barra.center", ik("hand_R", "barra.center"), bar)
+        bad("hand_R: «world:1,2»", ik("hand_R", "world:1,2"))
+        bad("hand_R: pole", ik("hand_R", "world:-250,-300,1200", ""","pole":[1,2]"""))
+        bad("centrada", """{"t":0,"root":{"position":[50,0,880]},"ik":[{"limb":"foot_R","target":"world:-100,0,0"}]}""")
+        bad("centrada", """{"t":0,"root":{"rotationDeg":[0,0,30]},"ik":[{"limb":"foot_R","target":"world:-100,0,0"}]}""")
+        val hold = ik("hand_R", "world:-250,-300,1200")
+        bad("mancuerna", hold, """{"id":"mancuerna","kind":"DUMBBELL","attachTo":"hand_R"}""")
+        // De espaldas, o con la pareja puesta, sí se entiende.
+        mirrored("""{"t":0,"root":{"rotationDeg":[0,0,180]},"ik":[{"limb":"foot_R","target":"world:100,0,0"}]}""")
+        mirrored(hold, """{"id":"a","kind":"DUMBBELL","attachTo":"hand_R"},{"id":"b","kind":"DUMBBELL","attachTo":"hand_L"}""")
     }
 
     @Test fun cyclesBetweenHandsAndWhatTheyHoldAreRejected() {
@@ -303,6 +419,42 @@ class ClipTest {
         val jump = clip("""{"t":0,"ease":"linear","ik":[{"limb":"hand_R","target":"world:-250,-100,1050","pole":[0,1,0]}]},{"t":0.02,"ik":[{"limb":"hand_R","target":"world:-250,-100,1050","pole":[0,-1,0.1]}]}""").check(s)
         assertTrue("$jump", jump.any { "salta" in it })
         assertEquals(emptyList<String>(), clip("""{"t":0}""").check(s))
+    }
+
+    @Test fun checkReportsTiltedHandsAndImpossiblePoles() {
+        val s = MeasuredSkeleton.body
+        // El brazo por delante, la palma al frente y los dedos hacia abajo: no hay muñeca que lo haga.
+        val tilt = clip(ik("hand_R", "world:-200,-500,1250", ""","orient":"flat","dir":[0,1,0],"fingers":[0,0,-1]""")).check(s)
+        assertTrue("$tilt", tilt.any { "hand_R queda girado" in it && "muñeca" in it })
+        assertTrue("$tilt", tilt.none { "mm de su objetivo" in it })
+        val foot = clip("""{"t":0,"root":{"position":[0,250,480]},"ik":[{"limb":"foot_R","target":"world:-100,250,0"}]}""").check(s)
+        assertTrue("$foot", foot.any { "foot_R queda girado" in it && "tobillo" in it })
+        val pole = clip(ik("hand_R", "world:-164,-456,1300", ""","pole":[1,0,1]""")).check(s)
+        assertTrue("$pole", pole.any { "hand_R se aparta" in it && "polo" in it })
+    }
+
+    /** Seis grados en 1/120 s ya son 720° por segundo: ningún ejercicio va tan deprisa. */
+    @Test fun checkReportsJumpsBetweenFrames() {
+        val s = MeasuredSkeleton.body
+        fun turning(deg: Int) = clip("""{"t":0,"ease":"linear","angles":{"neck.rot":-${deg / 2}}},{"t":0.1,"angles":{"neck.rot":${deg / 2}}}""", duration = .1f).check(s)
+        assertEquals(emptyList<String>(), turning(60))
+        assertTrue(turning(90).any { "neck salta 7°" in it })
+    }
+
+    @Test fun checkLooksForTheFloorUnderTheTrunkAndTheEquipment() {
+        val s = MeasuredSkeleton.body
+        fun lying(z: Int, turn: Int) = clip("""{"t":0,"root":{"position":[0,0,$z],"rotationDeg":[$turn,0,0]},"angles":{"ankle_L.flex":45,"ankle_R.flex":45}}""").check(s)
+        // Tumbado en el suelo boca arriba no es un fallo; 60 mm más abajo, sí.
+        assertEquals(emptyList<String>(), lying(105, -90))
+        val sunk = lying(45, -90)
+        assertTrue("$sunk", sunk.any { "pelvis" in it } && sunk.any { "pecho" in it })
+
+        fun bar(z: Int, turn: Int = 0) = clip("""{"t":0}""", """{"id":"barra","kind":"BARBELL","position":[0,-900,$z],"rotationDeg":[$turn,0,0]}""").check(s)
+        // Los discos (radio 225) en el suelo, también girados: cuenta la malla, no su caja.
+        assertEquals(emptyList<String>(), bar(225))
+        assertEquals(emptyList<String>(), bar(225, 45))
+        assertTrue("${bar(200)}", bar(200).any { "barra queda 25 mm bajo el suelo" in it })
+        assertEquals(emptyList<String>(), clip("""{"t":0}""", """{"id":"suelo","kind":"FLOOR"},{"id":"rack","kind":"RACK","position":[0,900,0]}""").check(s))
     }
 
     @Test fun poseNeedsTheClipsOwnEquipment() {

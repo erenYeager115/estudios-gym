@@ -98,7 +98,7 @@ internal enum class Orient { NONE, GRIP, FLAT }
  * **Cómo:** el codo sale de la distancia y el hombro de la dirección y del polo, exactos. Como el contacto no está en la
  * muñeca y su sitio depende de la orientación, se repite corrigiendo lo que falte (converge en pocas vueltas). Si con ese
  * polo el hombro o el agarre se salen de sus límites, se busca el giro del codo más pequeño que lo arregle; y si aun así no
- * llega, se acercan los ángulos uno a uno dentro de los límites.
+ * llega, se acerca por mínimos cuadrados dentro de los límites, primero desde ahí y después desde otros giros del codo.
  */
 internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: String) {
     // Ejes: 0-2 flex, abd y rot de hombro o cadera; 3 codo o rodilla; 4 pronación; 5-6 los dos de muñeca o tobillo.
@@ -221,7 +221,11 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
             for (k in 0..2) wrist[k] += goal[k] - point[k]
         }
         best.copyInto(ang)
-        if (gap > POLISH_ABOVE) gap = polish(gap)
+        if (gap > POLISH_ABOVE) {
+            gap = approach(gap)
+            // Con el brazo estirado del todo es que está lejos: por otro lado tampoco llegaría.
+            if (gap > POLISH_ABOVE && ang[3] > lo[3] + 1) gap = otherStarts(gap, bestSwivel)?.let { bestSwivel = swivel; it } ?: gap
+        }
         residualMm = gap.toFloat()
         swivelDeg = bestSwivel.toFloat()
         orientationErrorDeg = orientationError().toFloat()
@@ -476,26 +480,117 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
 
     // --- Último recurso ---
 
-    /** Mueve hombro y codo de uno en uno, siempre dentro de límites, para acercar el contacto; nunca lo aleja. */
-    private fun polish(start: Double): Double {
-        var gap = start
-        for (sweep in 0 until POLISH_SWEEPS) {
-            val before = gap
-            for (k in 3 downTo 0) {
-                // El contacto con todo lo que cuelga de este eje, visto antes de los ejes de más arriba.
-                contactRest.copyInto(point)
-                for (j in AXES - 1 downTo k + 1) turnPoint(point, j, ang[j])
-                goal.copyInto(w)
-                for (j in 0 until k) turnPoint(w, j, -ang[j])
-                for (c in 0..2) { v[c] = point[c] - center[k][c]; u[c] = w[c] - center[k][c] }
-                ang[k] = inside(bestTurn(k, v, u), k)
-                if (k < 2 && ang[1 - k] > FOLD) ang[k] = minOf(ang[k], FOLD)
-            }
+    private val columns = Array(4) { DoubleArray(3) }
+    private val step = DoubleArray(4)
+    private val kept = DoubleArray(AXES)
+    private val start = DoubleArray(AXES)
+    private val free = BooleanArray(4)
+    private val rows = Array(3) { DoubleArray(3) }
+
+    /**
+     * Prueba con el codo cada vez más apartado del polo, por si [approach] se quedó atascado contra un límite (pasa sobre todo
+     * con la abducción cerca de 90°, donde flexión y rotación se confunden). Nulo si nada mejora; los ángulos quedan en el mejor.
+     */
+    private fun otherStarts(gap: Double, from: Double): Double? {
+        var least = gap
+        var found: Double? = null
+        ang.copyInto(start)
+        for (k in 1..OTHER_STARTS) {
+            val deg = wrap(from + (if (k % 2 == 0) -1 else 1) * (k + 1) / 2 * START_STEP, 0.0)
+            goal.copyInto(wrist)
+            swivel = deg
+            reach(false)
             contactPoint(point)
-            gap = distanceToGoal(point)
-            if (before - gap < 1e-3) break
+            val g = approach(distanceToGoal(point))
+            if (g < least) {
+                least = g
+                found = deg
+                ang.copyInto(start)
+            }
+            if (least < POLISH_ABOVE) break
+        }
+        start.copyInto(ang)
+        swivel = found ?: return null
+        return least
+    }
+
+    /** Acerca el contacto moviendo hombro y codo y vuelve a orientar la mano o el pie, unas cuantas veces; nunca lo aleja. */
+    private fun approach(from: Double): Double {
+        var gap = polish(from)
+        if (orient == Orient.NONE) return gap
+        for (round in 0 until ORIENT_ROUNDS) {
+            ang.copyInto(best)
+            orientEnd()
+            contactPoint(point)
+            val now = polish(distanceToGoal(point))
+            if (now > maxOf(gap, CLOSE_ENOUGH)) {
+                best.copyInto(ang)
+                break
+            }
+            gap = now
         }
         return gap
+    }
+
+    /** Mínimos cuadrados amortiguados sobre hombro y codo, sin salir de los límites; nunca aleja el contacto. */
+    private fun polish(from: Double): Double {
+        var gap = from
+        var damping = 1e3
+        for (turn in 0 until POLISH_TURNS) {
+            if (gap < CLOSE_ENOUGH || damping > 1e9) break
+            contactPoint(point)
+            for (k in 0..3) {
+                // Hacia dónde va el contacto por cada radián de este eje.
+                axis[k].copyInto(u)
+                center[k].copyInto(w)
+                for (j in k - 1 downTo 0) { turnVector(u, j, ang[j]); turnPoint(w, j, ang[j]) }
+                for (c in 0..2) v[c] = point[c] - w[c]
+                cross(u, v, columns[k])
+                free[k] = true
+            }
+            for (c in 0..2) v[c] = goal[c] - point[c]
+            // Los ejes que ya están en su tope y empujan hacia fuera no cuentan.
+            do {
+                stepTowards(v, damping)
+                var stuck = false
+                for (k in 0..3) if (free[k] && (step[k] > 0 && ang[k] >= hi[k] - 1e-9 || step[k] < 0 && ang[k] <= lo[k] + 1e-9)) {
+                    free[k] = false
+                    stuck = true
+                }
+            } while (stuck)
+            ang.copyInto(kept)
+            for (k in 0..3) ang[k] = (ang[k] + step[k]).coerceIn(lo[k], hi[k])
+            if (ang[0] > FOLD && ang[1] > FOLD) ang[if (ang[0] < ang[1]) 0 else 1] = FOLD
+            contactPoint(point)
+            val now = distanceToGoal(point)
+            if (now < gap) {
+                val gained = gap - now
+                gap = now
+                damping = maxOf(damping / 5, 1e-2)
+                if (gained < 1e-4 && damping <= 1) break
+            } else {
+                kept.copyInto(ang)
+                damping *= 5
+            }
+        }
+        return gap
+    }
+
+    /** Grados de cada eje libre para avanzar `e`: Jᵀ·(J·Jᵀ + amortiguación)⁻¹·e. */
+    private fun stepTowards(e: DoubleArray, damping: Double) {
+        for (i in 0..2) for (j in 0..2) {
+            var sum = if (i == j) damping else 0.0
+            for (k in 0..3) if (free[k]) sum += columns[k][i] * columns[k][j]
+            rows[i][j] = sum
+        }
+        cross(rows[1], rows[2], u)
+        val det = dot(rows[0], u)
+        for (i in 0..2) w[i] = u[i] * e[0]
+        cross(rows[2], rows[0], u)
+        for (i in 0..2) w[i] += u[i] * e[1]
+        cross(rows[0], rows[1], u)
+        for (i in 0..2) w[i] = (w[i] + u[i] * e[2]) / det
+        for (k in 0..3) step[k] = if (free[k]) dot(columns[k], w) * DEG else 0.0
     }
 
     private fun contactPoint(out: DoubleArray) {
@@ -552,7 +647,10 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
         const val SWIVEL_TURNS = 6
         const val CLOSE_ENOUGH = 0.02
         const val POLISH_ABOVE = 0.5
-        const val POLISH_SWEEPS = 40
+        const val POLISH_TURNS = 80
+        const val ORIENT_ROUNDS = 4
+        const val OTHER_STARTS = 11
+        const val START_STEP = 30.0
         /**
          * Cuánto pesan un grado fuera de los límites del hombro, uno de agarre torcido y el codo apartado del polo (g² / softness: suave, para que no salte de un
          * cuadro a otro). Con más peso, un agarre algo torcido le daría la vuelta al codo.
