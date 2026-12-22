@@ -30,6 +30,25 @@ class PickIdsTest {
         assertNull(PickIds.decode(0xFF000000.toInt()))
     }
 
+    @Test fun muscleAndBoneAreDrawnWithTheirIndexPlusOne() {
+        for (kind in listOf(PieceKind.MUSCLE, PieceKind.BONE)) {
+            val id = pickId(piece(7, kind))
+            assertEquals("$kind", 8, id)
+            assertEquals("$kind", 7, PickIds.decode(id))
+        }
+    }
+
+    @Test fun theBaseBodyIsDrawnAsNothing() {
+        val id = pickId(piece(7, PieceKind.BASE))
+        assertEquals(0, id)
+        assertNull(PickIds.decode(id))
+    }
+
+    private fun piece(index: Int, kind: PieceKind) = Piece(
+        index, "p", "p", kind, null, Side.CENTER, 0, false,
+        Vec3(0f, 0f, 0f), Vec3(1f, 1f, 1f), 0, 0, 0, 0,
+    )
+
     @Test fun outOfRangeIndexIsRejected() {
         for (bad in listOf(-1, PickIds.MAX_PIECES)) {
             try {

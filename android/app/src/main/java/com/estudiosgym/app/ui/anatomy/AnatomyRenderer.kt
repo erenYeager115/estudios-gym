@@ -20,7 +20,7 @@ import com.estudiosgym.app.domain.anatomy.PieceStyle
 import com.estudiosgym.app.domain.anatomy.Rig
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.Side
-import com.estudiosgym.app.domain.anatomy.isPickable
+import com.estudiosgym.app.domain.anatomy.pickId
 import com.estudiosgym.app.domain.anatomy.zoneMasks
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -196,9 +196,9 @@ internal class AnatomyRenderer(
     }
 
     /**
-     * Pase de identificadores: pinta cada pieza visible y elegible de un color plano `índice + 1` en un FBO de 1×1
+     * Pase de identificadores: pinta cada pieza visible de un color plano ([pickId]) en un FBO de 1×1
      * con la matriz desplazada para que ocupe solo el píxel tocado, y lee ese único píxel.
-     * `x` e `y` son píxeles de la vista, con el origen arriba a la izquierda. Devuelve `null` si cae en el fondo.
+     * `x` e `y` son píxeles de la vista, con el origen arriba a la izquierda. Devuelve `null` si cae en el fondo o en el cuerpo base.
      */
     fun pick(x: Int, y: Int): Piece? {
         if (!ready || width == 0 || height == 0 || x !in 0 until width || y !in 0 until height) return null
@@ -265,7 +265,6 @@ internal class AnatomyRenderer(
             val piece = pieces[i]
             val style = styles.getOrNull(piece.index) ?: PieceStyle.NORMAL
             if (style == PieceStyle.HIDDEN || piece.indexCount == 0) continue
-            if (flat && !piece.isPickable()) continue // el cuerpo base se ve pero no se elige
 
             var slot = -1
             if (animation != null) {
@@ -285,7 +284,7 @@ internal class AnatomyRenderer(
             GLES30.glUniform3f(uSize, piece.max.x - piece.min.x, piece.max.y - piece.min.y, piece.max.z - piece.min.z)
             GLES30.glUniform1i(uZoneMask, if (paint) pieceZoneMasks[piece.index] else 0)
             if (flat) {
-                val id = PickIds.encode(piece.index)
+                val id = pickId(piece) // 0 en el cuerpo base: tapa, pero no se elige
                 GLES30.glUniform3f(
                     uColor, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f,
                 )
