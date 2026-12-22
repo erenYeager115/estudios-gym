@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo continuarlo
 
-Escrito el 2026-12-11 y puesto al día el 2026-12-18 para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
+Escrito el 2026-12-11 y puesto al día el 2026-12-22 para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
 
 ## 1. Qué se quiere (palabras del usuario, resumidas)
 
@@ -26,24 +26,24 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 | 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **Hecha a nivel técnico** (12 tareas, revisión final con opus y tanda de arreglos; versión 2.2). Falta la revisión del usuario | `feat/anatomia` (sale de `feat/progreso`) |
 | 4 | Análisis de técnica por vídeo en el móvil, v2.3 | **Hecha a nivel técnico** (13 tareas, revisión final con opus y tanda de arreglos; reglas versión 5). Falta la prueba y las decisiones del usuario | `feat/tecnica` (sale de `feat/anatomia`) |
 | 5 | **Revisión del usuario, bloque 1: entreno** (rutinas editables por id, entreno libre, cronómetro con pausa, burbuja flotante y notificación, resumen con comparación, estadísticas por semana/mes/trimestre), v2.4 | **Hecha a nivel técnico** (11 tareas en `feat/entreno2`, versión 2.4, versionCode 6, Room 4). Falta la prueba del usuario en su móvil | `feat/entreno2` (sale de `feat/tecnica`) |
-| 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | **Pendiente** (sin diseño aún) | — |
+| 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | Base común en marcha (§4e): **Entrega 1, aspecto del cuerpo 3D, hecha** (v2.6-prueba), sin ver aún por el usuario. Pendientes la Entrega 2, la biblioteca y el resto de Anatomía | `feat/cuerpo` (sale de `feat/mejoras`) |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
-**Ramas (a 2026-12-18):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque).
+**Ramas (a 2026-12-22):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque). Después vienen, encadenadas, `feat/entreno2` → `feat/mejoras` → `feat/cuerpo`.
 
 ## 3. Dónde está cada cosa
 
-- **Diseños:** `docs/superpowers/specs/` — `2026-12-11-entreno-design.md` (fase 1), `…-progreso-design.md` (fase 2), `…-anatomia-design.md` (fase 3).
+- **Diseños:** `docs/superpowers/specs/` — `2026-12-11-entreno-design.md` (fase 1), `…-progreso-design.md` (fase 2), `…-anatomia-design.md` (fase 3), `2026-12-18-tecnica-design.md`, `2026-12-19-entreno2-design.md`, `2026-12-20-mejoras-design.md`, `2026-12-20-cuerpo-design.md`. La petición del usuario para la revisión 1: `docs/revision-1-peticion.md`.
 - **Planes:** `docs/superpowers/plans/` — uno por fase. El de la fase 3 es `2026-12-11-anatomia.md` (12 tareas, con formato del archivo binario, restricciones y «Review Focus»).
-- **Historial de decisiones:** `docs/historial-sdd/{entreno,progreso,anatomia}.md`: cada línea `Ruling:` es una decisión tomada por Claude por su cuenta (con su coste si estaba mal) y cada `Minor` es un detalle aplazado. El de `anatomia.md` es una **copia**; la viva está en `.superpowers/sdd/2026-12-11-anatomia/progress.md` (no versionada, puede perderse). Si trabajas en la fase 3, mantén ambas al día o vuelve a copiarla.
+- **Historial de decisiones:** `docs/historial-sdd/{entreno,progreso,anatomia,tecnica,cuerpo}.md`: cada línea `Ruling:` es una decisión tomada por Claude por su cuenta (con su coste si estaba mal) y cada `Minor` es un detalle aplazado. El de `anatomia.md` es una **copia**; la viva está en `.superpowers/sdd/2026-12-11-anatomia/progress.md` (no versionada, puede perderse). Si trabajas en la fase 3, mantén ambas al día o vuelve a copiarla.
 - **Catálogo de ejercicios:** `docs/catalogo-ejercicios.md` y `android/app/src/main/assets/exercises.json`.
-- **Herramientas de datos:** `tools/rangos/` (tabla de fuerza desde OpenPowerlifting), `tools/cuerpo/` (figura plana del cuerpo), `tools/anatomia/` (modelo 3D desde BodyParts3D), `tools/emulador/ui.py` (manejar el emulador).
+- **Herramientas de datos:** `tools/rangos/` (tabla de fuerza desde OpenPowerlifting), `tools/cuerpo/` (figura plana del cuerpo), `tools/anatomia/` (modelo 3D desde BodyParts3D; `cuerpo.py` genera el `anatomy.bin` v2, `test_cuerpo.py` lo prueba y `visor.html` lo enseña en el navegador), `tools/emulador/ui.py` (manejar el emulador).
 - **Código de la app:** `android/app/src/main/java/com/estudiosgym/app/` — `domain/` (lógica pura: `training`, `progress`, `anatomy`), `data/`, `ui/`. Navegación en `ui/AppNav.kt`; cableado manual en `App.kt` (sin librería de inyección).
 - **Informes de cada tarea de la fase 3** (briefs, informes, diffs de revisión): `.superpowers/sdd/2026-12-11-anatomia/` (no versionado).
 
 ## 4. Fase 3 (anatomía 3D): lo que hay que saber
 
-Lee el diseño y el plan. Resumen de decisiones: cuerpo 3D real con **dibujador propio de OpenGL ES 3.0** (sin librerías); modelo **BodyParts3D** (licencia CC BY 4.0: la atribución «BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International» más «Modificado: mallas simplificadas y dos músculos añadidos por el autor de la app» debe verse en Ajustes › Fuentes y licencias y en la pantalla de Anatomía); el modelo es de un hombre; **faltan en BodyParts3D el dorsal ancho y el recto abdominal**, así que los **genera** `tools/anatomia/faltantes.py` (aproximados, etiquetados «forma aproximada»); animaciones esquemáticas (esqueleto articulado y músculo deformado entre origen e inserción); presupuesto: `anatomy.bin` ≤ 12 MB (hoy 3,8 MB), ≤ 350 000 triángulos a la vez (hoy 347 137), cada pieza ≤ 65 535 vértices; APK de release crece < 15 MB sobre la v2.1 (14 173 520 bytes).
+Lee el diseño y el plan. Resumen de decisiones: cuerpo 3D real con **dibujador propio de OpenGL ES 3.0** (sin librerías); modelo **BodyParts3D** (licencia CC BY 4.0: la atribución «BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International» más «Modificado: mallas simplificadas y suavizadas, un cuerpo base generado y dos músculos (dorsal ancho y recto abdominal) añadidos por el autor de la app» debe verse en Ajustes › Fuentes y licencias y en la pantalla de Anatomía); el modelo es de un hombre; **faltan en BodyParts3D el dorsal ancho y el recto abdominal**, así que los **genera** `tools/anatomia/faltantes.py` (aproximados, etiquetados «forma aproximada»); animaciones esquemáticas (esqueleto articulado y músculo deformado entre origen e inserción); presupuesto: `anatomy.bin` ≤ 12 MB (hoy 3,9 MB, formato v2), ≤ 350 000 triángulos a la vez (hoy 342 865 en la capa superficial), cada pieza ≤ 65 535 vértices; APK de release crece < 15 MB sobre la v2.1 (14 173 520 bytes).
 
 **Hecho:** T1–T11 (modelo, cuerpo 3D que se gira y se toca, pantalla Anatomía, textos de los 27 músculos, orígenes e inserciones, ficha, esqueleto articulado, deformación y «Qué hace» con animaciones). La fuga de memoria nativa de las vistas 3D (~3,8 MB por vista que salía) se arregló el 2026-12-18 con `CleanupContextFactory` (ver el final de `docs/historial-sdd/anatomia.md`).
 T12 (versión 2.2, `AnatomyNavigationTest`, APK de release 17 170 532 B, +3,0 MB) hecha el 2026-12-18.
@@ -112,6 +112,45 @@ Hechas el 2026-12-20 por delegación del usuario («busca errores, busca mejoras
 
 **Qué debe probar el usuario:** que le gusten los ajustes y su valor por defecto (el descanso «según objetivo» es el defecto), la calculadora con sus discos reales, y actualizar desde la 2.4 conservando sus datos. Siguen pendientes: bloques 2 y 3 de la revisión (biblioteca de ejercicios, Anatomía) y la ronda estética final. La rama no está fusionada ni subida.
 
+## 4e. Cuerpo nuevo y esqueleto (base común de los bloques 2 y 3) — rama `feat/cuerpo`
+
+Sale de `feat/mejoras`. Diseño `docs/superpowers/specs/2026-12-20-cuerpo-design.md` (aprobado por el usuario), plan `docs/superpowers/plans/2026-12-20-cuerpo.md`, historial de decisiones `docs/historial-sdd/cuerpo.md` (copia del registro vivo `.superpowers/sdd/2026-12-20-cuerpo/progress.md`). Lo que pidió el usuario, con sus palabras, está en [`revision-1-peticion.md`](revision-1-peticion.md).
+
+Son dos entregas. **Entrega 1 (aspecto): hecha. El usuario todavía NO ha visto ni aprobado el aspecto.** El plan paraba aquí; el usuario pidió antes de irse a dormir (2026-12-22) que se siguiera con los bloques siguientes, así que la Entrega 1 se cierra con commit y APK propios para poder revisarla (o quedarse en ella) aparte.
+
+**Hecho en la Entrega 1:**
+- `anatomy.bin` v2, generado por `tools/anatomia/cuerpo.py` desde la v1 del commit `aacc621` (sin descargar nada): mallas suavizadas, grupo de cada pieza, un cuerpo base por capa (tapa huecos; no se puede tocar), cráneo, manos (cinco dedos), pies, oblicuos y láminas finas de espalda, cuello y antebrazo rehechos.
+- Estilo «cálido con grupos»: coral en tres tonos, línea gruesa entre grupos, media contra hueso, fina entre músculos del mismo grupo, sin línea en el centro. Se dibuja en dos pasadas (`OutlinePass.kt`; los retoques de vértices, en `PieceShaping.kt`).
+- Sin interruptor «Esqueleto» en Anatomía (el de Técnica sigue: es otra función). Atribución ampliada (§4).
+- «Qué hace» sigue con la animación antigua sobre las mallas nuevas.
+
+**Versión 2.6-prueba (versionCode 8).** APK de release **79 503 323 B** (+202 464 B sobre la 2.5; límite +3 MB), en `.superpowers/sdd/2026-12-20-cuerpo/apk/EstudiosGym-2.6-prueba.apk` (no versionado). `anatomy.bin` 3 897 656 B (máx. 12 MB). Triángulos por capa: 342 865 / 151 101 / 87 218 (máx. 350 000; margen del 2 % en la superficial).
+
+**Comprobado el 2026-12-22:** 1024 pruebas unitarias en verde; 21 pruebas de Python de `tools/anatomia` en verde; 95 instrumentadas en el emulador (suite completa, recién arrancado en frío): 0 fallos, 1 saltada (`ExtractFixturesDebugTest`). **Actualizar de la 2.5 a la 2.6-prueba comprobado en el emulador** (instalada encima, con el perfil de prueba): entrenos, series, rutinas, pesos, perfil, ajustes y rango (Platino IV) intactos; la base de datos se comparó tabla a tabla y solo cambió `meta` (la sincronización del catálogo al abrir). Capturas del APK de release en `.superpowers/sdd/2026-12-20-cuerpo/t4/` (frente, espalda, músculo elegido, ficha, «Qué hace», horizontal); las de las tres capas, en `t3/final/` (no versionadas).
+
+**Decisiones de Claude, a revisar (y qué cuestan si están mal):**
+- El músculo elegido se pinta en **ámbar**, como la leyenda de las fichas (una constante).
+- El cuerpo base es el interior del cuerpo sin lo que ocupan las piezas, no una envoltura metida hacia dentro (rehacerlo). Sus mallas y las rehechas, con vóxeles.
+- Se rehicieron oblicuos y láminas finas, que no estaban en el encargo (volver a las mallas v1 de esas piezas).
+- Se quita la línea central uniendo las dos mitades de 13 músculos en el sombreador y alisando allí las normales (constantes en dos archivos; el centro del abdomen pierde algo de relieve). **La Entrega 2 debe conservarlo.**
+- Pasada de «limpieza» de motas antes de las líneas (borrar un sombreador y un FBO; volverían las motas). Líneas calculadas solo alrededor del cuerpo.
+- Paso entre tonos de 0,12 (más bajo marca más los tonos, y las manchas).
+- Tocar el cuerpo base no elige nada, tampoco lo que tiene detrás (una línea).
+- El parche claro de la nuca en la capa 1 se queda: es hueso real (C2–C3); taparlo exige inventar tejido.
+- La escápula y los músculos remallados pierden detalle fino (romboides mayor y menor ya no se distinguen; eran una sola pieza al tocar).
+
+**Límites conocidos:**
+- **La fluidez (30 fps) no está medida en un móvil real**; el emulador solo comprueba que no se cuelga. Si va justo, bajar la resolución de la primera pasada antes que quitar líneas.
+- En horizontal el cuerpo sale pequeño y el contorno queda grueso (casi tapa los dedos).
+- En la capa 1 asoma hueso en la nuca; quedan sombras sueltas en el trapecio y vetas finas en el dorsal; en las capas 1 y 2 se ve fondo oscuro tras las costillas bajas.
+- En «Qué hace», con la muñeca doblada del todo, los extremos de los flexores se separan de la mano: lo debe arreglar el esqueleto de la Entrega 2 (comprobarlo).
+- El pellizco para acercar no se ha probado a mano (no se puede con `ui.py`).
+- **El emulador se ha colgado dos veces y la causa no se conoce** (nada apunta a la app; detalle en `.superpowers/sdd/2026-12-20-cuerpo/task-3-report.md`). Se vuelve lento con el uso: **arrancarlo en frío antes de cada pasada instrumentada completa**, y restaurar antes el perfil de prueba (`perfil-prueba/README.md` en la carpeta de registro; sin él fallan dos pruebas de `RoutinesFlowTest` en instalación limpia).
+
+**Qué debe comprobar el usuario en su móvil:** (1) si le gusta el aspecto: color, grosor de las líneas, oblicuos, glúteos, cráneo, manos y pies; (2) que girar y tocar va fluido y el móvil no se calienta más; (3) tocar varios músculos y ver sus fichas; (4) el pellizco para acercar y la pantalla en horizontal; (5) que al instalar encima se conservan sus entrenos y rutinas (antes, exportar una copia). Ojo: la 2.6-prueba incluye la 2.5 (Room 5; ver el aviso de §4d).
+
+**Lo que viene:** Entrega 2 (esqueleto completo con pesos y cuaterniones duales, «Qué hace» con recorrido de libro, animaciones, cinemática inversa, material y pantalla de prueba; versión 2.6); después, la **biblioteca de ejercicios** (bloque 2) y el **resto de Anatomía** (zoom localizado, origen e inserción, girar dentro de las animaciones). Los diseños de esos bloques se escriben sin aprobación previa, marcando cada decisión como propuesta, en ramas propias encadenadas. Sin push ni fusiones.
+
 ## 5. Entorno (Windows)
 
 - Android SDK en `%LOCALAPPDATA%\Android\Sdk`; emulador: `emulator.exe -avd Medium_Phone_API_37.0` (1080×2400). **Móvil real conectado: no tocar.** `adb -s emulator-5554 …` siempre.
@@ -126,5 +165,5 @@ Hechas el 2026-12-20 por delegación del usuario («busca errores, busca mejoras
 - Tiene que **leer los textos de anatomía** (`android/app/src/main/assets/anatomy_es.json`, escritos por Claude) antes de publicar, y **probar en su móvil** que el 3D va fluido (el emulador solo comprueba que no se cuelga).
 - Quiere **cambios estéticos** que aún no ha descrito.
 - La **prueba de actualizar de la 2.0 a la 2.1** conservando los datos no se llegó a ver en el emulador; la revisión del código no ve riesgo (Room sigue en versión 2, sin migración).
-- Detalles menores aplazados de las fases 1 y 2 (ver `docs/historial-sdd/entreno.md` y `progreso.md`), entre ellos: pulsar «atrás» justo al terminar un entreno puede dejarlo abierto (envolver el guardado en `NonCancellable`); si falla el cálculo del rango la tarjeta dice «sin clasificar»; ejercicios retirados aparecen en «Por ejercicio» sin gráfica; la edad del perfil no avanza sola; los grises de «Sin datos», Hierro y Plata se parecen; «Faltan N entrenos» ignora el historial fuera del periodo.
+- Detalles menores aplazados de las fases 1 y 2 (ver `docs/historial-sdd/entreno.md` y `progreso.md`), entre ellos: pulsar «atrás» justo al terminar un entreno puede dejarlo abierto (envolver el guardado en `NonCancellable`); los grises de «Sin datos», Hierro y Plata se parecen (otros de esa lista los arregló la 2.5, §4d).
 - Google Play: sin diseñar (firma, política de privacidad, ficha, capturas).
