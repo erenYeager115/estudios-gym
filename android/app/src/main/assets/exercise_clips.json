@@ -49,11 +49,11 @@
     ],
     "keys": [
       {
-        "t": 0, "root": {"position": [0, 20, 1141]},
-        "angles": {"scapula_R.uprot": 55, "scapula_R.elev": 20, "knee_R.flex": 40, "hip_R.flex": 10},
+        "t": 0, "root": {"position": [0, 20, 1158]},
+        "angles": {"scapula_R.uprot": 55, "scapula_R.elev": 8, "knee_R.flex": 40, "hip_R.flex": 10},
         "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-1, -0.3, -0.3]}]
       },
-      {"t": 0.4, "root": {"position": [0, -20, 1177]}, "angles": {"scapula_R.uprot": 50, "scapula_R.elev": 0}},
+      {"t": 0.4, "root": {"position": [0, -20, 1189]}, "angles": {"scapula_R.uprot": 50, "scapula_R.elev": -5}},
       {
         "t": 1.8, "root": {"position": [0, 45, 1705], "rotationDeg": [-14, 0, 0]}, "angles": {"scapula_R.uprot": 15, "neck.flex": -10},
         "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.6, 0, -1]}]

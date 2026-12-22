@@ -94,6 +94,7 @@ MAX_EXCEPCIONES_VARIADAS = 650
 MAX_EXCEPCIONES_RESTO = 450
 BASE_MM = (20, 32)  # lo que puede separarse el cuerpo base de lo que rellena, sobre lo de reposo: percentil 99 y máximo
 SEMILLA_APARTE = 20261222
+DOMINADA = "clip dominada-pronacion 0"
 # Inserciones: (músculo, hueso, postura, mediana y p95 máximos en mm de lo que en reposo está a < 3 mm del hueso)
 AGARRES = (
     ("hamstring_muscles", "hip_bone", "sentadilla", 6, 12), ("hamstring_muscles", "hip_bone", "remo a una mano", 6, 12),
@@ -114,9 +115,16 @@ AGARRES = (
     ("chest_mid", "rib_5", "colgado", 4, 12), ("chest_mid", "costal_cartilages", "press de banca, abajo", 3, 6),
     ("chest_upper", "clavicle", "colgado", 3, 6), ("lats", "hip_bone", "colgado", 3, 6),
     ("teres_major", "scapula", "colgado", 6, 25),
+    # lo mismo como se ve en la app: el principio de la dominada, con los ángulos de su IK
+    ("chest_mid", "humerus", DOMINADA, 25, 45), ("chest_upper", "humerus", DOMINADA, 8, 18), ("lats", "humerus", DOMINADA, 15, 35),
+    ("teres_major", "humerus", DOMINADA, 10, 30), ("triceps_brachii", "scapula", DOMINADA, 6, 20),
+    ("chest_mid", "costal_cartilages", DOMINADA, 3, 6), ("chest_upper", "clavicle", DOMINADA, 3, 6), ("lats", "hip_bone", DOMINADA, 3, 6),
 )
+# mm² de erector que pueden asomar por detrás, entre el dorsal y el trapecio
+ERECTORES_MM2 = 800
 # |x| máximo en mm con los brazos arriba, por debajo del codo (en reposo: dorsal 173, pectoral 188)
 SILUETA_MM = {"lats": 235, "chest_mid": 238, "chest_upper": 238, "teres_major": 232}
+SILUETA_DOMINADA_MM = {"lats": 224, "chest_mid": 200, "chest_upper": 185, "teres_major": 215}
 
 _tmp = None
 _v1 = None
@@ -166,6 +174,29 @@ def _de_segmento(p, esqueleto, *segmentos):
     ids = [s["id"] for s in esqueleto["segments"]]
     idx, w = p["pesos"]
     return np.where(np.isin(idx, [ids.index(s) for s in segmentos]), w, 0).sum(axis=1) / 255
+
+
+def _postura(nombre):
+    return pesos.POSTURAS[nombre] if nombre in pesos.POSTURAS else pesos.SUELTAS[nombre]
+
+
+def _visto_desde_detras(mallas, x=(-150, 150), z=(1000, 1300)):
+    """Cuántos mm² de cada malla (v, t) se ven mirando desde detrás en ese recuadro, a un punto por mm²."""
+    ancho, alto = x[1] - x[0], z[1] - z[0]
+    fondo, quien = np.full((alto, ancho), -np.inf), np.full((alto, ancho), -1)
+    for k, (v, t) in enumerate(mallas):
+        for (ax, ay, az), (bx, by, bz), (cx, cy, cz) in (v - [x[0], 0, z[0]])[t]:
+            x0, x1 = max(int(np.ceil(min(ax, bx, cx))), 0), min(int(max(ax, bx, cx)) + 1, ancho)
+            z0, z1 = max(int(np.ceil(min(az, bz, cz))), 0), min(int(max(az, bz, cz)) + 1, alto)
+            area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az)
+            if x0 >= x1 or z0 >= z1 or abs(area) < 1e-9:
+                continue
+            dx, dz = np.arange(x0, x1) - ax, (np.arange(z0, z1) - az)[:, None]
+            b, c = (dx * (cz - az) - (cx - ax) * dz) / area, ((bx - ax) * dz - dx * (bz - az)) / area
+            y, trozo = ay + b * (by - ay) + c * (cy - ay), (slice(z0, z1), slice(x0, x1))
+            gana = (b >= 0) & (c >= 0) & (b + c <= 1) & (y > fondo[trozo])
+            fondo[trozo][gana], quien[trozo][gana] = y[gana], k
+    return np.bincount(quien[quien >= 0], minlength=len(mallas))
 
 
 def _posturas_aparte():
@@ -655,7 +686,7 @@ class PruebasCuerpo(unittest.TestCase):
             p, b = ids[m + "_R"], ids[h if h.endswith("_C") else h + "_R"]
             pegado = cuerpo.distancia_a_malla(p["v"], b["v"], b["t"], hasta=10.0) < 3
             self.assertGreater(pegado.sum(), 10, (m, h))
-            q = pesos.transformaciones(e, pesos.POSTURAS[nombre])
+            q = pesos.transformaciones(e, _postura(nombre))
             d = np.minimum(cuerpo.distancia_a_malla(_movida(p, q)[pegado], _movida(b, q), b["t"], hasta=150.0), 150.0)
             medio, p95 = np.median(d), np.percentile(d, 95)
             print(f"{m} -> {h}, {nombre}: mediana {medio:.0f}, p95 {p95:.0f} mm")
@@ -666,13 +697,25 @@ class PruebasCuerpo(unittest.TestCase):
     def test_silueta_con_los_brazos_arriba(self):
         """El pectoral y el dorsal no se abren como alas."""
         e, ids, fallos = _esqueleto(), cuerpo._por_id(_piezas_v2()), []
-        for nombre in ("brazos arriba, abducción", "brazos arriba, flexión", "colgado", "press militar"):
-            q = pesos.transformaciones(e, pesos.POSTURAS[nombre])
-            for m, tope in SILUETA_MM.items():
+        for nombre in ("brazos arriba, abducción", "brazos arriba, flexión", "colgado", "press militar", DOMINADA):
+            q = pesos.transformaciones(e, _postura(nombre))
+            for m, tope in (SILUETA_DOMINADA_MM if nombre == DOMINADA else SILUETA_MM).items():
                 ancho = max(np.abs(_movida(ids[m + s], q)[:, 0]).max() for s in ("_L", "_R"))
                 print(f"{m}, {nombre}: {ancho:.0f} mm")
                 if ancho > tope:
                     fallos.append(f"{m}, {nombre}: {ancho:.0f} > {tope}")
+        self.assertEqual(fallos, [])
+
+    def test_los_erectores_no_asoman_por_el_dorsal(self):
+        """Con el brazo en alto el dorsal no se aparta de la columna."""
+        e, ids, fallos = _esqueleto(), cuerpo._por_id(_piezas_v2()), []
+        nombres = [m + s for m in ("erectors", "lats", "traps_mid", "traps_upper", "rhomboids") for s in ("_L", "_R")]
+        for nombre, angulos in (("elevación lateral", pesos.elevar(abd=90)), ("press militar", _postura("press militar")), (DOMINADA, _postura(DOMINADA))):
+            q = pesos.transformaciones(e, angulos)
+            visto = _visto_desde_detras([(_movida(ids[n], q), ids[n]["t"]) for n in nombres])[:2].sum()
+            print(f"{nombre}: {visto} mm² de erector a la vista")
+            if visto > ERECTORES_MM2:
+                fallos.append(f"{nombre}: {visto} mm² > {ERECTORES_MM2}")
         self.assertEqual(fallos, [])
 
     def test_el_cuerpo_base_no_se_separa(self):
@@ -753,7 +796,7 @@ def _en_paralelo():
                                           capture_output=True, encoding="utf-8")
 
         fallos = 0
-        with ThreadPoolExecutor(8) as hilos:
+        with ThreadPoolExecutor(4) as hilos:
             for nombre, r in hilos.map(una, nombres):
                 bien = r.returncode == 0 and "Ran 1 test" in r.stderr
                 fallos += not bien

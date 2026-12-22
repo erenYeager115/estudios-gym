@@ -128,7 +128,7 @@ class ClipSamplesTest {
         fun lying(z: Int) = still(bench, back, seated, "\"position\":[0,-240,$z],\"rotationDeg\":[-90,0,0]").filter { "hip" !in it.joint && "knee" !in it.joint }
         for ((what, found) in listOf(
             "trapecio" to still(bar("thoracic", 104, 265), traps, "\"thoracic.flex\":10"),
-            "ingle" to still(bar("root", -140, 60), hips, seated), "pelvis" to still(bar("root", -120, 40), hips),
+            "ingle" to still(bar("root", -140, 57), hips, seated), "pelvis" to still(bar("root", -120, 40), hips),
             "espalda" to lying(535),
         )) {
             assertTrue("$what: $found", found.any { it.piece in setOf("barra", "banco") } && found.all { it.ok })

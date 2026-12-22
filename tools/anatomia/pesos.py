@@ -78,6 +78,7 @@ TRAPECIO_BAJO_Z = (1175.0, 1215.0)  # las fibras de abajo van pegadas al dorsal:
 ABANICO = {"chest_upper": (0.92, 1.35, 1.35, 0.35, 0.9), "chest_mid": (0.85, 1.3, 2.0, 0.0, 1.0), "lats": (0.55, 1.25, 1.25, 0.3, 0.85),
            "teres_major": (0.6, 1.2, 1.2, 0.35, 0.9)}
 INSERCION_MM = 3.0
+DORSAL_ESPINA_MM = (85.0, 175.0)  # |x| del dorsal: hasta el primero nada va con la escápula (lo apartaría de los erectores); desde el segundo, sin tocar
 CLAVICULA_Z = 1300.0  # del pectoral, lo que toca el segmento de la escápula por encima de esto es la clavícula
 CENTRO_MM = (6.0, 34.0)  # |x| de los músculos del tronco: hasta el primero, solo tronco; desde el segundo, sin tocar
 
@@ -406,11 +407,16 @@ def _reparto_proximal(soldadas, piezas, lado, columnas, centro_bola, centro_sigu
                 camino = hasta(suyos & (humero < INSERCION_MM))
                 camino = camino / np.maximum(camino + fijo, 1e-6)
                 g = 1 - rampa((camino - g0) / (g1 - g0)) * clavicula ** 2 / np.maximum(clavicula ** 2 + fijo ** 2, 1e-6)
+                if nombre == "lats":
+                    junto_espina = 1 - suave(np.abs(v[:, 0]), *DORSAL_ESPINA_MM)
+                    g = g * (1 - junto_espina)
             b = abanico(v - centro_bola, (v - centro_bola)[suyos & (humero < INSERCION_MM)], parte, ancho, (v - centro_bola)[origen], ancho_origen)
             for c, x in (("B", b), ("S", (1 - b) * g), ("T", (1 - b) * (1 - g))):
                 u[c] = np.where(suyos, x, u[c])
             # el campo ya cuida la inserción, y atarla más haría saltos entre vecinos: solo se ata el origen
             agarre = np.where(suyos & (dist["T"] > cerca + 1), 0.0, agarre)
+            if nombre == "lats":
+                agarre = np.where(suyos, np.maximum(agarre, junto_espina), agarre)
     if distal == "B":  # en el centro del cuerpo, solo tronco: las dos mitades se tocan y no se pueden separar
         lejos = suave(np.abs(v[:, 0]), *CENTRO_MM)
         for c in columnas:
@@ -441,11 +447,11 @@ def _saltos(esqueleto):
     return d
 
 
-def podar(w, saltos):
+def podar(w, saltos, minimo=PESO_MINIMO):
     """Pesos densos con a lo sumo INFLUENCIAS por fila, a dos articulaciones o menos del principal, que suman 1."""
     w = w * (saltos[w.argmax(1)] <= 2)
     tope = np.partition(w, -INFLUENCIAS, axis=1)[:, -INFLUENCIAS][:, None]
-    w = np.where((w >= tope) & (w >= PESO_MINIMO), w, 0.0)
+    w = np.where((w >= tope) & (w >= minimo), w, 0.0)
     return w / w.sum(1, keepdims=True)
 
 
@@ -527,6 +533,7 @@ def calcular_pesos(piezas, esqueleto, aviso=None):
             densos[p["id"]] = _pesos_base(p, piezas, soldadas, densos, ids)
     densos = {pid: podar(w, saltos) for pid, w in densos.items()}
     fijos = {p["id"]: _fijos(p, soldadas[p["id"]][0]) for p in piezas if p["kind"] != "bone"}
+    fijos = {pid: fijos[pid] for pid in sorted(fijos, key=lambda pid: (pid[:-2] not in ABANICO, -len(fijos[pid]), pid))}  # las lentas, primero
     with ProcessPoolExecutor() as procesos:
         tareas = [procesos.submit(arreglar, soldadas[pid], densos[pid], fijo, esqueleto, agarres.get(pid)) for pid, fijo in fijos.items()]
         hechas = {pid: t.result() for pid, t in zip(fijos, tareas)}
@@ -772,6 +779,9 @@ CEDE_AGARRE = 0.1       # lo que cede un vértice pegado al hueso frente a uno l
 CORTA_MM = 0.4          # las aristas malas más cortas que esto se juntan en un grupo
 CORTA_FINAL = 4         # al final, cuando ya quedan pocas, también las que miden hasta estas veces eso
 JUNTOS_MM = 0.25         # vértices a menos de esto llevan los mismos pesos
+VUELTAS_PULIR = 150
+PULIR_HASTA = 0.995     # parte del límite a la que se dejan las últimas aristas
+PASO_PULIR = 0.12
 GRUPO_MAXIMO_MM = 1.5   # lo que puede medir un grupo de vértices con los mismos pesos
 
 
@@ -815,16 +825,68 @@ def _distintas(duales, usados, v):
 
 
 def arreglar(soldada, w, fijo, esqueleto, agarre=None):
-    """`_arreglar` sin juntar aristas al final y, si algo queda fuera, juntándolas (a unas piezas les va mejor lo uno y a otras lo
-    otro): lo que deje menos aristas fuera."""
+    """`_arreglar` y, si algo queda fuera, `_pulir`. Si aun así no basta, otra vez juntando aristas al final: lo que deje menos fuera."""
     mejor = None
     for junta in (False, True):
         hecho = _arreglar(soldada, w, fijo, esqueleto, agarre, junta)
+        if hecho[1]:
+            hecho = _pulir(soldada, hecho[0], fijo, esqueleto)
         if mejor is None or hecho[1] < mejor[1]:
             mejor = hecho
         if not mejor[1]:
             break
     return mejor
+
+
+def _por_comprobar(soldada, w, esqueleto):
+    """(posturas, aristas, largos, mínimos, máximos) que mira el arreglo en una pieza."""
+    v, _, t = soldada
+    duales = [transformaciones(esqueleto, a_medias(ang, f)) for ang in POSTURAS.values() for f in INSTANTES]
+    duales += [transformaciones(esqueleto, ang) for ang in SUELTAS.values()]
+    duales = _distintas(duales, np.flatnonzero(w.any(0)), v)
+    a = aristas(t)[0]
+    largo = np.linalg.norm(v[a[:, 0]] - v[a[:, 1]], axis=1)
+    a, largo = a[largo > 1e-3], largo[largo > 1e-3]
+    cerca = cerca_de_bola(v, esqueleto)[a].any(1)
+    return duales, a, largo, np.where(cerca, ESTIRADO_CERCA[0], ESTIRADO[0]), np.where(cerca, ESTIRADO_CERCA[1], ESTIRADO[1])
+
+
+def _denso(i, q, n):
+    w = np.zeros((len(i), n))
+    np.add.at(w, (np.arange(len(i))[:, None], i), q.astype(float))
+    return w
+
+
+def _pulir(soldada, pesos, fijo, esqueleto):
+    """Para las pocas aristas que `_arreglar` deja fuera: acerca un poco los pesos de los dos extremos de cada una, sin grupos ni
+    márgenes, y repite. Mueve unos pocos vértices como mucho unos 255-avos. Devuelve lo mismo que `_arreglar`."""
+    v, saltos = soldada[0], _saltos(esqueleto)
+    w = _denso(*pesos, len(saltos)) / 255
+    duales, a, largo, lo, hi = _por_comprobar(soldada, w, esqueleto)
+    activas, todas, suelto = [], True, ~fijo[:, None]
+    for _ in range(VUELTAS_PULIR):
+        pesos = cuantizar(w)
+        mezcla, malas, siguen = _denso(*pesos, len(saltos)), np.zeros(len(a), bool), []
+        for k in range(len(duales)) if todas else activas:
+            r = _estirado(v, aplicar(mezcla @ duales[k], v), a, largo)
+            m = (r < lo / PULIR_HASTA) | (r > hi * PULIR_HASTA)
+            if m.any():
+                malas |= m
+                siguen.append(k)
+        if not malas.any():
+            if todas:
+                break
+            todas = True
+            continue
+        activas, todas = siguen, False
+        i, j = a[malas].T
+        cambio = np.zeros_like(w)
+        # con menos de un 255-avo de diferencia se igualan de una vez: si no, el redondeo los puede seguir separando
+        paso = np.where(np.abs(w[i] - w[j]).max(1) < 1 / 255, 0.5, PASO_PULIR)[:, None]
+        np.add.at(cambio, i, (w[j] - w[i]) * paso)
+        np.add.at(cambio, j, (w[i] - w[j]) * paso)
+        w = podar(np.maximum(w + cambio * suelto, 0), saltos, 1e-6)  # sin mínimo: aquí se avanza de 255-avo en 255-avo
+    return pesos, int(malas.sum())
 
 
 def _arreglar(soldada, w, fijo, esqueleto, agarre, junta):
@@ -833,17 +895,9 @@ def _arreglar(soldada, w, fijo, esqueleto, agarre, junta):
     aristas de menos de 1 mm, 1/255 de un giro grande es más que la propia arista, así que sus extremos se juntan en grupos
     con los mismos pesos. Lo pegado al hueso (`agarre`) casi no cede hasta el final, y en las primeras vueltas vuelve además a los pesos que
     traía, de modo que la transición se busca sitio en la parte libre del músculo."""
-    v, _, t = soldada
+    v = soldada[0]
     saltos, n = _saltos(esqueleto), len(v)
-    duales = [transformaciones(esqueleto, a_medias(ang, f)) for ang in POSTURAS.values() for f in INSTANTES]
-    duales += [transformaciones(esqueleto, ang) for ang in SUELTAS.values()]
-    duales = _distintas(duales, np.flatnonzero(w.any(0)), v)
-    a = aristas(t)[0]
-    largo = np.linalg.norm(v[a[:, 0]] - v[a[:, 1]], axis=1)
-    a, largo = a[largo > 1e-3], largo[largo > 1e-3]
-    cerca = cerca_de_bola(v, esqueleto)[a].any(1)
-    lo = np.where(cerca, ESTIRADO_CERCA[0], ESTIRADO[0])
-    hi = np.where(cerca, ESTIRADO_CERCA[1], ESTIRADO[1])
+    duales, a, largo, lo, hi = _por_comprobar(soldada, w, esqueleto)
     juntas = a[largo < JUNTOS_MM]
     g = _grupos(n, juntas)
 
@@ -863,9 +917,7 @@ def _arreglar(soldada, w, fijo, esqueleto, agarre, junta):
         suelta = CEDE_AGARRE + (1 - CEDE_AGARRE) * suave(vuelta, VUELTAS_TIRANDO, VUELTAS_SUELTAS)
         cede = np.where(fijo, 0.0, 1 - (1 - suelta) * agarre)
         margen = MARGEN_ARREGLO if vuelta < VUELTAS_MARGEN else MARGEN_FINAL
-        i, q = cuantizar(w)
-        mezcla = np.zeros_like(w)  # lo mismo que `deformar`, más rápido
-        np.add.at(mezcla, (np.arange(n)[:, None], i), q.astype(float))
+        mezcla = _denso(*cuantizar(w), len(saltos))  # lo mismo que `deformar`, más rápido
         malas, siguen, paso = np.zeros(len(a), bool), [], np.zeros(len(a))
         for k in range(len(duales)) if todas else activas:
             r = _estirado(v, aplicar(mezcla @ duales[k], v), a, largo)
