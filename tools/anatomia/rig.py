@@ -17,7 +17,8 @@ el mismo ángulo hace el mismo movimiento anatómico (el eje izquierdo es (x, �
 - `flex`: flexión (tobillo y dedos del pie: plantar). `abd`: abducción de hombro y cadera, desviación **radial** de la
   muñeca y, en la columna, flexión lateral a la derecha. `rot`: rotación externa de hombro y cadera; en la columna, giro a
   la izquierda. `elev`, `retr`, `uprot`: elevación, retracción y rotación hacia arriba de la escápula. `pron`:
-  pronación (0 = palma hacia delante). `inv`: inversión del pie (la planta mira hacia dentro).
+  pronación (0 = palma hacia delante). `inv`: inversión del pie (la planta mira hacia dentro). `rot` del tobillo: puntas
+  hacia fuera, alrededor del eje de la pierna.
 - **Orden**: los giros de una articulación se encadenan en el orden de ORDEN_EJES, que es también el de `axes` en la
   cabecera: L = R(primero) · R(segundo) · R(tercero); al punto se le aplica antes el último.
 
@@ -34,6 +35,9 @@ Centros:
   y a la mano;
 - tobillo: punto medio de los maléolos; `inv` según el eje largo del pie, en horizontal;
 - dedos del pie: recta que mejor pasa por las cabezas de los cinco metatarsianos;
+- dedos de la mano: los cuatro juntos, con dos bisagras: los nudillos (`fingers`) y la primera articulación de los dedos
+  (`fingertips`), cada una en la recta que mejor pasa por las cuatro. El pulgar (`thumb`) gira entero desde la base de su
+  metacarpiano. En los tres, 0 es la mano abierta del modelo y `flex` positivo la cierra;
 - lumbar: cuerpo de L3. torácica: disco D12-L1. cuello: disco C7-D1 (parte delantera de los cuerpos);
 - escápula: articulación esternoclavicular; la clavícula y la escápula son un solo segmento. `uprot` gira sobre la
   perpendicular (horizontal) al plano de la escápula: con ella el omóplato resbala por su plano y con 60° la clavícula se
@@ -63,7 +67,9 @@ ARTICULACIONES = [
     ("root", None), ("lumbar", "root"), ("thoracic", "lumbar"), ("neck", "thoracic"),
     ("scapula", "thoracic"), ("shoulder", "scapula"), ("elbow", "shoulder"), ("forearm", "elbow"), ("wrist", "forearm"),
     ("hip", "root"), ("knee", "hip"), ("ankle", "knee"), ("toes", "ankle"),
+    ("fingers", "wrist"), ("fingertips", "fingers"), ("thumb", "wrist"),
 ]
+AL_FINAL = ("fingers", "fingertips", "thumb")  # se añadieron después: van detrás de todas para no mover los índices de las demás
 CENTRALES = ("root", "lumbar", "thoracic", "neck")
 ORDEN_EJES = ("flex", "elev", "abd", "inv", "retr", "uprot", "rot", "pron")
 
@@ -89,14 +95,25 @@ LIMITES = {
     # AAOS: flexión 120, extensión 30, abducción 45, aducción 30, rotaciones 45. Flexión hasta 125 (Norkin y White; plan)
     "hip": {"flex": (-30, 125), "abd": (-30, 45), "rot": (-45, 45)},
     "knee": {"flex": (0, 150)},                                                  # AAOS da 135; Norkin y White, 150 (plan)
-    "ankle": {"flex": (-20, 50), "inv": (-15, 35)},                              # AAOS
+    # AAOS. `rot` no es del tobillo: es el giro de la tibia con la rodilla doblada (Norkin y White: externa 40, interna 30) y del
+    # retropié; se deja en lo que hace falta para que la rodilla siga la dirección del pie.
+    "ankle": {"flex": (-20, 50), "inv": (-15, 35), "rot": (-30, 15)},
     "toes": {"flex": (-60, 40)},                                                 # AAOS, media de los cinco dedos
+    # Menos que AAOS (90 los nudillos y 100 la primera articulación de los dedos): los dedos están pegados en una sola malla y hasta aquí
+    # aguanta. Una barra pide unos 60/50 y ningún ejercicio cierra el puño vacío.
+    "fingers": {"flex": (0, 70)},
+    "fingertips": {"flex": (0, 75)},
+    "thumb": {"flex": (0, 60)},        # oposición y flexión juntas; no hay un valor de libro para una sola bisagra
 }
 EJES = {j: tuple(e for e in ORDEN_EJES if e in lim) for j, lim in LIMITES.items()}
 PARES_PERPENDICULARES = {j: (("flex", "abd"), ("flex", "rot"), ("abd", "rot"))
                          for j in ("lumbar", "thoracic", "neck", "shoulder", "hip")}
 PARES_PERPENDICULARES.update({"scapula": (("elev", "retr"), ("retr", "uprot")), "wrist": (("flex", "abd"),),
-                              "ankle": (("flex", "inv"),)})
+                              "ankle": (("flex", "inv"), ("inv", "rot"))})
+
+# Eje del pulgar derecho en (hacia el pulgar, hacia fuera de la palma, hacia los dedos): con unos 40° la punta sale por delante de la
+# palma y cruza sobre el índice
+EJE_PULGAR = (0.898, 0.271, -0.347)
 
 # Segmento de cada hueso, los dos sin lado. La rótula va con la tibia (la sujeta el ligamento rotuliano).
 HUESO_A_SEGMENTO = {
@@ -215,6 +232,33 @@ def disco(arriba, abajo):
     return (puntos[0] + puntos[1]) / 2
 
 
+def dedos_de_la_mano(mano, marco, centro):
+    """Articulaciones de los dedos en la mano derecha de la v1 (pos, tri), que trae cada hueso suelto: 5 × 4 × 3 (pulgar,
+    índice… meñique; base, nudillo, falange media, falange distal o punta). El pulgar tiene un hueso menos y acaba en la punta. `marco`:
+    filas (hacia el pulgar, hacia fuera de la palma, hacia los dedos)."""
+    pos, _, tri = soldar(*mano)
+    trozo, huesos = trozos(pos, tri), []
+    for k in np.unique(trozo):
+        q = (pos[np.unique(tri[trozo == k])] - centro) @ marco.T
+        u = np.linalg.svd(q - q.mean(0), full_matrices=False)[2][0]
+        s = (q - q.mean(0)) @ (u * np.sign(u[2]))
+        huesos.append((np.ptp(s), q[s < s.min() + 4].mean(0), q[s > s.max() - 4].mean(0)))
+    metacarpianos = sorted((h for h in huesos if h[0] > 42 and h[1][2] < 32), key=lambda h: -h[1][0] - h[2][0])
+    if len(metacarpianos) != 5:
+        raise ErrorRig(f"se esperaban 5 metacarpianos y salen {len(metacarpianos)}")
+    dedos = []
+    for n, hueso in enumerate(metacarpianos):
+        puntos = [hueso[1]]
+        for _ in range(2 if n == 0 else 3):
+            siguiente = min((h for h in huesos if h[1][2] > hueso[1][2] + 10), key=lambda h: np.linalg.norm(h[1] - hueso[2]))
+            if np.linalg.norm(siguiente[1] - hueso[2]) > 12:
+                raise ErrorRig(f"dedo {n}: no se encuentra la falange que sigue")
+            puntos.append((hueso[2] + siguiente[1]) / 2)
+            hueso = siguiente
+        dedos.append(puntos + [hueso[2]] * (4 - len(puntos)))
+    return np.array(dedos) @ marco + centro
+
+
 def cabezas_metatarsianos(pie):
     """Cabezas de los cinco metatarsianos (mm), del 5.º (lateral) al 1.º, en el pie derecho de la v1 (pos, tri)."""
     pos, _, tri = soldar(*pie)
@@ -257,14 +301,13 @@ def marco_esferico(hacia_distal):
 # Construcción
 # ---------------------------------------------------------------------------------------------
 def huesos_derechos(piezas, lado="R"):
-    """({hueso sin lado: posiciones}, (pos, tri) del pie) de un lado y del centro. El izquierdo sale reflejado."""
+    """({hueso sin lado: posiciones}, {foot_bones y hand_bones: (pos, tri)}) de un lado y del centro. El izquierdo sale reflejado."""
     m = np.array([1.0 if lado == "R" else -1.0, 1.0, 1.0])
     h = {p["id"][:-2]: p["v"] * m for p in piezas if p["kind"] == "bone" and p["side"] in (lado, "C")}
-    pie = next(p for p in piezas if p["id"] == f"foot_bones_{lado}")
-    return h, (pie["v"] * m, pie["t"])
+    return h, {p["id"][:-2]: (p["v"] * m, p["t"]) for p in piezas if p["id"] in (f"foot_bones_{lado}", f"hand_bones_{lado}")}
 
 
-def calcular_articulaciones(h, malla_pie):
+def calcular_articulaciones(h, mallas):
     """{articulación sin lado: {center, axes}} del lado derecho, sin redondear, y notas para el informe."""
     notas = {}
     # Hombro y cadera: esfera de la cabeza del hueso
@@ -310,9 +353,12 @@ def calcular_articulaciones(h, malla_pie):
     dedos = pie[pie[:, 1] < pie[:, 1].min() + 20].mean(0)
     d_pie = unitario((dedos - talon) * np.array([1.0, 1.0, 0.0]))
 
+    # Giro del pie: alrededor de la pierna, perpendicular al eje largo del pie (hacia abajo: las puntas van hacia fuera)
+    eje_pierna = unitario(d_pierna - (d_pierna @ d_pie) * d_pie)
+
     adelante, atras, abajo = np.array([0.0, -1.0, 0.0]), np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, -1.0])
     # Dedos del pie: cabezas de los metatarsianos
-    cabezas = cabezas_metatarsianos(malla_pie)
+    cabezas = cabezas_metatarsianos(mallas["foot_bones"])
     c_dedos = cabezas.mean(0)
     recta = np.linalg.svd(cabezas - c_dedos, full_matrices=False)[2][0] * np.array([1.0, 1.0, 0.0])
     recta = recta * np.sign(recta[0])
@@ -326,6 +372,19 @@ def calcular_articulaciones(h, malla_pie):
         if g > MAX_CORRECCION_BISAGRA:
             raise ErrorRig(f"{nombre}: el eje medido se aparta {g:.1f}° del perpendicular al segmento distal "
                            f"(máximo {MAX_CORRECCION_BISAGRA:g}°); revisar los puntos de referencia")
+    # Dedos de la mano: nudillos y primera articulación de los cuatro dedos; el pulgar, desde la base
+    abd_muneca = unitario(np.cross(d_mano, muneca))
+    palma = -abd_muneca
+    marco = np.array([muneca, palma, unitario(d_mano - (d_mano @ muneca) * muneca)])
+    articulaciones = dedos_de_la_mano(mallas["hand_bones"], marco, c_muneca)
+    c_nudillos, c_falanges = articulaciones[1:, 1].mean(0), articulaciones[1:, 2].mean(0)
+    puntas = articulaciones[1:, 3].mean(0)
+    nudillos, g_nudillos = eje_bisagra(articulaciones[4, 1], articulaciones[1, 1], c_falanges - c_nudillos, palma)
+    falanges, g_falanges = eje_bisagra(articulaciones[4, 2], articulaciones[1, 2], puntas - c_falanges, palma)
+    pulgar = unitario(np.array(EJE_PULGAR) @ marco)
+    notas["fingers"] = f"nudillos de los cuatro dedos; eje corregido {g_nudillos:.1f}° para ser perpendicular a los dedos"
+    notas["fingertips"] = f"primera articulación de los cuatro dedos; eje corregido {g_falanges:.1f}°"
+    notas["thumb"] = "base del metacarpiano del pulgar; eje elegido a la vista para que cruce por delante de los dedos"
     # Antebrazo: de la cabeza del cúbito a la del radio (hacia arriba: la pronación lleva el pulgar hacia delante)
     cab_radio, cab_cubito = proximal(h["radius"], 8).mean(0), distal(h["ulna"], 12).mean(0)
     # Escápula: elevación = (dirección horizontal de la clavícula) × z; retracción = −z; rotación hacia arriba = normal
@@ -353,11 +412,14 @@ def calcular_articulaciones(h, malla_pie):
         "shoulder": {"center": c_hombro, "axes": marco_esferico(d_brazo)},
         "elbow": {"center": c_codo, "axes": {"flex": codo}},
         "forearm": {"center": cab_radio, "axes": {"pron": unitario(cab_radio - cab_cubito)}},
-        "wrist": {"center": c_muneca, "axes": {"flex": muneca, "abd": unitario(np.cross(d_mano, muneca))}},
+        "wrist": {"center": c_muneca, "axes": {"flex": muneca, "abd": abd_muneca}},
         "hip": {"center": c_cadera, "axes": marco_esferico(d_muslo)},
         "knee": {"center": c_rodilla, "axes": {"flex": rodilla}},
-        "ankle": {"center": c_tobillo, "axes": {"flex": tobillo, "inv": d_pie}},
+        "ankle": {"center": c_tobillo, "axes": {"flex": tobillo, "inv": d_pie, "rot": eje_pierna}},
         "toes": {"center": c_dedos, "axes": {"flex": dedos_pie}},
+        "fingers": {"center": c_nudillos, "axes": {"flex": nudillos}},
+        "fingertips": {"center": c_falanges, "axes": {"flex": falanges}},
+        "thumb": {"center": articulaciones[0, 0], "axes": {"flex": pulgar}},
     }, notas
 
 
@@ -365,22 +427,25 @@ def redondear(v, decimales):
     return [round(float(x), decimales) + 0.0 for x in v]  # + 0.0 evita «-0.0»
 
 
+def _orden():
+    """[(articulación sin lado, lado, padre sin lado)] en el orden de la cabecera: centro, izquierda, derecha y, detrás, AL_FINAL."""
+    return [(j, lado, padre) for final in (False, True) for lado in ("", "L", "R") for j, padre in ARTICULACIONES
+            if (j in CENTRALES) == (lado == "") and (j in AL_FINAL) == final]
+
+
 def construir(piezas):
     """(esqueleto, notas) a partir de las piezas de la v1. El esqueleto es el `skeleton` de la cabecera:
     {joints: [{id, parent, center, axes, limits}], segments: [{id, joint}]}, un segmento por articulación."""
     derecha, notas = calcular_articulaciones(*huesos_derechos(piezas))
     juntas = []
-    for lado in ("", "L", "R"):
-        for j, padre in ARTICULACIONES:
-            if (j in CENTRALES) != (lado == ""):
-                continue
-            c = redondear(derecha[j]["center"], DECIMALES_CENTRO)
-            ejes = {e: redondear(derecha[j]["axes"][e], DECIMALES_EJE) for e in EJES[j]}
-            if lado == "L":  # espejo: el punto cambia x; el eje (vector axial), y y z
-                c = [-c[0] + 0.0, c[1], c[2]]
-                ejes = {e: [x, -y + 0.0, -z + 0.0] for e, (x, y, z) in ejes.items()}
-            juntas.append(dict(id=con_lado(j, lado), parent=padre and con_lado(padre, lado), center=c, axes=ejes,
-                               limits={e: list(LIMITES[j][e]) for e in EJES[j]}))
+    for j, lado, padre in _orden():
+        c = redondear(derecha[j]["center"], DECIMALES_CENTRO)
+        ejes = {e: redondear(derecha[j]["axes"][e], DECIMALES_EJE) for e in EJES[j]}
+        if lado == "L":  # espejo: el punto cambia x; el eje (vector axial), y y z
+            c = [-c[0] + 0.0, c[1], c[2]]
+            ejes = {e: [x, -y + 0.0, -z + 0.0] for e, (x, y, z) in ejes.items()}
+        juntas.append(dict(id=con_lado(j, lado), parent=padre and con_lado(padre, lado), center=c, axes=ejes,
+                           limits={e: list(LIMITES[j][e]) for e in EJES[j]}))
     esqueleto = dict(joints=juntas, segments=[dict(id=j["id"], joint=j["id"]) for j in juntas])
     return esqueleto, notas
 
@@ -412,7 +477,11 @@ PRUEBAS = [
     ("rodilla, flexión: el pie sube", "knee", "flex", 90, ABAJO, 2, 1),
     ("tobillo, flexión plantar: las puntas bajan", "ankle", "flex", 30, DELANTE, 2, -1),
     ("tobillo, inversión: la planta mira hacia dentro", "ankle", "inv", 30, ABAJO, 0, 1),
+    ("tobillo, giro: las puntas van hacia fuera", "ankle", "rot", 15, DELANTE, 0, -1),
     ("dedos del pie, flexión: las puntas bajan", "toes", "flex", 30, DELANTE, 2, -1),
+    ("dedos, nudillos: las puntas van hacia la palma", "fingers", "flex", 90, ABAJO, 1, -1),
+    ("dedos, falanges: las puntas van hacia la palma", "fingertips", "flex", 90, ABAJO, 1, -1),
+    ("pulgar (abierto apunta abajo y hacia fuera): la punta sale por delante de la palma", "thumb", "flex", 60, v3(-0.32, 0, -0.95), 1, -1),
     *[(f"{nombre}, {que}", j, eje, 40, p, comp, signo)
       for nombre, j in (("lumbar", "lumbar"), ("torácica", "thoracic"), ("cuello", "neck"))
       for que, eje, p, comp, signo in (("flexión: lo de arriba va hacia delante", "flex", ARRIBA, 1, -1),
@@ -449,7 +518,7 @@ def comprobar_direcciones(esqueleto):
 LIMITES_DISTANCIA = {  # (desde, hasta): mm entre centros consecutivos
     ("shoulder", "elbow"): (220, 340), ("elbow", "wrist"): (200, 310), ("hip", "knee"): (380, 480),
     ("knee", "ankle"): (340, 450), ("ankle", "toes"): (90, 170), ("lumbar", "thoracic"): (50, 110),
-    ("thoracic", "neck"): (250, 350),
+    ("thoracic", "neck"): (250, 350), ("wrist", "fingers"): (65, 95), ("fingers", "fingertips"): (28, 50), ("wrist", "thumb"): (18, 40),
 }
 # (articulación, hueso que debe tocar, mm)
 CERCA_DE = (("shoulder", "scapula", 40), ("hip", "hip_bone", 40), ("scapula", "sternum", 30), ("lumbar", "l3", 30),
@@ -459,8 +528,7 @@ CERCA_DE = (("shoulder", "scapula", 40), ("hip", "hip_bone", 40), ("scapula", "s
 def validar_formato(esqueleto):
     """Errores de un `skeleton` por sí solo (sin huesos): ids, padres, ejes, límites y direcciones."""
     e = []
-    esperadas = [(con_lado(j, lado), padre and con_lado(padre, lado)) for lado in ("", "L", "R")
-                 for j, padre in ARTICULACIONES if (j in CENTRALES) == (lado == "")]
+    esperadas = [(con_lado(j, lado), padre and con_lado(padre, lado)) for j, lado, padre in _orden()]
     if [(j["id"], j["parent"]) for j in esqueleto["joints"]] != esperadas:
         return [f"articulaciones distintas de lo esperado: {[j['id'] for j in esqueleto['joints']]}"]
     if esqueleto["segments"] != [dict(id=j, joint=j) for j, _ in esperadas]:

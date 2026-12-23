@@ -4,8 +4,9 @@ Es un módulo de `cuerpo.py`. Cada vértice sigue como mucho a cuatro segmentos 
 
 Cómo se calculan (`calcular_pesos`):
 
-1. **Huesos**: 255 a su segmento. Única excepción, el pie (una sola malla con los dedos): se reparte entre `ankle_*` y
-   `toes_*` en la línea de las cabezas de los metatarsianos.
+1. **Huesos**: 255 a su segmento. Dos excepciones, que son una sola malla con sus dedos: el pie se reparte entre `ankle_*` y
+   `toes_*` en la línea de las cabezas de los metatarsianos, y la mano entre `wrist_*`, `fingers_*`, `fingertips_*` y `thumb_*`
+   (`campo_mano`). Los tendones del antebrazo, que llegan hasta las puntas de los dedos, llevan ese mismo reparto.
 2. **Reparto proximal** de los músculos (`_reparto_proximal`): qué parte de cada vértice es del tronco, de la escápula y del
    brazo, o de la pelvis y de la pierna. Se resuelve sobre la malla: los vértices pegados a un hueso tiran hacia su segmento
    y el resto se interpola suavemente (ecuación de Laplace con anclas). Cada pieza solo puede usar los segmentos de REPARTO y
@@ -224,6 +225,51 @@ def campo_dedos(v, c, eje_pie):
     q = v - c["toes"]
     delante = q @ d - np.interp(q @ fuera, *NUDILLOS_PIE)
     return rampa((delante / NUDILLOS_ANCHO_MM + 1) / 2)
+
+
+# Articulaciones de los dedos en la mano abierta del modelo: mm desde el centro de la muñeca (hacia el pulgar, hacia fuera de la palma, hacia
+# los dedos); de la base a la punta. Son las de `rig.dedos_de_la_mano`, que las mide en los huesos sueltos de la v1; test_cuerpo.py las compara.
+PULGAR = np.array(((23.0, 6.7, 18.3), (44.8, 13.3, 55.7), (48.9, 15.1, 85.3), (52.9, 21.0, 106.9)))
+DEDOS = np.array((((-15.9, -1.0, 20.4), (-35.9, -0.5, 70.2), (-43.8, 5.6, 102.3), (-50.9, 12.3, 120.8)),   # meñique
+                  ((-8.8, -4.6, 20.8), (-20.1, -5.4, 78.6), (-24.4, 2.4, 118.5), (-27.7, 14.9, 144.0)),
+                  ((2.1, -7.3, 21.7), (-0.3, -6.2, 86.3), (-2.6, 0.7, 128.8), (-2.8, 12.1, 155.0)),
+                  ((10.7, -2.3, 23.6), (19.6, -10.0, 90.7), (25.0, -4.5, 128.5), (28.4, 5.7, 148.7))))     # índice
+NUDILLOS_GRADOS = (55.0, 60.0)     # alrededor de los nudillos: donde empieza y donde acaba la transición
+FALANGE_MM = (-9.0, 21.0)          # de la segunda bisagra: la segunda falange se reparte, y el dedo se curva en vez de partirse
+PULGAR_MM = (-8.0, 28.0)           # a lo largo del primer metacarpiano
+PULGAR_LADO_MM = (-6.0, 8.0)       # cuánto más cerca del pulgar que de los demás dedos tiene que estar un punto para ir con él
+
+
+def marco_mano(juntas):
+    """(centro de la muñeca, filas del marco de PULGAR y DEDOS) de la mano derecha."""
+    m = juntas["wrist_R"]
+    pulgar, palma = np.array(m["axes"]["flex"]), -np.array(m["axes"]["abd"])
+    dedos = np.cross(pulgar, palma)
+    return np.array(m["center"]), np.array([pulgar, palma, dedos if dedos[2] < 0 else -dedos])
+
+
+def _a_la_cadena(q, puntos):
+    """Distancia de cada punto a una línea quebrada."""
+    d = np.full(len(q), np.inf)
+    for a, b in zip(puntos, puntos[1:]):
+        t = np.clip((q - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+        d = np.minimum(d, np.linalg.norm(q - a - t[:, None] * (b - a), axis=1))
+    return d
+
+
+def campo_mano(v, lado, marco):
+    """{wrist, fingers, fingertips, thumb: parte de cada punto} de la mano. La izquierda se mide en el espejo de la derecha."""
+    centro, filas = marco
+    q = (v * ((1, 1, 1) if lado == "R" else (-1, 1, 1)) - centro) @ filas.T
+    x, nudillo, falange = q[:, 0], DEDOS[:, 1], DEDOS[:, 2]
+    delante = q[:, 2] - np.interp(x, nudillo[:, 0], nudillo[:, 2])
+    lejos = np.clip(np.abs(q[:, 1] - np.interp(x, nudillo[:, 0], nudillo[:, 1])), 6.0, 25.0)
+    a = rampa((np.degrees(np.arctan2(delante, lejos)) + NUDILLOS_GRADOS[0]) / sum(NUDILLOS_GRADOS))
+    b = rampa((q[:, 2] - np.interp(x, falange[:, 0], falange[:, 2]) - FALANGE_MM[0]) / (FALANGE_MM[1] - FALANGE_MM[0])) * (a > 0)
+    otros = np.min([_a_la_cadena(q, d) for d in DEDOS], axis=0)
+    largo = (q - PULGAR[0]) @ ((PULGAR[1] - PULGAR[0]) / np.linalg.norm(PULGAR[1] - PULGAR[0]))
+    t = suave(otros - _a_la_cadena(q, PULGAR), *PULGAR_LADO_MM) * rampa((largo - PULGAR_MM[0]) / (PULGAR_MM[1] - PULGAR_MM[0]))
+    return {"wrist": (1 - a) * (1 - t), "fingers": a * (1 - b) * (1 - t), "fingertips": a * b * (1 - t), "thumb": t}
 
 
 def campo_pierna(v, c, eje_pie):
@@ -489,6 +535,7 @@ def calcular_pesos(piezas, esqueleto, aviso=None):
     juntas = por_id(esqueleto)
     centros = {lado: {sin_lado(j): np.array(d["center"]) for j, d in juntas.items() if j[-2:] == "_" + lado} for lado in "LR"}
     pie = {lado: np.array(juntas[f"ankle_{lado}"]["axes"]["inv"]) * (1 if lado == "R" else -1) for lado in "LR"}  # adelante
+    mano = marco_mano(juntas)
     soldadas = {p["id"]: soldar(p["v"], p["t"]) for p in piezas}
     densos = {}
 
@@ -511,6 +558,9 @@ def calcular_pesos(piezas, esqueleto, aviso=None):
             if pid.startswith("foot_bones"):
                 t = campo_dedos(v, centros[lado], pie[lado])
                 w[:, puesto[f"ankle_{lado}"]], w[:, puesto[f"toes_{lado}"]] = 1 - t, t
+            elif pid.startswith("hand_bones"):
+                w[:] = 0
+                llenar(w, campo_mano(v, lado, mano), lado)
         elif p["kind"] == "muscle":
             parte, agarres[pid] = proximal.get(pid, ({"T": np.ones(len(v))}, None))
             if "T" in parte:
@@ -522,7 +572,9 @@ def calcular_pesos(piezas, esqueleto, aviso=None):
             if "S" in parte:
                 w[:, puesto[f"scapula_{lado}"]] += parte["S"]
             if "B" in parte:
-                llenar(w, campo_brazo(v, centros[lado]), lado, parte["B"])
+                brazo = campo_brazo(v, centros[lado])
+                muneca = brazo.pop("wrist")
+                llenar(w, {**brazo, **{s: x * muneca for s, x in campo_mano(v, lado, mano).items()}}, lado, parte["B"])
             if "P" in parte:
                 llenar(w, campo_pierna(v, centros[lado], pie[lado]), lado, parte["P"])
         else:
@@ -532,7 +584,7 @@ def calcular_pesos(piezas, esqueleto, aviso=None):
         if p["kind"] == "base":
             densos[p["id"]] = _pesos_base(p, piezas, soldadas, densos, ids)
     densos = {pid: podar(w, saltos) for pid, w in densos.items()}
-    fijos = {p["id"]: _fijos(p, soldadas[p["id"]][0]) for p in piezas if p["kind"] != "bone"}
+    fijos = {p["id"]: _fijos(p, soldadas[p["id"]][0]) for p in piezas if p["kind"] != "bone" or p["id"].startswith("hand_bones")}
     fijos = {pid: fijos[pid] for pid in sorted(fijos, key=lambda pid: (pid[:-2] not in ABANICO, -len(fijos[pid]), pid))}  # las lentas, primero
     with ProcessPoolExecutor() as procesos:
         tareas = [procesos.submit(arreglar, soldadas[pid], densos[pid], fijo, esqueleto, agarres.get(pid)) for pid, fijo in fijos.items()]
@@ -576,6 +628,10 @@ def _pesos_base(p, piezas, soldadas, densos, ids):
     return w / w.sum(1, keepdims=True)
 
 
+# Los huesos de una pieza que se reparten entre varios segmentos: el pie y la mano
+SIGUEN_DENTRO = {"ankle": ("toes",), "wrist": ("fingers", "fingertips", "thumb")}
+
+
 def errores_pesos(p, idx, w, esqueleto):
     """Errores de los pesos de una pieza de la cabecera ({id, kind, side})."""
     e, pid = [], p["id"]
@@ -589,7 +645,7 @@ def errores_pesos(p, idx, w, esqueleto):
     usados = set(ids[np.unique(idx[w > 0])])
     if p["kind"] == "bone":
         suyo = segmento_de(pid)
-        permitidos = {suyo, suyo.replace("ankle", "toes")}
+        permitidos = {suyo, *(suyo.replace(a, b) for a, bs in SIGUEN_DENTRO.items() for b in bs)}
         if usados - permitidos or (len(permitidos) == 1 and (w[:, 0] != 255).any()):
             e.append(f"{pid}: un hueso tiene que ir entero con {suyo}, y va con {sorted(usados)}")
         return e
@@ -610,6 +666,11 @@ def elevar(flex=0.0, abd=0.0, **mas):
     total = max(flex, abd)
     return {"scapula": {"uprot": total / 3, "elev": -total / 12},
             "shoulder": {k: x for k, x in (("flex", flex * 2 / 3), ("abd", abd * 2 / 3), *mas.items()) if x}}
+
+
+# Mano cerrada alrededor de una barra de tantos mm de diámetro, con ella cruzada en la palma, en (0, 11 + radio, 66) del marco de la mano
+AGARRE = {28: {"fingers": {"flex": 60}, "fingertips": {"flex": 50}, "thumb": {"flex": 42}},
+          35: {"fingers": {"flex": 50}, "fingertips": {"flex": 55}, "thumb": {"flex": 48}}}
 
 
 def _posturas():
@@ -659,6 +720,32 @@ def _posturas():
     for total, rot, codo in ((180, 70, 0), (180, -10, 10), (150, 80, 20), (120, 70, 70), (90, 80, 120)):
         p[f"dominada {total}/{rot}"] = {**elevar(abd=total, rot=rot), "elbow": {"flex": codo}, "forearm": {"pron": 120}}
         p[f"dominada cerrada {total}/{rot}"] = {**elevar(flex=total, rot=rot / 2), "elbow": {"flex": codo}, "forearm": {"pron": 20}}
+    for abd, flex, rot, retr, codo in ((84, -10, 78, 10, 80), (68, -28, 80, 18, 100), (80, -26, 90, 12, 90)):  # agarre ancho
+        p[f"press de banca ancho {abd}/{flex}"] = {"scapula": {"retr": retr}, "elbow": {"flex": codo}, "forearm": {"pron": 100},
+                                                    "shoulder": {"flex": flex, "abd": abd, "rot": rot}}
+    for abd, flex, rot, retr, codo in ((74, 22, 74, 6, 75), (64, 32, 62, 2, 65), (82, 12, 66, 8, 80)):  # y a media altura
+        p[f"press de banca ancho a medias {abd}/{flex}"] = {"scapula": {"retr": retr, "uprot": 8}, "elbow": {"flex": codo},
+                                                             "forearm": {"pron": 100}, "shoulder": {"flex": flex, "abd": abd, "rot": rot}}
+    for flex, abd, rot, retr, sube in ((40, 88, 15, 0, 25), (70, -20, 10, -18, 10), (50, -35, 25, -22, 0), (95, -38, 0, -20, 30), (28, -40, 40, -15, 0)):
+        p[f"cruce de poleas {flex}/{abd}"] = {"scapula": {"retr": retr, "uprot": sube}, "shoulder": {"flex": flex, "abd": abd, "rot": rot},
+                                              "elbow": {"flex": 20}, "forearm": {"pron": 60}}
+    for flex, abd, rot, elev in ((-58, 55, 20, 5), (-45, 75, 30, 10), (-60, 70, -15, 0), (-30, 88, 5, 12), (-48, 76, -8, 5), (-57, 45, -8, 5)):  # con el codo alto y separado
+        p[f"remo alto {flex}/{abd}"] = {"scapula": {"retr": 18, "elev": elev}, "shoulder": {"flex": flex, "abd": abd, "rot": rot},
+                                        "elbow": {"flex": 115}, "forearm": {"pron": 80}, "hip": {"flex": 80}, "knee": {"flex": 25}}
+    # La mano cerrada en una barra o una mancuerna, con el antebrazo y la muñeca como en los ejercicios
+    for grueso, cierre in AGARRE.items():
+        p[f"mano cerrada en {grueso} mm"] = cierre
+        for codo, pron, flex, abd in ((0, 80, 0, 0), (10, 100, -30, 0), (90, 0, 0, 0), (140, 0, 20, 0), (140, 80, -15, 0), (90, 90, 0, -20),
+                                      (0, 0, 50, 0), (0, 160, -60, 0), (60, 40, 0, 15)):
+            p[f"agarre {grueso}: {codo}/{pron}/{flex}/{abd}"] = {"elbow": {"flex": codo}, "forearm": {"pron": pron},
+                                                                "wrist": {"flex": flex, "abd": abd}, **cierre}
+    for grueso, (nudillos, falanges, pulgar) in {20: (68, 58, 32), 60: (36, 44, 60), 100: (22, 26, 60)}.items():  # como `HandGrip.kt`
+        p[f"mano cerrada en {grueso} mm"] = {"fingers": {"flex": nudillos}, "fingertips": {"flex": falanges}, "thumb": {"flex": pulgar}}
+    p["puño"] = {j: {"flex": LIMITES[j]["flex"][1]} for j in ("fingers", "fingertips", "thumb")}
+    # La punta del pie hacia fuera o hacia dentro, para que la rodilla la siga
+    for giro in LIMITES["ankle"]["rot"]:
+        for flex, inv, rodilla in ((-20, 0, 125), (0, 10, 60), (40, 0, 10), (-10, -10, 90)):
+            p[f"pie girado {giro}: {flex}/{inv}"] = {"ankle": {"rot": giro, "flex": flex, "inv": inv}, "knee": {"flex": rodilla}}
     for total, abd in ((170, 25), (130, 35), (90, 45)):
         p[f"brazos en V {total}"] = {"scapula": {"uprot": total / 3}, "shoulder": {"flex": total * 0.6, "abd": abd, "rot": 30}}
     for flex, abd, rot, retr in ((-60, 0, 0, 18), (-55, 35, 10, 18), (-35, 60, 0, 18), (90, 0, 0, -20), (75, 0, -20, -10)):
@@ -825,12 +912,11 @@ def _distintas(duales, usados, v):
 
 
 def arreglar(soldada, w, fijo, esqueleto, agarre=None):
-    """`_arreglar` y, si algo queda fuera, `_pulir`. Si aun así no basta, otra vez juntando aristas al final: lo que deje menos fuera."""
+    """`_arreglar` y `_pulir`, que además lo repasa todo al final. Si aun así no basta, otra vez juntando aristas al final: lo que deje menos fuera."""
     mejor = None
     for junta in (False, True):
         hecho = _arreglar(soldada, w, fijo, esqueleto, agarre, junta)
-        if hecho[1]:
-            hecho = _pulir(soldada, hecho[0], fijo, esqueleto)
+        hecho = _pulir(soldada, hecho[0], fijo, esqueleto)
         if mejor is None or hecho[1] < mejor[1]:
             mejor = hecho
         if not mejor[1]:
@@ -857,28 +943,74 @@ def _denso(i, q, n):
     return w
 
 
+class _Medidor:
+    """Lo mismo que `_estirado(v, aplicar(mezcla @ duales[k], v), a, largo)` en muchas posturas, vuelta tras vuelta. De una vuelta a
+    otra cambian los pesos de pocos vértices: guarda cómo quedó cada postura y rehace solo esos vértices y sus aristas."""
+
+    def __init__(self, v, a, largo, duales):
+        self.v, self.a, self.largo, self.duales = v, a, largo, np.array(duales)
+        self.mov = np.empty((len(duales), len(v), 3))
+        self.r = np.empty((len(duales), len(a)))
+        self.vista = np.full(len(duales), -1)  # vuelta en la que se midió cada postura
+        self.cambio = np.zeros(len(v), int)    # y en la que cambió por última vez cada vértice
+        self.mezcla, self.vuelta = None, 0
+
+    def medir(self, mezcla, cuales):
+        """Estirado de cada arista (posturas × aristas) con esos pesos; `cuales`, números de postura."""
+        if self.mezcla is not None:
+            self.vuelta += 1
+            self.cambio[(mezcla != self.mezcla).any(1)] = self.vuelta
+        self.mezcla, cuales = mezcla, np.asarray(cuales, int)
+        for antes in np.unique(self.vista[cuales]):
+            tocado = self.cambio > antes
+            suyas = cuales[self.vista[cuales] == antes]
+            ii, ee = np.flatnonzero(tocado), np.flatnonzero(tocado[self.a].any(1))
+            if len(ii):
+                de, hasta = self.a[ee].T
+                lote = max(1, 400_000 // (len(ii) + len(ee)))
+                for m in range(0, len(suyas), lote):
+                    ks = suyas[m:m + lote]
+                    mov = self.mov[ks]
+                    mov[:, ii] = _aplicar_varias(np.matmul(mezcla[ii], self.duales[ks]), self.v[ii])
+                    self.mov[ks[:, None], ii] = mov[:, ii]
+                    d = mov[:, de] - mov[:, hasta]
+                    self.r[ks[:, None], ee] = np.sqrt(d[..., 0] ** 2 + d[..., 1] ** 2 + d[..., 2] ** 2) / self.largo[ee]
+        self.vista[cuales] = self.vuelta
+        return self.r[cuales]
+
+
+def _aplicar_varias(mezcla, v):
+    """`aplicar` para muchas posturas a la vez (posturas × n × 8)."""
+    def cruz(a, b):
+        return tuple(a[i] * b[j] - a[j] * b[i] for i, j in ((1, 2), (2, 0), (0, 1)))
+    m = np.moveaxis(mezcla, -1, 0)
+    w, x, y, z, d0, dx, dy, dz = m / np.sqrt(m[0] ** 2 + m[1] ** 2 + m[2] ** 2 + m[3] ** 2)
+    u, d, p = (x, y, z), (dx, dy, dz), v.T
+    dentro = tuple(c + w * q for c, q in zip(cruz(u, p), p))
+    giro, tras = cruz(u, dentro), cruz(u, d)
+    return np.stack([p[k] + 2 * giro[k] + 2 * (w * d[k] - d0 * u[k] + tras[k]) for k in range(3)], axis=-1)
+
+
 def _pulir(soldada, pesos, fijo, esqueleto):
     """Para las pocas aristas que `_arreglar` deja fuera: acerca un poco los pesos de los dos extremos de cada una, sin grupos ni
-    márgenes, y repite. Mueve unos pocos vértices como mucho unos 255-avos. Devuelve lo mismo que `_arreglar`."""
+    márgenes, y repite. Mueve unos pocos vértices como mucho unos 255-avos. Devuelve lo mismo que `_arreglar`, con la cuenta hecha siempre
+    en todas las posturas."""
     v, saltos = soldada[0], _saltos(esqueleto)
     w = _denso(*pesos, len(saltos)) / 255
     duales, a, largo, lo, hi = _por_comprobar(soldada, w, esqueleto)
-    activas, todas, suelto = [], True, ~fijo[:, None]
-    for _ in range(VUELTAS_PULIR):
-        pesos = cuantizar(w)
-        mezcla, malas, siguen = _denso(*pesos, len(saltos)), np.zeros(len(a), bool), []
-        for k in range(len(duales)) if todas else activas:
-            r = _estirado(v, aplicar(mezcla @ duales[k], v), a, largo)
-            m = (r < lo / PULIR_HASTA) | (r > hi * PULIR_HASTA)
-            if m.any():
-                malas |= m
-                siguen.append(k)
+    medidor, suelto, todas = _Medidor(v, a, largo, duales), ~fijo[:, None], np.arange(len(duales))
+    cuales = todas
+    for quedan in range(VUELTAS_PULIR, -1, -1):
+        if not quedan:
+            cuales = todas
+        r = medidor.medir(_denso(*pesos, len(saltos)), cuales)
+        m = (r < lo / PULIR_HASTA) | (r > hi * PULIR_HASTA)
+        malas, repasadas = m.any(0), len(cuales) == len(todas)
+        if repasadas and (not malas.any() or not quedan):
+            break
+        cuales = cuales[m.any(1)] if malas.any() else todas
         if not malas.any():
-            if todas:
-                break
-            todas = True
             continue
-        activas, todas = siguen, False
         i, j = a[malas].T
         cambio = np.zeros_like(w)
         # con menos de un 255-avo de diferencia se igualan de una vez: si no, el redondeo los puede seguir separando
@@ -886,6 +1018,7 @@ def _pulir(soldada, pesos, fijo, esqueleto):
         np.add.at(cambio, i, (w[j] - w[i]) * paso)
         np.add.at(cambio, j, (w[i] - w[j]) * paso)
         w = podar(np.maximum(w + cambio * suelto, 0), saltos, 1e-6)  # sin mínimo: aquí se avanza de 255-avo en 255-avo
+        pesos = cuantizar(w)
     return pesos, int(malas.sum())
 
 
@@ -912,20 +1045,18 @@ def _arreglar(soldada, w, fijo, esqueleto, agarre, junta):
     w = podar(igualar(w), saltos)
     agarre = np.zeros(n) if agarre is None else agarre
     pedido = w
-    activas, todas = [], True
+    activas, todas, medidor = [], True, _Medidor(v, a, largo, duales)
     for vuelta in range(VUELTAS_ARREGLO):
         suelta = CEDE_AGARRE + (1 - CEDE_AGARRE) * suave(vuelta, VUELTAS_TIRANDO, VUELTAS_SUELTAS)
         cede = np.where(fijo, 0.0, 1 - (1 - suelta) * agarre)
         margen = MARGEN_ARREGLO if vuelta < VUELTAS_MARGEN else MARGEN_FINAL
-        mezcla = _denso(*cuantizar(w), len(saltos))  # lo mismo que `deformar`, más rápido
-        malas, siguen, paso = np.zeros(len(a), bool), [], np.zeros(len(a))
-        for k in range(len(duales)) if todas else activas:
-            r = _estirado(v, aplicar(mezcla @ duales[k], v), a, largo)
-            m = (r < lo * margen[0]) | (r > hi / margen[1])
-            if m.any():
-                malas |= m
-                paso = np.maximum(paso, np.where(r > hi / margen[1], 1 - hi / margen[1] / np.maximum(r, 1e-9), m * 0.6))
-                siguen.append(k)
+        mezcla = _denso(*cuantizar(w), len(saltos))
+        cuales = np.arange(len(duales)) if todas else activas
+        r = medidor.medir(mezcla, cuales)
+        corta, larga = r < lo * margen[0], r > hi / margen[1]
+        malas, siguen = corta.any(0) | larga.any(0), cuales[corta.any(1) | larga.any(1)]
+        paso = np.where(corta.any(0), 0.6, 0.0)
+        paso = np.maximum(paso, np.where(larga.any(0), 1 - hi / margen[1] / np.maximum(r.max(0), 1e-9), 0.0))
         if not malas.any():
             if todas:
                 break

@@ -51,7 +51,7 @@ python -I cuerpo.py --check ../../android/app/src/main/assets/anatomy.bin
 python -I test_cuerpo.py
 ```
 
-Convierte el `anatomy.bin` v1 en v2 sin el zip de BodyParts3D (tarda unos 40 minutos con `-X cpu_count=4`; solo numpy; las operaciones
+Convierte el `anatomy.bin` v1 en v2 sin el zip de BodyParts3D (tarda unos 13 minutos con `-X cpu_count=4`; solo numpy; las operaciones
 con mallas y vóxeles están en `malla.py`). No escribe nada si un músculo no tiene grupo, si no cabe en el presupuesto o si la comprobación falla.
 
 - **Suavizado**: Taubin solo en la dirección de la normal (en los huesos largos, el normal arrastraba vértices
@@ -165,7 +165,7 @@ Los usa `cuerpo.py`; van dentro de `anatomy.bin`.
 
 ```
 python -I rig.py <anatomy.bin>                                       tabla de articulaciones y pruebas de dirección
-python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqueleto y pesos sin tocar la malla (media hora con `-X cpu_count=4`)
+python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqueleto y pesos sin tocar la malla (unos 10 minutos con `-X cpu_count=4`)
 ```
 
 `--pesos` da el mismo archivo que la conversión entera: es la forma rápida de ajustar pesos.
@@ -173,7 +173,7 @@ python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqu
 - **Cabecera**: `skeleton: {"joints": [{"id", "parent", "center", "axes": {eje: [x, y, z]}, "limits": {eje: [mín, máx]}}],
   "segments": [{"id", "joint"}]}`. Un segmento por articulación, con el mismo id y orden: `root` > `lumbar` > `thoracic` >
   `neck`; `thoracic` > `scapula` > `shoulder` > `elbow` > `forearm` > `wrist`; `root` > `hip` > `knee` > `ankle` > `toes`
-  (de `scapula` a `toes`, con `_L` y `_R`).
+  y, al final de la lista, `wrist` > `fingers` > `fingertips` y `wrist` > `thumb` (de `scapula` en adelante, con `_L` y `_R`).
 - **Vértice**: a los 10 bytes de la v1 les siguen 4 × `u8` índice de segmento (posición en `joints`) y 4 × `u8` peso, de mayor
   a menor y con suma 255; los huecos llevan índice 0 y peso 0.
 - **Centros y ejes**: se miden en los huesos derechos de la **v1** (en la v2 manos y pies son de una pieza); el lado izquierdo
@@ -182,7 +182,8 @@ python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqu
   medio de epicóndilos y maléolos; escápula: articulación esternoclavicular.
 - **Signos** (positivo): `flex` flexión (tobillo: plantar), `abd` abducción (muñeca: hacia el pulgar; tronco y cuello: hacia la
   derecha), `rot` rotación externa (tronco y cuello: hacia la izquierda), `elev` elevación, `retr` retracción, `uprot` rotación
-  de la escápula hacia arriba, `pron` pronación, `inv` inversión. `rig.py` lo comprueba en los dos lados.
+  de la escápula hacia arriba, `pron` pronación, `inv` inversión, `ankle.rot` puntas de los pies hacia fuera;
+  en `fingers`, `fingertips` y `thumb`, `flex` cierra la mano (0 = abierta, como en el modelo). `rig.py` lo comprueba en los dos lados.
 - **Límites**: tabla `LIMITES` de `rig.py`, con sus fuentes. Son por articulación: **180° de hombro ya es el brazo arriba del
   todo**. Si la escápula ayuda (lo natural, un tercio: `pesos.elevar`), al hombro se le quita lo que pone ella. Los
   dos al máximo suman 240° y rompen el dorsal y el pectoral (aristas estiradas hasta 10 veces).
@@ -192,18 +193,25 @@ python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqu
   sale de encadenar los giros (parte real `cos(ángulo/2)`). Entre el tórax y un brazo levantado puede haber más de
   180° y el camino corto sería el contrario.
 - **Pesos**: el principio de `pesos.py` explica cómo salen. Los huesos van enteros con su segmento, menos el pie, que
-  se reparte entre `ankle` y `toes`. En el centro del cuerpo las dos mitades llevan los mismos pesos.
+  se reparte entre `ankle` y `toes`, y la mano (`campo_mano`), entre `wrist`, `fingers`, `fingertips` y `thumb`; los tendones del antebrazo
+  llevan el mismo reparto que la mano por la que pasan. En el centro del cuerpo las dos mitades llevan los mismos pesos.
+- **Mano cerrada**: `pesos.AGARRE` da los ángulos para una barra de 28 y de 35 mm cruzada en la palma, con el centro en
+  (0, 11 + radio, 66) mm desde la muñeca: hacia el pulgar (`flex` de `wrist`), hacia fuera de la palma (−`abd`) y hacia los dedos.
 - **Inserciones**: lo que en reposo toca un hueso se queda en él. El pectoral, el dorsal y el redondo mayor pasan del brazo a la
   escápula y de ella al tórax en abanico desde la inserción (`abanico`, tabla `ABANICO`), para que con el brazo arriba no se
   abran como alas. Hay prueba de inserciones por músculo y ejercicio (`AGARRES`) y de silueta (`SILUETA_MM`).
 - **Posturas**: `pesos.POSTURAS` (cada articulación en sus límites, ejercicios y sus variaciones, en cuatro instantes) y
   `pesos.SUELTAS` (`movimientos.json` = los 28 movimientos de «Qué hace» de `Movements.kt` y los clips de `exercise_clips.json`,
-  más lo que hay alrededor). Las de
+  más lo que hay alrededor). `movimientos.json` se queda viejo si cambian `Movements.kt`, los clips o la IK: lo vigila `FittedPosesTest`
+  (pruebas de la app) y así se rehace, desde `android/`:
+  `./gradlew testDebugUnitTest --tests '*FittedPosesTest*' --rerun`; si falla, copia `app/build/movimientos.json` a `tools/anatomia/`,
+  pasa `cuerpo.py --pesos` y guarda juntos el JSON y el `anatomy.bin`. Las de
   `APARTE`, en `test_cuerpo.py`, son otras a propósito: miden ejercicios que `arreglar` no ha visto. No las copies a `pesos.py`.
 - **Estirado**: en todas ellas ninguna arista puede quedar por debajo de 0,2 ni por encima de 3 veces su largo (0,1 y 5 a menos de 40 mm del centro del hombro
   o la cadera). `arreglar` iguala los pesos donde no se cumple y `test_cuerpo.py` lo mide en el archivo.
 - **Aproximaciones**: la rótula gira entera con la tibia; un solo giro para toda la zona lumbar, otro para la torácica y otro para el
-  cuello; los dedos de la mano no se mueven.
+  cuello; los cuatro dedos largos se doblan juntos y con dos bisagras, y el pulgar con una; el giro del pie (`ankle.rot`), que en realidad es de la
+  tibia y del retropié, se hace en el tobillo.
 
 ## Comprobar
 

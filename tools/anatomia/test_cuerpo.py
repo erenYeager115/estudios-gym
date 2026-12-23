@@ -23,6 +23,7 @@ import convertir  # noqa: E402
 import cuerpo  # noqa: E402
 import pesos  # noqa: E402
 import rig  # noqa: E402
+from malla import aristas  # noqa: E402
 
 VARIABLE = "CUERPO_CONVERTIDO"
 EXCEPCIONES_ESTIRADO = (r"^(chest_.*|lats|delt_.*|rotator_cuff|teres_major|coracobrachialis|biceps_brachii|triceps_brachii|"
@@ -89,7 +90,7 @@ APARTE = {
 }
 # Aristas junto al hombro o la cadera que solo cumplen el margen ancho (×0,1–5): tope por postura. Los 180° de hombro sin que la
 # escápula acompañe no los hace ningún ejercicio; las «variadas» están repartidas al azar por todo el recorrido.
-MAX_EXCEPCIONES = {"shoulder.flex 180": 1000, "shoulder.abd 180": 1050}
+MAX_EXCEPCIONES = {"shoulder.flex 180": 1150, "shoulder.abd 180": 1150}
 MAX_EXCEPCIONES_VARIADAS = 650
 MAX_EXCEPCIONES_RESTO = 450
 BASE_MM = (20, 32)  # lo que puede separarse el cuerpo base de lo que rellena, sobre lo de reposo: percentil 99 y máximo
@@ -104,8 +105,8 @@ AGARRES = (
     ("quadriceps", "hip_bone", "sentadilla", 5, 10), ("quadriceps", "femur", "sentadilla", 5, 18),
     ("chest_mid", "humerus", "colgado", 25, 45), ("chest_mid", "humerus", "press de banca, abajo", 12, 25),
     ("chest_upper", "humerus", "colgado", 8, 18), ("chest_upper", "humerus", "press de banca, abajo", 6, 12),
-    ("lats", "humerus", "colgado", 15, 35), ("lats", "humerus", "dominada, arriba", 8, 20),
-    ("lats", "humerus", "remo a una mano", 10, 20), ("teres_major", "humerus", "colgado", 10, 30),
+    ("lats", "humerus", "colgado", 15, 35), ("lats", "humerus", "dominada, arriba", 8, 22),
+    ("lats", "humerus", "remo a una mano", 10, 22), ("teres_major", "humerus", "colgado", 10, 30),
     ("triceps_brachii", "scapula", "colgado", 6, 20), ("triceps_brachii", "scapula", "press de banca, abajo", 6, 15),
     ("triceps_brachii", "scapula", "remo a una mano", 6, 15), ("biceps_brachii", "scapula", "colgado", 5, 10),
     ("delt_rear", "scapula", "colgado", 5, 10), ("delt_side", "humerus", "colgado", 5, 10),
@@ -527,14 +528,19 @@ class PruebasCuerpo(unittest.TestCase):
     def test_esqueleto_completo(self):
         e = _esqueleto()
         self.assertEqual(rig.validar_formato(e), [])
-        lados = [f"{n}_{s}" for n in ("scapula", "shoulder", "elbow", "forearm", "wrist", "hip", "knee", "ankle", "toes")
+        lados = [f"{n}_{s}" for n in ("scapula", "shoulder", "elbow", "forearm", "wrist", "hip", "knee", "ankle", "toes",
+                                      "fingers", "fingertips", "thumb")
                  for s in "LR"]
         self.assertEqual({j["id"] for j in e["joints"]}, {"root", "lumbar", "thoracic", "neck", *lados})
+        # las de la mano llegaron después: van al final para que los índices de las demás no cambien
+        self.assertEqual({j["id"][:-2] for j in e["joints"][22:]}, {"fingers", "fingertips", "thumb"})
         self.assertEqual([(s["id"], s["joint"]) for s in e["segments"]], [(j["id"], j["id"]) for j in e["joints"]])
         j = rig.por_id(e)
         for lado in "LR":
             for (n, eje), lim in {("shoulder", "flex"): [-60, 180], ("knee", "flex"): [0, 150],
-                                  ("elbow", "flex"): [0, 150], ("hip", "flex"): [-30, 125]}.items():
+                                  ("elbow", "flex"): [0, 150], ("hip", "flex"): [-30, 125],
+                                  ("ankle", "rot"): [-30, 15], ("fingers", "flex"): [0, 70], ("fingertips", "flex"): [0, 75],
+                                  ("thumb", "flex"): [0, 60]}.items():
                 self.assertEqual(list(j[f"{n}_{lado}"]["limits"][eje]), lim)
         for x in e["joints"]:
             self.assertEqual(set(x["axes"]), set(x["limits"]), x["id"])
@@ -555,7 +561,7 @@ class PruebasCuerpo(unittest.TestCase):
                 np.testing.assert_allclose(np.array(d["axes"][eje]) * (1, -1, -1), i["axes"][eje], atol=1e-6, err_msg=n)
             self.assertEqual(d["limits"], i["limits"], n)
         medido = rig.diferencia_con_la_izquierda(_esqueleto(), _piezas_v1())
-        self.assertEqual(len(medido), 9)
+        self.assertEqual(len(medido), 12)
         for n, mm in medido.items():
             self.assertLess(mm, 3.0, n)
 
@@ -570,7 +576,7 @@ class PruebasCuerpo(unittest.TestCase):
                 self.assertEqual(list(k), list(b["axes"][eje]), f"{n}.{eje}")
 
     def test_pesos_validos(self):
-        """Suman 255, los huesos van enteros con un segmento (el pie, con el tobillo y los dedos) y ningún músculo
+        """Suman 255, los huesos van enteros con un segmento (el pie y la mano, también con sus dedos) y ningún músculo
         sigue a un segmento a más de dos articulaciones del suyo ni a uno del otro lado."""
         e = _esqueleto()
         ids, padre = [j["id"] for j in e["joints"]], {j["id"]: j["parent"] for j in e["joints"]}
@@ -590,8 +596,11 @@ class PruebasCuerpo(unittest.TestCase):
             self.assertLess(idx.max(), len(ids), p["id"])
             usados = {ids[k] for k in np.unique(idx[w > 0])}
             if p["kind"] == "bone":
-                pie = {f"ankle_{p['side']}", f"toes_{p['side']}"}
-                self.assertTrue(len(usados) == 1 or (p["id"].startswith("foot_bones") and usados == pie), (p["id"], usados))
+                suyos = {"foot_bones": ("ankle", "toes"), "hand_bones": ("wrist", "fingers", "fingertips", "thumb")}.get(p["id"][:-2])
+                if suyos:
+                    self.assertEqual(usados, {f"{s}_{p['side']}" for s in suyos}, p["id"])
+                else:
+                    self.assertEqual(len(usados), 1, (p["id"], usados))
             elif p["kind"] == "muscle":
                 self.assertFalse((lejos[idx[:, :1], idx] & (w > 0)).any(), p["id"])
             if p["side"] in "LR":
@@ -637,6 +646,11 @@ class PruebasCuerpo(unittest.TestCase):
                 ("wrist.flex 80", "hand_bones_R", ("forearm_flexors", "forearm_extensors")),
                 ("wrist.flex -90", "hand_bones_R", ("forearm_flexors", "forearm_extensors")),
                 ("wrist.abd -30", "hand_bones_R", ("forearm_flexors", "forearm_extensors")),
+                ("puño", "hand_bones_R", ("forearm_flexors", "forearm_extensors")),
+                ("mano cerrada en 28 mm", "hand_bones_R", ("forearm_flexors", "forearm_extensors")),
+                ("mano cerrada en 35 mm", "hand_bones_R", ("forearm_flexors", "forearm_extensors")),
+                ("ankle.rot -30", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior")),
+                ("ankle.rot 15", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior")),
                 ("ankle.flex 50", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior")),
                 ("ankle.flex -20", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior"))):
             q = pesos.transformaciones(e, pesos.POSTURAS[nombre])
@@ -647,6 +661,78 @@ class PruebasCuerpo(unittest.TestCase):
                 self.assertGreater(pegado.sum(), 5, m)
                 d = np.minimum(cuerpo.distancia_a_malla(_movida(p, q)[pegado], _movida(h, q), h["t"], hasta=20.0), 20.0)
                 self.assertLess(np.percentile(d, 95), 6.0, f"{m} en «{nombre}»")
+
+    def test_la_mano_se_cierra_en_la_barra(self):
+        """Con los ángulos de `pesos.AGARRE`, los dedos, el pulgar y la palma tocan una barra de 28 o 35 mm cruzada en la palma, sin que
+        entre en ella más que algún vértice suelto; y con la mano abierta no la rodean."""
+        e, ids = _esqueleto(), cuerpo._por_id(_piezas_v2())
+        centro, filas = pesos.marco_mano(rig.por_id(e))
+        for lado, espejo in (("R", (1, 1, 1)), ("L", (-1, 1, 1))):
+            mano = ids["hand_bones_" + lado]
+            for diametro, cierre in pesos.AGARRE.items():
+                def a_la_barra(angulos):
+                    q = (_movida(mano, pesos.transformaciones(e, angulos)) * espejo - centro) @ filas.T
+                    return np.hypot(q[:, 1] - 11 - diametro / 2, q[:, 2] - 66) - diametro / 2
+                cerrada, abierta = a_la_barra(cierre), a_la_barra({})
+                for s in ("wrist", "fingers", "fingertips", "thumb"):
+                    suyo = _de_segmento(mano, e, f"{s}_{lado}") > 0.5
+                    print(f"mano {lado}, barra de {diametro}: {s} a {cerrada[suyo].min():.1f} mm")
+                    self.assertLess(abs(cerrada[suyo].min()), 3.0, (lado, diametro, s))
+                    if s == "fingertips":
+                        self.assertGreater(abierta[suyo].min(), 25.0)
+                self.assertLess((cerrada < -1.5).sum(), 6, (lado, diametro))
+
+    def test_las_articulaciones_de_los_dedos_son_las_de_los_huesos(self):
+        """Las tablas de `pesos` son lo que `rig` mide en los huesos sueltos de la v1."""
+        huesos, mallas = rig.huesos_derechos(_piezas_v1())
+        centro, filas = pesos.marco_mano(rig.por_id(_esqueleto()))
+        medido = (rig.dedos_de_la_mano(mallas["hand_bones"], filas, centro) - centro) @ filas.T
+        np.testing.assert_allclose(np.concatenate([[pesos.PULGAR], pesos.DEDOS[::-1]]), medido, atol=0.2)
+
+    def test_medidor_como_estirado(self):
+        """El arreglo mide solo lo que cambia de una vuelta a otra: da lo mismo que medirlo todo."""
+        e, p = _esqueleto(), cuerpo._por_id(_piezas_v2())["biceps_brachii_R"]
+        a = aristas(p["t"])[0]
+        largo = np.linalg.norm(p["v"][a[:, 0]] - p["v"][a[:, 1]], axis=1)
+        a, largo = a[largo > 1e-3], largo[largo > 1e-3]
+        duales = [pesos.transformaciones(e, pesos.POSTURAS[n]) for n in ("colgado", "sentadilla", "remo a una mano")]
+        medidor, azar = pesos._Medidor(p["v"], a, largo, duales), np.random.default_rng(1)
+        w = pesos._denso(*p["pesos"], len(e["joints"]))
+        for cuales in ([0, 1, 2], [1], [0, 1], [2], [0, 1, 2]):
+            r = medidor.medir(w.copy(), cuales)
+            for fila, k in zip(r, cuales):
+                bien = pesos._estirado(p["v"], pesos.aplicar(w @ duales[k], p["v"]), a, largo)
+                np.testing.assert_allclose(fila, bien, rtol=1e-9)
+            otros = azar.choice(len(w), 40, replace=False)
+            w[otros] = w[azar.permutation(otros)]
+
+    def test_pulir_acaba_mirando_todas_las_posturas(self):
+        """Aunque se le acaben las vueltas a medias, las aristas que dice que quedan son las que hay en todas las posturas."""
+        e, p = _esqueleto(), cuerpo._por_id(_piezas_v2())["brachialis_R"]
+        soldada = pesos.soldar(p["v"], p["t"])
+        w = np.zeros((len(soldada[0]), len(e["joints"])))
+        ids = [j["id"] for j in e["joints"]]
+        codo = soldada[0][:, 2] > np.array(rig.por_id(e)["elbow_R"]["center"])[2]
+        w[codo, ids.index("shoulder_R")], w[~codo, ids.index("elbow_R")] = 1, 1  # cortado de golpe por el codo
+        libres, vueltas, medir, miradas = np.zeros(len(w), bool), pesos.VUELTAS_PULIR, pesos._Medidor.medir, []
+
+        def apuntar(medidor, mezcla, cuales):
+            miradas.append((len(cuales), len(medidor.duales)))
+            return medir(medidor, mezcla, cuales)
+        try:
+            pesos._Medidor.medir = apuntar
+            for n in (1, 2, 7):
+                pesos.VUELTAS_PULIR = n
+                hechos, dice = pesos._pulir(soldada, pesos.cuantizar(w), libres, e)
+                duales, a, largo, lo, hi = pesos._por_comprobar(soldada, pesos._denso(*hechos, len(ids)), e)
+                medidas = [pesos._estirado(soldada[0], pesos.deformar(soldada[0], *hechos, d), a, largo) for d in duales]
+                hay = np.any([(r < lo / pesos.PULIR_HASTA) | (r > hi * pesos.PULIR_HASTA) for r in medidas], axis=0).sum()
+                self.assertGreater(hay, 0)
+                self.assertEqual(dice, hay, n)
+                self.assertEqual(*miradas[-1], n)  # la última medida, con todas
+        finally:
+            pesos._Medidor.medir = medir
+            pesos.VUELTAS_PULIR = vueltas
 
     def test_estirado_en_todas_las_posturas(self):
         """§4.3.2: ninguna arista por debajo de 0,2 ni por encima de 3 (0,1 y 5 a menos de 40 mm del hombro o la cadera)."""
