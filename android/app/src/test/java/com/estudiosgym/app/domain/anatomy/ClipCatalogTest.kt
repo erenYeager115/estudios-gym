@@ -113,6 +113,37 @@ class ClipCatalogTest {
         assertTrue(problems("").toString(), problems("").isNotEmpty())
         val all = listOf("root", "lumbar", "thoracic", "hip_R", "hip_L").joinToString { "\"$it\"" }
         assertEquals(emptyList<String>(), problems(""""contacts":[{"piece":"cuerpo","body":[$all],"mm":80}],"""))
+        // Declarar un roce sin `mm` (o con uno pequeño) no es más estricto que no declarar nada.
+        assertEquals(problems("").size, problems(""""contacts":[{"piece":"cuerpo","body":[$all],"mm":1}],""").size)
+    }
+
+    /** También se miran las espinillas y la piel de fuera del pecho, que se mueve con la escápula. */
+    @Test fun anArmInsideTheShinOrTheOuterChestIsFound() {
+        fun into(key: String): List<String> {
+            val clip = parseClips("""{"clips":[{"id":"x","nameEs":"X","durationS":1,"mirror":true,"keys":[{"t":0,$key},{"t":1}]}]}""", model.skeleton).single()
+            return armsInBody(model, clip).filter { it.mm > BODY_DEPTH_MM }.map { it.into }
+        }
+        val shin = into(""""angles":{"hip_R.flex":100,"knee_R.flex":100,"lumbar.flex":30,"shoulder_R.flex":40,"shoulder_R.abd":-10,"elbow_R.flex":10}""")
+        assertTrue(shin.toString(), "knee_R" in shin)
+        val chest = into(""""ik":[{"limb":"hand_R","target":"world:-130,-40,1320","contact":"wrist","orient":"none","pole":[-1,0,-0.3]}]""")
+        assertTrue(chest.toString(), "scapula_R" in chest)
+    }
+
+    /** El mismo recorrido en dos tramos: con los tiempos según lo andado pasa; con uno el doble de rápido que el otro, no. */
+    @Test fun aSuddenChangeOfSpeedIsFound() {
+        fun bursts(middle: String, ease: String): List<String> {
+            val clip = parseClips(
+                """{"clips":[{"id":"x","nameEs":"X","durationS":1,"keys":[
+                    {"t":0,"ease":"$ease","root":{"position":[0,0,900]}},
+                    {"t":$middle,"ease":"${if (ease == "in") "out" else ease}","root":{"position":[0,200,900]}},
+                    {"t":1,"root":{"position":[0,400,900]}}]}]}""",
+                model.skeleton,
+            ).single()
+            return speedBursts(model, clip)
+        }
+        assertEquals(emptyList<String>(), bursts("0.5", "in"))
+        assertTrue("arrancar de golpe", bursts("0.5", "linear").isNotEmpty())
+        assertTrue("un tramo más rápido que el otro", bursts("0.8", "in").isNotEmpty())
     }
 
     /** El material de `needed` sin ninguna pieza en `drawn`. Las máquinas y el soporte se montan como se puede: no se miran. */

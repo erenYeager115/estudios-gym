@@ -2,18 +2,25 @@ package com.estudiosgym.app.domain.anatomy
 
 import kotlin.math.hypot
 
-/** Lo más que puede meterse la mano o el antebrazo en los muslos, el tronco o la cabeza sin que el clip lo declare. */
+/** Lo más que puede meterse la mano o el antebrazo en las piernas, el tronco, la cabeza o el otro brazo sin que el clip lo declare. */
 internal const val BODY_DEPTH_MM = 15f
 
 /** Instantes en los que se mira. */
 internal const val BODY_INSTANTS = 31
+
+/** Lo más que se hunden en el muslo los dedos que rodean lo que va apoyado en él. */
+private const val HELD_DIGITS_MM = 60f
 
 private const val VOXEL_MM = 5f
 private val DIGITS = listOf("fingers_", "fingertips_", "thumb_")
 private val ARM = listOf("elbow_", "forearm_", "wrist_") + DIGITS
 /** Lo que no cuenta como cuerpo contra el que chocar: el propio brazo. */
 private val ARMS = ARM + "shoulder_"
-private val TARGETS = setOf("hip_R", "hip_L", "root", "lumbar", "thoracic", "neck", "head")
+/** El cuerpo: también las escápulas (mueven la piel de fuera del pecho y de la espalda), las espinillas y los pies. */
+private val TARGETS = setOf("root", "lumbar", "thoracic", "neck", "head") +
+    listOf("hip_", "knee_", "ankle_", "scapula_").flatMap { listOf(it + "R", it + "L") }
+/** Lo del otro brazo contra lo que se mira. */
+private val OTHER_ARM = listOf("shoulder_", "elbow_", "forearm_", "wrist_")
 
 /** Cuánto entra un trozo de brazo (`arm`: R o L; `digits`: los dedos, aparte) en lo que mueve la articulación `into`, y cuándo. */
 internal data class Buried(val arm: String, val digits: Boolean, val into: String, val mm: Float, val at: Float) {
@@ -125,9 +132,20 @@ private class Body(model: AnatomyModel) {
         Triple(rest.toFloatArray(), idx.toIntArray(), w.toIntArray())
     }
 
-    val targets = joints.indices.filter { joints[it].id in TARGETS }
-    val voxels = Voxels(model, pieces, model.pieces.map { model.indices(it) }) { j ->
-        ARMS.any { joints[j].id.startsWith(it) }
+    private val triangles = model.pieces.map { model.indices(it) }
+    private val trunk = Voxels(model, pieces, triangles) { j -> ARMS.any { joints[j].id.startsWith(it) } }
+
+    /** Contra qué se mira el brazo de cada lado: las articulaciones del cuerpo y las del otro brazo, con sus cubitos. */
+    val targets = listOf("R" to "L", "L" to "R").associate { (side, other) ->
+        val ids = OTHER_ARM.map { it + other }.toSet()
+        val arm = Voxels(model, pieces, triangles) { j -> joints[j].id !in ids }
+        side to joints.indices.mapNotNull { j ->
+            when (joints[j].id) {
+                in TARGETS -> j to trunk
+                in ids -> j to arm
+                else -> null
+            }
+        }
     }
 }
 
@@ -143,14 +161,15 @@ internal fun armsInBody(model: AnatomyModel, clip: Clip, instants: Int = BODY_IN
         val t = clip.durationS * i / (instants - 1)
         model.skeleton.solveInto(clip.poseAt(t, model.skeleton, scene), bones)
         val arms = body.arms.mapValues { (_, a) -> skinAll(a.first, a.second, a.third, bones) }
-        for (j in body.targets) {
+        for (j in body.joints.indices) {
             // La inversa de un cuaternión dual unitario: conjugar sus dos mitades.
             val back = FloatArray(FLOATS_PER_JOINT) { c -> if (c % 4 == 3) bones[8 * j + c] else -bones[8 * j + c] }
             for ((part, p) in arms) {
+                val voxels = body.targets.getValue(part.first).firstOrNull { it.first == j }?.second ?: continue
                 val n = p.size / 3
                 val local = skinAll(p, IntArray(4 * n), IntArray(4 * n) { if (it % 4 == 0) 1 else 0 }, back)
                 var deepest = 0f
-                for (v in 0 until n) deepest = maxOf(deepest, body.voxels.depth(j, local[3 * v], local[3 * v + 1], local[3 * v + 2]))
+                for (v in 0 until n) deepest = maxOf(deepest, voxels.depth(j, local[3 * v], local[3 * v + 1], local[3 * v + 2]))
                 val into = body.joints[j].id
                 if (deepest > (worst[part to into]?.mm ?: 0f)) worst[part to into] = Buried(part.first, part.second, into, deepest, t)
             }
@@ -160,15 +179,25 @@ internal fun armsInBody(model: AnatomyModel, clip: Clip, instants: Int = BODY_IN
 }
 
 /**
- * Lo que [armsInBody] encuentra por encima de lo permitido: [BODY_DEPTH_MM] o lo que diga un `contacts` de la pieza `cuerpo`. Una
- * excepción: si el clip dice que una pieza va apoyada en los muslos (`closeToLegs`, o un `contacts` suyo con `hip_X`), los dedos que la
- * rodean quedan entre ella y el muslo y no caben sin hundirse en él; el antebrazo y la muñeca se miran igual.
+ * Lo que [armsInBody] encuentra por encima de lo permitido: [BODY_DEPTH_MM] o, si es más, lo que diga un `contacts` de la pieza
+ * `cuerpo`. Una excepción: los dedos de la mano que sujeta lo que va apoyado en ese muslo (una pieza de `closeToLegs`, o con un
+ * `contacts` suyo con `hip_X`) quedan entre la pieza y el muslo y no caben sin hundirse en él, hasta [HELD_DIGITS_MM]; el
+ * antebrazo y la muñeca se miran igual.
  */
 internal fun armProblems(model: AnatomyModel, clip: Clip): List<String> {
     val declared = clip.contacts.filter { it.piece == BODY_PIECE }.flatMap { c -> c.body.map { it to c.mm } }.toMap()
-    val resting = clip.contacts.filter { it.piece != BODY_PIECE }.flatMap { it.body }.toSet()
+    fun allowed(joint: String) = maxOf(declared[joint] ?: 0f, BODY_DEPTH_MM)
+
+    /** Las piezas que coge la mano de ese lado: las que la llevan de objetivo o van unidas a ella. */
+    fun held(side: String): Set<String> =
+        clip.steps.mapNotNull { it.limb }.filter { it.limb.id == "hand_$side" }
+            .flatMap { limb -> limb.track.values.mapNotNull { key -> key.ref?.let { clip.equipment[it.piece].id } } }.toSet() +
+            clip.equipment.filter { it.attachTo == "hand_$side" }.map { it.id }
+
+    fun resting(joint: String) = clip.closeToLegs + clip.contacts.filter { it.piece != BODY_PIECE && joint in it.body }.map { it.piece }
+
     return armsInBody(model, clip)
-        .filterNot { it.digits && it.into.startsWith("hip_") && (clip.closeToLegs.isNotEmpty() || it.into in resting) }
-        .filter { it.mm > (declared[it.into] ?: BODY_DEPTH_MM) }
-        .map { "brazo en el cuerpo: ${it.what} entra %.0f mm en ${it.into} en t=%.2f (hasta %.0f)".format(it.mm, it.at, declared[it.into] ?: BODY_DEPTH_MM) }
+        .filterNot { it.digits && it.into.startsWith("hip_") && it.mm <= HELD_DIGITS_MM && resting(it.into).any { piece -> piece in held(it.arm) } }
+        .filter { it.mm > allowed(it.into) }
+        .map { "brazo en el cuerpo: ${it.what} entra %.0f mm en ${it.into} en t=%.2f (hasta %.0f)".format(it.mm, it.at, allowed(it.into)) }
 }

@@ -331,7 +331,17 @@ No hay cuerda ni barra de jalón propias: `BARBELL` corta con `plates` 0, o el a
 
 En los agarres `over`, los pulgares van hacia el centro (en paralelas, hacia −y).
 
-**Brazos contra el cuerpo.** El antebrazo y la mano no pueden entrar más de 15 mm en muslos, tronco o cabeza (`armProblems`, 31 instantes, cubitos de 5 mm: medida aproximada). Un roce buscado (manos en las caderas, brazos cruzados, peso pegado al pecho) se declara con `{"piece":"cuerpo","body":["thoracic"],"mm":45}` (`body` = dónde se apoyan; hasta 80). Los dedos que rodean una pieza apoyada en los muslos (`closeToLegs`, o `contacts` suyo con `hip_X`) no se miran contra los muslos.
+**Brazos contra el cuerpo.** El antebrazo y la mano no pueden entrar más de 15 mm en tronco, cabeza, escápulas (la piel de fuera del pecho y de la espalda), muslos, espinillas, pies ni en el otro brazo (`armProblems`, 31 instantes, cubitos de 5 mm: medida aproximada). Un roce buscado (manos en las caderas, brazos cruzados, peso pegado al pecho) se declara con `{"piece":"cuerpo","body":["thoracic"],"mm":45}` (`body` = dónde se apoyan; hasta 80; menos de 15 cuenta como 15). Vale para los dos brazos en todo el clip: declara lo justo. Solo se perdonan, hasta 60 mm, los dedos de la mano que sujeta la pieza apoyada en ese muslo (`closeToLegs`, o `contacts` suyo con `hip_X`).
+
+**Ritmo sin tirones.** La app interpola en línea recta entre fotogramas: si el tiempo de cada uno no sale de lo recorrido, el cuerpo da tirones, y la prueba los caza (`speedBursts`: cuello, raíz, muñecas y tobillos; de una ventana de 0,1 s a la siguiente la velocidad no cambia más del 40 % de la máxima del punto ni, yendo deprisa, más de 1,6 veces; dar la vuelta a toda velocidad también cuenta). No ajustes tiempos a mano: escribe las posturas en orden, con `t` que solo digan cuánto dura cada tramo y cada pausa, y pasa el borrador por `tools/anatomia/clips/ritmo.py`, que pone los tiempos y los fotogramas intermedios sin cambiar las posturas (su ayuda, al principio del archivo). Por ejemplo, una bisagra: 4 posturas de arriba abajo en 2,2 s, pausa de 0,3 s, las mismas de vuelta en 1,5 s y pausa de 0,5 s:
+
+```
+t = 0, 0.7, 1.4, 2.2  (bajar)    2.5  (igual que 2.2: pausa)    3.0, 3.5, 4.0  (subir)    "durationS": 4.5 (pausa de arriba)
+python -I tools/anatomia/clips/ritmo.py borrador.json mi-clip
+```
+
+Hazlo al final, sobre las posturas (volver a pasarlo sobre su resultado conserva todos los fotogramas: guarda el borrador). Si sigue saliendo un tirón: un paso o un cambio de gesto a mitad de tramo necesita su parada (`--cortes 4,8`, los números de esos fotogramas; así van las zancadas hacia atrás), y los clips muestreados de andar usan `--suavizar`. Si ni así, dos posturas seguidas mueven los puntos en proporciones muy distintas: añade una intermedia.
+
 
 **Roces.** La piel no puede entrar más de 5 mm en el material ni en el suelo. Lo que se apoya a propósito se declara: `"contacts": [{"piece":"banco","body":["hip_R","hip_L"],"mm":10}]` (`body` = articulaciones; `mm` 10 por defecto, 12 como mucho). No hace falta para la mano o el pie que toca su pieza (10 mm) ni para la mano que rodea su mango (8 mm). Los dedos cerrados que cruzan **otra** pieza sí son un fallo. Lo mira `skinInGear`, no `check`.
 
@@ -370,8 +380,7 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - **Con `mirror`, las piezas `_R`/`_L` tienen que ser reflejo:** una pieza girada en z lleva el giro cambiado de signo al otro lado.
 
 **Recetas de la familia de bisagra de cadera** (copia esos clips)
-- **Ritmo:** `loop`, no `pingpong`: subir 1,3–1,6 s y bajar 2,0–2,2 s, con pausa en los dos extremos (el rumano empieza de pie, así que su primer tramo es la bajada). `in` en el primer tramo, `out` en el último y `linear` en medio.
-- **Brazos rectos:** en tirones y bisagras el codo va a 0–5° en todo el bucle; lo escribe `ClipAuthorTest` (`codo flex en todo el clip`). La distancia hombro–agarre es la del brazo estirado (≈ 565–580 mm según lo abierto del agarre) y el hombro se calcula **con la escápula** del fotograma; con fotogramas a medias entre los de referencia no se dobla ni se queda corto. El suavizado va en los tiempos (todo `linear`, acelerar y frenar en el primer y último quinto), no en `in`/`out` de fotogramas cortos.
+- **Brazos rectos:** en tirones y bisagras el codo va a 0–5° en todo el bucle; lo escribe `ClipAuthorTest` (`codo flex en todo el clip`). La distancia hombro–agarre es la del brazo estirado (≈ 565–580 mm según lo abierto del agarre) y el hombro se calcula **con la escápula** del fotograma; con fotogramas a medias entre los de referencia no se dobla ni se queda corto. Los tiempos no se ponen a mano: los calcula `ritmo.py` («Ritmo sin tirones», arriba).
 - **Buenos días:** la barra va con el tronco, así que se cuida dónde cae respecto al pie: de pie, tronco 7°, rodilla 13° y cadera ≈ 65 mm por delante del tobillo (barra en y ≈ −30); al inclinarse la cadera va atrás (barra −30 → −55, siempre entre talón y dedos).
 - **Columna neutra:** la inclinación va toda en `root.rotationDeg` x; `lumbar` y `thoracic` a 0.
 - **El hombro sin probar:** está a (y 3, z 502) de la raíz, girado con ella. Con el brazo estirado, el agarre cuelga a ≈ 556–564 mm. Con eso se calcula la altura de la barra en cada fotograma: `z = hombro_z − √(D² − (barra_y − hombro_y)²)`. Cuatro fotogramas por tramo evitan el «se queda a N mm».
