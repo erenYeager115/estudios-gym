@@ -23,7 +23,8 @@ class ClipAuthorTest {
         assertTrue("$file está vacío", clips.isNotEmpty())
         val bad = clips.flatMap { clip ->
             val pivots = ClipCatalogTest.PIVOTS_ON_PURPOSE[clip.id].orEmpty()
-            clipProblems(model, clip, ClipCatalogTest.STRETCH_ALLOWED[clip.id].orEmpty(), pivots).map { "${clip.id}: $it" }
+            val turnMax = ClipCatalogTest.FEET_THAT_PIVOT[clip.id].orEmpty()
+            clipProblems(model, clip, ClipCatalogTest.STRETCH_ALLOWED[clip.id].orEmpty(), pivots, turnMax).map { "${clip.id}: $it" }
         }
         println("$file: ${clips.size} clips, ${bad.size} fallos")
         // Dónde queda cada cosa en cada fotograma: ahorra tantear a ciegas. Solo al escribir un borrador.

@@ -66,8 +66,11 @@ class ClipCatalogTest {
         assertTrue(everyClip.isNotEmpty())
         assertEquals(emptySet<String>(), STRETCH_ALLOWED.keys - everyClip.map { it.id }.toSet())
         assertEquals(emptySet<String>(), PIVOTS_ON_PURPOSE.keys - everyClip.map { it.id }.toSet())
+        assertEquals(emptySet<String>(), FEET_THAT_PIVOT.keys - everyClip.map { it.id }.toSet())
         val bad = everyClip.flatMap { clip ->
-            clipProblems(model, clip, STRETCH_ALLOWED[clip.id].orEmpty(), PIVOTS_ON_PURPOSE[clip.id].orEmpty()).map { "${clip.id}: $it" }
+            clipProblems(
+                model, clip, STRETCH_ALLOWED[clip.id].orEmpty(), PIVOTS_ON_PURPOSE[clip.id].orEmpty(), FEET_THAT_PIVOT[clip.id].orEmpty(),
+            ).map { "${clip.id}: $it" }
         }
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
@@ -284,6 +287,101 @@ class ClipCatalogTest {
         assertEquals(emptyList<String>(), problems)
     }
 
+    /**
+     * Lo que hace arquera a esta flexión (su ficha: «baja hacia una mano», «el otro brazo se queda estirado hacia el lado»): en el
+     * fondo de cada lado, un brazo doblado, el otro casi recto y los hombros idos hacia la mano que trabaja.
+     */
+    @Test fun theArcherPushUpGoesToOneHandWithTheOtherArmStraight() {
+        val clip = everyClip.single { it.id == "flexiones-arqueras" }
+        val sk = model.skeleton
+        val gear = clip.scene()
+        fun shoulders(t: Float): Vec3 {
+            val world = sk.solve(clip.poseAt(t, sk, gear))
+            val (r, l) = listOf("shoulder_R", "shoulder_L").map { id -> sk.requireJoint(id).let { world[it].apply(sk.joints[it].center) } }
+            return Vec3((r.x + l.x) / 2, (r.y + l.y) / 2, (r.z + l.z) / 2)
+        }
+        val centre = shoulders(0f)
+        val half = clip.durationS / 2
+        for ((from, works, straight, way) in listOf(Side(0f, "R", "L", -1), Side(half, "L", "R", 1))) {
+            val bottom = (0..100).map { from + half * it / 100 }.minBy { shoulders(it).z }
+            val pose = clip.poseAt(bottom, sk, gear)
+            fun elbow(side: String) = pose.angles.filter { it.joint == "elbow_$side" && it.axis == "flex" }.sumOf { it.deg.toDouble() }
+            val moved = way * (shoulders(bottom).x - centre.x)
+            val seen = "t=%.2f, trabaja $works: codo $works %.0f°, codo $straight %.0f°, hombros %.0f mm hacia esa mano".format(bottom, elbow(works), elbow(straight), moved)
+            assertTrue(seen, elbow(straight) <= 20)
+            assertTrue(seen, elbow(works) >= 100)
+            assertTrue(seen, moved >= 180)
+        }
+    }
+
+    private data class Side(val from: Float, val works: String, val straight: String, val way: Int)
+
+    /** El permiso de pivotar es solo de los pies de las arqueras y tiene tope: con él se pasa de 5° y no de 10. */
+    @Test fun onlyTheArcherFeetMayPivotAndOnlyUpToTheirLimit() {
+        val feet = mapOf("foot_R" to 10.0, "foot_L" to 10.0)
+        assertEquals(mapOf("flexiones-arqueras" to feet), FEET_THAT_PIVOT)
+        val archer = everyClip.single { it.id == "flexiones-arqueras" }
+        val hands = PIVOTS_ON_PURPOSE.getValue(archer.id)
+        assertEquals("sin permiso", listOf("foot_L", "foot_R"), turnedSupports(model, archer, hands).map { it.substringAfter(": ").substringBefore(' ') }.sorted())
+        assertEquals("con permiso", emptyList<String>(), turnedSupports(model, archer, hands, feet))
+
+        fun turning(deg: Int, max: Map<String, Double>): Int {
+            val clip = parseClips(
+                """{"clips":[{"id":"x","nameEs":"X","durationS":1,"keys":[
+                    {"t":0,"root":{"position":[0,0,880],"rotationDeg":[0,0,0]}},{"t":1,"root":{"position":[0,0,880],"rotationDeg":[0,0,$deg]}}]}]}""",
+                model.skeleton,
+            ).single()
+            return turnedSupports(model, clip, turnMax = max).size
+        }
+        assertEquals("8° sin permiso", 2, turning(8, emptyMap()))
+        assertEquals("8° con permiso", 0, turning(8, feet))
+        assertEquals("8° con permiso solo para un pie", 1, turning(8, feet - "foot_L"))
+        assertEquals("12° con permiso", 2, turning(12, feet))
+        assertEquals("permiso que sobra", 2, turning(2, feet))
+    }
+
+    /**
+     * El pie de atrás de una zancada, desde que se apoya hasta que despega: se mira en todos los instantes, los dedos pisan, la planta no
+     * se ladea y no gira sobre el suelo. El giro se cuenta desde el principio del apoyo, también si el pie se desliza (caminando).
+     */
+    @Test fun theBackFootOfALungeRestsOnItsToesWithoutTilting() {
+        val sk = model.skeleton
+        // Clip, pie y desde cuándo hasta cuándo es el de atrás y está en el suelo; en un bucle puede pasar del final.
+        val back = listOf(
+            BackFoot("zancada-mancuernas", "foot_L", 0f, 2f),
+            BackFoot("zancada-inversa", "foot_L", 0.9f, 3.1f), BackFoot("zancada-inversa", "foot_R", 4.9f, 7.1f),
+            BackFoot("zancada-caminando", "foot_L", 6f, 8.6f), BackFoot("zancada-caminando", "foot_R", 2f, 4.6f),
+        )
+        val problems = back.flatMap { (id, foot, from, to) ->
+            val clip = everyClip.single { it.id == id }
+            val gear = clip.scene()
+            val limb = Limb.entries.single { it.id == foot }
+            val side = foot.substringAfter('_')
+            val outward = EndFrame(sk, limb).first
+            val looked = supports(model, clip).times.getValue(foot)
+            var start: List<Vec3>? = null
+            (0..100).map { clip.durationS * it / 100 }.flatMap { listOf(it, it + clip.durationS) }.filter { it in from..to }.distinct().sorted().flatMap { t ->
+                val at = if (t > clip.durationS) t - clip.durationS else t
+                val pose = clip.poseAt(at, sk, gear)
+                val world = sk.solve(pose)
+                val toes = boneAxes(world[sk.requireJoint("toes_$side")])
+                val turn = twistAboutVertical(start ?: toes.also { start = it }, toes)
+                val foot3 = boneAxes(world[sk.requireJoint("ankle_$side")])
+                val tilt = Math.toDegrees(asin((0..2).sumOf { outward[it] * foot3[it].z }.coerceIn(-1.0, 1.0)))
+                val low = lowestSkin(model, limb, pose)
+                listOfNotNull(
+                    "no se mira".takeIf { looked.none { kotlin.math.abs(it - at) < 1e-3f } },
+                    "los dedos quedan a %.0f mm del suelo".format(low).takeIf { low > 5 },
+                    "el pie se ladea %.0f°".format(tilt).takeIf { kotlin.math.abs(tilt) > 10 },
+                    "el pie gira %.0f°".format(turn).takeIf { kotlin.math.abs(turn) > 5 },
+                ).map { "$id $foot t=%.2f: $it".format(at) }
+            }
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    private data class BackFoot(val clip: String, val foot: String, val from: Float, val to: Float)
+
     /** El material de `needed` sin ninguna pieza en `drawn`. Las máquinas y el soporte se montan como se puede: no se miran. */
     private fun missingGear(needed: List<Equipment>, drawn: List<String>): List<Equipment> =
         needed.filter { gear -> PIECES[gear]?.none { it in drawn } == true }
@@ -367,6 +465,12 @@ class ClipCatalogTest {
          * Arqueras: «Deja que la mano del brazo estirado gire en el suelo para que el brazo no se retuerza».
          */
         val PIVOTS_ON_PURPOSE: Map<String, Set<String>> = mapOf("flexiones-arqueras" to setOf("hand_R", "hand_L"))
+
+        /**
+         * Pies que pivotan sobre la punta porque lo pide el ejercicio, clip → pie → grados como mucho. En las arqueras el cuerpo entero se
+         * va hacia una mano y los pies acompañan; sin eso deja de ser una arquera.
+         */
+        val FEET_THAT_PIVOT: Map<String, Map<String, Double>> = mapOf("flexiones-arqueras" to mapOf("foot_R" to 10.0, "foot_L" to 10.0))
 
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
         private val WITHOUT_CLIP = setOf(

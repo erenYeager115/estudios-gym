@@ -180,7 +180,7 @@ private fun endSkins(model: AnatomyModel): Map<Limb, List<EndSkin>> = synchroniz
  * Grados que se ha girado sobre la vertical un hueso cuyos ejes eran `from` y son `to`: la parte de giro (z) de la rotación que
  * lleva de unos a otros. Un cabeceo o un ladeo sobre un eje horizontal, sea cual sea, da cero.
  */
-private fun twistAboutVertical(from: List<Vec3>, to: List<Vec3>): Double {
+internal fun twistAboutVertical(from: List<Vec3>, to: List<Vec3>): Double {
     var xx = 0.0
     var yy = 0.0
     var xy = 0.0
@@ -194,8 +194,29 @@ private fun twistAboutVertical(from: List<Vec3>, to: List<Vec3>): Double {
     return Math.toDegrees(kotlin.math.atan2(yx - xy, xx + yy))
 }
 
-/** En cuántos de los [POSE_INSTANTS] instantes se ha mirado cada miembro (apoyado) y lo que ha fallado. */
-internal class Supports(val instants: Map<String, Int>, val problems: List<String>)
+/** Los ejes de un hueso en el mundo, con la postura ya resuelta. */
+internal fun boneAxes(bone: DualQuat): List<Vec3> {
+    val o = bone.apply(Vec3(0f, 0f, 0f))
+    return listOf(Vec3(100f, 0f, 0f), Vec3(0f, 100f, 0f), Vec3(0f, 0f, 100f)).map {
+        val e = bone.apply(it)
+        Vec3((e.x - o.x) / 100f, (e.y - o.y) / 100f, (e.z - o.z) / 100f)
+    }
+}
+
+/** La altura (mm) del punto más bajo de la piel de una mano o de un pie. */
+internal fun lowestSkin(model: AnatomyModel, limb: Limb, pose: BodyPose): Float {
+    val bones = FloatArray(model.skeleton.joints.size * FLOATS_PER_JOINT)
+    model.skeleton.solveInto(pose, bones)
+    return endSkins(model).getValue(limb).minOf { skin ->
+        val p = skinAll(skin.rest, skin.idx, skin.w, bones)
+        (2 until p.size step 3).minOf { p[it] }
+    }
+}
+
+/** En qué instantes, de los [POSE_INSTANTS], se ha mirado cada miembro (apoyado) y lo que ha fallado. */
+internal class Supports(val times: Map<String, List<Float>>, val problems: List<String>) {
+    val instants get() = times.mapValues { it.value.size }
+}
 
 /**
  * Manos abiertas y pies de apoyo que giran sobre sí mismos, vistos desde arriba. Apoyado = algo de su piel está en el suelo o
@@ -205,15 +226,19 @@ internal class Supports(val instants: Map<String, Int>, val problems: List<Strin
  * dedos más de [PLANTED_SLIP_MM]; las manos cerradas (agarran) y el material que se mueve no se miran.
  *
  * `onPurpose` son las manos a las que la ficha manda girar: de ellas se descuenta el giro que piden sus `fingers`, y solo ese.
+ * `turnMax` son los miembros que pivotan a propósito y hasta cuántos grados; los demás, [PLANTED_TURN_DEG]. Un permiso que ya no
+ * hace falta también es un fallo.
  */
-internal fun supports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = emptySet()): Supports {
+internal fun supports(
+    model: AnatomyModel, clip: Clip, onPurpose: Set<String> = emptySet(), turnMax: Map<String, Double> = emptyMap(),
+): Supports {
     val skeleton = model.skeleton
     val gear = clip.scene()
     val moving = clip.equipment.filter { it.attachTo != null }.map { it.id }.toSet() + clip.pieces.filter { it.position.values.size > 1 || it.turn.values.size > 1 || (it.lever?.values?.size ?: 0) > 1 }.map { clip.equipment[it.piece].id }
     val still = gear.pieces.any { it.kind != EquipmentKind.FLOOR && it.id !in moving }
     val skins = endSkins(model)
     val bones = FloatArray(skeleton.joints.size * FLOATS_PER_JOINT)
-    val instants = LinkedHashMap<String, Int>()
+    val times = LinkedHashMap<String, List<Float>>()
     val problems = mutableListOf<String>()
     for (limb in Limb.entries) {
         val side = limb.id.substringAfter('_')
@@ -227,7 +252,7 @@ internal fun supports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = 
             val b = track.values[span.to].fingers ?: return 0.0
             return Math.toDegrees(kotlin.math.atan2(a[1] + (b[1] - a[1]) * span.mix, a[0] + (b[0] - a[0]) * span.mix))
         }
-        var seen = 0
+        val seen = mutableListOf<Float>()
         var anchor: Vec3? = null
         var start = emptyList<Vec3>()
         var first = 0.0
@@ -268,16 +293,11 @@ internal fun supports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = 
                 Math.toDegrees(kotlin.math.atan2(dy, dx)) - askedYaw(t)
             } else {
                 // El hueso de los dedos, que es el que queda en el suelo cuando el talón se levanta.
-                val bone = world[skeleton.requireJoint(tip)]
-                val o = bone.apply(Vec3(0f, 0f, 0f))
-                val now = listOf(Vec3(100f, 0f, 0f), Vec3(0f, 100f, 0f), Vec3(0f, 0f, 100f)).map {
-                    val e = bone.apply(it)
-                    Vec3((e.x - o.x) / 100f, (e.y - o.y) / 100f, (e.z - o.z) / 100f)
-                }
+                val now = boneAxes(world[skeleton.requireJoint(tip)])
                 if (new) start = now
                 twistAboutVertical(start, now)
             }
-            seen++
+            seen += t
             if (new) {
                 anchor = b
                 first = yaw
@@ -293,14 +313,17 @@ internal fun supports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = 
                 at = t
             }
         }
-        instants[limb.id] = seen
-        if (worst > PLANTED_TURN_DEG) problems += "apoyo que gira: ${limb.id} gira %.0f° sin moverse del sitio (como mucho %.0f) en t=%.2f".format(worst, PLANTED_TURN_DEG, at)
+        times[limb.id] = seen
+        val most = turnMax[limb.id] ?: PLANTED_TURN_DEG
+        if (worst > most) problems += "apoyo que gira: ${limb.id} gira %.0f° sin moverse del sitio (como mucho %.0f) en t=%.2f".format(worst, most, at)
+        else if (limb.id in turnMax && worst <= PLANTED_TURN_DEG) problems += "sobra el permiso de giro de ${limb.id}: solo gira %.0f°".format(worst)
     }
-    return Supports(instants, problems)
+    return Supports(times, problems)
 }
 
-internal fun turnedSupports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = emptySet()) =
-    supports(model, clip, onPurpose).problems
+internal fun turnedSupports(
+    model: AnatomyModel, clip: Clip, onPurpose: Set<String> = emptySet(), turnMax: Map<String, Double> = emptyMap(),
+) = supports(model, clip, onPurpose, turnMax).problems
 
 /** Instantes en los que se mide `closeToLegs`. */
 internal const val LEG_GAP_INSTANTS = 61
@@ -308,6 +331,7 @@ internal const val LEG_GAP_INSTANTS = 61
 /** Todo lo que falla en un clip; vacía = bien. `allowed` son las aristas que se le admiten fuera de margen, por pieza. */
 internal fun clipProblems(
     model: AnatomyModel, clip: Clip, allowed: Map<String, Int> = emptyMap(), pivots: Set<String> = emptySet(),
+    turnMax: Map<String, Double> = emptyMap(),
 ): List<String> {
     val stretch = stretched(model, clip)
     return clip.check(model.skeleton) +
@@ -320,7 +344,7 @@ internal fun clipProblems(
         armProblems(model, clip) +
         speedBursts(model, clip) +
         nearStops(model, clip) +
-        turnedSupports(model, clip, pivots) +
+        turnedSupports(model, clip, pivots, turnMax) +
         clip.closeToLegs.mapNotNull { id ->
             val gaps = gapToLegs(model, clip, id, LEG_GAP_INSTANTS)
             val (t, mm) = gaps.maxBy { it.second }
