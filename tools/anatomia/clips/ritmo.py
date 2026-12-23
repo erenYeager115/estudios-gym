@@ -280,14 +280,17 @@ def afinar(fase, vueltas=4000):
                 lado_a, lado_b = dt[a] if a >= 0 else dt[b], dt[b] if b < n else dt[a]
                 h = (lado_a + lado_b) / 2  # tiempo entre los centros: sin él, muchos trozos cortos colarían un tirón
                 na, nb = math.hypot(*va), math.hypot(*vb)
-                vuelve = sum(x * y for x, y in zip(va, vb)) < 0  # dar la vuelta sin frenar también es un tirón
-                salto = (na + nb if vuelve else nb - na) * 0.1 / h / margen
+                # Dar la vuelta sin frenar también es un tirón, pero cuenta lo que se vuelve atrás (0 hasta 90°, entera a 180°):
+                # si una esquina de 95° contase como media vuelta, un pie suelto que apenas se mueve pararía todo el cuerpo.
+                vuelve = max(0.0, -sum(x * y for x, y in zip(va, vb)) / (na * nb)) if na * nb > 1e-9 else 0.0
+                ca, cb = (2 * vuelve - 1, 1.0) if nb >= na else (1.0, 2 * vuelve - 1)  # cuánto pesa cada velocidad en el salto
+                salto = (ca * na + cb * nb) * 0.1 / h / margen
                 peso = abs(salto) ** 5 * (1 if salto >= 0 else -1)
                 k = peso * 0.1 / h / margen
                 if a >= 0:
-                    g[a] += k * na * (-1 if vuelve else 1) - peso * salto * dt[a] / h / 2 * (1 if b < n else 2)
+                    g[a] += -k * ca * na - peso * salto * dt[a] / h / 2 * (1 if b < n else 2)
                 if b < n:
-                    g[b] += -k * nb - peso * salto * dt[b] / h / 2 * (1 if a >= 0 else 2)
+                    g[b] += -k * cb * nb - peso * salto * dt[b] / h / 2 * (1 if a >= 0 else 2)
         medio = sum(g)
         paso = 0.02 * (1 - vuelta / vueltas) + 0.001
         for i in range(n):
@@ -396,7 +399,7 @@ def escribir(ruta, texto, datos, cambiados):
             nuevo = None
             break
         _, fin = json.JSONDecoder().raw_decode(nuevo, inicio.start())
-        sangria = nuevo[nuevo.rfind("\n", 0, inicio.start()) + 1:inicio.start()]
+        sangria = re.match(r"[ \t]*", nuevo[nuevo.rfind("\n", 0, inicio.start()) + 1:inicio.start()]).group()
         lineas = []
         for nombre, valor in clip.items():
             if nombre == "keys":
@@ -430,7 +433,7 @@ def main():
     for clip in pedidos:
         antes = len(clip["keys"])
         retimar(clip, cortes, args.suavizar)
-        print("%s: %d → %d fotogramas" % (clip["id"], antes, len(clip["keys"])))
+        print("%s: %d -> %d fotogramas" % (clip["id"], antes, len(clip["keys"])))
     escribir(args.salida or args.archivo, texto, datos, pedidos)
 
 

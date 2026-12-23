@@ -146,6 +146,25 @@ class ClipCatalogTest {
         assertTrue("un tramo más rápido que el otro", bursts("0.8", "in").isNotEmpty())
     }
 
+    /** A 400 mm/s con un trozo más lento en medio: a menos de la mitad es un fallo; frenar un poco o pararse del todo, no. */
+    @Test fun aNearStopInsideAPhaseIsFound() {
+        fun found(middleMmS: Int): List<String> {
+            val y = middleMmS * 3 / 10
+            val clip = parseClips(
+                """{"clips":[{"id":"x","nameEs":"X","durationS":1.3,"keys":[
+                    {"t":0,"ease":"in","root":{"position":[0,0,900]}},
+                    {"t":0.5,"ease":"linear","root":{"position":[0,100,900]}},
+                    {"t":0.8,"ease":"out","root":{"position":[0,${100 + y},900]}},
+                    {"t":1.3,"root":{"position":[0,${200 + y},900]}}]}]}""",
+                model.skeleton,
+            ).single()
+            return nearStops(model, clip)
+        }
+        assertEquals("casi parada: cuello y raíz", 2, found(120).size)
+        assertEquals("frenar un poco", emptyList<String>(), found(300))
+        assertEquals("parada de verdad", emptyList<String>(), found(0))
+    }
+
     /** El material de `needed` sin ninguna pieza en `drawn`. Las máquinas y el soporte se montan como se puede: no se miran. */
     private fun missingGear(needed: List<Equipment>, drawn: List<String>): List<Equipment> =
         needed.filter { gear -> PIECES[gear]?.none { it in drawn } == true }

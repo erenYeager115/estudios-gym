@@ -79,6 +79,7 @@ class ClipAuthorTest {
         }
         val elbows = (0 until 121).map { clip.poseAt(clip.durationS * it / 120, skeleton, gear) }.flatMap { p -> p.angles.filter { it.joint.startsWith("elbow_") && it.axis == "flex" } }
         if (elbows.isNotEmpty()) out.append("\n codo flex en todo el clip: %.0f..%.0f°".format(Locale.ROOT, elbows.minOf { it.deg }, elbows.maxOf { it.deg }))
+        out.append("\n el tronco se para en t = " + trunkStops(model, clip).joinToString(" ") { "%.2f".format(Locale.ROOT, it) })
         for (b in armsInBody(model, clip).filter { it.mm > 5f }) out.append("\n ${b.what} dentro de ${b.into}: %.0f mm en t=%.2f".format(Locale.ROOT, b.mm, b.at))
         for (id in clip.closeToLegs) {
             val gaps = gapToLegs(model, clip, id, LEG_GAP_INSTANTS)

@@ -157,6 +157,7 @@ internal fun clipProblems(model: AnatomyModel, clip: Clip, allowed: Map<String, 
         skinInGear(model, clip).filterNot { it.ok }.map { "piel en el material: $it" } +
         armProblems(model, clip) +
         speedBursts(model, clip) +
+        nearStops(model, clip) +
         clip.closeToLegs.mapNotNull { id ->
             val gaps = gapToLegs(model, clip, id, LEG_GAP_INSTANTS)
             val (t, mm) = gaps.maxBy { it.second }

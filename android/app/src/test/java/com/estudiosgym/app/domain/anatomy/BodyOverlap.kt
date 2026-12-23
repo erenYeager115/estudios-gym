@@ -9,7 +9,7 @@ internal const val BODY_DEPTH_MM = 15f
 internal const val BODY_INSTANTS = 31
 
 /** Lo más que se hunden en el muslo los dedos que rodean lo que va apoyado en él. */
-private const val HELD_DIGITS_MM = 60f
+private const val HELD_DIGITS_MM = 45f
 
 private const val VOXEL_MM = 5f
 private val DIGITS = listOf("fingers_", "fingertips_", "thumb_")
