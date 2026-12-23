@@ -103,6 +103,9 @@ AGARRES = (
     ("glute_max", "hip_bone", "sentadilla", 5, 10), ("glute_max", "femur", "sentadilla", 5, 10),
     ("glute_med", "hip_bone", "sentadilla", 5, 10), ("glute_med", "femur", "sentadilla", 5, 10),
     ("quadriceps", "hip_bone", "sentadilla", 5, 10), ("quadriceps", "femur", "sentadilla", 5, 18),
+    ("hamstring_muscles", "hip_bone", "peso muerto 0/0", 6, 12), ("glute_max", "hip_bone", "peso muerto 0/0", 5, 10),
+    ("adductors", "hip_bone", "peso muerto 40/30", 5, 10), ("quadriceps", "hip_bone", "peso muerto 0/0", 5, 10),
+    ("iliacus", "femur", "peso muerto 0/0", 5, 10), ("tensor_fasciae_latae", "hip_bone", "peso muerto 0/0", 5, 10),
     ("chest_mid", "humerus", "colgado", 25, 45), ("chest_mid", "humerus", "press de banca, abajo", 12, 25),
     ("chest_upper", "humerus", "colgado", 8, 18), ("chest_upper", "humerus", "press de banca, abajo", 6, 12),
     ("lats", "humerus", "colgado", 15, 35), ("lats", "humerus", "dominada, arriba", 8, 22),
@@ -538,7 +541,7 @@ class PruebasCuerpo(unittest.TestCase):
         j = rig.por_id(e)
         for lado in "LR":
             for (n, eje), lim in {("shoulder", "flex"): [-60, 180], ("knee", "flex"): [0, 150],
-                                  ("elbow", "flex"): [0, 150], ("hip", "flex"): [-30, 125],
+                                  ("elbow", "flex"): [0, 150], ("hip", "flex"): [-30, 135],
                                   ("ankle", "rot"): [-30, 15], ("ankle", "flex"): [-38, 50], ("fingers", "flex"): [0, 70], ("fingertips", "flex"): [0, 75],
                                   ("thumb", "flex"): [0, 60]}.items():
                 self.assertEqual(list(j[f"{n}_{lado}"]["limits"][eje]), lim)
@@ -743,6 +746,20 @@ class PruebasCuerpo(unittest.TestCase):
         self.assertEqual([f for f in filas if f[3]], [])
         for f in filas:  # las excepciones son solo de músculos que cruzan el hombro o la cadera
             self.assertRegex(f[2], EXCEPCIONES_ESTIRADO, f)
+
+    def test_cadera_del_peso_muerto(self):
+        """La cadera de un peso muerto desde el suelo, convencional o sumo, con la rodilla y la zona lumbar en lo que puede llevar."""
+        e = _esqueleto()
+        ids = [j["id"] for j in e["joints"]]
+        piezas = [p for p in _piezas_v2() if np.isin(p["pesos"][0][p["pesos"][1] > 0], [ids.index("hip_L"), ids.index("hip_R")]).any()]
+        self.assertGreaterEqual(len(piezas), 40)
+        posturas = {f"{flex}/{rodilla}/{abd}/{giro}/{lumbar}": {"hip": {"flex": flex, "abd": abd, "rot": giro}, "knee": {"flex": rodilla},
+                                                               "lumbar": {"flex": lumbar}}
+                    for flex in (115, 125, 130, 135) for rodilla in (60, 105, 150) for abd in (0, 20, 40) for giro in (-30, 0, 30)
+                    for lumbar in (0, 15)}
+        filas = pesos.medir_estirado(piezas, {p["id"]: p["pesos"] for p in piezas}, e, posturas, (1.0,))
+        self._informe_estirado(filas)
+        self.assertEqual([f for f in filas if f[3]], [])
 
     def test_tobillo_con_carga(self):
         """La flexión dorsal de una sentadilla honda, con la rodilla, el giro y la inversión en todo su recorrido: ninguna arista fuera."""

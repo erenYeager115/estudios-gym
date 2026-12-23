@@ -92,8 +92,9 @@ LIMITES = {
     # AAOS: flexión 80, radial 20, cubital 30. Extensión: AAOS da 70 activa; 90 es la pasiva con carga, la palma plana en el
     # suelo de las flexiones y la plancha.
     "wrist": {"flex": (-90, 80), "abd": (-30, 20)},
-    # AAOS: flexión 120, extensión 30, abducción 45, aducción 30, rotaciones 45. Flexión hasta 125 (Norkin y White; plan)
-    "hip": {"flex": (-30, 125), "abd": (-30, 45), "rot": (-45, 45)},
+    # AAOS: flexión 120, extensión 30, abducción 45, aducción 30, rotaciones 45. Flexión: hasta 125, Norkin y White (según el plan);
+    # de ahí a 135 no hay fuente, es lo que pide un peso muerto con la barra a 225 mm del suelo y la espalda recta en este esqueleto.
+    "hip": {"flex": (-30, 135), "abd": (-30, 45), "rot": (-45, 45)},
     "knee": {"flex": (0, 150)},                                                  # AAOS da 135; Norkin y White, 150 (plan)
     # AAOS, menos la flexión dorsal, que allí son 20 sin carga: -38 es con el peso encima y el talón en el suelo (una sentadilla honda pide
     # unos 35-40; cifra dada en el encargo, falta una cita comprobada). `rot` no es del tobillo: es el giro de la tibia con la rodilla

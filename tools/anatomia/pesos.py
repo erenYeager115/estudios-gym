@@ -709,6 +709,11 @@ def _posturas():
     for flex in (50, 90, 118):
         for abd, rot in ((0, 25), (0, -25), (22, 45), (22, -10), (45, 45), (45, 10), (-15, 0), (-10, 30)):
             p[f"cadera {flex}/{abd}/{rot}"] = {"hip": {"flex": flex, "abd": abd, "rot": rot}, "knee": {"flex": min(flex + 20, 130)}}
+    # Peso muerto y sumo desde el suelo, con la espalda recta: la cadera más doblada de todos los ejercicios
+    for abd, rot, rodilla in ((0, 0, 60), (0, -10, 70), (0, 30, 80), (20, -10, 65), (20, 30, 100), (40, 0, 75), (40, 30, 90), (40, -10, 60), (10, -15, 150)):
+        p[f"peso muerto {abd}/{rot}"] = {"hip": {"flex": 135, "abd": abd, "rot": rot}, "knee": {"flex": rodilla}, "lumbar": {"flex": rodilla / 10}}
+    # Y la cadera honda girada hacia dentro, que es donde el cuádriceps se pliega más
+    p["cadera honda girada"] = {"hip": {"flex": 125, "abd": 8, "rot": -30}, "knee": {"flex": 100}}
     for abd, rot in ((0, 0), (25, 25), (40, 40), (10, -20)):
         p[f"sentadilla {abd}/{rot}"] = {**p["sentadilla"], "hip": {"flex": 122, "abd": abd, "rot": rot}, "lumbar": {"flex": 20}}
     for abd, flex, rot, codo in ((90, -20, 88, 85), (75, -30, 70, 100), (30, -40, 30, 130), (90, 0, 60, 60), (45, -35, 88, 120)):
