@@ -331,6 +331,8 @@ No hay cuerda ni barra de jalón propias: `BARBELL` corta con `plates` 0, o el a
 
 En los agarres `over`, los pulgares van hacia el centro (en paralelas, hacia −y).
 
+**Brazos contra el cuerpo.** El antebrazo y la mano no pueden entrar más de 15 mm en muslos, tronco o cabeza (`armProblems`, 31 instantes, cubitos de 5 mm: medida aproximada). Un roce buscado (manos en las caderas, brazos cruzados, peso pegado al pecho) se declara con `{"piece":"cuerpo","body":["thoracic"],"mm":45}` (`body` = dónde se apoyan; hasta 80). Los dedos que rodean una pieza apoyada en los muslos (`closeToLegs`, o `contacts` suyo con `hip_X`) no se miran contra los muslos.
+
 **Roces.** La piel no puede entrar más de 5 mm en el material ni en el suelo. Lo que se apoya a propósito se declara: `"contacts": [{"piece":"banco","body":["hip_R","hip_L"],"mm":10}]` (`body` = articulaciones; `mm` 10 por defecto, 12 como mucho). No hace falta para la mano o el pie que toca su pieza (10 mm) ni para la mano que rodea su mango (8 mm). Los dedos cerrados que cruzan **otra** pieza sí son un fallo. Lo mira `skinInGear`, no `check`.
 
 **Comprobar.** Todo se hace desde `android/`; un clip no está acabado hasta que pasa y se ha mirado.
@@ -369,6 +371,8 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 
 **Recetas de la familia de bisagra de cadera** (copia esos clips)
 - **Ritmo:** `loop`, no `pingpong`: subir 1,3–1,6 s y bajar 2,0–2,2 s, con pausa en los dos extremos (el rumano empieza de pie, así que su primer tramo es la bajada). `in` en el primer tramo, `out` en el último y `linear` en medio.
+- **Brazos rectos:** en tirones y bisagras el codo va a 0–5° en todo el bucle; lo escribe `ClipAuthorTest` (`codo flex en todo el clip`). La distancia hombro–agarre es la del brazo estirado (≈ 565–580 mm según lo abierto del agarre) y el hombro se calcula **con la escápula** del fotograma; con fotogramas a medias entre los de referencia no se dobla ni se queda corto. El suavizado va en los tiempos (todo `linear`, acelerar y frenar en el primer y último quinto), no en `in`/`out` de fotogramas cortos.
+- **Buenos días:** la barra va con el tronco, así que se cuida dónde cae respecto al pie: de pie, tronco 7°, rodilla 13° y cadera ≈ 65 mm por delante del tobillo (barra en y ≈ −30); al inclinarse la cadera va atrás (barra −30 → −55, siempre entre talón y dedos).
 - **Columna neutra:** la inclinación va toda en `root.rotationDeg` x; `lumbar` y `thoracic` a 0.
 - **El hombro sin probar:** está a (y 3, z 502) de la raíz, girado con ella. Con el brazo estirado, el agarre cuelga a ≈ 556–564 mm. Con eso se calcula la altura de la barra en cada fotograma: `z = hombro_z − √(D² − (barra_y − hombro_y)²)`. Cuatro fotogramas por tramo evitan el «se queda a N mm».
 - **Rodilla fija:** la distancia cadera–tobillo es constante (rodilla 22° → 798 mm; 8° → 812), así que la cadera va por un arco sobre el tobillo. Rumano: rodilla 14 → 22° en el primer tercio, tronco 0 → 82°, cadera 3,5 → 17° hacia atrás. Piernas rígidas: rodilla 8°, tronco 0 → 77°, cadera 1,5 → 11,5°, bajada de 3 s. Con los pies abiertos la pierna se acorta en el plano de lado: `z = 71 + √(d_z² − dx²)`.
@@ -379,7 +383,7 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - **Puente e hip thrust:** la raíz gira alrededor de un punto de la espalda que no se mueve: cadera = `P − R(θ)·P0`, con `P0` medido desde la cadera. Puente: `P0` (90, 490). Hip thrust: `P0` (100, 460) sobre el canto del banco `P` (395, 375), θ de −50 (abajo) a −90 (arriba). El hombro aún describe un arco de unos 7 cm: está 10 cm por delante del apoyo. Puente arriba: 25° y tobillo 295 mm por delante de la cadera de abajo; hip thrust: tobillo a y −486 (espinilla vertical arriba).
 - **Mentón recogido:** tumbado boca arriba, `neck.flex` 35 (abajo, tronco a 40°) → 43° (arriba); con 20° la cara mira al techo.
 - **Algo apoyado en la cadera:** la piel de delante queda a ≈ 65 mm de la articulación arriba y bastante más abajo (pliegue). Barra a +75/+125 mm, mancuerna a +114/+211, rodillo a +157/+281 (arriba/abajo). Los contactos incluyen `lumbar`. Una máquina necesita lo que sus pasos nombran: plataforma (una `FLOOR` a 15 mm con barras lisas en los cantos) y respaldo tocando la espalda (`backDeg` 0 si se tumba).
-- **Cuerda entre las piernas (pull-through):** sin pieza de cuerda: dos `CABLE` desde el mismo punto, uno a `hand_R` y otro a `hand_L`, con las manos a x ±48 (`dir` [0,−1,0], palmas enfrentadas); pies a ±190 con las puntas 18° fuera. Abajo las muñecas quedan en y ≈ 200, z ≈ 580, detrás de los muslos.
+- **Cuerda entre las piernas (pull-through):** sin pieza de cuerda: dos `CABLE` desde el mismo punto, uno a `hand_R` y otro a `hand_L`, con las manos a x ±48 (`dir` [1,−1,0]); tobillos a ±230 para que los antebrazos pasen entre los muslos sin meterse. Abajo las muñecas quedan en x ±90, y ≈ 100, z ≈ 520: con las manos más atrás los brazos atraviesan los muslos.
 - **Banco romano:** cuerpo a 45° (`root` x 45 y `hip.flex` = x − 45), brazos cruzados con `contact: wrist` a puntos calculados en cada fotograma.
 
 **Consejos aprendidos con los clips de prueba**

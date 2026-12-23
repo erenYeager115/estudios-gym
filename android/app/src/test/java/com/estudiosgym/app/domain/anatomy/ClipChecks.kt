@@ -142,10 +142,10 @@ private fun gripGap(gear: EquipmentScene, p: Vec3, counts: (EquipmentPiece) -> B
     return best
 }
 
-/** Todo lo que falla en un clip; vacía = bien. `allowed` son las aristas que se le admiten fuera de margen, por pieza. */
 /** Instantes en los que se mide `closeToLegs`. */
 internal const val LEG_GAP_INSTANTS = 61
 
+/** Todo lo que falla en un clip; vacía = bien. `allowed` son las aristas que se le admiten fuera de margen, por pieza. */
 internal fun clipProblems(model: AnatomyModel, clip: Clip, allowed: Map<String, Int> = emptyMap()): List<String> {
     val stretch = stretched(model, clip)
     return clip.check(model.skeleton) +
@@ -155,6 +155,7 @@ internal fun clipProblems(model: AnatomyModel, clip: Clip, allowed: Map<String, 
             else listOf("en el aire: nada del cuerpo toca suelo ni material en %d de %d instantes, entre t=%.2f y %.2f".format(air.size, POSE_INSTANTS, air.first(), air.last()))
         } +
         skinInGear(model, clip).filterNot { it.ok }.map { "piel en el material: $it" } +
+        armProblems(model, clip) +
         clip.closeToLegs.mapNotNull { id ->
             val gaps = gapToLegs(model, clip, id, LEG_GAP_INSTANTS)
             val (t, mm) = gaps.maxBy { it.second }

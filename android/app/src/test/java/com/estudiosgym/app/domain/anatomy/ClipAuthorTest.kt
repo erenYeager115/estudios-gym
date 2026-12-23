@@ -68,10 +68,18 @@ class ClipAuthorTest {
                     out.append(" talón z %.0f bola z %.0f | rodilla %.0f° tobillo %.0f° muslo %.0f°".format(Locale.ROOT, sole(limb, "heel").z, sole(limb, "ball").z, flex, ankleFlex, thigh))
                 }
             }
+            fun elbow(side: String) = pose.angles.filter { it.joint == "elbow_$side" && it.axis == "flex" }.sumOf { it.deg.toDouble() }
+            out.append("\n    codo flex R %.0f° L %.0f°".format(Locale.ROOT, elbow("R"), elbow("L")))
+            val heel = sole(Limb.entries.first { !it.hand }, "heel").y
+            val toe = at("toes_R").y
+            for (piece in gear.pieces) if (piece.kind == EquipmentKind.BARBELL) out.append(" | ${piece.id} y %.0f (talón %.0f, dedos %.0f)".format(Locale.ROOT, gear.point("${piece.id}.center").y, heel, toe))
             for (piece in gear.pieces) if (piece.kind == EquipmentKind.BARBELL && "plates" !in piece.dto.params) {
                 out.append(" | ${piece.id} ${gear.point("${piece.id}.center").mm()}")
             }
         }
+        val elbows = (0 until 121).map { clip.poseAt(clip.durationS * it / 120, skeleton, gear) }.flatMap { p -> p.angles.filter { it.joint.startsWith("elbow_") && it.axis == "flex" } }
+        if (elbows.isNotEmpty()) out.append("\n codo flex en todo el clip: %.0f..%.0f°".format(Locale.ROOT, elbows.minOf { it.deg }, elbows.maxOf { it.deg }))
+        for (b in armsInBody(model, clip).filter { it.mm > 5f }) out.append("\n ${b.what} dentro de ${b.into}: %.0f mm en t=%.2f".format(Locale.ROOT, b.mm, b.at))
         for (id in clip.closeToLegs) {
             val gaps = gapToLegs(model, clip, id, LEG_GAP_INSTANTS)
             out.append("\n hueco $id-piernas mm: mín %.0f máx %.0f | ".format(Locale.ROOT, gaps.minOf { it.second }, gaps.maxOf { it.second }))

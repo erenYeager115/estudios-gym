@@ -64,6 +64,9 @@ data class ClipDto(
  * (`thoracic` = la piel que se mueve con el pecho, `hip_R` = el muslo derecho; con los dos lados si toca con los dos) y `mm`, lo que se
  * deja que se hunda (12 como mucho). Una pieza que atraviesa el cuerpo no es un roce: sale siempre, esté aquí o no. Una mano o un pie que
  * agarra la pieza o que la lleva no hace falta ponerlo. La barra en el trapecio: `"body": ["thoracic", "scapula_R", "scapula_L"]`.
+ *
+ * Con `piece` = [BODY_PIECE] es un roce de las manos o los antebrazos con el propio cuerpo (manos en las caderas, brazos
+ * cruzados): `body` es dónde se apoyan y `mm`, hasta [MAX_BODY_CONTACT_MM].
  */
 @Serializable
 data class ContactDto(val piece: String, val body: List<String>, val mm: Float = 10f)
@@ -407,6 +410,10 @@ private const val REVERSAL_MM = 15.0
 
 /** Más que esto no es un roce. Tiene que ser menos que el radio de la barra (14): lo que cuesta, como poco, sacarla del cuerpo si lo atraviesa. */
 private const val MAX_CONTACT_MM = 12f
+
+/** El nombre de «pieza» del propio cuerpo en `contacts`, y lo más que se puede declarar en él. */
+const val BODY_PIECE = "cuerpo"
+private const val MAX_BODY_CONTACT_MM = 80f
 
 /** Un cambio de sentido a menos de esto de un fotograma es el del propio movimiento (s). */
 private const val KEY_MARGIN_S = 0.03f
@@ -1075,10 +1082,12 @@ private class ClipCompiler(written: ClipDto, private val skeleton: Skeleton) {
 
     private fun contacts(): List<ContactDto> {
         for (c in dto.contacts) {
-            if (scene.indexOf(c.piece) < 0) bad("contacts: no hay ninguna pieza «${c.piece}»")
+            val own = c.piece == BODY_PIECE
+            if (!own && scene.indexOf(c.piece) < 0) bad("contacts: no hay ninguna pieza «${c.piece}»")
             if (c.body.isEmpty()) bad("contacts: «${c.piece}» no dice con qué parte del cuerpo")
             for (id in c.body) if (skeleton.indexOf(id) < 0) bad("contacts: «$id» no es una articulación")
-            if (!(c.mm > 0f && c.mm <= MAX_CONTACT_MM)) bad("contacts: «${c.piece}»: mm va de 0 a $MAX_CONTACT_MM y pone ${c.mm}")
+            val most = if (own) MAX_BODY_CONTACT_MM else MAX_CONTACT_MM
+            if (!(c.mm > 0f && c.mm <= most)) bad("contacts: «${c.piece}»: mm va de 0 a $most y pone ${c.mm}")
         }
         return dto.contacts
     }

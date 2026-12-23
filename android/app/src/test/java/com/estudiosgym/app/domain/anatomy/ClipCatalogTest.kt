@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -83,17 +84,35 @@ class ClipCatalogTest {
 
     /** De pie, una barra contra los muslos pasa; la misma 100 mm por delante, no. */
     @Test fun aBarAwayFromTheLegsIsFound() {
-        fun gap(y: Int): Float {
-            val clip = parseClips(
+        fun bar(y: Int): Clip {
+            return parseClips(
                 """{"clips":[{"id":"x","nameEs":"X","durationS":1,"closeToLegs":["barra"],
                     "equipment":[{"id":"barra","kind":"BARBELL","position":[0,$y,800]}],"keys":[{"t":0},{"t":1}]}]}""",
                 model.skeleton,
             ).single()
-            return gapToLegs(model, clip, "barra", 2).maxOf { it.second }
         }
+        fun gap(y: Int) = gapToLegs(model, bar(y), "barra", 2).maxOf { it.second }
+        fun reported(y: Int) = clipProblems(model, bar(y)).any { "se separa de las piernas" in it }
         val touching = (-60 downTo -250 step 5).first { gap(it) >= 0f }
         assertTrue("${gap(touching)}", gap(touching) <= LEG_GAP_MM)
         assertTrue("${gap(touching - 100)}", gap(touching - 100) > LEG_GAP_MM)
+        assertFalse(reported(touching))
+        assertTrue(reported(touching - 100))
+    }
+
+    /** Un antebrazo metido en el cuerpo sale en `clipProblems`; declarado como roce con `cuerpo`, no. */
+    @Test fun anArmInsideTheBodyIsFoundUnlessDeclared() {
+        fun problems(contacts: String): List<String> {
+            val clip = parseClips(
+                """{"clips":[{"id":"x","nameEs":"X","durationS":1,"mirror":true,$contacts
+                    "keys":[{"t":0,"angles":{"shoulder_R.abd":-30,"shoulder_R.rot":70,"elbow_R.flex":70}},{"t":1}]}]}""",
+                model.skeleton,
+            ).single()
+            return armProblems(model, clip)
+        }
+        assertTrue(problems("").toString(), problems("").isNotEmpty())
+        val all = listOf("root", "lumbar", "thoracic", "hip_R", "hip_L").joinToString { "\"$it\"" }
+        assertEquals(emptyList<String>(), problems(""""contacts":[{"piece":"cuerpo","body":[$all],"mm":80}],"""))
     }
 
     /** El material de `needed` sin ninguna pieza en `drawn`. Las máquinas y el soporte se montan como se puede: no se miran. */
