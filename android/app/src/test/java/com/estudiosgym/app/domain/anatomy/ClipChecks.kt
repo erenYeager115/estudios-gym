@@ -7,8 +7,9 @@ import kotlinx.serialization.json.JsonObject
 
 /*
  * Lo que tiene que pasar un clip, en un solo sitio: lo usan `ClipCatalogTest` (los de la app) y `ClipAuthorTest` (también un
- * borrador). Son [Clip.check], la piel fuera del material ([skinInGear]) y sin estirarse ([edgeStretch]), y dos cosas que se
- * colaron en una tanda de clips: manos cerradas en el aire y una rodilla muy por fuera del pie ([poseProblems]).
+ * borrador). Son [Clip.check], la piel fuera del material ([skinInGear]) y sin estirarse ([edgeStretch]), y tres cosas que se
+ * colaron en una tanda de clips: manos cerradas en el aire y una rodilla muy por fuera del pie ([poseProblems]) y el cuerpo entero
+ * en el aire ([unsupportedInstants]).
  */
 
 private const val STRETCH_INSTANTS = 31
@@ -23,8 +24,11 @@ private const val GRIP_REACH_MM = 40.0
 /** Lo más que puede caer una rodilla por fuera de la línea del pie plano, mire donde mire la punta. */
 private const val KNEE_OUTSIDE_MM = 90.0
 
-/** El talón y la bola a esta diferencia de altura como mucho: el pie está plano. */
-private const val FLAT_FOOT_MM = 6f
+/** La planta pisa si el talón o la bola están a esto como mucho del suelo o de una superficie de apoyo... */
+private const val SOLE_REACH_MM = 10.0
+
+/** ...y mira hacia abajo (componente z de su perpendicular): ni de lado ni de puntillas. */
+private const val SOLE_DOWN = -0.9f
 
 /** Cada animación distinta de un archivo de clips: los de la lista y, si trae la tabla, las variantes que cambian algo. */
 internal fun everyAnimation(json: String, skeleton: Skeleton): List<Clip> {
@@ -57,12 +61,14 @@ internal fun stretchProblems(found: Map<String, Int>, allowed: Map<String, Int>,
         allowed.keys.filter { it !in found }.map { "sobra el permiso de $it: ya no se estira ninguna arista" }
 
 /**
- * Lo que [Clip.check] no mira: una mano cerrada sin nada que agarrar (unas asas que faltan) y, con el pie plano, una rodilla muy
- * por fuera de él, aunque la punta acompañe lo que puede.
+ * Lo que [Clip.check] no mira: una mano cerrada sin nada que agarrar (unas asas que faltan) y, con la planta apoyada, una rodilla
+ * muy por fuera del pie, aunque la punta acompañe lo que puede. En un clip sin material un puño cerrado es un apoyo, no un fallo.
  */
 private fun poseProblems(model: AnatomyModel, clip: Clip): List<String> {
     val skeleton = model.skeleton
     val gear = clip.scene()
+    val hasGear = gear.pieces.any { it.kind != EquipmentKind.FLOOR }
+    val carried = clip.equipment.filter { it.attachTo != null }.map { it.id }.toSet()
     val worst = LinkedHashMap<String, Pair<Double, String>>()
     fun report(key: String, amount: Double, text: () -> String) {
         if (amount > (worst[key]?.first ?: 0.0)) worst[key] = amount to text()
@@ -81,13 +87,21 @@ private fun poseProblems(model: AnatomyModel, clip: Clip): List<String> {
             val side = limb.id.substringAfter('_')
             if (limb.hand) {
                 val closed = pose.angles.filter { it.joint == "fingers_$side" && it.axis == "flex" }.sumOf { it.deg.toDouble() }
-                if (closed < CLOSED_HAND_DEG) continue
-                val gap = gripGap(gear, contact(limb, "grip"))
+                if (!hasGear || closed < CLOSED_HAND_DEG) continue
+                val gap = gripGap(gear, contact(limb, "grip")) { it.kind != EquipmentKind.FLOOR }
                 report("${limb.id} agarre", gap - GRIP_REACH_MM) {
                     "t=%.2f: ${limb.id} se cierra en el aire: el material más cercano queda a %.0f mm del agarre".format(t, gap)
                 }
             } else {
-                if (kotlin.math.abs(contact(limb, "heel").z - contact(limb, "ball").z) > FLAT_FOOT_MM) continue
+                val heel = contact(limb, "heel")
+                val bone = world[skeleton.requireJoint(Contacts.joint(limb, "heel"))]
+                val rest = Contacts.rest(skeleton, limb, "heel")
+                val below = bone.apply(Vec3(rest[0].toFloat(), rest[1].toFloat(), rest[2].toFloat() - 1f))
+                if (below.z - heel.z > SOLE_DOWN) continue
+                val stepped = listOf(heel, contact(limb, "ball")).any { p ->
+                    p.z <= SOLE_REACH_MM || gripGap(gear, p) { it.id !in carried } <= SOLE_REACH_MM
+                }
+                if (!stepped) continue
                 val ankle = joint("ankle_$side")
                 val toe = joint("toes_$side")
                 val knee = joint("knee_$side")
@@ -104,17 +118,19 @@ private fun poseProblems(model: AnatomyModel, clip: Clip): List<String> {
     return worst.values.map { it.second }
 }
 
-/** Distancia (mm) de un punto a la pieza de material más cercana, sin contar el suelo. */
-private fun gripGap(gear: EquipmentScene, p: Vec3): Double {
+/** Distancia (mm) de un punto a la pieza de material más cercana de las que cumplen `counts`. */
+private fun gripGap(gear: EquipmentScene, p: Vec3, counts: (EquipmentPiece) -> Boolean): Double {
     var best = Double.MAX_VALUE
-    for (piece in gear.pieces) if (piece.kind != EquipmentKind.FLOOR) for (part in piece.parts) {
+    for (piece in gear.pieces) if (counts(piece)) for (part in piece.parts) {
         val m = part.transform
         val d = doubleArrayOf((p.x - m[12]).toDouble(), (p.y - m[13]).toDouble(), (p.z - m[14]).toDouble())
         val local = DoubleArray(3) { k ->
             val length = (m[4 * k] * m[4 * k] + m[4 * k + 1] * m[4 * k + 1] + m[4 * k + 2] * m[4 * k + 2]).toDouble()
             (d[0] * m[4 * k] + d[1] * m[4 * k + 1] + d[2] * m[4 * k + 2]) / length
         }
-        for (box in part.solidBoxes) {
+        // Una placa (`FLOOR`) no tiene sólidos: vale su caja, sin grosor.
+        val boxes = part.solidBoxes.ifEmpty { listOf(FloatArray(6) { part.corner(it / 3, it % 3) }) }
+        for (box in boxes) {
             var square = 0.0
             for (k in 0..2) {
                 val out = maxOf(box[k] - local[k], 0.0, local[k] - box[k + 3])
@@ -131,6 +147,10 @@ internal fun clipProblems(model: AnatomyModel, clip: Clip, allowed: Map<String, 
     val stretch = stretched(model, clip)
     return clip.check(model.skeleton) +
         poseProblems(model, clip) +
+        unsupportedInstants(model, clip, POSE_INSTANTS).let { air ->
+            if (air.isEmpty()) emptyList()
+            else listOf("en el aire: nada del cuerpo toca suelo ni material en %d de %d instantes, entre t=%.2f y %.2f".format(air.size, POSE_INSTANTS, air.first(), air.last()))
+        } +
         skinInGear(model, clip).filterNot { it.ok }.map { "piel en el material: $it" } +
         stretchProblems(stretch.mapValues { it.value.edges }, allowed) { piece ->
             stretch.getValue(piece).let { " en t=%.2f (${it.what})".format(it.at) }

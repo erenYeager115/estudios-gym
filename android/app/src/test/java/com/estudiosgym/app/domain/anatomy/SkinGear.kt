@@ -63,6 +63,10 @@ private class Solid(val planes: FloatArray, val low: FloatArray, val high: Float
         return least
     }
 
+    /** Si el punto está dentro o a `mm` como mucho de sus caras. */
+    fun within(x: Float, y: Float, z: Float, mm: Float): Boolean =
+        (planes.indices step 4).all { planes[it + 3] - planes[it] * x - planes[it + 1] * y - planes[it + 2] * z >= -mm }
+
     private val ways = (planes.indices step 4).map { floatArrayOf(planes[it], planes[it + 1], planes[it + 2]) }.takeIf { it.size <= 40 } ?: AROUND
 
     /**
@@ -145,6 +149,47 @@ private val skins = java.util.WeakHashMap<AnatomyModel, List<SkinPiece>>()
 private fun joined(anchor: String?, contact: String = ""): List<String> = when (val limb = anchor?.let(Limb::of)) {
     null -> emptyList()
     else -> if (contact in Contacts.SHANK) listOf(limb.joints[1]) else limb.digits + limb.joints.last()
+}
+
+/** Cuánto se sale el punto (en coordenadas de la malla) de la caja de la pieza, en el eje en que más. */
+private fun EquipmentPart.outside(x: Float, y: Float, z: Float): Float =
+    floatArrayOf(x, y, z).withIndex().maxOf { (k, v) -> maxOf(corner(0, k) - v, v - corner(1, k)) }
+
+/** A esta distancia del suelo o del material, la piel está apoyada en él. */
+internal const val RESTS_MM = 8f
+
+/**
+ * Los instantes (s) en los que nada del cuerpo toca el suelo ni el material que no lleva puesto: ni un pie, ni la espalda en un banco, ni
+ * las manos en una barra. Las piezas con `attachTo` (la mancuerna en la mano, la barra a la espalda) van con el cuerpo y no sostienen.
+ */
+internal fun unsupportedInstants(model: AnatomyModel, clip: Clip, instants: Int): List<Float> {
+    val pieces = synchronized(skins) { skins.getOrPut(model) { model.pieces.map { SkinPiece(it.id, model.positions(it), model.segmentIndices(it), model.segmentWeights(it)) } } }
+        // Los pies casi siempre bastan para saberlo: van primero.
+        .sortedByDescending { "foot" in it.id }
+    val scene = clip.scene()
+    val carried = clip.equipment.filter { it.attachTo != null }.map { it.id }.toSet()
+    val solids = scene.pieces.filter { it.id !in carried }.flatMap { p -> p.parts.map { part -> part to solids(part.mesh) } }
+    val bones = FloatArray(model.skeleton.joints.size * FLOATS_PER_JOINT)
+
+    fun rests(p: FloatArray): Boolean {
+        for (v in p.indices step 3) {
+            if (p[v + 2] <= RESTS_MM) return true
+            for ((part, list) in solids) {
+                val m = part.transform
+                val x = p[v] - m[12]; val y = p[v + 1] - m[13]; val z = p[v + 2] - m[14]
+                val a = m[0] * x + m[1] * y + m[2] * z; val b = m[4] * x + m[5] * y + m[6] * z; val c = m[8] * x + m[9] * y + m[10] * z
+                if (list.any { it.within(a, b, c, RESTS_MM) }) return true
+                // Una placa (`FLOOR`) no tiene sólidos: es un rectángulo sin grosor.
+                if (list.isEmpty() && part.outside(a, b, c) <= RESTS_MM) return true
+            }
+        }
+        return false
+    }
+
+    return (0 until instants).map { clip.durationS * it / (instants - 1) }.filter { t ->
+        model.skeleton.solveInto(clip.poseAt(t, model.skeleton, scene), bones)
+        pieces.none { rests(skinAll(it.rest, it.idx, it.w, bones)) }
+    }
 }
 
 /**
