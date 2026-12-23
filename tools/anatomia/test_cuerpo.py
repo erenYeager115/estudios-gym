@@ -539,7 +539,7 @@ class PruebasCuerpo(unittest.TestCase):
         for lado in "LR":
             for (n, eje), lim in {("shoulder", "flex"): [-60, 180], ("knee", "flex"): [0, 150],
                                   ("elbow", "flex"): [0, 150], ("hip", "flex"): [-30, 125],
-                                  ("ankle", "rot"): [-30, 15], ("fingers", "flex"): [0, 70], ("fingertips", "flex"): [0, 75],
+                                  ("ankle", "rot"): [-30, 15], ("ankle", "flex"): [-38, 50], ("fingers", "flex"): [0, 70], ("fingertips", "flex"): [0, 75],
                                   ("thumb", "flex"): [0, 60]}.items():
                 self.assertEqual(list(j[f"{n}_{lado}"]["limits"][eje]), lim)
         for x in e["joints"]:
@@ -652,7 +652,7 @@ class PruebasCuerpo(unittest.TestCase):
                 ("ankle.rot -30", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior")),
                 ("ankle.rot 15", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior")),
                 ("ankle.flex 50", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior")),
-                ("ankle.flex -20", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior"))):
+                ("ankle.flex -38", "foot_bones_R", ("tibialis_anterior", "tibialis_posterior"))):
             q = pesos.transformaciones(e, pesos.POSTURAS[nombre])
             h = ids[hueso]
             for m in musculos:
@@ -743,6 +743,18 @@ class PruebasCuerpo(unittest.TestCase):
         self.assertEqual([f for f in filas if f[3]], [])
         for f in filas:  # las excepciones son solo de músculos que cruzan el hombro o la cadera
             self.assertRegex(f[2], EXCEPCIONES_ESTIRADO, f)
+
+    def test_tobillo_con_carga(self):
+        """La flexión dorsal de una sentadilla honda, con la rodilla, el giro y la inversión en todo su recorrido: ninguna arista fuera."""
+        e = _esqueleto()
+        ids = [j["id"] for j in e["joints"]]
+        suyos = [ids.index(f"{s}_{lado}") for s in ("ankle", "toes") for lado in "LR"]
+        piezas = [p for p in _piezas_v2() if np.isin(p["pesos"][0][p["pesos"][1] > 0], suyos).any()]
+        self.assertGreaterEqual(len(piezas), 24)
+        posturas = {f"{flex}/{rodilla}/{giro}/{inv}": {"ankle": {"flex": flex, "rot": giro, "inv": inv}, "knee": {"flex": rodilla}}
+                    for flex in (-20, -30, -38) for rodilla in (0, 70, 140) for giro in (-30, 0, 15) for inv in (-15, 0, 35)}
+        filas = pesos.medir_estirado(piezas, {p["id"]: p["pesos"] for p in piezas}, e, posturas, (1.0,))
+        self.assertEqual([f for f in filas if f[3]], [])
 
     def _informe_estirado(self, filas):
         """Escribe las excepciones de los 40 mm por postura y comprueba que ninguna pasa de su tope."""

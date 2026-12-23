@@ -184,7 +184,7 @@ python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqu
   derecha), `rot` rotación externa (tronco y cuello: hacia la izquierda), `elev` elevación, `retr` retracción, `uprot` rotación
   de la escápula hacia arriba, `pron` pronación, `inv` inversión, `ankle.rot` puntas de los pies hacia fuera;
   en `fingers`, `fingertips` y `thumb`, `flex` cierra la mano (0 = abierta, como en el modelo). `rig.py` lo comprueba en los dos lados.
-- **Límites**: tabla `LIMITES` de `rig.py`, con sus fuentes. Son por articulación: **180° de hombro ya es el brazo arriba del
+- **Límites**: tabla `LIMITES` de `rig.py`, con sus fuentes. El tobillo flexiona hasta −38, que es con carga (sin ella, 20). Son por articulación: **180° de hombro ya es el brazo arriba del
   todo**. Si la escápula ayuda (lo natural, un tercio: `pesos.elevar`), al hombro se le quita lo que pone ella. Los
   dos al máximo suman 240° y rompen el dorsal y el pectoral (aristas estiradas hasta 10 veces).
 - **Orden**: los ejes se encadenan en el orden de la cabecera (`ORDEN_EJES`, igual que `AXIS_ORDER` de `Pose.kt`):

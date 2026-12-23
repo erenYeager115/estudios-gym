@@ -24,7 +24,7 @@ internal object MeasuredSkeleton {
         joint("wrist", "forearm", v(-253.6f, -118.8f, 805.4f), a("flex", -.9867f, .0284f, .16f, -90f, 80f), a("abd", -.0248f, .9467f, -.3212f, -30f, 20f)),
         joint("hip", "root", v(-87f, -78.7f, 811.3f), a("flex", -.9993f, 0f, -.0365f, -30f, 125f), a("abd", 0f, 1f, 0f, -30f, 45f), a("rot", .0365f, 0f, -.9993f, -45f, 45f)),
         joint("knee", "hip", v(-71.8f, -74.9f, 395.5f), a("flex", 1f, .0027f, -.0069f, 0f, 150f)),
-        joint("ankle", "knee", v(-74.6f, -71.4f, -1.7f), a("flex", .9226f, -.2985f, .2445f, -20f, 50f), a("inv", -.3078f, -.9514f, 0f, -15f, 35f), a("rot", -.0089f, .0029f, -1f, -30f, 15f)),
+        joint("ankle", "knee", v(-74.6f, -71.4f, -1.7f), a("flex", .9226f, -.2985f, .2445f, -38f, 50f), a("inv", -.3078f, -.9514f, 0f, -15f, 35f), a("rot", -.0089f, .0029f, -1f, -30f, 15f)),
         joint("toes", "ankle", v(-123.3f, -171.9f, -59.7f), a("flex", .9514f, -.3078f, 0f, -60f, 40f)),
     )
 

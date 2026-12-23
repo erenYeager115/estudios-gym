@@ -95,9 +95,10 @@ LIMITES = {
     # AAOS: flexión 120, extensión 30, abducción 45, aducción 30, rotaciones 45. Flexión hasta 125 (Norkin y White; plan)
     "hip": {"flex": (-30, 125), "abd": (-30, 45), "rot": (-45, 45)},
     "knee": {"flex": (0, 150)},                                                  # AAOS da 135; Norkin y White, 150 (plan)
-    # AAOS. `rot` no es del tobillo: es el giro de la tibia con la rodilla doblada (Norkin y White: externa 40, interna 30) y del
-    # retropié; se deja en lo que hace falta para que la rodilla siga la dirección del pie.
-    "ankle": {"flex": (-20, 50), "inv": (-15, 35), "rot": (-30, 15)},
+    # AAOS, menos la flexión dorsal, que allí son 20 sin carga: -38 es con el peso encima y el talón en el suelo (una sentadilla honda pide
+    # unos 35-40; cifra dada en el encargo, falta una cita comprobada). `rot` no es del tobillo: es el giro de la tibia con la rodilla
+    # doblada (Norkin y White: externa 40, interna 30) y del retropié; se deja en lo que hace falta para que la rodilla siga al pie.
+    "ankle": {"flex": (-38, 50), "inv": (-15, 35), "rot": (-30, 15)},
     "toes": {"flex": (-60, 40)},                                                 # AAOS, media de los cinco dedos
     # Menos que AAOS (90 los nudillos y 100 la primera articulación de los dedos): los dedos están pegados en una sola malla y hasta aquí
     # aguanta. Una barra pide unos 60/50 y ningún ejercicio cierra el puño vacío.
