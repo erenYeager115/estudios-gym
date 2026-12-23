@@ -126,7 +126,7 @@ class ClipCatalogTest {
          * Aristas de piel que se admiten fuera de margen, clip → pieza → cuántas como mucho: un clip correcto que deja unas pocas
          * no se deforma fuera de técnica. **Tiene que quedar vacía tras el reajuste final de los pesos.**
          */
-        val STRETCH_ALLOWED: Map<String, Map<String, Int>> = emptyMap()
+        val STRETCH_ALLOWED: Map<String, Map<String, Int>> = mapOf("sentadilla-frontal" to mapOf("chest_mid_R" to 1))
 
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
         private val WITHOUT_CLIP = setOf(
@@ -142,10 +142,8 @@ class ClipCatalogTest {
         "curl-mancuernas", "curl-martillo", "curl-inclinado", "curl-concentrado", "curl-predicador-maquina", "curl-predicador-barra", "curl-polea",
         "curl-martillo-cuerda", "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
         "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "press-cerrado", "maquina-triceps", "fondos-asistidos",
-        "fondos-triceps", "fondos-banco", "flexiones-cerradas-rodillas", "flexiones-diamante", "sentadilla-frontal", "sentadilla-goblet",
-        "sentadilla-mancuernas", "prensa", "sentadilla-hack", "sentadilla-multipower", "extension-cuadriceps", "zancada-mancuernas",
-        "zancada-caminando", "zancada-inversa", "sentadilla-bulgara", "sentadilla-bulgara-corporal", "sentadilla-aire", "sentadilla-pistola",
-        "subida-cajon", "sentadilla-pared", "sentadilla-pared-una-pierna", "peso-muerto-rumano", "peso-muerto-rumano-mancuernas",
+        "fondos-triceps", "fondos-banco", "flexiones-cerradas-rodillas", "flexiones-diamante",
+        "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna", "peso-muerto-rumano", "peso-muerto-rumano-mancuernas",
         "peso-muerto-piernas-rigidas", "buenos-dias", "curl-femoral-tumbado", "curl-femoral-sentado", "curl-femoral-pie", "curl-femoral-mancuerna",
         "curl-femoral-deslizante", "curl-nordico", "hip-thrust-barra", "hip-thrust-mancuerna", "hip-thrust-maquina", "peso-muerto-sumo",
         "pull-through", "puente-gluteo", "puente-gluteo-una-pierna", "puente-mantenido", "patada-gluteo-polea", "patada-gluteo-suelo",

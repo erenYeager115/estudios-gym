@@ -28,7 +28,7 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 | `sentadilla-goblet` — Sentadilla goblet | Propio | Mancuerna de pie ante el pecho, palmas en `cup_R`/`cup_L`. |
 | `sentadilla-mancuernas` — Sentadilla con dos mancuernas | Propio | Brazos colgando con dos mancuernas; el tronco se inclina más que en goblet. |
 | `prensa` — Prensa de piernas | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Placa: `FLOOR` pequeño girado y movido con `move` (pies: `dir` = su normal); respaldo: `INCLINE_BENCH`. |
-| `sentadilla-hack` — Sentadilla hack | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Placa y respaldo con `FLOOR` girados; hombreras: barras lisas cortas sobre los hombros, declaradas en `contacts`. |
+| `sentadilla-hack` — Sentadilla hack | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Placa y respaldo con `FLOOR` girados; hombreras: mancuernas pequeñas tumbadas (`headMm` 70) sobre los hombros, declaradas en `contacts`. |
 | `sentadilla-multipower` — Sentadilla en multipower | Propio | Barra que baja recta y pies adelantados; el soporte hace de guías. |
 | `zancada-mancuernas` — Zancadas con mancuernas | Propio | Paso al frente y vuelta. |
 | `zancada-caminando` — Zancadas caminando | Propio | En el sitio (los pies se deslizan hacia atrás): un bucle no puede avanzar sin saltar. |
@@ -338,6 +338,7 @@ En los agarres `over`, los pulgares van hacia el centro (en paralelas, hacia −
 ./gradlew testDebugUnitTest --rerun --tests '*ClipCatalogTest*'        # la tabla y cada clip y variante de la app
 CLIPS="C:/ruta/borrador.json" ./gradlew testDebugUnitTest --rerun --tests '*ClipAuthorTest*'   # un borrador (lista o archivo entero)
 python -I ../tools/anatomia/clips/hoja.py <id...>                      # hoja de contactos de los de la app
+CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja de contactos de un borrador
 ```
 - Las dos pruebas pasan lo mismo: `check`, piel dentro del material (`skinInGear`) y piel estirada en 31 instantes.
 - **Piel estirada:** si un clip correcto deja unas pocas aristas fuera, **no lo saques de técnica**: apúntalo en
@@ -349,6 +350,20 @@ python -I ../tools/anatomia/clips/hoja.py <id...>                      # hoja de
   cuatro cuartos en un `loop`; arriba de frente, abajo desde la derecha del cuerpo). **Míralos todos:** ninguna prueba
   sabe si la postura es la del ejercicio ni si la barra va por donde debe. Lo que no quede bien vuelve a `WITHOUT_CLIP`
   y se apunta en `sin-animacion.md` con el motivo.
+
+**Recetas de la familia de sentadilla y zancada** (copia esos clips; los números están probados)
+- **Sentadilla:** el tobillo (20°) obliga a llevar la cadera atrás también a media bajada, no solo abajo. Con pies a ±180–210: arriba raíz (−60, 874) y tronco 3°; medio (≈150, 710) y 20–28°; abajo (≈230, 500) y 30–40°. Si los dedos se hunden en el suelo, +10–20 mm de cadera atrás en ese fotograma.
+- **Agarre delante (frontal):** con la IK el codo no puede ir delante (la muñeca queda casi en el hombro). Se hace **por ángulos** (`shoulder.flex` 72, `abd` 10, `rot` 45, `elbow` 146, `forearm.pron` 150, `wrist.flex` −85, `scapula.retr` −25, `uprot` 10) y la barra va en `thoracic` donde caen las manos.
+- **Codo doblado y brazo al frente:** con `forearm.pron` 0 la palma mira al brazo, no arriba; para palma arriba, ~150.
+- **Mancuernas colgando:** `attachTo` la mano, sin `rotationDeg`, y `forearm.pron` 80 (agarre neutro). Brazos por ángulos: `shoulder.flex` ≈ inclinación del tronco.
+- **Manos en la cintura:** `shoulder` flex −10, abd 35, rot −60, `elbow` 95, `forearm.pron` 110, `wrist.flex` 10.
+- **Pie de atrás de una zancada:** `contact: ball`, `orient: none`; de pie, rodillas algo blandas (cadera z 872 y `ankle.flex` −10: con la pierna recta la IK salta entre dos soluciones); abajo `ankle.flex` −18, `toes.flex` −60 y la bola a z 25. Delante, paso largo: tobillo delantero a ~780 mm del trasero.
+- **Alternar las dos piernas** (ver `zancada-inversa`): `loop`, medio ciclo y su reflejo. `contact` y `orient` de un pie son los mismos en todo el clip, así que los dos van en `ball` y el delantero se apoya entero con `ankle.flex` −8 a −12; de pie, los dos iguales. Ojo: la altura de la cadera de un fotograma cambia la curva del tramo siguiente (un «la rodilla va y viene» se quita ahí).
+- **Andar en el sitio:** los pies apoyados resbalan hacia atrás mientras el cuerpo avanzaría; no juntes los pies entre pasos (mismo salto de rodilla).
+- **Pie trasero en banco:** `contact: ankle`, `orient: none`, `ankle.flex` 45 arriba y 15 abajo, tobillo a ~50 mm sobre el borde.
+- **Prensa:** respaldo `backDeg` 30 y raíz −60°; carril a 30°; los pies van **240 mm por encima** de la línea del carril (si no, el tobillo no da). **Hack:** tronco 40° atrás, cadera por una recta a 40° de la vertical, pies 500 mm delante de la cadera de arriba.
+- **Un `FLOOR` visto de canto no se ve:** ponle barras lisas en los cantos (ver `prensa`).
+- **Con `mirror`, las piezas `_R`/`_L` tienen que ser reflejo:** una pieza girada en z lleva el giro cambiado de signo al otro lado.
 
 **Consejos aprendidos con los clips de prueba**
 - Pasa siempre `check(skeleton)`: dice el momento, el miembro y los milímetros o grados. Avisa de más de 2 mm sin llegar, mano a más de 20° o pie a más de 5° de lo pedido, codo o rodilla a más de 45° del polo, más de 6° de giro en 1/120 s, pie o material a más de 5 mm bajo el suelo y el resto del cuerpo a más de 25 mm, la punta del pie a más de 4° de lo pedido o girando más de 4° apoyada, la rodilla metida más de 15 mm o a más de 45 del pie, un codo o rodilla que va y viene dos veces entre fotogramas o a más de 1700 mm/s. Mientras un miembro se suelta o se fija (`free` en uno de los dos fotogramas) no se le pide que llegue.

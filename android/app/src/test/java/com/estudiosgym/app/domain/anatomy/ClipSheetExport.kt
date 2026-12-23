@@ -17,7 +17,15 @@ class ClipSheetExport {
         assumeTrue(request.isNotEmpty())
         val dir = File("build/clip-sheets")
         val model = MeasuredSkeleton.model
-        val library = parseClipLibrary(File("src/main/assets/exercise_clips.json").readText(), model.skeleton)
+        // Con `CLIPS` (un borrador, como en `ClipAuthorTest`) se dibuja ese archivo en lugar del de la app.
+        val file = System.getenv("CLIPS")?.takeIf { it.isNotBlank() } ?: "src/main/assets/exercise_clips.json"
+        val text = File(file).readText()
+        val library = if (text.trimStart().startsWith("[")) {
+            val list = everyAnimation(text, model.skeleton)
+            ClipLibrary(list, list.associateBy { it.id })
+        } else {
+            parseClipLibrary(text, model.skeleton)
+        }
         val wanted = request.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != "*" }
         // Sin nombres: cada animación distinta, los clips y las variantes que cambian algo.
         val clips = if (wanted.isEmpty()) {
