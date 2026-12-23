@@ -169,6 +169,22 @@ Son dos entregas. **Entrega 1 (aspecto): hecha. El usuario todavía NO ha visto 
 
 Antes de publicar, el usuario debe leer los textos de los ejercicios (14 puntos dudosos en `.superpowers/sdd/2026-12-22-biblioteca/review.md`). El detalle está en los `progress.md` de `.superpowers/sdd/` (no versionados: no los borres). Nada está subido ni fusionado.
 
+### Pausa del 2026-12-23 (19:06), pedida por el usuario
+
+**Animaciones** (`feat/biblioteca`, commit 5bd8891): 31 aprobadas (sentadillas, zancadas, bisagra y las de muestra) y 14 empujes horizontales hechos cuya **última ronda de arreglos está sin revisar** (diff 4bb13c4..5bd8891; mirar también zancada inversa y búlgaras, que retocó). `flexiones-diamante` se queda sin animación. Faltan empujes verticales (9), tirones, aislamiento y abdomen: unas 100.
+
+**Petición nueva del usuario: dos aspectos que se puedan alternar, «Piel» y «Músculos».** Lo decidido por el usuario:
+- Piel lisa tipo maniquí, color `#F3712B` o parecido, estética.
+- Cabeza de dibujo animado, distinta de la imagen que enseñó sobre todo en los ojos: **ovalados, blancos, sin pupila, un poco más redondeados** que en el boceto.
+- Vio el prototipo: «lo veo bien pero el grosor de los brazos un poco desproporcionado»; y después: «quiza el personaje tendria que tener un poco mas de brazo, aparte de la desproporcion que has dicho».
+- Quiere que se le avise de cualquier novedad sobre esto.
+
+Propuesto por Claude y sin objeción: la misma cabeza en los dos aspectos (tono hueso en «Músculos»), pantalón corto oscuro, sin cascos ni boca.
+
+Prototipo en `.superpowers/sdd/2026-12-22-biblioteca/piel/` (imágenes, `visor-piel.html`, `informe.md`). La segunda versión está **apenas empezada**, sin malla ni imágenes: leer `piel/v2/PAUSA.md`. Debe entregar una comparación A (actual), B (un poco más de brazo) y C (bastante más), y corregir hombros con los brazos arriba, pliegues de rodilla y cadera, dedos y grosor del pantalón.
+
+**Al seguir:** (1) revisar la última ronda de empujes; (2) piel v2 y que el usuario elija los brazos; (3) meter la piel en `anatomy.bin` y en las comprobaciones, antes de más animaciones; (4) resto de animaciones; (5) 2.7 con la biblioteca y el botón Piel/Músculos; (6) resto de Anatomía (2.8).
+
 ## 5. Entorno (Windows)
 
 - Android SDK en `%LOCALAPPDATA%\Android\Sdk`; emulador: `emulator.exe -avd Medium_Phone_API_37.0` (1080×2400). **Móvil real conectado: no tocar.** `adb -s emulator-5554 …` siempre.
