@@ -64,6 +64,6 @@ internal object MeasuredSkeleton {
     /** Dónde queda un punto de contacto con esa postura, calculado con [solve] y no con el código que se prueba. */
     fun contact(skeleton: Skeleton, pose: BodyPose, limb: Limb, contact: String = if (limb.hand) "grip" else "sole", handleMm: Double = 28.0): Vec3 {
         val p = Contacts.rest(skeleton, limb, contact, handleMm)
-        return skeleton.solve(pose)[skeleton.indexOf(limb.joints.last())].apply(v(p[0].toFloat(), p[1].toFloat(), p[2].toFloat()))
+        return skeleton.solve(pose)[skeleton.indexOf(Contacts.joint(limb, contact))].apply(v(p[0].toFloat(), p[1].toFloat(), p[2].toFloat()))
     }
 }

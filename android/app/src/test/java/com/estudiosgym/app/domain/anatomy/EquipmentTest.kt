@@ -85,12 +85,12 @@ class EquipmentTest {
         val checks = mapOf(
             "FLAT_BENCH" to listOf("top", "head", "foot"), "INCLINE_BENCH" to listOf("seat", "back_low", "back_mid", "back_high"),
             "MACHINE" to listOf("seat", "back_mid", "lever"), "BARBELL" to listOf("grip_L", "center"), "EZ_BAR" to listOf("grip_L", "grip_R"),
-            "PULLUP_BAR" to listOf("grip_R"), "DIP_BARS" to listOf("grip_L"), "KETTLEBELL" to listOf("grip", "bottom", "horn_L"),
-            "DUMBBELL" to listOf("grip", "end_L"), "FLOOR" to listOf("center"),
+            "PULLUP_BAR" to listOf("grip_R"), "DIP_BARS" to listOf("grip_L"), "KETTLEBELL" to listOf("grip", "bottom", "cup_L"),
+            "DUMBBELL" to listOf("grip", "end_L", "cup_L", "cup_R"), "FLOOR" to listOf("center"),
         )
         for ((kind, names) in checks) {
             val scene = if (kind == "MACHINE") one(kind, "pad" to 0f, "leverDeg" to 50f) else one(kind)
-            for (name in names) {
+            for (name in names + if (kind == "MACHINE") listOf("lever_L") else emptyList()) {
                 val d = distanceToMesh(scene, scene.point("x.$name"))
                 assertTrue("$kind.$name está a $d mm de la malla", d <= 18.5)
             }
@@ -176,7 +176,7 @@ class EquipmentTest {
     }
 
     @Test fun leverTurnsForwardAndUp() {
-        fun lever(deg: Float) = one("MACHINE", "leverDeg" to deg).point("x.lever_L")
+        fun lever(deg: Float) = one("MACHINE", "pad" to 0f, "leverDeg" to deg).point("x.lever_L")
         assertNear(v(200f, -420f, 90f), lever(0f))
         assertNear(v(200f, -770f, 440f), lever(90f))
     }

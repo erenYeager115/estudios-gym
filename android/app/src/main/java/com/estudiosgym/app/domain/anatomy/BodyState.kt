@@ -23,12 +23,23 @@ enum class Limb(val id: String, internal val hand: Boolean, internal val side: S
  *
  * Mano: `grip` = centro de un mango apoyado en la palma, que depende de su grosor, `palm` = superficie de la palma, `wrist` = la
  * articulación. Pie: `sole` = planta justo debajo del tobillo, `heel` = talón, `ball` = bola del pie (donde se apoya de
- * puntillas), `ankle` = la articulación. `toe` (la punta) no se puede fijar: se mueve con los dedos y solo sirve para el suelo.
+ * puntillas), `ankle` = la articulación; y en la pierna, 70 mm por encima, `shin` = la piel de delante de la espinilla y `calf` = la de
+ * detrás, donde aprieta un rodillo. `toe` (la punta) no se puede fijar: se mueve con los dedos y solo sirve para el suelo.
  */
 internal object Contacts {
     const val SOLE_MM = 71.4
     val HAND = listOf("grip", "palm", "wrist")
-    val FOOT = listOf("sole", "heel", "ball", "ankle")
+    val FOOT = listOf("sole", "heel", "ball", "ankle", "shin", "calf")
+
+    /** Los que están en la pierna y no en el pie: no los mueve el tobillo. */
+    val SHANK = setOf("shin", "calf")
+
+    /** La articulación que mueve ese punto. */
+    fun joint(limb: Limb, contact: String) = when (contact) {
+        in SHANK -> limb.joints[1]
+        "toe" -> "toes_${limb.side}"
+        else -> limb.joints.last()
+    }
 
     /** (hacia el pulgar, hacia fuera de la palma, hacia los dedos) en la mano; (hacia fuera, hacia delante, arriba) en el pie. */
     private fun offset(contact: String, handleMm: Double): DoubleArray = when (contact) {
@@ -38,6 +49,8 @@ internal object Contacts {
         "heel" -> doubleArrayOf(0.0, -40.0, -SOLE_MM)
         "ball" -> doubleArrayOf(13.0, 110.0, -SOLE_MM)
         "toe" -> doubleArrayOf(5.0, 165.0, -SOLE_MM)
+        "shin" -> doubleArrayOf(0.0, 21.0, 70.0)
+        "calf" -> doubleArrayOf(0.0, -33.0, 70.0)
         else -> DoubleArray(3)
     }
 

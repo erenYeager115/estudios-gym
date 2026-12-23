@@ -142,9 +142,9 @@ private class SkinPiece(val id: String, val rest: FloatArray, val idx: IntArray,
 
 private val skins = java.util.WeakHashMap<AnatomyModel, List<SkinPiece>>()
 
-private fun joined(anchor: String?): List<String> = when (val limb = anchor?.let(Limb::of)) {
+private fun joined(anchor: String?, contact: String = ""): List<String> = when (val limb = anchor?.let(Limb::of)) {
     null -> emptyList()
-    else -> limb.digits + limb.joints.last()
+    else -> if (contact in Contacts.SHANK) listOf(limb.joints[1]) else limb.digits + limb.joints.last()
 }
 
 /**
@@ -166,12 +166,12 @@ internal fun skinInGear(model: AnatomyModel, clip: Clip, instants: Int = 25): Li
     fun allow(piece: String, ids: List<String>, mm: Float) = ids.forEach { allowed.merge(piece to it, mm, ::maxOf) }
     val hands = Limb.entries.filter { it.hand }.flatMap { h -> (h.digits + h.joints.last()).map { skeleton.requireJoint(it) to h } }.toMap()
     val grips = HashSet<Pair<String, Limb>>()
-    fun hold(piece: String, limb: Limb, gripping: Boolean) {
-        if (gripping) grips += piece to limb else allow(piece, joined(limb.id), SUPPORT_MM)
+    fun hold(piece: String, limb: Limb, gripping: Boolean, contact: String = "") {
+        if (gripping) grips += piece to limb else allow(piece, joined(limb.id, contact), SUPPORT_MM)
     }
     for (e in clip.equipment) e.attachTo?.let(Limb::of)?.let { hold(e.id, it, it.hand) }
     for (step in clip.steps) step.limb?.let { track ->
-        for (key in track.track.values) key.ref?.let { hold(scene.pieces[it.piece].id, track.limb, track.limb.hand && track.orient != Orient.FLAT) }
+        for (key in track.track.values) key.ref?.let { hold(scene.pieces[it.piece].id, track.limb, track.limb.hand && track.orient != Orient.FLAT, track.contact) }
     }
     for (c in clip.contacts) allow(c.piece, c.body, c.mm)
 

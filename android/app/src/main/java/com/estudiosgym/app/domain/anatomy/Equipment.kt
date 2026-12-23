@@ -12,21 +12,21 @@ import kotlinx.serialization.Serializable
  * Cada punto con nombre tiene, según lo que sea, un **eje** (barra que se agarra: hacia dónde apunta el pulgar en el agarre
  * `over`) o una **normal** (superficie en la que se apoya la mano o el pie). «±» = `_L` en +x y `_R` en −x. Los que se agarran tienen
  * además el **grosor** del mango (diámetro en mm), que decide cuánto se cierra la mano: barra y barra Z 28, mancuerna 30, pesa rusa y
- * dominadas 32, paralelas 36, agarre del cable 30, palanca 28 con `pad` 0 y 100 con rodillo.
+ * dominadas 32, paralelas 36, agarre del cable 30, palanca 28 (con `pad` 0).
  *
  * | Tipo | Origen | Puntos (eje o normal) | Parámetros (por defecto) |
  * |---|---|---|---|
  * | `BARBELL` | centro de la barra, a lo largo de x | `center` (eje −x), `grip_L/R` (x = ±gripMm; pulgares hacia el centro), `end_L/R` | `lengthMm` 2200, `gripMm` 400 (menos en las cortas), `plateMm` 450 (diámetro), `plates` 1 (por lado; 0 y menos de 1500 mm = barra lisa, p. ej. la de jalón) |
  * | `EZ_BAR` | centro, a lo largo de x; los agarres van inclinados 20° en el plano xy | `center`, `grip_L/R` (x = ±110) | `plateMm` 250, `plates` 1 |
- * | `DUMBBELL` | centro del mango, a lo largo de x | `grip` (eje +x), `end_L/R` (normal ±x) | `headMm` 130 |
- * | `KETTLEBELL` | centro del asa, a lo largo de x; la bola cuelga hacia −z | `grip` (eje +x), `horn_L/R` (eje z), `bottom` (normal −z) | `ballMm` 200 |
+ * | `DUMBBELL` | centro del mango, a lo largo de x | `grip` (eje +x), `end_L/R` (normal ±x), `cup_L/R` (canto de dentro del disco de +x, para llevarla de pie en las palmas; normal hacia fuera y hacia el mango) | `headMm` 130 |
+ * | `KETTLEBELL` | centro del asa, a lo largo de x; la bola cuelga hacia −z | `grip` (eje +x), `cup_L/R` (la bola por los lados y abajo, para las palmas), `bottom` (normal −z) | `ballMm` 200 |
  * | `FLAT_BENCH` | suelo, bajo el centro; se tumba uno a lo largo de y | `top` (centro), `head` (450 mm hacia +y), `foot` (450 mm hacia −y), `side_L/R` (x = ±100), todos con normal +z; `edge_L/R` (borde, x = ±140, eje −y) | `heightMm` 440, `lengthMm` 1200 |
  * | `INCLINE_BENCH` | suelo, bajo la unión de asiento y respaldo; el asiento va hacia −y y el respaldo sube hacia +y | `seat` (normal +z), `back_low/mid/high` (a 150, 400 y 700 mm por el respaldo; normal del respaldo), `top` (canto de arriba, normal +z) | `heightMm` 440 (asiento), `backDeg` 45 (sobre la horizontal) |
  * | `RACK` | suelo, entre los dos postes | `hook` (donde va `center` de la barra), `hook_L/R` (x = ±560), todos con eje como una barra | `hookMm` 1400, `heightMm` 2200 |
  * | `PULLUP_BAR` | suelo, bajo el centro de la barra | `center`, `grip_L/R` (x = ±gripMm; pulgares hacia el centro) | `heightMm` 2300, `gripMm` 300 |
  * | `DIP_BARS` | suelo, entre las dos barras, que van a lo largo de y | `grip_L/R` (x = ±widthMm/2; pulgares hacia −y) | `heightMm` 1250, `widthMm` 550 |
  * | `CABLE` | suelo, bajo la polea; la columna queda detrás (+y) | `pulley` (de donde sale el cable) | `heightMm` 2000 (polea), `handle` 1 (agarre en la mano; 0 = no) |
- * | `MACHINE` | suelo, bajo la unión de asiento y respaldo (como `INCLINE_BENCH`) | `seat`, `back_low/mid/high` (100, 300 y 550 mm), `lever` (centro de la punta), `lever_L/R` (x = ±gripMm; pulgares hacia el centro) | `heightMm` 450, `backDeg` 80, `pivotYMm` −420, `pivotZMm` 440, `leverMm` 350, `gripMm` 200, `pad` 1 (rodillo; 0 = barra de agarre) y **`leverDeg`** 0, el único que se puede animar: 0 = palanca colgando, positivo = la punta va hacia −y y sube |
+ * | `MACHINE` | suelo, bajo la unión de asiento y respaldo (como `INCLINE_BENCH`) | `seat`, `back_low/mid/high` (100, 300 y 550 mm), `lever` (centro de la punta); con `pad` 0, `lever_L/R` (x = ±gripMm; pulgares hacia el centro); con rodillo, su superficie: `pad_front/back/top/bottom_L/R` (hacia −y, +y, el eje y la punta con la palanca colgando; x = ±gripMm) | `heightMm` 450, `backDeg` 80, `pivotYMm` −420, `pivotZMm` 440, `leverMm` 350, `gripMm` 200, `pad` 1 (rodillo; 0 = barra de agarre) y **`leverDeg`** 0, el único que se puede animar: 0 = palanca colgando, positivo = la punta va hacia −y y sube |
  * | `FLOOR` | centro, a la altura del suelo | `center` (normal +z) | `widthMm` 2400, `lengthMm` 2400 |
  */
 enum class EquipmentKind { BARBELL, EZ_BAR, DUMBBELL, KETTLEBELL, FLAT_BENCH, INCLINE_BENCH, RACK, PULLUP_BAR, DIP_BARS, CABLE, MACHINE, FLOOR }
@@ -87,7 +87,14 @@ class EquipmentPart internal constructor(val mesh: EquipmentMesh) {
     }
 }
 
-internal class EquipmentPoint(val name: String, val local: DoubleArray, val axis: DoubleArray?, val normal: DoubleArray?, val onLever: Boolean, val handleMm: Double?)
+/**
+ * `handleMm`: grosor del mango, si se agarra. `curveMm`: diámetro de la superficie, si es redonda y se apoya la palma. `buried`: está
+ * dentro de la pieza y ahí no se puede apoyar nadie.
+ */
+internal class EquipmentPoint(
+    val name: String, val local: DoubleArray, val axis: DoubleArray?, val normal: DoubleArray?, val onLever: Boolean, val handleMm: Double?,
+    val curveMm: Double? = null, val buried: Boolean = false,
+)
 
 /** Una pieza colocada. */
 class EquipmentPiece internal constructor(
@@ -374,8 +381,8 @@ private class PieceBuilder {
     var pivot = DoubleArray(3)
     var leverDeg = 0f
 
-    fun point(name: String, at: DoubleArray, axis: DoubleArray? = null, normal: DoubleArray? = null, onLever: Boolean = false, handle: Double? = null) {
-        points += EquipmentPoint(name, at, axis, normal, onLever, handle)
+    fun point(name: String, at: DoubleArray, axis: DoubleArray? = null, normal: DoubleArray? = null, onLever: Boolean = false, handle: Double? = null, curve: Double? = null, buried: Boolean = false) {
+        points += EquipmentPoint(name, at, axis, normal, onLever, handle, curve, buried)
     }
 
     /** `center` y `grip_L/R` a ±`grip` de una barra a lo largo de x, con los pulgares hacia el centro. */
@@ -474,7 +481,10 @@ private fun PieceBuilder.dumbbell(params: Params) {
     point("grip", p(0.0, 0.0, 0.0), axis = TO_LEFT, handle = 30.0)
     point("end_L", p(145.0, 0.0, 0.0), normal = TO_LEFT)
     point("end_R", p(-145.0, 0.0, 0.0), normal = TO_RIGHT)
+    // De pie con el disco de +x arriba (`rotationDeg` [0, -90, 0]), z va hacia la derecha del cuerpo.
+    for (s in intArrayOf(-1, 1)) point(if (s < 0) "cup_L" else "cup_R", p(80.0, 0.0, s * radius), normal = p(-sqrt(0.5), 0.0, s * sqrt(0.5)), curve = 2 * radius)
 }
+
 
 private fun PieceBuilder.kettlebell(params: Params) {
     val radius = params.get("ballMm", 200f, 120f..300f) / 2
@@ -483,7 +493,8 @@ private fun PieceBuilder.kettlebell(params: Params) {
     for (s in intArrayOf(-1, 1)) {
         main.sphere(p(s * 68.0, 0.0, 0.0), 16.0, 12, 8)
         main.cylinder(p(s * 68.0, 0.0, 0.0), p(s * 56.0, 0.0, ball + radius * 0.6), 16.0)
-        point(if (s > 0) "horn_L" else "horn_R", p(s * 64.0, 0.0, -30.0), axis = UP, handle = 32.0)
+        val low = p(s * sqrt(0.5), 0.0, -sqrt(0.5))
+        point(if (s > 0) "cup_L" else "cup_R", p(low[0] * radius, 0.0, ball + low[2] * radius), normal = low, curve = 2 * radius)
     }
     main.sphere(p(0.0, 0.0, ball), radius)
     point("grip", p(0.0, 0.0, 0.0), axis = TO_LEFT, handle = 32.0)
@@ -612,13 +623,23 @@ private fun PieceBuilder.machine(params: Params) {
         cylinder(p(side, y, z), p(side, y, z - length), 18.0, 12)
         val end = -(grip + 60)
         cylinder(p(end, y, z - length), p(side, y, z - length), if (pad) 14.0 else SHAFT_RADIUS)
-        if (pad) cylinder(p(end + 10, y, z - length), p(side - 40, y, z - length), 50.0, 20)
+        if (pad) cylinder(p(end + 10, y, z - length), p(side - 40, y, z - length), ROLLER_RADIUS, 20)
     }.build()
-    val handle = if (pad) 100.0 else 2 * SHAFT_RADIUS
-    point("lever", p(0.0, y, z - length), axis = TO_RIGHT, onLever = true, handle = handle)
-    point("lever_L", p(grip, y, z - length), axis = TO_RIGHT, onLever = true, handle = handle)
-    point("lever_R", p(-grip, y, z - length), axis = TO_LEFT, onLever = true, handle = handle)
+    val tip = z - length
+    if (!pad) {
+        point("lever", p(0.0, y, tip), axis = TO_RIGHT, onLever = true, handle = 2 * SHAFT_RADIUS)
+        point("lever_L", p(grip, y, tip), axis = TO_RIGHT, onLever = true, handle = 2 * SHAFT_RADIUS)
+        point("lever_R", p(-grip, y, tip), axis = TO_LEFT, onLever = true, handle = 2 * SHAFT_RADIUS)
+        return
+    }
+    point("lever", p(0.0, y, tip), onLever = true, buried = true)
+    for (s in intArrayOf(-1, 1)) for ((name, normal) in listOf("front" to FORWARD, "back" to p(0.0, 1.0, 0.0), "top" to UP, "bottom" to p(0.0, 0.0, -1.0))) {
+        val at = p(s * grip, y + normal[1] * ROLLER_RADIUS, tip + normal[2] * ROLLER_RADIUS)
+        point("pad_${name}_${if (s > 0) "L" else "R"}", at, normal = normal, onLever = true, curve = 2 * ROLLER_RADIUS)
+    }
 }
+
+private const val ROLLER_RADIUS = 50.0
 
 /** Lo que puede girar la palanca de una máquina. */
 internal val LEVER_RANGE = -180f..180f

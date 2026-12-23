@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Los cuatro clips de muestra, sobre el cuerpo de verdad (`anatomy.bin`). Las medidas salen de la piel ya movida y no de
- * [Clip.check], que no sabe si el cuerpo atraviesa el material.
+ * [Clip.check], que no sabe si el cuerpo atraviesa el material; la piel la mira [ClipAuthorTest].
  */
 class ClipSamplesTest {
     private val model = MeasuredSkeleton.model
@@ -42,7 +42,7 @@ class ClipSamplesTest {
     }
 
     @Test fun theFourSamplesAreThere() {
-        assertEquals(setOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion", "remo-mancuerna-una-mano"), clips.keys)
+        assertTrue("${clips.keys}", clips.keys.containsAll(setOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion", "remo-mancuerna-una-mano")))
     }
 
     @Test fun jointsStayWithinTheirLimits() {
@@ -69,25 +69,6 @@ class ClipSamplesTest {
         }
         check("remo-mancuerna-una-mano", Limb.HAND_L, "banco.head", "palm")
         check("remo-mancuerna-una-mano", Limb.HAND_R, "mancuerna.grip", mm = 30.0)
-    }
-
-    /**
-     * El criterio de la piel (§4.3.2) en 31 instantes. Si falla solo por los pesos de `anatomy.bin`, se arreglan los pesos: ni el
-     * margen ni el recorrido.
-     */
-    @Test fun theSkinKeepsItsShape() {
-        val failures = clips.values.flatMap { clip ->
-            moments(clip).flatMap { m -> edgeStretch(model, m.pose).violations.map { "${clip.id} t=%.2f $it".format(m.at) } }
-        }
-        assertTrue("fuera de margen (${failures.size}):\n${failures.joinToString("\n")}", failures.isEmpty())
-    }
-
-    /** La piel no se mete en el material (ni en el suelo) más que donde el clip lo dice. */
-    @Test fun skinStaysOutOfTheGear() {
-        val found = clips.values.flatMap { clip -> skinInGear(model, clip).map { clip.id to it } }
-        println(found.joinToString("\n") { (id, o) -> "$id $o" })
-        val bad = found.filter { !it.second.ok }
-        assertTrue("la piel entra en el material:\n${bad.joinToString("\n") { (id, o) -> "$id $o" }}", bad.isEmpty())
     }
 
     /** El remo de la primera versión: la mancuerna subía por dentro del muslo. Ni declarándolo se perdona. */
@@ -162,7 +143,7 @@ class ClipSamplesTest {
             assertTrue("$id t=${m.at} $side: la rodilla se aparta ${(knee.x - line) * out} mm del pie", kotlin.math.abs(knee.x - line) < 35f)
         }
         for (clip in clips.values) for (turn in clip.toesOutsideKnee(skeleton).values) {
-            println("${clip.id} ${turn.limb.id}: punta %.0f°, rodilla %.0f°, diferencia %.0f°, rodilla %.0f mm fuera".format(turn.toesDeg, turn.kneeDeg, turn.outsideKneeDeg, turn.kneeOutsideMm))
+            println("${clip.id} ${turn.limb.id}: punta %.0f°, rodilla %.0f°, diferencia %.0f°, rodilla %.0f mm fuera del pie y %.0f de la recta".format(turn.toesDeg, turn.kneeDeg, turn.outsideKneeDeg, turn.kneeOffFootMm, turn.kneeOutMm))
         }
     }
 

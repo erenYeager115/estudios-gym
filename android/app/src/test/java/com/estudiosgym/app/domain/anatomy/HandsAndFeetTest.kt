@@ -21,6 +21,7 @@ class HandsAndFeetTest {
     private fun BodyPose.flex(joint: String) = angles.filter { it.joint == joint && it.axis == "flex" }.sumOf { it.deg.toDouble() }
     private fun BodyPose.hand(side: String = "R") = doubleArrayOf(flex("fingers_$side"), flex("fingertips_$side"), flex("thumb_$side"))
     private fun grip(mm: Double) = DoubleArray(3).also { HandGrip.close(mm, it) }
+    private fun drape(mm: Double) = DoubleArray(3).also { HandGrip.drape(mm, it) }
 
     private fun assertHand(what: String, expected: DoubleArray, pose: BodyPose, side: String = "R") {
         val limits = HandGrip.JOINTS.map { s.joints[s.indexOf("${it}_$side")].limits.getValue("flex").endInclusive.toDouble() }
@@ -34,7 +35,7 @@ class HandsAndFeetTest {
         assertArrayEquals(doubleArrayOf(50.0, 55.0, 48.0), grip(35.0), 1e-9)
         assertArrayEquals(doubleArrayOf(55.0, 52.5, 45.0), grip(31.5), 1e-9)
         assertArrayEquals("más fino que la tabla", grip(20.0), grip(5.0), 1e-9)
-        assertArrayEquals("más grueso", grip(100.0), grip(300.0), 1e-9)
+        assertArrayEquals("más grueso", grip(200.0), grip(300.0), 1e-9)
         for (mm in 20..99) for (k in 0..2) assertTrue("salto en $mm", abs(grip(mm + 1.0)[k] - grip(mm.toDouble())[k]) < 2.0)
         for (mm in 20..100) assertTrue("los nudillos se abren con el grosor", grip(mm + 1.0)[0] <= grip(mm.toDouble())[0])
     }
@@ -51,8 +52,8 @@ class HandsAndFeetTest {
     /** Todo lo que se puede agarrar, sin que el clip diga nada de los dedos. */
     @Test fun everyHandleClosesTheHand() {
         val handles = mapOf(
-            "BARBELL" to ("grip_R" to 28.0), "EZ_BAR" to ("grip_R" to 28.0), "DUMBBELL" to ("grip" to 30.0), "KETTLEBELL" to ("horn_R" to 32.0),
-            "PULLUP_BAR" to ("grip_R" to 32.0), "DIP_BARS" to ("grip_R" to 36.0), "RACK" to ("hook_R" to 28.0), "MACHINE" to ("lever_R" to 100.0),
+            "BARBELL" to ("grip_R" to 28.0), "EZ_BAR" to ("grip_R" to 28.0), "DUMBBELL" to ("grip" to 30.0), "KETTLEBELL" to ("grip" to 32.0),
+            "PULLUP_BAR" to ("grip_R" to 32.0), "DIP_BARS" to ("grip_R" to 36.0), "RACK" to ("hook_R" to 28.0),
         )
         for ((kind, handle) in handles) {
             val pose = clip("""{"t":0,"ik":[{"limb":"hand_R","target":"p.${handle.first}"}]}""", """{"id":"p","kind":"$kind"}""").at(0f)
@@ -142,8 +143,23 @@ class HandsAndFeetTest {
             assertTrue("$kind: $found", found.all { it.ok && it.mm < 4f })
         }
         assertTrue("pulgar abierto", held("BARBELL", """"thumb_R.flex":15""").any { !it.ok && it.joint == "thumb_R" })
-        assertTrue("puño cerrado del todo", held("BARBELL", """"fingers_R.flex":85,"fingertips_R.flex":90""").any { !it.ok })
+        assertTrue("puño cerrado del todo", held("BARBELL", """"fingers_R.flex":70,"fingertips_R.flex":75""").any { !it.ok })
+        // A cada lado de los 8 mm de la mano que rodea su mango: 7,7 vale y 8,7 no.
+        fun deepest(knuckles: Int) = held("BARBELL", """"fingers_R.flex":$knuckles,"fingertips_R.flex":60""").filter { it.allowed == HOLD_MM }.maxBy { it.mm }
+        val under = deepest(64); val over = deepest(66)
+        assertTrue("$under", under.ok && under.mm > 7.4f)
+        assertTrue("$over", !over.ok && over.mm < 9.2f)
         assertTrue("el mango por los dedos y no por la palma", held("BARBELL", at = "[0,0,-45]").any { !it.ok })
+    }
+
+    /** `palm` es una mano apoyada, lleve lo que lleve; se curva solo sobre lo redondo. */
+    @Test fun aPalmStaysOpenAndCurvesOverRoundThings() {
+        val gear = """{"id":"p","kind":"DUMBBELL","attachTo":"hand_R"},{"id":"b","kind":"FLAT_BENCH"},{"id":"m","kind":"MACHINE","position":[0,0,500]},{"id":"k","kind":"KETTLEBELL","position":[0,-300,1300]}"""
+        fun pose(ik: String) = clip("""{"t":0,"ik":[{"limb":"hand_R",$ik}]}""", gear).at(0f)
+        assertHand("lleva una mancuerna", HandGrip.OPEN, pose(""""target":"b.top","contact":"palm""""))
+        assertHand("la lleva y agarra", grip(30.0), pose(""""target":"world:-250,-300,1100","contact":"wrist""""))
+        assertHand("rodillo", drape(100.0), pose(""""target":"m.pad_top_R""""))
+        assertHand("bola", drape(200.0), pose(""""target":"k.cup_R""""))
     }
 
     /** Los dedos solo pueden tocar lo que agarran: otra pieza que los cruce sigue siendo un fallo. */
@@ -199,17 +215,7 @@ class HandsAndFeetTest {
         assertEquals(emptyList<String>(), s.checkLimits(c.at(0f)))
         assertEquals(s.joints[s.indexOf("ankle_R")].limits.getValue("rot").endInclusive, c.at(0f).angles.filter { it.joint == "ankle_R" && it.axis == "rot" }.sumOf { it.deg.toDouble() }.toFloat(), 0.5f)
         assertEquals(0f, contact(s, c.at(0f), Limb.FOOT_R, "toe").z, 2f)
-        assertTrue("${c.check(s)}", c.check(s).any { "la punta de foot_R mira" in it && "afuera" in it })
-    }
-
-    @Test fun checkReportsKneesThatDoNotGoOverTheToes() {
-        val twisted = squat(""","pole":[0,-1,0],"toes":[-0.45,-1,0]""").check(s)
-        assertTrue("$twisted", twisted.any { "la punta de foot_R mira" in it && "más afuera que su rodilla" in it })
-        val inward = squat(""","pole":[-0.5,-1,0],"toes":[0,-1,0]""").check(s)
-        assertTrue("$inward", inward.any { "más adentro que su rodilla" in it })
-        // Las rodillas juntas con los pies muy separados: la dirección es la misma, pero caen por dentro.
-        val narrow = squat(""","toes":[0,-1,0]""", x = -260).check(s)
-        assertTrue("$narrow", narrow.any { "la rodilla de foot_R cae" in it && "por dentro de la línea del pie" in it })
+        assertTrue("${c.check(s)}", c.check(s).any { "la punta de foot_R queda" in it && "más adentro de lo pedido" in it })
     }
 
     @Test fun toesBelongToAFlatFootFromItsFirstTarget() {

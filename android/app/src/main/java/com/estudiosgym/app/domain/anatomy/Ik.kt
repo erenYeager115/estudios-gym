@@ -117,6 +117,9 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
     private val frame = EndFrame(body.skeleton, limb)
     private val grips = limb.hand && contact == "grip"
 
+    /** El último eje que mueve el contacto: el de la rodilla si está en la pierna. */
+    private val lastAxis = if (contact in Contacts.SHANK) 3 else AXES - 1
+
     /** Diámetro (mm) de lo que agarra la mano: el centro del mango se separa de la palma lo que mide su radio. */
     var handleMm = HandGrip.BAR_MM
         set(value) {
@@ -637,7 +640,7 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
 
     private fun contactPoint(out: DoubleArray) {
         contactRest.copyInto(out)
-        for (k in AXES - 1 downTo 0) turnPoint(out, k, ang[k])
+        for (k in lastAxis downTo 0) turnPoint(out, k, ang[k])
     }
 
     private fun distanceToGoal(p: DoubleArray): Double {
