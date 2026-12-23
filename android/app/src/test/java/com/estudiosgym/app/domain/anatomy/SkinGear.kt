@@ -63,6 +63,17 @@ private class Solid(val planes: FloatArray, val low: FloatArray, val high: Float
         return least
     }
 
+    /** Distancia con signo a la cara que más lejos deja al punto (en las esquinas, algo menos que la real); para antes si pasa de `most`. */
+    fun distance(x: Float, y: Float, z: Float, most: Float): Float {
+        var far = -Float.MAX_VALUE
+        for (k in planes.indices step 4) {
+            val d = planes[k] * x + planes[k + 1] * y + planes[k + 2] * z - planes[k + 3]
+            if (d > far) far = d
+            if (far >= most) break
+        }
+        return far
+    }
+
     /** Si el punto está dentro o a `mm` como mucho de sus caras. */
     fun within(x: Float, y: Float, z: Float, mm: Float): Boolean =
         (planes.indices step 4).all { planes[it + 3] - planes[it] * x - planes[it + 1] * y - planes[it + 2] * z >= -mm }
@@ -154,6 +165,40 @@ private fun joined(anchor: String?, contact: String = ""): List<String> = when (
 /** Cuánto se sale el punto (en coordenadas de la malla) de la caja de la pieza, en el eje en que más. */
 private fun EquipmentPart.outside(x: Float, y: Float, z: Float): Float =
     floatArrayOf(x, y, z).withIndex().maxOf { (k, v) -> maxOf(corner(0, k) - v, v - corner(1, k)) }
+
+/** Lo más que puede separarse de las piernas una pieza de `closeToLegs`: más, y en el dibujo se ve el hueco. */
+internal const val LEG_GAP_MM = 15f
+
+/**
+ * En cada instante (t, mm), lo que hay entre la piel de las piernas y la pelvis y la superficie de la pieza `id`: el vértice más cercano.
+ * Negativo, la piel está dentro (de eso se ocupa [skinInGear]).
+ */
+internal fun gapToLegs(model: AnatomyModel, clip: Clip, id: String, instants: Int): List<Pair<Float, Float>> {
+    val pieces = synchronized(skins) { skins.getOrPut(model) { model.pieces.map { SkinPiece(it.id, model.positions(it), model.segmentIndices(it), model.segmentWeights(it)) } } }
+    val legs = BooleanArray(model.skeleton.joints.size) { j -> model.skeleton.joints[j].id.let { it == "root" || it.startsWith("hip_") || it.startsWith("knee_") } }
+    val scene = clip.scene()
+    val gear = scene.pieces.single { it.id == id }
+    val solids = gear.parts.map { solids(it.mesh) }
+    val bones = FloatArray(model.skeleton.joints.size * FLOATS_PER_JOINT)
+    return (0 until instants).map { i ->
+        val t = clip.durationS * i / (instants - 1)
+        model.skeleton.solveInto(clip.poseAt(t, model.skeleton, scene), bones)
+        var best = Float.MAX_VALUE
+        for (skin in pieces) {
+            val p = skinAll(skin.rest, skin.idx, skin.w, bones)
+            for ((k, part) in gear.parts.withIndex()) {
+                val m = part.transform
+                for (v in p.indices step 3) {
+                    if (!legs[skin.main[v / 3]]) continue
+                    val x = p[v] - m[12]; val y = p[v + 1] - m[13]; val z = p[v + 2] - m[14]
+                    val a = m[0] * x + m[1] * y + m[2] * z; val b = m[4] * x + m[5] * y + m[6] * z; val c = m[8] * x + m[9] * y + m[10] * z
+                    for (solid in solids[k]) best = minOf(best, solid.distance(a, b, c, best))
+                }
+            }
+        }
+        t to best
+    }
+}
 
 /** A esta distancia del suelo o del material, la piel está apoyada en él. */
 internal const val RESTS_MM = 8f

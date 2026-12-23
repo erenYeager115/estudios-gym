@@ -72,6 +72,11 @@ class ClipAuthorTest {
                 out.append(" | ${piece.id} ${gear.point("${piece.id}.center").mm()}")
             }
         }
+        for (id in clip.closeToLegs) {
+            val gaps = gapToLegs(model, clip, id, LEG_GAP_INSTANTS)
+            out.append("\n hueco $id-piernas mm: mín %.0f máx %.0f | ".format(Locale.ROOT, gaps.minOf { it.second }, gaps.maxOf { it.second }))
+            out.append(gaps.joinToString(" ") { "%.0f".format(Locale.ROOT, it.second) })
+        }
         return out.toString()
     }
 }

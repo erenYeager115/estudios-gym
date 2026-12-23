@@ -54,6 +54,8 @@ data class ClipDto(
     val keys: List<KeyDto>,
     val view: ViewDto = ViewDto(),
     val contacts: List<ContactDto> = emptyList(),
+    /** Barras o mancuernas que tienen que ir pegadas a las piernas (peso muerto y variantes). La app no lo usa: es para el repaso de los clips. */
+    val closeToLegs: List<String> = emptyList(),
 )
 
 /**
@@ -222,6 +224,7 @@ class Clip internal constructor(
     val equipment: List<EquipmentDto>,
     val view: ViewDto,
     val contacts: List<ContactDto>,
+    val closeToLegs: List<String>,
     internal val timeline: Timeline,
     internal val position: Track<DoubleArray>,
     internal val turn: Track<Quat>,
@@ -1057,12 +1060,17 @@ private class ClipCompiler(written: ClipDto, private val skeleton: Skeleton) {
         for (i in scene.pieces.indices) scene.anchor(i)?.joint?.let { if (skeleton.indexOf(it) < 0) bad("material «${scene.pieces[i].id}»: attachTo «$it» no es una mano, un pie ni una articulación") }
         val limbs = limbs()
         return Clip(
-            dto.id, dto.nameEs, !loops, dto.durationS, dto.equipment, dto.view, contacts(),
+            dto.id, dto.nameEs, !loops, dto.durationS, dto.equipment, dto.view, contacts(), closeToLegs(),
             timeline = Timeline(FloatArray(dto.keys.size) { dto.keys[it].t }, eases.toTypedArray(), if (loops) dto.durationS else null),
             position = track("la raíz", DoubleArray(0)) { key -> key.root?.position?.let { triple(it, "root.position") } },
             turn = track("el giro de la raíz", Quat.IDENTITY) { key -> key.root?.rotationDeg?.let { euler(it, "root.rotationDeg") } },
             angles = angles(limbs), pieces = pieces(), steps = steps(limbs),
         )
+    }
+
+    private fun closeToLegs(): List<String> {
+        for (id in dto.closeToLegs) if (scene.indexOf(id) < 0) bad("closeToLegs: no hay ninguna pieza «$id»")
+        return dto.closeToLegs
     }
 
     private fun contacts(): List<ContactDto> {

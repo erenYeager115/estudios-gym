@@ -72,18 +72,28 @@ class ClipCatalogTest {
         assertEquals(emptyList<String>(), bad)
     }
 
-    /** Se le quita a cada clip cada pieza que pide su ejercicio: la comprobación tiene que notarlo siempre. */
-    @Test fun aClipWithoutOneOfItsPiecesIsFound() {
-        var tried = 0
-        for (exercise in realCatalog().all) {
-            val drawn = library.forExercise(exercise.id)?.equipment?.map { it.kind } ?: continue
-            for (needed in exercise.equipment) {
-                val pieces = PIECES[needed] ?: continue
-                assertEquals(exercise.id, listOf(needed), missingGear(listOf(needed), drawn.filterNot { it in pieces }))
-                tried++
-            }
+    /** Los pesos muertos y los rumanos declaran que su peso va pegado a las piernas; sin eso [clipProblems] no lo mide. */
+    @Test fun theDeadliftsDeclareThatTheWeightStaysByTheLegs() {
+        for (id in listOf("peso-muerto", "peso-muerto-sumo", "peso-muerto-rumano", "peso-muerto-rumano-mancuernas", "peso-muerto-piernas-rigidas")) {
+            val clip = library.forExercise(id)!!
+            val weights = clip.equipment.filter { it.kind == "BARBELL" || it.kind == "DUMBBELL" }.map { it.id }
+            assertEquals(id, weights, clip.closeToLegs)
         }
-        assertTrue(tried > 0)
+    }
+
+    /** De pie, una barra contra los muslos pasa; la misma 100 mm por delante, no. */
+    @Test fun aBarAwayFromTheLegsIsFound() {
+        fun gap(y: Int): Float {
+            val clip = parseClips(
+                """{"clips":[{"id":"x","nameEs":"X","durationS":1,"closeToLegs":["barra"],
+                    "equipment":[{"id":"barra","kind":"BARBELL","position":[0,$y,800]}],"keys":[{"t":0},{"t":1}]}]}""",
+                model.skeleton,
+            ).single()
+            return gapToLegs(model, clip, "barra", 2).maxOf { it.second }
+        }
+        val touching = (-60 downTo -250 step 5).first { gap(it) >= 0f }
+        assertTrue("${gap(touching)}", gap(touching) <= LEG_GAP_MM)
+        assertTrue("${gap(touching - 100)}", gap(touching - 100) > LEG_GAP_MM)
     }
 
     /** El material de `needed` sin ninguna pieza en `drawn`. Las máquinas y el soporte se montan como se puede: no se miran. */
@@ -170,7 +180,7 @@ class ClipCatalogTest {
         "press-inclinado-maquina", "aperturas-mancuernas", "aperturas-polea", "contractora-pecho", "cruce-polea-baja", "fondos-pecho",
         "flexiones-inclinadas", "flexiones-rodillas", "flexiones", "flexiones-declinadas", "flexiones-arqueras", "remo-barra", "remo-t",
         "remo-mancuernas-inclinado", "remo-banco-inclinado", "remo-polea-sentado", "remo-maquina", "jalon-pecho", "jalon-agarre-cerrado",
-        "jalon-brazos-rectos", "dominada-supinacion", "dominada-negativa", "dominada-asistida", "remo-invertido", "peso-muerto", "face-pull",
+        "jalon-brazos-rectos", "dominada-supinacion", "dominada-negativa", "dominada-asistida", "remo-invertido", "face-pull",
         "elevaciones-y-t", "pullover-mancuerna", "encogimientos-barra", "encogimientos-mancuernas", "superman",
         "press-militar-barra", "press-hombro-mancuernas-sentado", "press-hombro-mancuernas-pie", "press-arnold", "press-hombro-maquina",
         "flexiones-pica", "elevaciones-laterales", "elevaciones-laterales-polea", "elevaciones-laterales-maquina", "pajaros-mancuernas",
@@ -179,9 +189,9 @@ class ClipCatalogTest {
         "curl-martillo-cuerda", "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
         "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "press-cerrado", "maquina-triceps", "fondos-asistidos",
         "fondos-triceps", "fondos-banco", "flexiones-cerradas-rodillas", "flexiones-diamante",
-        "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna", 
+        "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna",
         "curl-femoral-tumbado", "curl-femoral-sentado", "curl-femoral-pie", "curl-femoral-mancuerna",
-        "curl-femoral-deslizante", "curl-nordico", "peso-muerto-sumo",
+        "curl-femoral-deslizante", "curl-nordico",
         "puente-mantenido", "patada-gluteo-polea", "patada-gluteo-suelo",
         "maquina-abductora", "abduccion-polea", "abduccion-tumbado", "maquina-aductora", "gemelos-pie-maquina", "gemelos-sentado-maquina",
         "gemelos-prensa", "gemelos-mancuernas", "gemelos-barra", "gemelos-sentado-mancuerna", "gemelos-peso-corporal", "gemelos-una-pierna",

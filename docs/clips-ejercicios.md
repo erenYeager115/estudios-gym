@@ -17,7 +17,7 @@ que dice qué clip usa. Los que no la tienen salen sin animación (y sin cargar 
 (`curl-polea`) solo usa `equipment`. No hay parámetros de agarre ni de ritmo: cambiar el agarre o los codos cambia polos y
 objetivos, y entonces es un clip propio. El ancho de agarre de una barra ya es un parámetro de la pieza (`gripMm`).
 
-Total: 142 con clip propio, 2 variantes y 4 difíciles con el material o el esqueleto actuales.
+Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqueleto actuales.
 
 ### Tarea 5 — Sentadilla y zancada (15)
 
@@ -43,7 +43,7 @@ Total: 142 con clip propio, 2 variantes y 4 difíciles con el material o el esqu
 
 | Ejercicio | Reparto | Por qué |
 |---|---|---|
-| `peso-muerto` — Peso muerto | Difícil | Con la barra en el suelo harían falta ≈138° de cadera y el límite es 125°. Sin animación. |
+| `peso-muerto` — Peso muerto | Propio | Desde el suelo: barra vertical sobre el medio del pie, cadera entre rodilla y hombro, rodillas algo abiertas. |
 | `hiperextensiones` — Extensiones de espalda en banco romano | Propio | Hecho. Apoyo y rodillos: mancuernas atravesadas; plataforma y armazón: `FLOOR` y barras lisas. |
 | `peso-muerto-rumano` — Peso muerto rumano con barra | Propio | Rodillas algo dobladas y fijas, hasta media espinilla. |
 | `peso-muerto-rumano-mancuernas` — Peso muerto rumano con mancuernas | Propio | Dos mancuernas: las manos ya no van a una barra. |
@@ -52,7 +52,7 @@ Total: 142 con clip propio, 2 variantes y 4 difíciles con el material o el esqu
 | `hip-thrust-barra` — Hip thrust con barra | Propio | Espalda en el banco y barra en la cadera (declarar el contacto). |
 | `hip-thrust-mancuerna` — Hip thrust con mancuerna | Propio | Una mancuerna atravesada en la cadera. Candidato a variante de `hip-thrust-barra` (cambiar `barra` por una de ~450 mm con discos pequeños), sin probar. |
 | `hip-thrust-maquina` — Hip thrust en máquina | Propio | Hecho. `MACHINE`: su asiento hace de respaldo y la palanca (pivote hacia los pies) lleva el rodillo. |
-| `peso-muerto-sumo` — Peso muerto sumo | Difícil | El mismo límite de cadera (131–139° con el torso de un sumo). Sin animación. |
+| `peso-muerto-sumo` — Peso muerto sumo | Propio | Pies a ±390 y puntas fuera, rodillas sobre las puntas, agarre por dentro, tronco más erguido que el convencional. |
 | `pull-through` — Pull-through en polea | Propio | Cable bajo por detrás, entre las piernas. |
 | `puente-gluteo` — Puente de glúteos | Propio | Tumbado, sin material. |
 | `puente-gluteo-una-pierna` — Puente de glúteos a una pierna | Propio | Un solo pie apoyado. |
@@ -268,7 +268,7 @@ Campo desconocido, punto que no existe, ángulo fuera de límites o círculo = e
 | `elbow_X`, `knee_X` | flex | 0/150 |
 | `forearm_X` | pron (0 = palma al frente) | 0/160 |
 | `wrist_X` | flex (− = extensión), abd radial | −90/80, −30/20 |
-| `hip_X` | flex, abd, rot externa | −30/125, −30/45, ±45 |
+| `hip_X` | flex, abd, rot externa | −30/135, −30/45, ±45 |
 | `ankle_X` | flex = de puntillas, inv, rot = punta hacia fuera (0 = la de reposo, ya unos 18° afuera; −18 = al frente) | −38/50, −15/35, −30/15 |
 | `toes_X` | flex (− = doblados al apoyar la bola) | −60/40 |
 | `fingers_X`, `fingertips_X`, `thumb_X` | flex = cerrar (nudillos, falanges, pulgar); **se ponen solos**, ver «Manos» | 0/70, 0/75, 0/60 |
@@ -371,12 +371,15 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - **Ritmo:** `loop`, no `pingpong`: subir 1,3–1,6 s y bajar 2,0–2,2 s, con pausa en los dos extremos (el rumano empieza de pie, así que su primer tramo es la bajada). `in` en el primer tramo, `out` en el último y `linear` en medio.
 - **Columna neutra:** la inclinación va toda en `root.rotationDeg` x; `lumbar` y `thoracic` a 0.
 - **El hombro sin probar:** está a (y 3, z 502) de la raíz, girado con ella. Con el brazo estirado, el agarre cuelga a ≈ 556–564 mm. Con eso se calcula la altura de la barra en cada fotograma: `z = hombro_z − √(D² − (barra_y − hombro_y)²)`. Cuatro fotogramas por tramo evitan el «se queda a N mm».
-- **Rodilla fija:** la distancia cadera–tobillo es constante (rodilla 22° → 798 mm; 8° → 812), así que la cadera va por un arco sobre el tobillo. Rumano: tronco 0 → 78°, cadera 3 → 27° hacia atrás, barra y −62 → −42. Piernas rígidas: 0 → 70°, 1,5 → 20°, barra hasta la rodilla.
+- **Rodilla fija:** la distancia cadera–tobillo es constante (rodilla 22° → 798 mm; 8° → 812), así que la cadera va por un arco sobre el tobillo. Rumano: rodilla 14 → 22° en el primer tercio, tronco 0 → 82°, cadera 3,5 → 17° hacia atrás. Piernas rígidas: rodilla 8°, tronco 0 → 77°, cadera 1,5 → 11,5°, bajada de 3 s. Con los pies abiertos la pierna se acorta en el plano de lado: `z = 71 + √(d_z² − dx²)`.
 - **Muñeca** con el brazo inclinado hacia atrás: `wrist.flex` −10, o los dedos entran en la barra.
-- **Límite de cadera (125°):** tronco + muslo (medido desde la vertical) no puede pasarlo, y abrir las rodillas no ayuda. Por eso no hay peso muerto desde el suelo.
-- **Puente e hip thrust:** la raíz gira alrededor del punto de la espalda que apoya (puente: 90 mm detrás y 490 mm sobre la cadera). Calcula la cadera como `P − R(θ)·P0`; así los hombros no resbalan. Puente arriba: 25° y tobillo 295 mm por delante de la cadera de abajo; hip thrust: cadera a 480 mm arriba y 165 abajo, tobillo a 416 mm.
-- **Algo apoyado en la cadera:** la piel de delante queda a ≈ 65 mm de la articulación arriba y bastante más abajo (pliegue). Barra a +75/+125 mm, mancuerna a +114/+200, rodillo a +141/+224 (arriba/abajo). Los contactos incluyen `lumbar`.
-- **Cuerda entre las piernas:** una `BARBELL` lisa de 300 mm en las dos manos con el cable en `cuerda.center`; con los pies a ±265 no toca los muslos.
+- **El hueco manda (la lección de esta familia):** una barra «más o menos delante» se ve flotando a 10 cm. Declara `"closeToLegs": ["barra"]` (o las dos mancuernas): se mide de la piel a la pieza en 61 instantes y falla si pasa de 15 mm; `ClipAuthorTest` escribe la serie en `clip-author.txt`. No elijas la altura de `y` a ojo: ajústala por fotograma hasta que el hueco quede en 5–12 mm. La barra del rumano va de y −25 (de pie) a +14 (muslo atrás) y −20 (abajo): sigue a las piernas, no una recta.
+- **Cadera (−30…135°):** flexión ≈ tronco + muslo, medidos desde la vertical; abrir las rodillas no la reduce.
+- **Peso muerto desde el suelo:** la barra es vertical (y −52…−60) y lo que se ajusta son las piernas: espinilla 9° adelante en el suelo, casi vertical con la barra en la rodilla; el tronco se mantiene (62 → 57°) hasta ahí y luego entra la cadera. Escápulas `elev` −12 y `retr` −14 abajo (el brazo «crece» 4–7 cm y la cadera queda dentro del límite), 5 de `retr` arriba. La cadera de cada fotograma bajo la rodilla es el corte de dos círculos: 416 mm desde la rodilla y 558 desde la barra (menos el desplazamiento del hombro). El hombro con escápulas está en reposo a (3 + 2,75·retr, 502 + 2,75·elev).
+- **Puente e hip thrust:** la raíz gira alrededor de un punto de la espalda que no se mueve: cadera = `P − R(θ)·P0`, con `P0` medido desde la cadera. Puente: `P0` (90, 490). Hip thrust: `P0` (100, 460) sobre el canto del banco `P` (395, 375), θ de −50 (abajo) a −90 (arriba). El hombro aún describe un arco de unos 7 cm: está 10 cm por delante del apoyo. Puente arriba: 25° y tobillo 295 mm por delante de la cadera de abajo; hip thrust: tobillo a y −486 (espinilla vertical arriba).
+- **Mentón recogido:** tumbado boca arriba, `neck.flex` 35 (abajo, tronco a 40°) → 43° (arriba); con 20° la cara mira al techo.
+- **Algo apoyado en la cadera:** la piel de delante queda a ≈ 65 mm de la articulación arriba y bastante más abajo (pliegue). Barra a +75/+125 mm, mancuerna a +114/+211, rodillo a +157/+281 (arriba/abajo). Los contactos incluyen `lumbar`. Una máquina necesita lo que sus pasos nombran: plataforma (una `FLOOR` a 15 mm con barras lisas en los cantos) y respaldo tocando la espalda (`backDeg` 0 si se tumba).
+- **Cuerda entre las piernas (pull-through):** sin pieza de cuerda: dos `CABLE` desde el mismo punto, uno a `hand_R` y otro a `hand_L`, con las manos a x ±48 (`dir` [0,−1,0], palmas enfrentadas); pies a ±190 con las puntas 18° fuera. Abajo las muñecas quedan en y ≈ 200, z ≈ 580, detrás de los muslos.
 - **Banco romano:** cuerpo a 45° (`root` x 45 y `hip.flex` = x − 45), brazos cruzados con `contact: wrist` a puntos calculados en cada fotograma.
 
 **Consejos aprendidos con los clips de prueba**
