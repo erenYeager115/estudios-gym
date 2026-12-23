@@ -368,7 +368,7 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - **Con `mirror`, las piezas `_R`/`_L` tienen que ser reflejo:** una pieza girada en z lleva el giro cambiado de signo al otro lado.
 
 **Recetas de la familia de bisagra de cadera** (copia esos clips)
-- **Ritmo:** `loop`, no `pingpong`: subir 1,3–1,5 s, pausa, bajar 1,5–2,2 s, pausa. `in` en el primer tramo, `out` en el último y `linear` en medio.
+- **Ritmo:** `loop`, no `pingpong`: subir 1,3–1,6 s y bajar 2,0–2,2 s, con pausa en los dos extremos (el rumano empieza de pie, así que su primer tramo es la bajada). `in` en el primer tramo, `out` en el último y `linear` en medio.
 - **Columna neutra:** la inclinación va toda en `root.rotationDeg` x; `lumbar` y `thoracic` a 0.
 - **El hombro sin probar:** está a (y 3, z 502) de la raíz, girado con ella. Con el brazo estirado, el agarre cuelga a ≈ 556–564 mm. Con eso se calcula la altura de la barra en cada fotograma: `z = hombro_z − √(D² − (barra_y − hombro_y)²)`. Cuatro fotogramas por tramo evitan el «se queda a N mm».
 - **Rodilla fija:** la distancia cadera–tobillo es constante (rodilla 22° → 798 mm; 8° → 812), así que la cadera va por un arco sobre el tobillo. Rumano: tronco 0 → 78°, cadera 3 → 27° hacia atrás, barra y −62 → −42. Piernas rígidas: 0 → 70°, 1,5 → 20°, barra hasta la rodilla.
