@@ -176,17 +176,22 @@ private fun endSkins(model: AnatomyModel): Map<Limb, List<EndSkin>> = synchroniz
     }
 }
 
-/** `v` girado `deg` grados alrededor del eje unitario `k`. */
-private fun turn(v: Vec3, k: Vec3, deg: Double): Vec3 {
-    val r = Math.toRadians(deg)
-    val c = kotlin.math.cos(r).toFloat()
-    val s = kotlin.math.sin(r).toFloat()
-    val dot = (k.x * v.x + k.y * v.y + k.z * v.z) * (1 - c)
-    return Vec3(
-        v.x * c + (k.y * v.z - k.z * v.y) * s + k.x * dot,
-        v.y * c + (k.z * v.x - k.x * v.z) * s + k.y * dot,
-        v.z * c + (k.x * v.y - k.y * v.x) * s + k.z * dot,
-    )
+/**
+ * Grados que se ha girado sobre la vertical un hueso cuyos ejes eran `from` y son `to`: la parte de giro (z) de la rotación que
+ * lleva de unos a otros. Un cabeceo o un ladeo sobre un eje horizontal, sea cual sea, da cero.
+ */
+private fun twistAboutVertical(from: List<Vec3>, to: List<Vec3>): Double {
+    var xx = 0.0
+    var yy = 0.0
+    var xy = 0.0
+    var yx = 0.0
+    for (i in from.indices) {
+        xx += to[i].x * from[i].x
+        yy += to[i].y * from[i].y
+        xy += to[i].x * from[i].y
+        yx += to[i].y * from[i].x
+    }
+    return Math.toDegrees(kotlin.math.atan2(yx - xy, xx + yy))
 }
 
 /** En cuántos de los [POSE_INSTANTS] instantes se ha mirado cada miembro (apoyado) y lo que ha fallado. */
@@ -194,10 +199,10 @@ internal class Supports(val instants: Map<String, Int>, val problems: List<Strin
 
 /**
  * Manos abiertas y pies de apoyo que giran sobre sí mismos, vistos desde arriba. Apoyado = algo de su piel está en el suelo o
- * en un material quieto. En la mano se mira de la muñeca a los nudillos; en el pie, una línea fija al pie que al empezar el
- * apoyo coincide con el eje de flexión del tobillo: doblarlo (levantar el talón, rodar sobre los dedos) no la mueve. Cada apoyo
- * empieza donde toca y acaba al levantarse o al irse los nudillos o los dedos más de [PLANTED_SLIP_MM]; las manos cerradas
- * (agarran) y el material que se mueve no se miran.
+ * en un material quieto. En la mano se mira la línea de la muñeca a los nudillos; en el pie, cuánto ha girado el hueso de los dedos sobre
+ * la vertical desde que empezó el apoyo ([twistAboutVertical]): cabecear o ladearse sobre cualquier eje horizontal (levantar el
+ * talón, rodar sobre los dedos) no cuenta. Cada apoyo empieza donde toca y acaba al levantarse o al irse los nudillos o los
+ * dedos más de [PLANTED_SLIP_MM]; las manos cerradas (agarran) y el material que se mueve no se miran.
  *
  * `onPurpose` son las manos a las que la ficha manda girar: de ellas se descuenta el giro que piden sus `fingers`, y solo ese.
  */
@@ -224,7 +229,7 @@ internal fun supports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = 
         }
         var seen = 0
         var anchor: Vec3? = null
-        var side0 = Vec3(1f, 0f, 0f)
+        var start = emptyList<Vec3>()
         var first = 0.0
         var low = 0.0
         var high = 0.0
@@ -252,23 +257,27 @@ internal fun supports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = 
             val b = joint(tip)
             val from = anchor
             val new = from == null || hypot(hypot((b.x - from.x).toDouble(), (b.y - from.y).toDouble()), (b.z - from.z).toDouble()) > PLANTED_SLIP_MM
-            val along = if (limb.hand) Vec3(b.x - a.x, b.y - a.y, b.z - a.z) else {
-                val bone = skeleton.requireJoint(base)
-                val joint = skeleton.joints[bone]
-                if (new) side0 = turn(turn(joint.axes.getValue("flex"), joint.axes.getValue("inv"), -angle(base, "inv")), joint.axes.getValue("rot"), -angle(base, "rot"))
-                val c = joint.center
-                val end = world[bone].apply(Vec3(c.x + 100f * side0.x, c.y + 100f * side0.y, c.z + 100f * side0.z))
-                Vec3(end.x - a.x, end.y - a.y, end.z - a.z)
-            }
-            val dx = along.x.toDouble()
-            val dy = along.y.toDouble()
-            // Casi vertical no hay dirección que mirar.
-            if (hypot(dx, dy) <= 0.35 * hypot(hypot(dx, dy), along.z.toDouble())) {
-                anchor = null
-                continue
+            val yaw = if (limb.hand) {
+                val dx = (b.x - a.x).toDouble()
+                val dy = (b.y - a.y).toDouble()
+                // Casi vertical no hay dirección que mirar.
+                if (hypot(dx, dy) <= 0.35 * hypot(hypot(dx, dy), (b.z - a.z).toDouble())) {
+                    anchor = null
+                    continue
+                }
+                Math.toDegrees(kotlin.math.atan2(dy, dx)) - askedYaw(t)
+            } else {
+                // El hueso de los dedos, que es el que queda en el suelo cuando el talón se levanta.
+                val bone = world[skeleton.requireJoint(tip)]
+                val o = bone.apply(Vec3(0f, 0f, 0f))
+                val now = listOf(Vec3(100f, 0f, 0f), Vec3(0f, 100f, 0f), Vec3(0f, 0f, 100f)).map {
+                    val e = bone.apply(it)
+                    Vec3((e.x - o.x) / 100f, (e.y - o.y) / 100f, (e.z - o.z) / 100f)
+                }
+                if (new) start = now
+                twistAboutVertical(start, now)
             }
             seen++
-            val yaw = Math.toDegrees(kotlin.math.atan2(dy, dx)) - askedYaw(t)
             if (new) {
                 anchor = b
                 first = yaw

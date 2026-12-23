@@ -8,6 +8,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -223,25 +227,61 @@ class ClipCatalogTest {
         }
     }
 
-    /** Talones que suben rodando sobre los dedos, que no se mueven: ni los dedos ni el pie giran, aunque el tobillo doble en un eje torcido. */
-    @Test fun aFootThatRollsOverItsToesPasses() {
+    /**
+     * El cuerpo entero cabecea sobre un eje horizontal, el de los dedos del pie derecho, con los dedos quietos en el suelo:
+     * los talones suben 20° o 40° y eso no es girar. Si además da la vuelta sobre la vertical, sí.
+     */
+    @Test fun aFootThatPitchesOverTheToeAxisOnlyTurnsIfItReallyTurns() {
         val sk = model.skeleton
-        fun clip(rootAtTheEnd: Vec3) = parseClips(
-            """{"clips":[{"id":"x","nameEs":"X","durationS":1,"equipment":[{"id":"suelo","kind":"FLOOR"}],"keys":[
-                {"t":0,"ease":"linear","root":{"position":[0,0,880],"rotationDeg":[0,0,0]},"angles":{"ankle_R.flex":0,"ankle_L.flex":0,"toes_R.flex":0,"toes_L.flex":0}},
-                {"t":1,"root":{"position":[${rootAtTheEnd.x},${rootAtTheEnd.y},${rootAtTheEnd.z}],"rotationDeg":[0,0,0]},"angles":{"ankle_R.flex":35,"ankle_L.flex":35,"toes_R.flex":-35,"toes_L.flex":-35}}]}]}""",
-            sk,
-        ).single()
         val toes = sk.requireJoint("toes_R")
-        fun toeAt(c: Clip, t: Float) = sk.solve(c.poseAt(t, sk, c.scene()))[toes].apply(sk.joints[toes].center)
-        val base = Vec3(0f, 0f, 880f)
-        val raw = clip(base)
-        val from = toeAt(raw, 0f)
-        val to = toeAt(raw, 1f)
-        val rolling = clip(Vec3(base.x, base.y + from.y - to.y, base.z + from.z - to.z))
-        val found = supports(model, rolling)
-        for (foot in listOf("foot_R", "foot_L")) assertTrue("$foot se mira poco: ${found.instants[foot]}", found.instants.getValue(foot) > 90)
-        assertEquals(emptyList<String>(), found.problems)
+        val axis = sk.joints[toes].axes.getValue("flex")
+        assertEquals("el eje de los dedos es horizontal", 0f, axis.z, 0.01f)
+        val beta = -atan2(axis.y.toDouble(), axis.x.toDouble())
+        fun found(pitchDeg: Double, yawDeg: Double): Supports {
+            // Rx(pitch)·Rz(beta) escrito como Rz·Ry·Rx, que es lo que lee el clip.
+            val p = Math.toRadians(pitchDeg)
+            val x = Math.toDegrees(atan2(sin(p) * cos(beta), cos(p)))
+            val y = Math.toDegrees(asin(-sin(p) * sin(beta)))
+            val z = Math.toDegrees(atan2(cos(p) * sin(beta), cos(beta))) + yawDeg
+            fun clip(end: Vec3) = parseClips(
+                """{"clips":[{"id":"x","nameEs":"X","durationS":1,"equipment":[{"id":"suelo","kind":"FLOOR"}],"keys":[
+                    {"t":0,"ease":"linear","root":{"position":[0,0,880],"rotationDeg":[0,0,${Math.toDegrees(beta)}]},"angles":{"toes_R.flex":0,"toes_L.flex":0}},
+                    {"t":1,"root":{"position":[${end.x},${end.y},${end.z}],"rotationDeg":[$x,$y,$z]},"angles":{"toes_R.flex":${-pitchDeg},"toes_L.flex":${-pitchDeg}}}]}]}""",
+                sk,
+            ).single()
+            // La raíz se lleva lo que haga falta, instante a instante, para que los dedos derechos no se muevan.
+            val base = Vec3(0f, 0f, 880f)
+            val raw = clip(base)
+            fun toeAt(c: Clip, t: Float) = sk.solve(c.poseAt(t, sk, c.scene()))[toes].apply(sk.joints[toes].center)
+            val from = toeAt(raw, 0f)
+            val to = toeAt(raw, 1f)
+            return supports(model, clip(Vec3(base.x + from.x - to.x, base.y + from.y - to.y, base.z + from.z - to.z)))
+        }
+        for (pitch in listOf(40.0, 20.0)) {
+            val still = found(pitch, 0.0)
+            assertTrue("se mira poco: ${still.instants}", still.instants.getValue("foot_R") > 90)
+            assertEquals("cabeceo de $pitch°", emptyList<String>(), still.problems.filter { "foot_R" in it })
+        }
+        for (pitch in listOf(40.0, 20.0)) for (yaw in listOf(8.0, -8.0)) {
+            val turning = found(pitch, yaw)
+            assertTrue("se mira poco: ${turning.instants}", turning.instants.getValue("foot_R") > 90)
+            assertTrue("cabeceo de $pitch° con giro de $yaw°: ${turning.problems}", turning.problems.any { "foot_R" in it })
+        }
+    }
+
+    /** Si un apoyo de una flexión flota, `supports` deja de mirarlo: aquí se ve. En las de rodillas los pies van en el aire. */
+    @Test fun pushUpsKeepTheirHandsAndFeetDown() {
+        val hands = listOf("hand_R", "hand_L")
+        val all = hands + listOf("foot_R", "foot_L")
+        val planted = mapOf(
+            "flexiones" to all, "flexiones-inclinadas" to all, "flexiones-declinadas" to all, "flexiones-arqueras" to all,
+            "flexiones-rodillas" to hands, "flexiones-cerradas-rodillas" to hands,
+        )
+        val problems = planted.flatMap { (id, limbs) ->
+            val seen = supports(model, everyClip.single { it.id == id }).instants
+            limbs.filter { seen.getValue(it) < 95 }.map { "$id: $it apoyado solo en ${seen[it]} de 101 instantes" }
+        }
+        assertEquals(emptyList<String>(), problems)
     }
 
     /** El material de `needed` sin ninguna pieza en `drawn`. Las máquinas y el soporte se montan como se puede: no se miran. */
