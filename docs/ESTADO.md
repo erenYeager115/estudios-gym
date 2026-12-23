@@ -26,7 +26,7 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 | 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **Hecha a nivel técnico** (12 tareas, revisión final con opus y tanda de arreglos; versión 2.2). Falta la revisión del usuario | `feat/anatomia` (sale de `feat/progreso`) |
 | 4 | Análisis de técnica por vídeo en el móvil, v2.3 | **Hecha a nivel técnico** (13 tareas, revisión final con opus y tanda de arreglos; reglas versión 5). Falta la prueba y las decisiones del usuario | `feat/tecnica` (sale de `feat/anatomia`) |
 | 5 | **Revisión del usuario, bloque 1: entreno** (rutinas editables por id, entreno libre, cronómetro con pausa, burbuja flotante y notificación, resumen con comparación, estadísticas por semana/mes/trimestre), v2.4 | **Hecha a nivel técnico** (11 tareas en `feat/entreno2`, versión 2.4, versionCode 6, Room 4). Falta la prueba del usuario en su móvil | `feat/entreno2` (sale de `feat/tecnica`) |
-| 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | Base común en marcha (§4e): **Entrega 1, aspecto del cuerpo 3D, hecha** (v2.6-prueba), sin ver aún por el usuario. Pendientes la Entrega 2, la biblioteca y el resto de Anatomía | `feat/cuerpo` (sale de `feat/mejoras`) |
+| 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | Base común **hecha** (v2.6, §4e y §4f; el usuario ve bien el aspecto). Biblioteca en marcha: ficha, buscador y nota hechos; animaciones por familias en curso (v2.7). Después, el resto de Anatomía (v2.8) | `feat/cuerpo` → `feat/biblioteca` |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
 **Ramas (a 2026-12-22):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque). Después vienen, encadenadas, `feat/entreno2` → `feat/mejoras` → `feat/cuerpo`.
@@ -151,22 +151,23 @@ Son dos entregas. **Entrega 1 (aspecto): hecha. El usuario todavía NO ha visto 
 
 **Lo que viene:** Entrega 2 (esqueleto completo con pesos y cuaterniones duales, «Qué hace» con recorrido de libro, animaciones, cinemática inversa, material y pantalla de prueba; versión 2.6); después, la **biblioteca de ejercicios** (bloque 2) y el **resto de Anatomía** (zoom localizado, origen e inserción, girar dentro de las animaciones). Los diseños de esos bloques se escriben sin aprobación previa, marcando cada decisión como propuesta, en ramas propias encadenadas. Sin push ni fusiones.
 
-## 4f. EN PAUSA (2026-12-22, a petición del usuario): por dónde seguir
+## 4f. Versión 2.6 (versionCode 9), hecha el 2026-12-23, y por dónde seguir
 
-**Lo más reciente manda sobre §2 y §4e.** El usuario ya tiene la 2.6-prueba en su móvil y ve bien el cuerpo; también ve bien los diseños de la biblioteca y del resto de Anatomía (`docs/superpowers/specs/2026-12-22-*`).
+**Qué trae sobre la 2.6-prueba** (Entrega 2 de §4e): esqueleto de 28 articulaciones con dedos, pulgar y giro del pie; el cuerpo se dobla en la GPU; «Qué hace» con el recorrido de libro; material de gimnasio; manos que se cierran solas según el grosor del mango; Ajustes › Animaciones de prueba (sentadilla, press de banca, dominada y remo). Room sigue en 5: no hay migración.
 
-- `feat/cuerpo` (03ef983): esqueleto, pesos, «Qué hace» completo, material y cuatro animaciones de muestra. Pruebas de Kotlin 1115 sin fallos según el informe de la tarea; Python 35 de 38.
-- `feat/biblioteca` (1b03575, copia de trabajo en `.superpowers/wt-biblioteca`): textos, nota, buscador, ficha y reparto de animaciones (tareas 1–4). Aún no tiene los dos últimos commits de `feat/cuerpo` (473d3aa y 03ef983).
-- Nada subido ni fusionado.
+**Comprobado:** unitarias en verde (1149 en 8aa4a94 con los pesos finales, y otra vez al compilar la 2.6); 43 de Python; 103 instrumentadas en el emulador arrancado en frío, 0 fallos; abrir la 2.6 con el perfil de prueba de la 2.5 deja iguales todas las tablas de entreno (solo cambian `meta` y `studies`, porque se descarga el catálogo publicado). Revisión final con opus: 0 fallos graves o importantes. APK de release **79 963 938 B** en `.superpowers/sdd/2026-12-20-cuerpo/apk/EstudiosGym-2.6.apk` (no versionado); `anatomy.bin` 5 288 844 B. Rehacer el modelo: ~13 min.
 
-**Para seguir, en este orden:**
-1. Decidir las 3 pruebas de Python en rojo y revisar 473d3aa..03ef983; pasar la prueba de que `--pesos` da lo mismo que la conversión completa (~30 min).
-2. T5b: dedos que se cierran en los agarres y giro del pie (`ankle.rot`). Sentadilla y press no se entregan sin esto.
-3. T11: versión 2.6 (versionCode 9), revisión final y APK.
-4. Llevar `feat/cuerpo` a `feat/biblioteca` y hacer las animaciones por familias (tareas 5–11, versión 2.7).
-5. Plan y ejecución del resto de Anatomía (versión 2.8).
+**Defectos conocidos y aceptados:** pecho abombado con los brazos en alto; dorsal algo ancho al colgarse; romboides y redondo mayor asoman un poco; en horizontal el contorno casi se come los dedos; el índice y el meñique se cierran algo abiertos.
 
-Antes de publicar, el usuario debe leer los textos de los ejercicios (14 puntos dudosos en `.superpowers/sdd/2026-12-22-biblioteca/review.md`). El detalle y las decisiones están en los `progress.md` de `.superpowers/sdd/2026-12-20-cuerpo/` y `.superpowers/sdd/2026-12-22-biblioteca/` (no versionados: no los borres).
+**Qué debe comprobar el usuario en su móvil:** fluidez de una animación (nunca medida en un móvil real; el emulador da 4–9 cuadros por segundo), calor y batería tras unos 5 minutos, girar el móvil o salir a mitad de animación, tema oscuro, y que siguen sus entrenos.
+
+**Para seguir (rama `feat/biblioteca`, copia de trabajo en `.superpowers/wt-biblioteca`, sale de cf0c5f5):**
+1. Animaciones por familias (tareas 5–10 de `docs/superpowers/plans/2026-12-22-biblioteca.md`), cada una con revisor.
+2. Una regeneración de pesos con las posturas de todos los clips (`FIT_ALL=1`).
+3. Cierre de la 2.7, con los menores que dejó la revisión final (al final de `docs/historial-sdd/cuerpo.md`).
+4. Plan y ejecución del resto de Anatomía (versión 2.8).
+
+Antes de publicar, el usuario debe leer los textos de los ejercicios (14 puntos dudosos en `.superpowers/sdd/2026-12-22-biblioteca/review.md`). El detalle está en los `progress.md` de `.superpowers/sdd/` (no versionados: no los borres). Nada está subido ni fusionado.
 
 ## 5. Entorno (Windows)
 
