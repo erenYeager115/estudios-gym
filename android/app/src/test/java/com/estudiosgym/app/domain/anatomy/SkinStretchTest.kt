@@ -146,8 +146,8 @@ class SkinStretchTest {
                 }
             }
         }
-        // escápula 3, hombro 3, codo 1, antebrazo 1, muñeca 2, cadera 3, rodilla 1, tobillo 2, dedos 1
-        assertEquals(17, axes)
+        // escápula 3, hombro 3, codo 1, antebrazo 1, muñeca 2, cadera 3, rodilla 1, tobillo 3, dedos del pie 1; de la mano, nudillos 1, falanges 1 y pulgar 1
+        assertEquals(21, axes)
     }
 
     /** Y también la piel: las dos mitades no son la misma malla, pero moverse no las separa más de lo que ya difieren en reposo. */

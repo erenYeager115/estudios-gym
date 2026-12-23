@@ -57,18 +57,18 @@ class ClipSamplesTest {
     }
 
     @Test fun handsStayOnTheirGrips() {
-        fun check(id: String, limb: Limb, point: String, contact: String = "grip") {
+        fun check(id: String, limb: Limb, point: String, contact: String = "grip", mm: Double = 28.0) {
             for (m in moments(clips.getValue(id))) {
-                val off = MeasuredSkeleton.distance(MeasuredSkeleton.contact(skeleton, m.pose, limb, contact), m.gear.point(point))
+                val off = MeasuredSkeleton.distance(MeasuredSkeleton.contact(skeleton, m.pose, limb, contact, mm), m.gear.point(point))
                 assertTrue("$id t=${m.at}: ${limb.id} a $off mm de $point", off < 2f)
             }
         }
-        for (id in listOf("sentadilla-barra", "press-banca-barra", "dominada-pronacion")) {
-            check(id, Limb.HAND_R, "barra.grip_R")
-            check(id, Limb.HAND_L, "barra.grip_L")
+        for ((id, mm) in mapOf("sentadilla-barra" to 28.0, "press-banca-barra" to 28.0, "dominada-pronacion" to 32.0)) {
+            check(id, Limb.HAND_R, "barra.grip_R", mm = mm)
+            check(id, Limb.HAND_L, "barra.grip_L", mm = mm)
         }
         check("remo-mancuerna-una-mano", Limb.HAND_L, "banco.head", "palm")
-        check("remo-mancuerna-una-mano", Limb.HAND_R, "mancuerna.grip")
+        check("remo-mancuerna-una-mano", Limb.HAND_R, "mancuerna.grip", mm = 30.0)
     }
 
     /**
@@ -146,11 +146,23 @@ class ClipSamplesTest {
         assertTrue("a lo largo del antebrazo: $along", along.any { !it.ok })
     }
 
-    /** Solo informa: el umbral se pondrá cuando el tobillo pueda girar (`ankle.rot`). */
-    @Test fun toesAndKneesAreReported() {
+    /** En la sentadilla y en el press, los pies abiertos y la rodilla sobre la línea del pie en todo el recorrido. */
+    @Test fun kneesStayOverTheToes() {
+        for (id in listOf("sentadilla-barra", "press-banca-barra")) for (m in moments(clips.getValue(id))) for (side in listOf("R", "L")) {
+            val out = if (side == "R") -1f else 1f
+            val ankle = m.joint("ankle_$side"); val knee = m.joint("knee_$side"); val toe = MeasuredSkeleton.contact(skeleton, m.pose, Limb.of("foot_$side")!!, "toe")
+            val toes = Math.toDegrees(kotlin.math.atan2(((toe.x - ankle.x) * out).toDouble(), (ankle.y - toe.y).toDouble()))
+            assertTrue("$id t=${m.at} $side: punta a $toes°", toes in 15.0..30.0)
+            // La rodilla nunca por dentro de la recta de la cadera al tobillo y, doblada, encima de la línea del pie.
+            val hip = m.joint("hip_$side"); val s = (knee.z - ankle.z) / (hip.z - ankle.z)
+            if (hip.z > knee.z + 50) assertTrue("$id t=${m.at} $side: rodilla metida", (knee.x - (ankle.x + (hip.x - ankle.x) * s)) * out > -5f)
+            if (m.pose.angles.filter { it.joint == "knee_$side" }.sumOf { it.deg.toDouble() } < 60) continue
+            // A la altura de la rodilla, por dónde pasa la línea del pie vista desde arriba.
+            val line = ankle.x + (toe.x - ankle.x) * (knee.y - ankle.y) / (toe.y - ankle.y)
+            assertTrue("$id t=${m.at} $side: la rodilla se aparta ${(knee.x - line) * out} mm del pie", kotlin.math.abs(knee.x - line) < 35f)
+        }
         for (clip in clips.values) for (turn in clip.toesOutsideKnee(skeleton).values) {
-            println("${clip.id} ${turn.limb.id}: punta %.0f°, rodilla %.0f°, diferencia %.0f°".format(turn.toesDeg, turn.kneeDeg, turn.outsideKneeDeg))
-            assertTrue(turn.outsideKneeDeg.isFinite())
+            println("${clip.id} ${turn.limb.id}: punta %.0f°, rodilla %.0f°, diferencia %.0f°, rodilla %.0f mm fuera".format(turn.toesDeg, turn.kneeDeg, turn.outsideKneeDeg, turn.kneeOutsideMm))
         }
     }
 

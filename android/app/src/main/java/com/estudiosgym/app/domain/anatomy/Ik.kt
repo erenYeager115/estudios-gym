@@ -84,7 +84,7 @@ data class LimbResult(val limb: Limb, val residualMm: Float, val orientationErro
 
 /**
  * Qué orienta la mano o el pie. `GRIP`: el pulgar apunta a lo largo de la barra. `FLAT`: la palma (con los dedos hacia un
- * lado dado) o la planta, contra una superficie. `NONE`: la muñeca, el antebrazo y el tobillo quedan como digan los ángulos.
+ * lado dado) o la planta (con la punta hacia un lado dado o hacia donde dobla la rodilla), contra una superficie. `NONE`: la muñeca, el antebrazo y el tobillo quedan como digan los ángulos.
  */
 internal enum class Orient { NONE, GRIP, FLAT }
 
@@ -101,7 +101,7 @@ internal enum class Orient { NONE, GRIP, FLAT }
  * llega, se acerca por mínimos cuadrados dentro de los límites, primero desde ahí y después desde otros giros del codo.
  */
 internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: String) {
-    // Ejes: 0-2 flex, abd y rot de hombro o cadera; 3 codo o rodilla; 4 pronación; 5-6 los dos de muñeca o tobillo.
+    // Ejes: 0-2 flex, abd y rot de hombro o cadera; 3 codo o rodilla; 4 pronación; 5-6 los dos de muñeca o tobillo; 7 el giro del tobillo.
     private val slot = IntArray(AXES) { -1 }
     private val axis = Array(AXES) { DoubleArray(3) }
     private val center = Array(AXES) { DoubleArray(3) }
@@ -115,6 +115,14 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
     private val below: IntArray
     private val contactRest = Contacts.rest(body.skeleton, limb, contact)
     private val frame = EndFrame(body.skeleton, limb)
+    private val grips = limb.hand && contact == "grip"
+
+    /** Diámetro (mm) de lo que agarra la mano: el centro del mango se separa de la palma lo que mide su radio. */
+    var handleMm = HandGrip.BAR_MM
+        set(value) {
+            if (grips) for (k in 0..2) contactRest[k] += frame.second[k] * (value - field) / 2
+            field = value
+        }
 
     // Base ortonormal del hombro: flex, abd y flex × abd (que es rot).
     private val fx: DoubleArray
@@ -130,7 +138,7 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
         val ids = limb.joints
         chain = IntArray(ids.size) { s.requireJoint(ids[it]) }
         val names = if (limb.hand) listOf(0 to "flex", 0 to "abd", 0 to "rot", 1 to "flex", 2 to "pron", 3 to "flex", 3 to "abd")
-        else listOf(0 to "flex", 0 to "abd", 0 to "rot", 1 to "flex", null, 2 to "flex", 2 to "inv")
+        else listOf(0 to "flex", 0 to "abd", 0 to "rot", 1 to "flex", null, 2 to "flex", 2 to "inv", 2 to "rot")
         names.forEachIndexed { k, pair ->
             if (pair == null) return@forEachIndexed
             val (j, name) = pair
@@ -173,6 +181,8 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
     private val hint = DoubleArray(3)
     private val aim = DoubleArray(3)
     private val thumb = DoubleArray(3)
+    private val toes = DoubleArray(3)
+    private var toesGiven = false
     private val wrist = DoubleArray(3)
     private val point = DoubleArray(3)
     private var orient = Orient.NONE
@@ -181,8 +191,8 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
 
     /**
      * Todo en el mundo. `aim` (hace falta si `orient` no es `NONE`) es hacia dónde va el pulgar en `GRIP`, y en `FLAT`, la palma o
-     * el empeine; `fingers`, hacia dónde van los dedos de una mano plana (nulo = [defaultFingers]). El resultado queda aquí
-     * hasta que se llame a [write].
+     * el empeine; `fingers`, hacia dónde van los dedos de una mano plana (nulo = [defaultFingers]) o la punta de un pie plano
+     * (nulo = hacia donde dobla la rodilla). El resultado queda aquí hasta que se llame a [write].
      */
     fun solve(target: DoubleArray, pole: DoubleArray, orient: Orient, aim: DoubleArray?, fingers: DoubleArray?) {
         val base = body.world[parent]
@@ -202,6 +212,8 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
                 if (limb.side == "L") for (k in 0..2) thumb[k] = -thumb[k]
             }
         }
+        toesGiven = !limb.hand && fingers != null
+        if (toesGiven) base.undoTurn(fingers!!, toes)
         for (k in 0 until AXES) ang[k] = if (slot[k] < 0) 0.0 else body.angles[slot[k]]
         searched = false
         swivel = 0.0
@@ -399,8 +411,8 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
     private fun orientEnd(): Double {
         if (orient == Orient.NONE) return 0.0
         if (!limb.hand) {
-            toForearm(aim)
-            return cone(5, -1, 6, frame.third)
+            orientFoot()
+            return 0.0
         }
         if (orient == Orient.GRIP) {
             ang[5] = body.angles[slot[5]].coerceIn(lo[5], hi[5])
@@ -419,6 +431,36 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
             ang[5] = inside(bestTurn(5, part, want), 5)
         }
         return 0.0
+    }
+
+    private val sole = DoubleArray(3)
+    private val ahead = DoubleArray(3)
+
+    /**
+     * La planta contra la superficie con flexión e inversión, y la punta hacia su sitio con el giro. El eje del giro es casi la normal
+     * de la planta, así que apenas se estorban y con unas vueltas basta.
+     */
+    private fun orientFoot() {
+        ang[7] = 0.0
+        for (turn in 0 until FOOT_TURNS) {
+            toForearm(aim)
+            frame.third.copyInto(sole)
+            turnVector(sole, 7, ang[7])
+            cone(5, -1, 6, sole)
+            // Delante de la rodilla = su eje × arriba. Si no, la dirección pedida, en el plano de la planta.
+            if (toesGiven) {
+                want.copyInto(sole)
+                toForearm(toes)
+                want.copyInto(ahead)
+                if (!removeAlong(ahead, sole)) return
+            } else {
+                cross(axis[3], want, ahead)
+                if (normalize(ahead) < MIN_POLE) return
+            }
+            turnVector(ahead, 5, -ang[5])
+            turnVector(ahead, 6, -ang[6])
+            ang[7] = inside(bestTurn(7, frame.second, ahead), 7)
+        }
     }
 
     /** `d` (en el sistema del padre) visto desde el segmento de debajo del codo o la rodilla, en [want]. */
@@ -638,7 +680,7 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
     private fun inside(deg: Double, k: Int) = wrap(deg, (lo[k] + hi[k]) / 2).coerceIn(lo[k], hi[k])
 
     private companion object {
-        const val AXES = 7
+        const val AXES = 8
 
         /** Flexión y abducción no pueden pasar las dos de aquí (ver [outsideBall]). */
         const val FOLD = 90.0
@@ -662,6 +704,7 @@ internal class LimbSolver(private val body: BodyState, val limb: Limb, contact: 
         const val SEARCH_STEP = 15.0
         const val REFINE_STEPS = 18
         const val FLAT_TURNS = 4
+        const val FOOT_TURNS = 3
         val GOLDEN = (sqrt(5.0) - 1) / 2
     }
 }

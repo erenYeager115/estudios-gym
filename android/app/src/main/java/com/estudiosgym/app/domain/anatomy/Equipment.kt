@@ -10,7 +10,9 @@ import kotlinx.serialization.Serializable
  * z = arriba, como el cuerpo de pie) y [EquipmentDto.position] y [EquipmentDto.rotationDeg] la colocan en el mundo.
  *
  * Cada punto con nombre tiene, según lo que sea, un **eje** (barra que se agarra: hacia dónde apunta el pulgar en el agarre
- * `over`) o una **normal** (superficie en la que se apoya la mano o el pie). «±» = `_L` en +x y `_R` en −x.
+ * `over`) o una **normal** (superficie en la que se apoya la mano o el pie). «±» = `_L` en +x y `_R` en −x. Los que se agarran tienen
+ * además el **grosor** del mango (diámetro en mm), que decide cuánto se cierra la mano: barra y barra Z 28, mancuerna 30, pesa rusa y
+ * dominadas 32, paralelas 36, agarre del cable 30, palanca 28 con `pad` 0 y 100 con rodillo.
  *
  * | Tipo | Origen | Puntos (eje o normal) | Parámetros (por defecto) |
  * |---|---|---|---|
@@ -85,7 +87,7 @@ class EquipmentPart internal constructor(val mesh: EquipmentMesh) {
     }
 }
 
-internal class EquipmentPoint(val name: String, val local: DoubleArray, val axis: DoubleArray?, val normal: DoubleArray?, val onLever: Boolean)
+internal class EquipmentPoint(val name: String, val local: DoubleArray, val axis: DoubleArray?, val normal: DoubleArray?, val onLever: Boolean, val handleMm: Double?)
 
 /** Una pieza colocada. */
 class EquipmentPiece internal constructor(
@@ -99,6 +101,9 @@ class EquipmentPiece internal constructor(
 
     /** Los nombres que admite [EquipmentScene.point] detrás de `id.`. */
     val pointNames: List<String> get() = points.map { it.name }
+
+    /** Grosor (mm) de su mango, si tiene; el de un cable es el agarre de su extremo. */
+    internal val handleMm: Double? = if (kind == EquipmentKind.CABLE) CABLE_HANDLE_MM.takeIf { parts.size > 2 } else points.firstNotNullOfOrNull { it.handleMm }
 
     /** Donde la pone el clip: el mundo o, si va unida al cuerpo, relativo a él. */
     internal val placed = Rigid()
@@ -229,6 +234,25 @@ class EquipmentScene(val equipment: List<EquipmentDto>) {
         moved(p)
     }
 
+    /**
+     * Grosor (mm) del mango que lleva una mano, o nulo si no lleva ninguno. Una pieza unida a la mano pero apartada (`position`) no
+     * cuenta si su mango no pasa por el agarre.
+     */
+    internal fun heldMm(limb: Limb): Double? {
+        for (i in pieces.indices) {
+            if (anchors[i]?.limb != limb) continue
+            val p = pieces[i]
+            if (p.kind == EquipmentKind.CABLE) p.handleMm?.let { return it } else for (point in p.points) {
+                if (point.handleMm == null || point.axis == null) continue
+                p.placed.apply(point.local, from)
+                p.placed.turn(point.axis, along)
+                cross(from, along, across)
+                if (dot(across, across) < HELD_WITHIN_MM * HELD_WITHIN_MM) return point.handleMm
+            }
+        }
+        return null
+    }
+
     /** Gira la palanca de una máquina (grados). */
     internal fun setLever(piece: Int, deg: Float) {
         val p = pieces[piece]
@@ -277,17 +301,17 @@ class EquipmentScene(val equipment: List<EquipmentDto>) {
             frames.fill(null)
             framesFor = skeleton
         }
-        return frames[piece] ?: buildFrame(anchors[piece]!!, skeleton).also { frames[piece] = it }
+        return frames[piece] ?: buildFrame(anchors[piece]!!, pieces[piece].handleMm, skeleton).also { frames[piece] = it }
     }
 
-    private fun buildFrame(anchor: Anchor, skeleton: Skeleton): Rigid {
+    private fun buildFrame(anchor: Anchor, handleMm: Double?, skeleton: Skeleton): Rigid {
         val out = Rigid()
         val limb = anchor.limb
         if (limb == null) {
             skeleton.joints[segment(anchor, skeleton)].center.toArray().copyInto(out.t)
             return out
         }
-        Contacts.rest(skeleton, limb, if (limb.hand) "grip" else "sole").copyInto(out.t)
+        Contacts.rest(skeleton, limb, if (limb.hand) "grip" else "sole", handleMm ?: HandGrip.BAR_MM).copyInto(out.t)
         if (limb.hand) {
             val f = EndFrame(skeleton, limb)
             val toLeft = if (limb.side == "R") -1.0 else 1.0
@@ -308,6 +332,10 @@ class EquipmentScene(val equipment: List<EquipmentDto>) {
         }
     }
 }
+
+/** Lo que puede pasar un mango del centro del agarre y seguir en la mano. */
+private const val HELD_WITHIN_MM = 5.0
+private const val CABLE_HANDLE_MM = 30.0
 
 /** Al girar en positivo alrededor de −x, la punta que cuelga va hacia −y (adelante) y sube. */
 private val LEVER_AXIS = doubleArrayOf(-1.0, 0.0, 0.0)
@@ -346,15 +374,15 @@ private class PieceBuilder {
     var pivot = DoubleArray(3)
     var leverDeg = 0f
 
-    fun point(name: String, at: DoubleArray, axis: DoubleArray? = null, normal: DoubleArray? = null, onLever: Boolean = false) {
-        points += EquipmentPoint(name, at, axis, normal, onLever)
+    fun point(name: String, at: DoubleArray, axis: DoubleArray? = null, normal: DoubleArray? = null, onLever: Boolean = false, handle: Double? = null) {
+        points += EquipmentPoint(name, at, axis, normal, onLever, handle)
     }
 
     /** `center` y `grip_L/R` a ±`grip` de una barra a lo largo de x, con los pulgares hacia el centro. */
-    fun barGrips(grip: Double, y: Double = 0.0, z: Double = 0.0) {
-        point("center", p(0.0, y, z), axis = TO_RIGHT)
-        point("grip_L", p(grip, y, z), axis = TO_RIGHT)
-        point("grip_R", p(-grip, y, z), axis = TO_LEFT)
+    fun barGrips(grip: Double, handle: Double, y: Double = 0.0, z: Double = 0.0) {
+        point("center", p(0.0, y, z), axis = TO_RIGHT, handle = handle)
+        point("grip_L", p(grip, y, z), axis = TO_RIGHT, handle = handle)
+        point("grip_R", p(-grip, y, z), axis = TO_LEFT, handle = handle)
     }
 }
 
@@ -415,7 +443,7 @@ private fun PieceBuilder.barbell(dto: EquipmentDto, params: Params) {
         if (inner + 32 + plates * (PLATE_MM + 2) > half) failEquipment(dto.id, "$plates discos por lado no caben en ${2 * half} mm")
         main.sleeves(inner, half, 25.0, plate, plates)
     }
-    barGrips(grip)
+    barGrips(grip, 2 * SHAFT_RADIUS)
     point("end_L", p(half, 0.0, 0.0), normal = TO_LEFT)
     point("end_R", p(-half, 0.0, 0.0), normal = TO_RIGHT)
 }
@@ -431,9 +459,9 @@ private fun PieceBuilder.ezBar(params: Params) {
     }
     main.sleeves(400.0, 600.0, 22.0, plate, plates)
     val slope = sqrt(130.0 * 130 + 47.0 * 47)
-    point("center", p(0.0, 0.0, 0.0), axis = TO_RIGHT)
-    point("grip_L", p(110.0, -23.5, 0.0), axis = p(-130 / slope, 47 / slope, 0.0))
-    point("grip_R", p(-110.0, -23.5, 0.0), axis = p(130 / slope, 47 / slope, 0.0))
+    point("center", p(0.0, 0.0, 0.0), axis = TO_RIGHT, handle = 2 * SHAFT_RADIUS)
+    point("grip_L", p(110.0, -23.5, 0.0), axis = p(-130 / slope, 47 / slope, 0.0), handle = 2 * SHAFT_RADIUS)
+    point("grip_R", p(-110.0, -23.5, 0.0), axis = p(130 / slope, 47 / slope, 0.0), handle = 2 * SHAFT_RADIUS)
 }
 
 private fun PieceBuilder.dumbbell(params: Params) {
@@ -443,7 +471,7 @@ private fun PieceBuilder.dumbbell(params: Params) {
         main.cylinder(p(s * 65.0, 0.0, 0.0), p(s * 80.0, 0.0, 0.0), radius * 0.8, 20)
         main.cylinder(p(s * 80.0, 0.0, 0.0), p(s * 145.0, 0.0, 0.0), radius, 20)
     }
-    point("grip", p(0.0, 0.0, 0.0), axis = TO_LEFT)
+    point("grip", p(0.0, 0.0, 0.0), axis = TO_LEFT, handle = 30.0)
     point("end_L", p(145.0, 0.0, 0.0), normal = TO_LEFT)
     point("end_R", p(-145.0, 0.0, 0.0), normal = TO_RIGHT)
 }
@@ -451,14 +479,14 @@ private fun PieceBuilder.dumbbell(params: Params) {
 private fun PieceBuilder.kettlebell(params: Params) {
     val radius = params.get("ballMm", 200f, 120f..300f) / 2
     val ball = -55 - radius
-    main.cylinder(p(-60.0, 0.0, 0.0), p(60.0, 0.0, 0.0), 16.0)
+    main.cylinder(p(-68.0, 0.0, 0.0), p(68.0, 0.0, 0.0), 16.0)
     for (s in intArrayOf(-1, 1)) {
-        main.sphere(p(s * 60.0, 0.0, 0.0), 16.0, 12, 8)
-        main.cylinder(p(s * 60.0, 0.0, 0.0), p(s * 50.0, 0.0, ball + radius * 0.6), 16.0)
-        point(if (s > 0) "horn_L" else "horn_R", p(s * 57.0, 0.0, -30.0), axis = UP)
+        main.sphere(p(s * 68.0, 0.0, 0.0), 16.0, 12, 8)
+        main.cylinder(p(s * 68.0, 0.0, 0.0), p(s * 56.0, 0.0, ball + radius * 0.6), 16.0)
+        point(if (s > 0) "horn_L" else "horn_R", p(s * 64.0, 0.0, -30.0), axis = UP, handle = 32.0)
     }
     main.sphere(p(0.0, 0.0, ball), radius)
-    point("grip", p(0.0, 0.0, 0.0), axis = TO_LEFT)
+    point("grip", p(0.0, 0.0, 0.0), axis = TO_LEFT, handle = 32.0)
     point("bottom", p(0.0, 0.0, ball - radius), normal = p(0.0, 0.0, -1.0))
 }
 
@@ -522,9 +550,9 @@ private fun PieceBuilder.rack(dto: EquipmentDto, params: Params) {
     }
     main.box(p(0.0, post, height - 30), p(1060.0, 50.0, 50.0))
     main.box(p(0.0, 560.0, 25.0), p(1060.0, 50.0, 48.0))
-    point("hook", p(0.0, 0.0, hook), axis = TO_RIGHT)
-    point("hook_L", p(560.0, 0.0, hook), axis = TO_RIGHT)
-    point("hook_R", p(-560.0, 0.0, hook), axis = TO_LEFT)
+    point("hook", p(0.0, 0.0, hook), axis = TO_RIGHT, handle = 2 * SHAFT_RADIUS)
+    point("hook_L", p(560.0, 0.0, hook), axis = TO_RIGHT, handle = 2 * SHAFT_RADIUS)
+    point("hook_R", p(-560.0, 0.0, hook), axis = TO_LEFT, handle = 2 * SHAFT_RADIUS)
 }
 
 private fun PieceBuilder.pullUpBar(params: Params) {
@@ -535,7 +563,7 @@ private fun PieceBuilder.pullUpBar(params: Params) {
         main.box(p(s * 650.0, 0.0, (height + 50) / 2), p(60.0, 60.0, height + 50))
         main.box(p(s * 650.0, 0.0, 25.0), p(62.0, 1000.0, 50.0))
     }
-    barGrips(grip, z = height)
+    barGrips(grip, 32.0, z = height)
 }
 
 private fun PieceBuilder.dipBars(params: Params) {
@@ -547,7 +575,7 @@ private fun PieceBuilder.dipBars(params: Params) {
             main.cylinder(p(s * x, y.toDouble(), 0.0), p(s * x, y.toDouble(), height), 18.0, 12)
             main.box(p(s * x, y.toDouble(), 10.0), p(200.0, 80.0, 20.0))
         }
-        point(if (s > 0) "grip_L" else "grip_R", p(s * x, 0.0, height), axis = FORWARD)
+        point(if (s > 0) "grip_L" else "grip_R", p(s * x, 0.0, height), axis = FORWARD, handle = 36.0)
     }
 }
 
@@ -563,7 +591,7 @@ private fun PieceBuilder.cable(dto: EquipmentDto, params: Params) {
     point("pulley", p(0.0, 0.0, height))
     extra += MeshBuilder().apply { cylinder(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.0), 4.0, 8) }.build()
     val end = dto.attachTo?.let(Limb::of)
-    if (withHandle && end?.hand == true) extra += MeshBuilder().apply { cylinder(p(-65.0, 0.0, 0.0), p(65.0, 0.0, 0.0), 15.0) }.build()
+    if (withHandle && end?.hand == true) extra += MeshBuilder().apply { cylinder(p(-65.0, 0.0, 0.0), p(65.0, 0.0, 0.0), CABLE_HANDLE_MM / 2) }.build()
 }
 
 private fun PieceBuilder.machine(params: Params) {
@@ -586,9 +614,10 @@ private fun PieceBuilder.machine(params: Params) {
         cylinder(p(end, y, z - length), p(side, y, z - length), if (pad) 14.0 else SHAFT_RADIUS)
         if (pad) cylinder(p(end + 10, y, z - length), p(side - 40, y, z - length), 50.0, 20)
     }.build()
-    point("lever", p(0.0, y, z - length), axis = TO_RIGHT, onLever = true)
-    point("lever_L", p(grip, y, z - length), axis = TO_RIGHT, onLever = true)
-    point("lever_R", p(-grip, y, z - length), axis = TO_LEFT, onLever = true)
+    val handle = if (pad) 100.0 else 2 * SHAFT_RADIUS
+    point("lever", p(0.0, y, z - length), axis = TO_RIGHT, onLever = true, handle = handle)
+    point("lever_L", p(grip, y, z - length), axis = TO_RIGHT, onLever = true, handle = handle)
+    point("lever_R", p(-grip, y, z - length), axis = TO_LEFT, onLever = true, handle = handle)
 }
 
 /** Lo que puede girar la palanca de una máquina. */

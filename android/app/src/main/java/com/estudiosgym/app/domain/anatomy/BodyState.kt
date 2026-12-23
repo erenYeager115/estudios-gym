@@ -10,6 +10,9 @@ enum class Limb(val id: String, internal val hand: Boolean, internal val side: S
     internal val joints: List<String> =
         (if (hand) listOf("shoulder", "elbow", "forearm", "wrist") else listOf("hip", "knee", "ankle")).map { "${it}_$side" }
 
+    /** Las de los dedos, que van detrás de la punta: en la mano se cierran solas al agarrar ([HandGrip]). */
+    internal val digits: List<String> = (if (hand) HandGrip.JOINTS else listOf("toes")).map { "${it}_$side" }
+
     companion object {
         fun of(id: String): Limb? = entries.firstOrNull { it.id == id }
     }
@@ -18,7 +21,7 @@ enum class Limb(val id: String, internal val hand: Boolean, internal val side: S
 /**
  * Puntos de contacto de la mano y del pie, medidos en las mallas de `anatomy.bin` (mm) desde la muñeca y el tobillo.
  *
- * Mano (dedos estirados): `grip` = centro de una barra apoyada en la palma, `palm` = superficie de la palma, `wrist` = la
+ * Mano: `grip` = centro de un mango apoyado en la palma, que depende de su grosor, `palm` = superficie de la palma, `wrist` = la
  * articulación. Pie: `sole` = planta justo debajo del tobillo, `heel` = talón, `ball` = bola del pie (donde se apoya de
  * puntillas), `ankle` = la articulación. `toe` (la punta) no se puede fijar: se mueve con los dedos y solo sirve para el suelo.
  */
@@ -28,8 +31,8 @@ internal object Contacts {
     val FOOT = listOf("sole", "heel", "ball", "ankle")
 
     /** (hacia el pulgar, hacia fuera de la palma, hacia los dedos) en la mano; (hacia fuera, hacia delante, arriba) en el pie. */
-    private fun offset(contact: String): DoubleArray = when (contact) {
-        "grip" -> doubleArrayOf(0.0, 26.0, 80.0)
+    private fun offset(contact: String, handleMm: Double): DoubleArray = when (contact) {
+        "grip" -> doubleArrayOf(0.0, 11.0 + handleMm / 2, 66.0)
         "palm" -> doubleArrayOf(0.0, 24.0, 55.0)
         "sole" -> doubleArrayOf(0.0, 0.0, -SOLE_MM)
         "heel" -> doubleArrayOf(0.0, -40.0, -SOLE_MM)
@@ -38,9 +41,9 @@ internal object Contacts {
         else -> DoubleArray(3)
     }
 
-    /** El punto de contacto en coordenadas de reposo. */
-    fun rest(skeleton: Skeleton, limb: Limb, contact: String): DoubleArray {
-        val o = offset(contact)
+    /** El punto de contacto en coordenadas de reposo. `handleMm`: diámetro de lo que se agarra (solo cuenta en `grip`). */
+    fun rest(skeleton: Skeleton, limb: Limb, contact: String, handleMm: Double = HandGrip.BAR_MM): DoubleArray {
+        val o = offset(contact, handleMm)
         val a = EndFrame(skeleton, limb)
         val c = a.center
         return DoubleArray(3) { c[it] + a.first[it] * o[0] + a.second[it] * o[1] + a.third[it] * o[2] }

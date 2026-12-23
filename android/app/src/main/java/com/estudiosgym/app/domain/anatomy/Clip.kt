@@ -21,7 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * fotograma al primero también se interpola).
  *
  * `mirror`: se escribe solo el lado derecho y el izquierdo sale de él: los ángulos `_R` pasan a `_L` tal cual, y las manos y pies
- * fijados, reflejados en x = 0 (`world:`, `pole`, `dir` y `fingers` con la x cambiada de signo; los puntos y piezas `_R`, por su
+ * fijados, reflejados en x = 0 (`world:`, `pole`, `dir`, `fingers` y `toes` con la x cambiada de signo; los puntos y piezas `_R`, por su
  * pareja `_L`). Un ángulo o un miembro `_L` que salga en algún fotograma es del autor en todo el clip y no se copia. El tronco y el
  * material no se tocan. Lo que no se puede reflejar sin adivinar se rechaza (ver [Mirror]).
  */
@@ -98,8 +98,14 @@ data class MoveDto(val position: List<Float>? = null, val rotationDeg: List<Floa
  *   `over`, normal → `flat`, nada → `none`) y el pie `flat`.
  * - `dir`: el eje (`over`/`under`) o la normal (`flat`) en el mundo, si el punto no lo tiene o se quiere otro.
  * - `fingers`: hacia dónde apuntan los dedos de una mano `flat`; sin ella, hacia la cabeza.
+ * - `toes`: hacia dónde apunta la punta de un pie `flat`. Sin ella, hacia donde dobla la rodilla; con ella y sin `pole`, la rodilla va
+ *   hacia la punta.
  *
- * `contact` y `orient` son del miembro para todo el clip. `pole`, `dir` y `fingers` siguen valiendo hasta que se cambien.
+ * `contact` y `orient` son del miembro para todo el clip. `pole`, `dir`, `fingers` y `toes` siguen valiendo hasta que se cambien.
+ *
+ * La mano se cierra sola al agarrar (`contact` = `grip`) un punto con mango o al llevar una pieza por él, según su grosor
+ * ([HandGrip]), y se abre o se cierra a la vez que suelta o coge. Un eje de `fingers_X`, `fingertips_X` o `thumb_X` que salga en
+ * `angles` es del autor en todo el clip.
  */
 @Serializable
 data class IkDto(
@@ -110,6 +116,7 @@ data class IkDto(
     val orient: String? = null,
     val dir: List<Float>? = null,
     val fingers: List<Float>? = null,
+    val toes: List<Float>? = null,
 )
 
 // --- El clip preparado ---
@@ -166,7 +173,10 @@ internal class Track<T>(private val times: FloatArray, val values: List<T>, priv
 
 internal class AngleTrack(val joint: String, val axis: String, val track: Track<Float>)
 
-/** Objetivo de un miembro en un fotograma; sin `ref` ni `world`, libre. `aim` nulo = el eje o la normal del punto. */
+/**
+ * Objetivo de un miembro en un fotograma; sin `ref` ni `world`, libre. `aim` nulo = el eje o la normal del punto. `fingers`: los de la
+ * mano o los del pie.
+ */
 internal class LimbKey(
     val name: String, val ref: PointRef?, val world: DoubleArray?, val pole: DoubleArray?, val aim: DoubleArray?, val fingers: DoubleArray?,
 ) {
@@ -240,7 +250,7 @@ class Clip internal constructor(
     /**
      * Cuánto se aparta la punta de cada pie fijado de hacia dónde apunta su rodilla, en grados y con signo: positivo, la punta más
      * hacia fuera que la rodilla. El mayor de todo el clip. «Rodilla» es el plano en el que dobla (vale también con la pierna recta).
-     * Es solo informativo: [check] no lo mira mientras el tobillo no pueda girar sobre sí mismo (`ankle.rot`).
+     * [check] avisa si pasa de [MAX_TOES_OFF_DEG].
      */
     fun toesOutsideKnee(skeleton: Skeleton): Map<Limb, FootTurn> {
         val stage = stage(skeleton, scene())
@@ -314,6 +324,16 @@ class Clip internal constructor(
                     "${if (r.limb.hand) "el codo" else "la rodilla"} de $name se aparta ${abs(r.swivelDeg).toInt()}° del polo para respetar los límites"
                 }
             }
+            for (turn in stage.footTurns()) {
+                val off = turn.outsideKneeDeg
+                if (abs(off) > MAX_TOES_OFF_DEG) report("${turn.limb.id} punta", abs(off).toDouble()) {
+                    "la punta de ${turn.limb.id} mira ${abs(off).roundToInt()}° más ${if (off > 0) "afuera" else "adentro"} que su rodilla (como mucho $MAX_TOES_OFF_DEG): cambia toes o pole"
+                }
+                val side = turn.kneeOutsideMm
+                if (abs(side) > MAX_KNEE_OFF_MM) report("${turn.limb.id} rodilla", abs(side).toDouble()) {
+                    "la rodilla de ${turn.limb.id} cae ${abs(side).roundToInt()} mm por ${if (side > 0) "fuera" else "dentro"} de la línea del pie (como mucho $MAX_KNEE_OFF_MM): cambia pole, toes o el sitio del pie"
+                }
+            }
             for (problem in skeleton.checkLimits(stage.body.toPose())) report(problem.substringBefore(':'), 1.0) { problem }
             stage.underFloor { what, depth -> report("$what suelo", depth) { "$what queda ${depth.roundToInt()} mm bajo el suelo" } }
             for (i in joints.indices) {
@@ -329,10 +349,12 @@ class Clip internal constructor(
     }
 }
 
-/** Un pie fijado: grados hacia fuera (desde el frente, −y) de la punta y de la rodilla. */
-data class FootTurn(val limb: Limb, val toesDeg: Float, val kneeDeg: Float) {
-    val outsideKneeDeg: Float get() = ((toesDeg - kneeDeg + 540) % 360) - 180
-}
+/**
+ * Un pie fijado y plano: grados hacia fuera (desde el frente, −y) de la punta y de hacia dónde dobla la rodilla; lo que se aparta una de
+ * otra en el plano de la planta (positivo, la punta más afuera) y los mm que la rodilla cae por fuera (o, negativo, por dentro) de la
+ * línea del tobillo a la punta. Esto último es 0 si está poco doblada: una pierna abierta y recta no tiene por qué ir sobre el pie.
+ */
+data class FootTurn(val limb: Limb, val toesDeg: Float, val kneeDeg: Float, val outsideKneeDeg: Float, val kneeOutsideMm: Float)
 
 private const val MAX_RESIDUAL_MM = 2f
 
@@ -352,6 +374,13 @@ private const val KEY_MARGIN_S = 0.03f
 private const val MAX_HAND_TILT_DEG = 20f
 private const val MAX_FOOT_TILT_DEG = 5f
 private const val MAX_SWIVEL_DEG = 45f
+
+/** Lo que pueden apartarse la punta del pie y la rodilla. De pie, la gente lleva la punta entre 5° y 10° más afuera; más es torcer la rodilla. */
+private const val MAX_TOES_OFF_DEG = 10f
+
+/** Media anchura del antepié: con la rodilla más allá, vista de frente ya no cae sobre el pie. Solo desde [BENT_KNEE_DEG] de flexión. */
+private const val MAX_KNEE_OFF_MM = 45f
+private const val BENT_KNEE_DEG = 60.0
 
 /** Giro máximo de una parte del cuerpo en 1/120 s: 720° por segundo, más que cualquier ejercicio. */
 private const val MAX_STEP_DEG = 6.0
@@ -471,6 +500,39 @@ internal class ClipStage(val clip: Clip, skeleton: Skeleton, private val scene: 
     private val fingers = DoubleArray(3)
     private val other = DoubleArray(3)
     private val restPoints = ArrayList<RestPoint>()
+    private val hands = Limb.entries.filter { it.hand }.map(::Hand)
+
+    /** Los dedos de una mano: los ejes que se cierran solos (−1 = los pone el autor) y cuánto. */
+    private inner class Hand(val limb: Limb) {
+        val joints = IntArray(3) { body.skeleton.indexOf(limb.digits[it]) }
+        val slots = IntArray(3) { k -> if (clip.angles.any { it.joint == limb.digits[k] }) -1 else body.slot(limb.digits[k], "flex") }
+        val most = DoubleArray(3) { k -> if (joints[k] < 0) 0.0 else body.skeleton.joints[joints[k]].limits.getValue("flex").endInclusive.toDouble() }
+        val track = clip.steps.firstOrNull { it.limb?.limb == limb }?.limb
+        private val from = DoubleArray(3)
+        private val to = DoubleArray(3)
+
+        fun close(t: Double) {
+            val held = scene.heldMm(limb)
+            if (held != null) HandGrip.close(held, from) else if (track == null) HandGrip.RELAXED.copyInto(from) else {
+                track.track.locate(t, span)
+                shape(track.track.values[span.from], from)
+                shape(track.track.values[span.to], to)
+                mix(from, to, span.mix, from)
+            }
+            for (k in 0..2) if (slots[k] >= 0) body.angles[slots[k]] = minOf(from[k], most[k])
+            for (i in joints) if (i >= 0) body.update(i)
+        }
+
+        private fun shape(key: LimbKey, out: DoubleArray) {
+            val handle = key.ref?.point?.handleMm
+            when {
+                key.free -> HandGrip.RELAXED.copyInto(out)
+                track!!.contact != "grip" || track.orient == Orient.FLAT -> HandGrip.OPEN.copyInto(out)
+                handle != null -> HandGrip.close(handle, out)
+                else -> HandGrip.OPEN.copyInto(out)
+            }
+        }
+    }
 
     /** `radius` es para la caja. Con `name` cuenta también para el suelo: baja `floorRadius` del punto y se le pasan `allowed` mm. */
     private class RestPoint(val joint: Int, val rest: DoubleArray, val radius: Double, val name: String?, val floorRadius: Double, val allowed: Double)
@@ -525,8 +587,11 @@ internal class ClipStage(val clip: Clip, skeleton: Skeleton, private val scene: 
             val step = clip.steps[k]
             if (step.limb != null) pin(step.limb, t) else scene.attach(step.piece, body)
         }
+        for (hand in hands) hand.close(t)
         scene.stretchCables(body)
     }
+
+    private fun handleMm(key: LimbKey, limb: Limb) = key.ref?.point?.handleMm ?: scene.heldMm(limb) ?: HandGrip.BAR_MM
 
     private fun pin(track: LimbTrack, t: Double) {
         track.track.locate(t, span)
@@ -538,6 +603,10 @@ internal class ClipStage(val clip: Clip, skeleton: Skeleton, private val scene: 
         // Al soltarse, el objetivo se queda donde estaba y lo que cambia es cuánto cuenta.
         if (a.free) a = b else if (b.free) b = a
         val solver = solvers[track.limb.ordinal]!!
+        if (track.limb.hand) {
+            val mm = handleMm(a, track.limb)
+            solver.handleMm = mm + (handleMm(b, track.limb) - mm) * span.mix
+        }
         position(a, other)
         position(b, target)
         mix(other, target, span.mix, target)
@@ -562,7 +631,9 @@ internal class ClipStage(val clip: Clip, skeleton: Skeleton, private val scene: 
     }
 
     private fun polePart(key: LimbKey, solver: LimbSolver, out: DoubleArray) {
-        if (key.pole != null) key.pole.copyInto(out) else solver.defaultPole(out)
+        if (key.pole != null) key.pole.copyInto(out)
+        else if (!solver.limb.hand && key.fingers != null) key.fingers.copyInto(out)
+        else solver.defaultPole(out)
         normalize(out)
     }
 
@@ -586,15 +657,27 @@ internal class ClipStage(val clip: Clip, skeleton: Skeleton, private val scene: 
         val out = if (limb.side == "R") -1.0 else 1.0
         fun outward(v: DoubleArray) = atan2(v[0] * out, -v[1]) * 180 / Math.PI
         val skeleton = body.skeleton
-        val foot = EndFrame(skeleton, limb).second.copyOf()
-        body.world[skeleton.requireJoint(limb.joints[2])].turn(foot, foot)
-        // El eje de la rodilla apunta a la izquierda del cuerpo; delante = arriba × izquierda, vuelto a poner horizontal.
+        val frame = frames.getOrPut(limb) { EndFrame(skeleton, limb) }
+        val ankle = skeleton.requireJoint(limb.joints[2])
+        val foot = DoubleArray(3); val up = DoubleArray(3)
+        body.world[ankle].turn(frame.second, foot)
+        body.world[ankle].turn(frame.third, up)
+        // El eje de la rodilla apunta a la izquierda del cuerpo; delante = izquierda × arriba, siendo arriba la normal de la planta.
         val knee = skeleton.requireJoint(limb.joints[1])
         val hinge = DoubleArray(3) { skeleton.axisVectors[knee][3 * skeleton.axisNames[knee].indexOf("flex") + it] }
         body.world[knee].turn(hinge, hinge)
-        val ahead = doubleArrayOf(hinge[1], -hinge[0], 0.0)
-        FootTurn(limb, outward(foot).toFloat(), outward(ahead).toFloat())
+        val ahead = cross(hinge, up)
+        val off = out * atan2(dot(cross(ahead, foot), up), dot(ahead, foot)) * 180 / Math.PI
+        val kneeDeg = outward(ahead).toFloat()
+        val outside = cross(up, foot) // hacia la izquierda del pie
+        body.world[knee].apply(skeleton.joints[knee].center.toArray(), hinge)
+        body.world[ankle].apply(frame.center, ahead)
+        for (k in 0..2) hinge[k] -= ahead[k]
+        val bent = body.angles[body.slot(limb.joints[1], "flex")] >= BENT_KNEE_DEG
+        FootTurn(limb, outward(foot).toFloat(), kneeDeg, off.toFloat(), if (bent) (out * dot(hinge, outside)).toFloat() else 0f)
     }
+
+    private val frames = HashMap<Limb, EndFrame>()
 
     fun addBody(out: PointList) {
         for (p in restPoints) {
@@ -695,7 +778,7 @@ private class Mirror(private val dto: ClipDto, private val scene: EquipmentScene
 
     fun expand(): ClipDto {
         for (name in angles) if (left(name)) {
-            val decidedByPin = Limb.entries.any { it.side == "R" && it.id in limbs && right(name.substringBefore('.')) in it.joints }
+            val decidedByPin = Limb.entries.any { it.side == "R" && it.id in limbs && right(name.substringBefore('.')) in it.joints + it.digits }
             if (right(name) !in angles && !decidedByPin) bad("mirror: $name no tiene pareja ${right(name)}; con mirror se escribe el lado derecho")
         }
         for (limb in limbs) if (left(limb) && right(limb) !in limbs) bad("mirror: $limb no tiene pareja ${right(limb)}; con mirror se escribe el lado derecho")
@@ -717,6 +800,7 @@ private class Mirror(private val dto: ClipDto, private val scene: EquipmentScene
         limb = other(ik.limb), target = flipTarget(ik),
         pole = if (ik.pole.isEmpty()) ik.pole else flip(ik.pole, "${ik.limb}: pole"),
         dir = ik.dir?.let { flip(it, "${ik.limb}: dir") }, fingers = ik.fingers?.let { flip(it, "${ik.limb}: fingers") },
+        toes = ik.toes?.let { flip(it, "${ik.limb}: toes") },
     )
 
     private fun flip(v: List<Float>, what: String): List<Float> {
@@ -896,7 +980,7 @@ private class ClipCompiler(written: ClipDto, private val skeleton: Skeleton) {
                 out += listOf("${ids[2]}.pron", "${ids[3]}.abd")
                 if (t.orient == Orient.FLAT) out += "${ids[3]}.flex"
             } else {
-                out += listOf("${ids[2]}.flex", "${ids[2]}.inv")
+                out += listOf("${ids[2]}.flex", "${ids[2]}.inv", "${ids[2]}.rot")
             }
         }
         return out
@@ -958,9 +1042,12 @@ private class ClipCompiler(written: ClipDto, private val skeleton: Skeleton) {
             val ik = key.ik.firstOrNull { it.limb == limb.id } ?: return@track null
             if (ik.pole.isNotEmpty()) pole = direction(ik.pole, "${limb.id}: pole")
             ik.dir?.let { dir = direction(it, "${limb.id}: dir") }
-            ik.fingers?.let {
-                if (started && fingers == null) bad("${limb.id}: fingers tiene que darse desde el primer objetivo")
-                fingers = direction(it, "${limb.id}: fingers")
+            if (ik.fingers != null && !limb.hand) bad("${limb.id}: fingers es de las manos; en un pie, toes")
+            if (ik.toes != null && (limb.hand || orient != Orient.FLAT)) bad("${limb.id}: toes es de un pie con orient flat")
+            (ik.fingers ?: ik.toes)?.let {
+                val what = if (limb.hand) "fingers" else "toes"
+                if (started && fingers == null) bad("${limb.id}: $what tiene que darse desde el primer objetivo")
+                fingers = direction(it, "${limb.id}: $what")
             }
             if (ik.target == FREE) return@track LimbKey(FREE, null, null, null, null, null)
             started = true

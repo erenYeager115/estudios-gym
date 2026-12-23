@@ -52,7 +52,7 @@ class ClipTest {
             for (k in 0..60) {
                 val pose = clip.poseAt(clip.periodS * k / 60, s, scene)
                 for ((limb, point) in limbs) {
-                    val d = distance(contact(s, pose, limb), scene.point(point))
+                    val d = distance(contact(s, pose, limb, handleMm = if (id == "dominada") 32.0 else 28.0), scene.point(point))
                     assertTrue("$id $limb a $d mm en $k/60", d < 2f)
                 }
                 assertEquals("$id $k", emptyList<String>(), s.checkLimits(pose))
@@ -105,7 +105,7 @@ class ClipTest {
             val scene = clip.scene()
             for (k in 0..20) {
                 val pose = clip.poseAt(clip.durationS * k / 20, s, scene)
-                assertTrue(distance(contact(s, pose, Limb.HAND_R), scene.point("mancuerna.grip")) < 0.1f)
+                assertTrue(distance(contact(s, pose, Limb.HAND_R, handleMm = 30.0), scene.point("mancuerna.grip")) < 0.1f)
                 assertTrue(distance(contact(s, pose, Limb.HAND_L, "palm"), scene.point("banco.head")) < 2f)
             }
         }
@@ -210,10 +210,10 @@ class ClipTest {
 
     @Test fun aLimbCanBeReleased() {
         val c = clip(
-            """{"t":0,"ik":[{"limb":"hand_L","target":"world:200,-400,1200"}]},
+            """{"t":0,"ik":[{"limb":"hand_L","target":"world:200,-400,1190"}]},
                {"t":1,"root":{"position":[0,900,881]},"angles":{"shoulder_L.flex":30},"ik":[{"limb":"hand_L","target":"free"}]}""",
         )
-        assertTrue(distance(contact(MeasuredSkeleton.body, c.at(0f), Limb.HAND_L), v(200f, -400f, 1200f)) < 2f)
+        assertTrue(distance(contact(MeasuredSkeleton.body, c.at(0f), Limb.HAND_L), v(200f, -400f, 1190f)) < 2f)
         assertEquals(30f, c.at(1f).angle("shoulder_L", "flex"), 1e-3f)
         assertEquals(0f, c.at(1f).angle("elbow_L", "flex"), 1e-3f)
         // Soltándose, la mano se aparta de su objetivo a propósito: no es un fallo.
@@ -250,7 +250,7 @@ class ClipTest {
         val pose = c.poseAt(1f, s, scene)
         assertTrue(scene.point("m.lever").z > low.z + 200)
         val end = Mat4(scene.pieces[0].parts[1].transform).transformPoint(v(0f, 0f, 1f))
-        assertTrue(distance(end, contact(s, pose, Limb.HAND_R)) < 0.1f)
+        assertTrue(distance(end, contact(s, pose, Limb.HAND_R, handleMm = 30.0)) < 0.1f)
     }
 
     // --- Encuadre ---
@@ -522,12 +522,14 @@ class ClipTest {
         val s = MeasuredSkeleton.model.skeleton
         fun pull(grip: Int, end: String) = parseClips("""[{"id":"tirón","nameEs":"T","durationS":1.5,"mirror":true,
             "equipment":[{"id":"barra","kind":"PULLUP_BAR","params":{"gripMm":$grip}}],"keys":[
-            {"t":0,"root":{"position":[0,20,1170]},"angles":{"scapula_R.uprot":55},"ik":[{"limb":"hand_R","target":"barra.grip_R","pole":[-1,0,-0.6]}]},
-            {"t":1.5,"root":{"position":[0,45,1705],"rotationDeg":[-14,0,0]},"angles":{"scapula_R.uprot":15}$end}]}]""", s).single().check(s)
+            {"t":0,"root":{"position":[0,20,1184]},"angles":{"scapula_R.uprot":55},"ik":[{"limb":"hand_R","target":"barra.grip_R","pole":[-1,0,-0.6]}]},
+            {"t":1.5,"root":{"position":[0,45,1715],"rotationDeg":[-14,0,0]},"angles":{"scapula_R.uprot":15}$end}]}]""", s).single().check(s)
         val bad = pull(300, "")
         assertTrue("$bad", bad.any { "codo de hand_R va y viene" in it })
-        assertTrue("$bad", bad.any { "codo de hand_R va a" in it && "mm/s" in it })
-        val good = pull(340, ""","ik":[{"limb":"hand_R","target":"barra.grip_R","pole":[-0.6,0,-1]}]""")
+        val end = ""","ik":[{"limb":"hand_R","target":"barra.grip_R","pole":[-0.6,0,-1]}]"""
+        val fast = pull(300, end)
+        assertTrue("$fast", fast.any { "codo de hand_R va a" in it && "mm/s" in it })
+        val good = pull(340, end)
         assertTrue("$good", good.none { "va y viene" in it || "mm/s" in it })
     }
 
@@ -549,17 +551,19 @@ class ClipTest {
         assertEquals(emptyList<String>(), swing(arm(0), arm(120), arm(0), arm(120)))
     }
 
-    /** Un pie fijado con la rodilla al frente: la diferencia es la que ya trae el pie de reposo, hasta que el tobillo pueda girar. */
+    /** De frente y con signo: hacia fuera es positivo en los dos lados. Con `toes` y `pole` cada uno va por su cuenta. */
     @Test fun toesAndKneeAreMeasuredFromTheFront() {
         val s = MeasuredSkeleton.model.skeleton
-        fun turn(pole: String) = parseClips("""[{"id":"pie","nameEs":"P","durationS":1,"mirror":true,"keys":[
-            {"t":0,"root":{"position":[0,0,700]},"ik":[{"limb":"foot_R","target":"world:-87,-60,0","pole":$pole}]}]}]""", s).single().toesOutsideKnee(s)
+        fun turn(pole: String, toes: String = "") = parseClips("""[{"id":"pie","nameEs":"P","durationS":1,"mirror":true,"keys":[
+            {"t":0,"root":{"position":[0,0,700]},"ik":[{"limb":"foot_R","target":"world:-87,-60,0","pole":$pole$toes}]}]}]""", s).single().toesOutsideKnee(s)
         val ahead = turn("[0,-1,0]"); val out = turn("[-0.7,-1,0]")
         assertEquals(setOf(Limb.FOOT_L, Limb.FOOT_R), ahead.keys)
         assertEquals("simétrico", ahead.getValue(Limb.FOOT_L).toesDeg, ahead.getValue(Limb.FOOT_R).toesDeg, 0.1f)
         assertEquals(0f, ahead.getValue(Limb.FOOT_R).kneeDeg, 3f)
         assertEquals(35f, out.getValue(Limb.FOOT_R).kneeDeg, 4f)
-        assertEquals(20f, ahead.getValue(Limb.FOOT_R).outsideKneeDeg, 5f)
+        assertEquals("sin toes, la punta va con la rodilla", 0f, ahead.getValue(Limb.FOOT_R).outsideKneeDeg, 3f)
+        val apart = turn("[0,-1,0]", ""","toes":[-0.364,-1,0]""")
+        for (limb in apart.keys) assertEquals("$limb", 20f, apart.getValue(limb).outsideKneeDeg, 3f)
     }
 
     @Test fun aFrameIsCheap() {

@@ -121,7 +121,7 @@ class EquipmentTest {
             val scene = EquipmentScene(listOf(item("DUMBBELL", "d", attachTo = id), item("KETTLEBELL", "k", attachTo = id)))
             val side = id.last()
             scene.follow(skeleton, BodyPose())
-            assertNear(contact(skeleton, BodyPose(), limb), scene.point("d.grip"), 0.05f)
+            assertNear(contact(skeleton, BodyPose(), limb, handleMm = 30.0), scene.point("d.grip"), 0.05f)
             // Con el brazo colgando, los ejes de la mano son los del mundo: el mango a lo largo de x y la bola hacia abajo.
             val handle = scene.point("d.end_L")
             assertTrue("$handle", handle.x - scene.point("d.grip").x > 135f)
@@ -129,7 +129,7 @@ class EquipmentTest {
 
             val pose = BodyPose(v(0f, 50f, -100f), eulerDegrees(20f, 0f, 30f), listOf(JointAngle("shoulder_$side", "flex", 80f), JointAngle("elbow_$side", "flex", 60f), JointAngle("wrist_$side", "abd", 10f)))
             scene.follow(skeleton, pose)
-            assertNear(contact(skeleton, pose, limb), scene.point("d.grip"), 0.05f)
+            assertNear(contact(skeleton, pose, limb, handleMm = 30.0), scene.point("d.grip"), 0.05f)
             assertEquals(145f, distance(scene.point("d.grip"), scene.point("d.end_L")), 0.01f)
         }
     }
@@ -155,7 +155,7 @@ class EquipmentTest {
             scene.follow(s, pose)
             val m = Mat4(cable.transform)
             assertNear(scene.point("c.pulley"), m.transformPoint(v(0f, 0f, 0f)), 0.01f, "polea")
-            assertNear(contact(s, pose, Limb.HAND_R), m.transformPoint(v(0f, 0f, 1f)), 0.05f, "mano")
+            assertNear(contact(s, pose, Limb.HAND_R, handleMm = 30.0), m.transformPoint(v(0f, 0f, 1f)), 0.05f, "mano")
             // Sigue midiendo 4 mm de radio y su cara de fuera sigue fuera.
             assertEquals(4f, distance(m.transformPoint(v(4f, 0f, 0f)), scene.point("c.pulley")), 0.01f)
             val x = m.transformDirection(v(1f, 0f, 0f)).toArray(); val y = m.transformDirection(v(0f, 1f, 0f)).toArray(); val z = m.transformDirection(v(0f, 0f, 1f)).toArray()

@@ -11,12 +11,12 @@
         "t": 0, "ease": "in", "root": {"position": [0, -60, 872], "rotationDeg": [9, 0, 0]},
         "angles": {"wrist_R.flex": -40, "scapula_R.retr": 15},
         "ik": [
-          {"limb": "foot_R", "target": "world:-150,0,0", "pole": [-0.1, -1, 0]},
+          {"limb": "foot_R", "target": "world:-180,0,0", "toes": [-0.4, -1, 0], "pole": [-0.55, -1, 0]},
           {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.5, 0.35, -1]}
         ]
       },
-      {"t": 0.8, "ease": "out", "root": {"position": [0, 175, 695], "rotationDeg": [35, 0, 0]}, "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.5, 0.9, -0.9]}]},
-      {"t": 1.6, "root": {"position": [0, 240, 485], "rotationDeg": [38, 0, 0]}, "angles": {"neck.flex": -20}, "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.5, 1, -0.8]}]}
+      {"t": 0.8, "ease": "out", "root": {"position": [0, 175, 695], "rotationDeg": [35, 0, 0]}, "ik": [{"limb": "foot_R", "target": "world:-180,0,0", "pole": [-0.5, -1, 0]}, {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.5, 0.9, -0.9]}]},
+      {"t": 1.6, "root": {"position": [0, 240, 485], "rotationDeg": [38, 0, 0]}, "angles": {"neck.flex": -20}, "ik": [{"limb": "foot_R", "target": "world:-180,0,0", "pole": [-0.4, -1, 0]}, {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.5, 1, -0.8]}]}
     ]
   },
   {
@@ -25,7 +25,7 @@
     "equipment": [
       {"id": "suelo", "kind": "FLOOR"},
       {"id": "banco", "kind": "FLAT_BENCH"},
-      {"id": "barra", "kind": "BARBELL", "position": [0, 258, 1056], "params": {"gripMm": 360}}
+      {"id": "barra", "kind": "BARBELL", "position": [0, 258, 1042], "params": {"gripMm": 360}}
     ],
     "contacts": [{"piece": "banco", "body": ["hip_R", "hip_L"], "mm": 10}],
     "keys": [
@@ -33,7 +33,7 @@
         "t": 0, "root": {"position": [0, -240, 545], "rotationDeg": [-90, 0, 0]},
         "angles": {"scapula_R.retr": 12, "wrist_R.flex": -15},
         "ik": [
-          {"limb": "foot_R", "target": "world:-235,-600,0", "pole": [-0.14, -1, 0.3]},
+          {"limb": "foot_R", "target": "world:-235,-600,0", "toes": [-0.4, -1, 0]},
           {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.8, -0.6, -0.8]}
         ]
       },
@@ -49,13 +49,13 @@
     ],
     "keys": [
       {
-        "t": 0, "root": {"position": [0, 20, 1158]},
+        "t": 0, "root": {"position": [0, 20, 1172]},
         "angles": {"scapula_R.uprot": 55, "scapula_R.elev": 8, "knee_R.flex": 40, "hip_R.flex": 10},
         "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-1, -0.3, -0.3]}]
       },
-      {"t": 0.4, "root": {"position": [0, -20, 1189]}, "angles": {"scapula_R.uprot": 50, "scapula_R.elev": -5}},
+      {"t": 0.4, "root": {"position": [0, -20, 1203]}, "angles": {"scapula_R.uprot": 50, "scapula_R.elev": -5}},
       {
-        "t": 1.8, "root": {"position": [0, 45, 1705], "rotationDeg": [-14, 0, 0]}, "angles": {"scapula_R.uprot": 15, "neck.flex": -10},
+        "t": 1.8, "root": {"position": [0, 45, 1715], "rotationDeg": [-14, 0, 0]}, "angles": {"scapula_R.uprot": 15, "neck.flex": -10},
         "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.6, 0, -1]}]
       }
     ]
@@ -76,10 +76,10 @@
           {"limb": "foot_R", "target": "world:-150,-30,0", "pole": [0, -1, 0]},
           {"limb": "foot_L", "target": "world:140,-200,0", "pole": [0, -1, 0]},
           {"limb": "hand_L", "target": "banco.head", "orient": "flat", "dir": [0, 0.17, 1], "fingers": [0.35, -1, 0], "pole": [0.5, 1, 0]},
-          {"limb": "hand_R", "target": "world:-200,-490,326", "orient": "over", "dir": [0, -1, 0], "pole": [-0.2, 0.6, 1]}
+          {"limb": "hand_R", "target": "world:-200,-490,339", "orient": "over", "dir": [0, -1, 0], "pole": [-0.2, 0.6, 1]}
         ]
       },
-      {"t": 1.2, "angles": {"scapula_R.retr": 15}, "ik": [{"limb": "hand_R", "target": "world:-235,-250,764"}]}
+      {"t": 1.2, "angles": {"scapula_R.retr": 15}, "ik": [{"limb": "hand_R", "target": "world:-235,-250,770"}]}
     ]
   }
 ]

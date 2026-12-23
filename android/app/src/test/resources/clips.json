@@ -28,7 +28,7 @@
     "equipment": [
       {"id": "suelo", "kind": "FLOOR"},
       {"id": "banco", "kind": "FLAT_BENCH"},
-      {"id": "barra", "kind": "BARBELL", "position": [0, 240, 1030]}
+      {"id": "barra", "kind": "BARBELL", "position": [0, 240, 1016]}
     ],
     "keys": [
       {
@@ -52,7 +52,7 @@
     ],
     "keys": [
       {
-        "t": 0, "root": {"position": [0, 20, 1190]},
+        "t": 0, "root": {"position": [0, 20, 1204]},
         "angles": {"scapula_L.uprot": 55, "scapula_R.uprot": 55, "knee_L.flex": 40, "knee_R.flex": 40, "hip_L.flex": 10, "hip_R.flex": 10},
         "ik": [
           {"limb": "hand_L", "target": "barra.grip_L", "pole": [1, 0, -0.6]},
