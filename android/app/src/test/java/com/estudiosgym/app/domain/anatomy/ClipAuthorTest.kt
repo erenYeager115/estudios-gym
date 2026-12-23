@@ -16,10 +16,16 @@ class ClipAuthorTest {
 
     private fun problems(clip: Clip): List<String> = clip.check(skeleton) +
         skinInGear(model, clip).filter { !it.ok }.map { "piel en el material: $it" } +
-        (0 until INSTANTS).flatMap { i ->
-            val t = clip.durationS * i / (INSTANTS - 1)
-            edgeStretch(model, clip.poseAt(t, skeleton, clip.scene())).violations.map { "piel estirada: t=%.2f $it".format(t) }
-        }
+        stretched(clip)
+
+    /** De cada pieza de piel, solo el instante con más aristas fuera de margen. */
+    private fun stretched(clip: Clip): List<String> = (0 until INSTANTS).flatMap { i ->
+        val t = clip.durationS * i / (INSTANTS - 1)
+        edgeStretch(model, clip.poseAt(t, skeleton, clip.scene())).violations.map { t to it }
+    }.groupBy { (_, what) -> what.substringBefore(':') }.values.map { all ->
+        val (t, what) = all.maxBy { (_, what) -> what.substringAfter(": ").substringBefore(' ').toInt() }
+        "piel estirada: t=%.2f $what (el peor de ${all.size} instantes)".format(t)
+    }
 
     @Test fun everyClipIsRight() {
         val file = System.getenv("CLIPS")?.takeIf { it.isNotBlank() } ?: "src/main/assets/exercise_clips.json"

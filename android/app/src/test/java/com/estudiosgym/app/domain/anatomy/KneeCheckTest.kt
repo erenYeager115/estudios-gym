@@ -114,6 +114,14 @@ class KneeCheckTest {
     @Test fun edgeOfTheKneeOffTheFoot() =
         assertEdge("por dentro del pie", 45.0, half("-0.26,-1,0", "-0.4,-1,0"), half("-0.25,-1,0", "-0.4,-1,0")) { t -> -t.minOf { it.kneeOffFootMm } }
 
+    /** Sumo muy ancho y hondo, con la punta a 45°: la rodilla cae a más de 45 mm de la línea del pie, y solo es malo si además mira a otro lado. */
+    @Test fun edgeOfTheKneeThatPointsAwayFromTheFoot() {
+        fun wide(pole: String) = clip("""{"t":0,${root(60, 520, 40)},"ik":[${foot("-400,0,0", pole, "-1,-1,0")}]},{"t":1.6,${root(0, 680, 0)}}""")
+        assertEdge("por dentro del pie", 4.0, wide("-0.86,-1,0"), wide("-0.85,-1,0")) { t ->
+            t.filter { kotlin.math.abs(it.kneeOffFootMm) > 45 }.maxOf { kotlin.math.abs(it.outsideKneeDeg) }
+        }
+    }
+
     @Test fun edgeOfTheFootOffWhatWasAsked() =
         assertEdge("de lo pedido", 4.0, half("-0.66,-1,0", "-0.4,-1,0"), half("-0.67,-1,0", "-0.4,-1,0")) { t -> t.maxOf { it.offAskedDeg } }
 

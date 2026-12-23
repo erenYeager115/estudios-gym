@@ -344,7 +344,7 @@ class Clip internal constructor(
                     "la rodilla de $name se mete ${-turn.kneeOutMm.roundToInt()} mm hacia dentro de la línea de la cadera al tobillo (como mucho $MAX_KNEE_IN_MM): abre pole"
                 }
                 val side = turn.kneeOffFootMm
-                if (abs(side) > MAX_KNEE_OFF_MM) report("$name línea", abs(side).toDouble()) {
+                if (abs(side) > MAX_KNEE_OFF_MM && abs(turn.outsideKneeDeg) > MAX_KNEE_AWAY_DEG) report("$name línea", abs(side).toDouble()) {
                     "la rodilla de $name cae ${abs(side).roundToInt()} mm por ${if (side > 0) "fuera" else "dentro"} del pie (como mucho $MAX_KNEE_OFF_MM) y la punta mira ${abs(turn.outsideKneeDeg).roundToInt()}° a otro lado: acerca pole y toes"
                 }
             }
@@ -404,6 +404,9 @@ private const val MAX_KNEE_IN_MM = 15f
 
 /** Media anchura del antepié: con la rodilla más allá, ya no cae sobre el pie. */
 private const val MAX_KNEE_OFF_MM = 45f
+
+/** Y solo es un fallo si además dobla hacia otro lado que la punta: en un sumo muy hondo cae lejos doblando bien. */
+private const val MAX_KNEE_AWAY_DEG = 4f
 
 /** Giro máximo de una parte del cuerpo en 1/120 s: 720° por segundo, más que cualquier ejercicio. */
 private const val MAX_STEP_DEG = 6.0
