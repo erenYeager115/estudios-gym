@@ -199,6 +199,51 @@ class ClipCatalogTest {
         assertEquals("los dos pies giran", 2, found(12, 0).size)
     }
 
+    /** En posición de flexión, los dedos de las manos apoyadas pasan a apuntar 12° más hacia fuera. */
+    @Test fun aFlatHandThatTurnsOnTheFloorIsFound() {
+        fun found(fingersX: String, fingersY: String): Supports {
+            fun key(t: Int, x: String, y: String) =
+                """{"t":$t,"ease":"linear","ik":[{"limb":"foot_R","target":"world:-110,679.5,168","contact":"ankle","orient":"none","pole":[0,0,-1]},
+                {"limb":"hand_R","target":"world:-285,-568.7,17","contact":"palm","orient":"flat","dir":[0,0,1],"fingers":[$x,$y,0],"pole":[-0.6,1,0.8]}],
+                "angles":{"ankle_R.flex":-18.7,"toes_R.flex":-31.3,"neck.flex":-12,"ankle_R.rot":-18,"scapula_R.retr":-8,"scapula_R.uprot":-9,"scapula_R.elev":-7},
+                "root":{"position":[0,-91.3,413.6],"rotationDeg":[72.3,0,0]}}"""
+            val clip = parseClips(
+                """{"clips":[{"id":"x","nameEs":"X","durationS":1,"mirror":true,"equipment":[{"id":"suelo","kind":"FLOOR"}],
+                "keys":[${key(0, "-0.27", "-1")},${key(1, fingersX, fingersY)}]}]}""",
+                model.skeleton,
+            ).single()
+            return supports(model, clip)
+        }
+        val still = found("-0.27", "-1")
+        assertEquals("quietas", emptyList<String>(), still.problems)
+        val turning = found("-0.51", "-1")
+        for (hand in listOf("hand_R", "hand_L")) {
+            assertTrue("$hand se mira poco: ${turning.instants[hand]}", turning.instants.getValue(hand) > 90)
+            assertTrue(turning.problems.toString(), turning.problems.any { hand in it })
+        }
+    }
+
+    /** Talones que suben rodando sobre los dedos, que no se mueven: ni los dedos ni el pie giran, aunque el tobillo doble en un eje torcido. */
+    @Test fun aFootThatRollsOverItsToesPasses() {
+        val sk = model.skeleton
+        fun clip(rootAtTheEnd: Vec3) = parseClips(
+            """{"clips":[{"id":"x","nameEs":"X","durationS":1,"equipment":[{"id":"suelo","kind":"FLOOR"}],"keys":[
+                {"t":0,"ease":"linear","root":{"position":[0,0,880],"rotationDeg":[0,0,0]},"angles":{"ankle_R.flex":0,"ankle_L.flex":0,"toes_R.flex":0,"toes_L.flex":0}},
+                {"t":1,"root":{"position":[${rootAtTheEnd.x},${rootAtTheEnd.y},${rootAtTheEnd.z}],"rotationDeg":[0,0,0]},"angles":{"ankle_R.flex":35,"ankle_L.flex":35,"toes_R.flex":-35,"toes_L.flex":-35}}]}]}""",
+            sk,
+        ).single()
+        val toes = sk.requireJoint("toes_R")
+        fun toeAt(c: Clip, t: Float) = sk.solve(c.poseAt(t, sk, c.scene()))[toes].apply(sk.joints[toes].center)
+        val base = Vec3(0f, 0f, 880f)
+        val raw = clip(base)
+        val from = toeAt(raw, 0f)
+        val to = toeAt(raw, 1f)
+        val rolling = clip(Vec3(base.x, base.y + from.y - to.y, base.z + from.z - to.z))
+        val found = supports(model, rolling)
+        for (foot in listOf("foot_R", "foot_L")) assertTrue("$foot se mira poco: ${found.instants[foot]}", found.instants.getValue(foot) > 90)
+        assertEquals(emptyList<String>(), found.problems)
+    }
+
     /** El material de `needed` sin ninguna pieza en `drawn`. Las máquinas y el soporte se montan como se puede: no se miran. */
     private fun missingGear(needed: List<Equipment>, drawn: List<String>): List<Equipment> =
         needed.filter { gear -> PIECES[gear]?.none { it in drawn } == true }

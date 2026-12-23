@@ -146,25 +146,69 @@ private fun gripGap(gear: EquipmentScene, p: Vec3, counts: (EquipmentPiece) -> B
 private const val PLANTED_TURN_DEG = 5.0
 
 /**
- * Sigue apoyado en el mismo sitio mientras el centro de la mano o del pie no se vaya más de esto. Tiene que sobrar para un giro
- * sobre la muñeca o el tobillo: con 40 mm caben más de 25° antes de darlo por un apoyo nuevo.
+ * Sigue apoyado en el mismo sitio mientras los nudillos o los dedos del pie no se vayan más de esto. Tiene que sobrar para un
+ * giro sobre la muñeca o el tobillo: con 40 mm caben más de 15° antes de darlo por un apoyo nuevo.
  */
 private const val PLANTED_SLIP_MM = 40.0
 
-/** ...y estén a esto como mucho del suelo o de un material que no se mueve. */
-private const val PLANTED_REACH_MM = 45.0
+/** ...y algo de su piel esté a esto como mucho del suelo o de un material que no se mueve. */
+private const val PLANTED_GAP_MM = 15.0
+
+/** La piel de la mano (con los dedos) o del pie (con los dedos) de un miembro: los vértices que mueve sobre todo ella. */
+private class EndSkin(val rest: FloatArray, val idx: IntArray, val w: IntArray)
+
+private val endSkins = java.util.WeakHashMap<AnatomyModel, Map<Limb, List<EndSkin>>>()
+
+private fun endSkins(model: AnatomyModel): Map<Limb, List<EndSkin>> = synchronized(endSkins) {
+    endSkins.getOrPut(model) {
+        val pieces = model.pieces.map { Triple(model.positions(it), model.segmentIndices(it), model.segmentWeights(it)) }
+        Limb.entries.associateWith { limb ->
+            val own = (limb.digits + limb.joints.last()).map { model.skeleton.requireJoint(it) }.toSet()
+            pieces.mapNotNull { (rest, idx, w) ->
+                val kept = (0 until rest.size / 3).filter { v -> idx[4 * v + (0 until 4).maxBy { w[4 * v + it] }] in own }
+                if (kept.isEmpty()) null else EndSkin(
+                    FloatArray(3 * kept.size) { rest[3 * kept[it / 3] + it % 3] },
+                    IntArray(4 * kept.size) { idx[4 * kept[it / 4] + it % 4] },
+                    IntArray(4 * kept.size) { w[4 * kept[it / 4] + it % 4] },
+                )
+            }
+        }
+    }
+}
+
+/** `v` girado `deg` grados alrededor del eje unitario `k`. */
+private fun turn(v: Vec3, k: Vec3, deg: Double): Vec3 {
+    val r = Math.toRadians(deg)
+    val c = kotlin.math.cos(r).toFloat()
+    val s = kotlin.math.sin(r).toFloat()
+    val dot = (k.x * v.x + k.y * v.y + k.z * v.z) * (1 - c)
+    return Vec3(
+        v.x * c + (k.y * v.z - k.z * v.y) * s + k.x * dot,
+        v.y * c + (k.z * v.x - k.x * v.z) * s + k.y * dot,
+        v.z * c + (k.x * v.y - k.y * v.x) * s + k.z * dot,
+    )
+}
+
+/** En cuántos de los [POSE_INSTANTS] instantes se ha mirado cada miembro (apoyado) y lo que ha fallado. */
+internal class Supports(val instants: Map<String, Int>, val problems: List<String>)
 
 /**
- * Manos abiertas y pies de apoyo que giran sobre sí mismos, vistos desde arriba. En la mano se mira de la muñeca a los
- * nudillos; en el pie, su eje de lado a lado, que no cambia al levantar el talón ni al rodar sobre los dedos. Cada apoyo empieza
- * donde toca y acaba al levantarse o al moverse de sitio; las manos cerradas (agarran) y el material que se mueve no se miran.
+ * Manos abiertas y pies de apoyo que giran sobre sí mismos, vistos desde arriba. Apoyado = algo de su piel está en el suelo o
+ * en un material quieto. En la mano se mira de la muñeca a los nudillos; en el pie, una línea fija al pie que al empezar el
+ * apoyo coincide con el eje de flexión del tobillo: doblarlo (levantar el talón, rodar sobre los dedos) no la mueve. Cada apoyo
+ * empieza donde toca y acaba al levantarse o al irse los nudillos o los dedos más de [PLANTED_SLIP_MM]; las manos cerradas
+ * (agarran) y el material que se mueve no se miran.
  *
  * `onPurpose` son las manos a las que la ficha manda girar: de ellas se descuenta el giro que piden sus `fingers`, y solo ese.
  */
-internal fun turnedSupports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = emptySet()): List<String> {
+internal fun supports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = emptySet()): Supports {
     val skeleton = model.skeleton
     val gear = clip.scene()
     val moving = clip.equipment.filter { it.attachTo != null }.map { it.id }.toSet() + clip.pieces.filter { it.position.values.size > 1 || it.turn.values.size > 1 || (it.lever?.values?.size ?: 0) > 1 }.map { clip.equipment[it.piece].id }
+    val still = gear.pieces.any { it.kind != EquipmentKind.FLOOR && it.id !in moving }
+    val skins = endSkins(model)
+    val bones = FloatArray(skeleton.joints.size * FLOATS_PER_JOINT)
+    val instants = LinkedHashMap<String, Int>()
     val problems = mutableListOf<String>()
     for (limb in Limb.entries) {
         val side = limb.id.substringAfter('_')
@@ -178,7 +222,9 @@ internal fun turnedSupports(model: AnatomyModel, clip: Clip, onPurpose: Set<Stri
             val b = track.values[span.to].fingers ?: return 0.0
             return Math.toDegrees(kotlin.math.atan2(a[1] + (b[1] - a[1]) * span.mix, a[0] + (b[0] - a[0]) * span.mix))
         }
+        var seen = 0
         var anchor: Vec3? = null
+        var side0 = Vec3(1f, 0f, 0f)
         var first = 0.0
         var low = 0.0
         var high = 0.0
@@ -189,29 +235,42 @@ internal fun turnedSupports(model: AnatomyModel, clip: Clip, onPurpose: Set<Stri
             val pose = clip.poseAt(t, skeleton, gear)
             val world = skeleton.solve(pose)
             fun joint(name: String) = skeleton.requireJoint(name).let { world[it].apply(skeleton.joints[it].center) }
+            fun angle(joint: String, axis: String) = pose.angles.filter { it.joint == joint && it.axis == axis }.sumOf { it.deg.toDouble() }
+            val closed = limb.hand && angle("fingers_$side", "flex") >= CLOSED_HAND_DEG
+            skeleton.solveInto(pose, bones)
+            val planted = !closed && skins.getValue(limb).any { skin ->
+                val p = skinAll(skin.rest, skin.idx, skin.w, bones)
+                (2 until p.size step 3).any { p[it] <= PLANTED_GAP_MM } || still && (0 until p.size step 3).any {
+                    gripGap(gear, Vec3(p[it], p[it + 1], p[it + 2])) { g -> g.kind != EquipmentKind.FLOOR && g.id !in moving } <= PLANTED_GAP_MM
+                }
+            }
+            if (!planted) {
+                anchor = null
+                continue
+            }
             val a = joint(base)
             val b = joint(tip)
-            val closed = limb.hand && pose.angles.filter { it.joint == "fingers_$side" && it.axis == "flex" }.sumOf { it.deg.toDouble() } >= CLOSED_HAND_DEG
+            val from = anchor
+            val new = from == null || hypot(hypot((b.x - from.x).toDouble(), (b.y - from.y).toDouble()), (b.z - from.z).toDouble()) > PLANTED_SLIP_MM
             val along = if (limb.hand) Vec3(b.x - a.x, b.y - a.y, b.z - a.z) else {
                 val bone = skeleton.requireJoint(base)
-                val c = skeleton.joints[bone].center
-                val side1 = world[bone].apply(Vec3(c.x + 100f, c.y, c.z))
-                Vec3(side1.x - a.x, side1.y - a.y, side1.z - a.z)
+                val joint = skeleton.joints[bone]
+                if (new) side0 = turn(turn(joint.axes.getValue("flex"), joint.axes.getValue("inv"), -angle(base, "inv")), joint.axes.getValue("rot"), -angle(base, "rot"))
+                val c = joint.center
+                val end = world[bone].apply(Vec3(c.x + 100f * side0.x, c.y + 100f * side0.y, c.z + 100f * side0.z))
+                Vec3(end.x - a.x, end.y - a.y, end.z - a.z)
             }
             val dx = along.x.toDouble()
             val dy = along.y.toDouble()
             // Casi vertical no hay dirección que mirar.
-            val flat = hypot(dx, dy) > 0.35 * hypot(hypot(dx, dy), along.z.toDouble())
-            val supported = !closed && flat && (b.z <= PLANTED_REACH_MM || gripGap(gear, b) { it.kind != EquipmentKind.FLOOR && it.id !in moving } <= PLANTED_REACH_MM)
-            if (!supported) {
+            if (hypot(dx, dy) <= 0.35 * hypot(hypot(dx, dy), along.z.toDouble())) {
                 anchor = null
                 continue
             }
+            seen++
             val yaw = Math.toDegrees(kotlin.math.atan2(dy, dx)) - askedYaw(t)
-            val middle = Vec3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
-            val from = anchor
-            if (from == null || hypot(hypot((middle.x - from.x).toDouble(), (middle.y - from.y).toDouble()), (middle.z - from.z).toDouble()) > PLANTED_SLIP_MM) {
-                anchor = middle
+            if (new) {
+                anchor = b
                 first = yaw
                 low = 0.0
                 high = 0.0
@@ -225,10 +284,14 @@ internal fun turnedSupports(model: AnatomyModel, clip: Clip, onPurpose: Set<Stri
                 at = t
             }
         }
+        instants[limb.id] = seen
         if (worst > PLANTED_TURN_DEG) problems += "apoyo que gira: ${limb.id} gira %.0f° sin moverse del sitio (como mucho %.0f) en t=%.2f".format(worst, PLANTED_TURN_DEG, at)
     }
-    return problems
+    return Supports(instants, problems)
 }
+
+internal fun turnedSupports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = emptySet()) =
+    supports(model, clip, onPurpose).problems
 
 /** Instantes en los que se mide `closeToLegs`. */
 internal const val LEG_GAP_INSTANTS = 61
