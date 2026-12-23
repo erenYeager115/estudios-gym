@@ -1,6 +1,9 @@
 package com.estudiosgym.app.domain.anatomy
 
 import java.io.File
+import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.hypot
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,6 +25,53 @@ class ClipAuthorTest {
             clipProblems(model, clip, ClipCatalogTest.STRETCH_ALLOWED[clip.id].orEmpty()).map { "${clip.id}: $it" }
         }
         println("$file: ${clips.size} clips, ${bad.size} fallos")
+        // Dónde queda cada cosa en cada fotograma: ahorra tantear a ciegas. Solo al escribir un borrador.
+        if (!System.getenv("CLIPS").isNullOrBlank()) {
+            val report = clips.joinToString("\n") { positions(it) }
+            println(report)
+            File("build/clip-author.txt").apply { parentFile.mkdirs() }.writeText(report)
+        }
         assertTrue("$file:\n${bad.joinToString("\n")}", bad.isEmpty())
+    }
+
+    /**
+     * Por fotograma, en mm (x, y, z): cadera, rodilla, tobillo, articulación de los dedos, muñeca y barra; altura de talón y bola;
+     * y en grados la flexión de cadera y rodilla, el tronco (raíz → cuello, desde la vertical) y el muslo (sobre la horizontal).
+     */
+    private fun positions(clip: Clip): String {
+        val gear = clip.scene()
+        val out = StringBuilder("== ${clip.id}")
+        for (t in clip.timeline.times) {
+            val pose = clip.poseAt(t, skeleton, gear)
+            val world = skeleton.solve(pose)
+            fun at(joint: String) = skeleton.requireJoint(joint).let { world[it].apply(skeleton.joints[it].center) }
+            fun sole(limb: Limb, contact: String): Vec3 {
+                val p = Contacts.rest(skeleton, limb, contact)
+                val joint = skeleton.requireJoint(Contacts.joint(limb, contact))
+                return world[joint].apply(Vec3(p[0].toFloat(), p[1].toFloat(), p[2].toFloat()))
+            }
+            fun Vec3.mm() = "(%.0f, %.0f, %.0f)".format(Locale.ROOT, x, y, z)
+            fun degrees(a: Double, b: Double) = Math.toDegrees(atan2(a, b))
+            val root = at("root"); val neck = at("neck")
+            val trunk = degrees(hypot((neck.x - root.x).toDouble(), (neck.y - root.y).toDouble()), (neck.z - root.z).toDouble())
+            out.append("\n t=%.2f tronco %.0f° raíz %s".format(Locale.ROOT, t, trunk, root.mm()))
+            for (limb in Limb.entries) {
+                val side = limb.id.substringAfter('_')
+                if (limb.hand) {
+                    out.append(" | $side hombro ${at("shoulder_$side").mm()} codo ${at("elbow_$side").mm()} muñeca ${at("wrist_$side").mm()}")
+                } else {
+                    val hip = at("hip_$side"); val knee = at("knee_$side"); val ankle = at("ankle_$side")
+                    val thigh = degrees((hip.z - knee.z).toDouble(), hypot((hip.x - knee.x).toDouble(), (hip.y - knee.y).toDouble()))
+                    val flex = pose.angles.filter { it.joint == "knee_$side" && it.axis == "flex" }.sumOf { it.deg.toDouble() }
+                    val ankleFlex = pose.angles.filter { it.joint == "ankle_$side" && it.axis == "flex" }.sumOf { it.deg.toDouble() }
+                    out.append("\n    pie $side: cadera ${hip.mm()} rodilla ${knee.mm()} tobillo ${ankle.mm()} dedos ${at("toes_$side").mm()}")
+                    out.append(" talón z %.0f bola z %.0f | rodilla %.0f° tobillo %.0f° muslo %.0f°".format(Locale.ROOT, sole(limb, "heel").z, sole(limb, "ball").z, flex, ankleFlex, thigh))
+                }
+            }
+            for (piece in gear.pieces) if (piece.kind == EquipmentKind.BARBELL && "plates" !in piece.dto.params) {
+                out.append(" | ${piece.id} ${gear.point("${piece.id}.center").mm()}")
+            }
+        }
+        return out.toString()
     }
 }

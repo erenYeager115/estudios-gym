@@ -24,7 +24,7 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 | Ejercicio | Reparto | Por qué |
 |---|---|---|
 | `sentadilla-barra` — Sentadilla con barra | Propio | Hecho. |
-| `sentadilla-frontal` — Sentadilla frontal | Propio | Barra delante, codos altos y torso casi vertical. |
+| `sentadilla-frontal` — Sentadilla frontal | Propio | Barra delante, codos altos (brazo casi horizontal también abajo) y tronco más vertical que con la barra atrás (10–20° abajo). |
 | `sentadilla-goblet` — Sentadilla goblet | Propio | Mancuerna de pie ante el pecho, palmas en `cup_R`/`cup_L`. |
 | `sentadilla-mancuernas` — Sentadilla con dos mancuernas | Propio | Brazos colgando con dos mancuernas; el tronco se inclina más que en goblet. |
 | `prensa` — Prensa de piernas | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Placa: `FLOOR` pequeño girado y movido con `move` (pies: `dir` = su normal); respaldo: `INCLINE_BENCH`. |
@@ -36,7 +36,7 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 | `sentadilla-bulgara` — Sentadilla búlgara | Propio | Pie trasero en el banco, mancuernas a los lados. |
 | `sentadilla-bulgara-corporal` — Sentadilla búlgara sin peso | Propio | Silla (un banco corto) y manos en la cintura: los brazos cambian. |
 | `sentadilla-aire` — Sentadilla sin peso | Propio | Brazos al frente, sin material. |
-| `sentadilla-pistola` — Sentadilla a una pierna | Propio | Una pierna; ojo con la profundidad: el tobillo solo da 20°. |
+| `sentadilla-pistola` — Sentadilla a una pierna | Propio | Una pierna; el tobillo llega a −38° (usa como mucho ≈ −35°) y el tronco queda a ≈ 35°. |
 | `subida-cajon` — Subidas al banco | Propio | El banco hace de cajón. |
 
 ### Tarea 6 — Bisagra de cadera (13)
@@ -269,7 +269,7 @@ Campo desconocido, punto que no existe, ángulo fuera de límites o círculo = e
 | `forearm_X` | pron (0 = palma al frente) | 0/160 |
 | `wrist_X` | flex (− = extensión), abd radial | −90/80, −30/20 |
 | `hip_X` | flex, abd, rot externa | −30/125, −30/45, ±45 |
-| `ankle_X` | flex = de puntillas, inv, rot = punta hacia fuera (0 = la de reposo, ya unos 18° afuera; −18 = al frente) | −20/50, −15/35, −30/15 |
+| `ankle_X` | flex = de puntillas, inv, rot = punta hacia fuera (0 = la de reposo, ya unos 18° afuera; −18 = al frente) | −38/50, −15/35, −30/15 |
 | `toes_X` | flex (− = doblados al apoyar la bola) | −60/40 |
 | `fingers_X`, `fingertips_X`, `thumb_X` | flex = cerrar (nudillos, falanges, pulgar); **se ponen solos**, ver «Manos» | 0/70, 0/75, 0/60 |
 
@@ -352,25 +352,27 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
   y se apunta en `sin-animacion.md` con el motivo.
 
 **Recetas de la familia de sentadilla y zancada** (copia esos clips; los números están probados)
-- **Sentadilla:** el tobillo (20°) obliga a llevar la cadera atrás también a media bajada, no solo abajo. Con pies a ±180–210: arriba raíz (−60, 874) y tronco 3°; medio (≈150, 710) y 20–28°; abajo (≈230, 500) y 30–40°. Si los dedos se hunden en el suelo, +10–20 mm de cadera atrás en ese fotograma.
-- **Agarre delante (frontal):** con la IK el codo no puede ir delante (la muñeca queda casi en el hombro). Se hace **por ángulos** (`shoulder.flex` 72, `abd` 10, `rot` 45, `elbow` 146, `forearm.pron` 150, `wrist.flex` −85, `scapula.retr` −25, `uprot` 10) y la barra va en `thoracic` donde caen las manos.
+- **De pie:** piernas rectas (rodilla ≤ 5°) y las dos plantas apoyadas: con el tobillo en y 0, raíz z 875–880. Unas rodillas «algo blandas» se ven como media sentadilla.
+- **Sentadilla:** el tobillo va de −38 a 50 (no pases de ≈ −35 para dejar margen). Barra atrás, pies a ±180–210: arriba raíz (−74, 877) y tronco 9°; medio (120, 665) y 30°; abajo (150, 388) y 34°, cadera a la altura de la rodilla y barra sobre el medio del pie (y −44 a −49). Sin peso o con mancuernas: abajo (170, 390) y 28–30°. Goblet: (160, 355) y 11°. Si los dedos se hunden, +10–20 mm de cadera atrás en ese fotograma.
+- **Agarre delante (frontal):** con la IK el codo no puede ir delante, así que va **por ángulos**: `shoulder.flex` 80 arriba, 90 a media bajada y 96 abajo (si es fijo, los codos se caen al inclinar el tronco), `abd` 10, `rot` 60, `elbow` 146→142, `forearm.pron` 150, `wrist.flex` −85, `scapula.retr` −25, `uprot` −5, `elev` 10. La barra, en `thoracic` [0, −54, 305], con las muñecas y las escápulas en `contacts`. Tronco 1°/10°/16° y raíz (−7, 878), (100, 668), (150, 388): la barra queda en y −65 a −71, sobre el medio del pie (−50).
 - **Codo doblado y brazo al frente:** con `forearm.pron` 0 la palma mira al brazo, no arriba; para palma arriba, ~150.
 - **Mancuernas colgando:** `attachTo` la mano, sin `rotationDeg`, y `forearm.pron` 80 (agarre neutro). Brazos por ángulos: `shoulder.flex` ≈ inclinación del tronco.
 - **Manos en la cintura:** `shoulder` flex −10, abd 35, rot −60, `elbow` 95, `forearm.pron` 110, `wrist.flex` 10.
-- **Pie de atrás de una zancada:** `contact: ball`, `orient: none`; de pie, rodillas algo blandas (cadera z 872 y `ankle.flex` −10: con la pierna recta la IK salta entre dos soluciones); abajo `ankle.flex` −18, `toes.flex` −60 y la bola a z 25. Delante, paso largo: tobillo delantero a ~780 mm del trasero.
-- **Alternar las dos piernas** (ver `zancada-inversa`): `loop`, medio ciclo y su reflejo. `contact` y `orient` de un pie son los mismos en todo el clip, así que los dos van en `ball` y el delantero se apoya entero con `ankle.flex` −8 a −12; de pie, los dos iguales. Ojo: la altura de la cadera de un fotograma cambia la curva del tramo siguiente (un «la rodilla va y viene» se quita ahí).
-- **Andar en el sitio:** los pies apoyados resbalan hacia atrás mientras el cuerpo avanzaría; no juntes los pies entre pasos (mismo salto de rodilla).
+- **Pies de una zancada:** `contact: ankle`, `orient: none` en los dos (con `ball` y la pierna casi recta la IK salta entre dos soluciones, y para evitarlo había que doblar las rodillas de pie). El pie plano sale de `ankle.flex` = −inclinación de la espinilla: mírala en el informe de `ClipAuthorTest` y repite un par de veces. Añade fotogramas a mitad de cada tramo, o los dedos se hunden entre dos. Separación de tobillo a tobillo abajo: 575–600 mm (búlgara, ≈ 745).
+- **Alternar las dos piernas** (ver `zancada-inversa`): `loop`, medio ciclo y su reflejo. `contact` y `orient` de un pie son los mismos en todo el clip. De pie, los dos pies iguales. Ojo: la altura de la cadera de un fotograma cambia la curva del tramo siguiente (un «la rodilla va y viene» se quita ahí).
+- **Andar en el sitio:** los pies apoyados resbalan hacia atrás mientras el cuerpo avanzaría. Entre paso y paso hay que ponerse de pie de verdad: pie de apoyo plano bajo la cadera (rodilla ≈ 10°, raíz z 880) y el otro pasando a su lado.
+- **Subir a un banco:** arriba las dos rodillas ≤ 5°; el pie de atrás sale sin ponerse de puntillas (punta arriba) y sube antes de llegar al canto del banco (piensa en la piel, no en el hueso).
 - **Pie trasero en banco:** `contact: ankle`, `orient: none`, `ankle.flex` 45 arriba y 15 abajo, tobillo a ~50 mm sobre el borde.
-- **Prensa:** respaldo `backDeg` 30 y raíz −60°; carril a 30°; los pies van **240 mm por encima** de la línea del carril (si no, el tobillo no da). **Hack:** tronco 40° atrás, cadera por una recta a 40° de la vertical, pies 500 mm delante de la cadera de arriba.
+- **Prensa:** respaldo `backDeg` 30 y raíz −60°; plataforma que corre a 30° con los raíles **tocándola**; asas: barras lisas de 300 mm donde caen las manos (x ±389, y −64, z 558), con `wrist` y `fingers` en `contacts`; pies `toes` [−0.62, 0.5, 0.866], `pole` [−0.5, 0, 1] para llegar a 95° de rodilla. **Hack:** tronco 40° atrás, cadera por una recta a 40° de la vertical (370 mm de recorrido), pies 500 mm delante de la cadera de arriba sobre una plataforma levantada 90 mm con barras en los cantos.
 - **Un `FLOOR` visto de canto no se ve:** ponle barras lisas en los cantos (ver `prensa`).
 - **Con `mirror`, las piezas `_R`/`_L` tienen que ser reflejo:** una pieza girada en z lleva el giro cambiado de signo al otro lado.
 
 **Consejos aprendidos con los clips de prueba**
-- Pasa siempre `check(skeleton)`: dice el momento, el miembro y los milímetros o grados. Avisa de más de 2 mm sin llegar, mano a más de 20° o pie a más de 5° de lo pedido, codo o rodilla a más de 45° del polo, más de 6° de giro en 1/120 s, pie o material a más de 5 mm bajo el suelo y el resto del cuerpo a más de 25 mm, la punta del pie a más de 4° de lo pedido o girando más de 4° apoyada, la rodilla metida más de 15 mm o a más de 45 del pie, un codo o rodilla que va y viene dos veces entre fotogramas o a más de 1700 mm/s. Mientras un miembro se suelta o se fija (`free` en uno de los dos fotogramas) no se le pide que llegue.
+- Pasa siempre `check(skeleton)`: dice el momento, el miembro y los milímetros o grados. Avisa de más de 2 mm sin llegar, mano a más de 20° o pie a más de 5° de lo pedido, codo o rodilla a más de 45° del polo, más de 6° de giro en 1/120 s, pie o material a más de 5 mm bajo el suelo y el resto del cuerpo a más de 25 mm, la punta del pie a más de 4° de lo pedido o girando más de 4° apoyada, la rodilla metida más de 15 mm o a más de 45 del pie (y, con el pie plano, más de 90 mm por fuera de él, mire donde mire la punta), una mano cerrada sin material a menos de 40 mm del agarre, un codo o rodilla que va y viene dos veces entre fotogramas o a más de 1700 mm/s. Mientras un miembro se suelta o se fija (`free` en uno de los dos fotogramas) no se le pide que llegue.
 - **Hombro con la abducción cerca de 90° (84–96°):** ahí flexión y rotación hacen casi lo mismo y la IK puede quedarse corta alguna vez (3 de cada 6 000 posturas). Si `check` lo dice, mueve el objetivo o la raíz 10–20 mm o cambia un poco el polo.
 - Piernas rectas (plancha, flexión): fija `ankle`, no `ball`; con la bola hay dos soluciones y suele salir la rodilla doblada.
 - Muñecas muy dobladas (barra a la espalda): la mano queda torcida respecto a la barra y los dedos la tocan más. Si pasa de 8 mm, abre el agarre o cambia el polo del codo.
-- Sentadilla honda: el tobillo solo da 20° y abrir más la rodilla lo gasta antes; añade un fotograma intermedio con la cadera ya atrás o los pies se hunden.
+- Sentadilla honda: abrir más la rodilla gasta antes el tobillo (−38°); añade un fotograma intermedio con la cadera ya atrás o los pies se hunden.
 - Si el brazo casi no llega, acerca el objetivo 10–20 mm: del todo estirado, el codo se mueve muy deprisa.
 - Si `check` avisa del polo o de un salto, cambia el polo antes que el objetivo; evita el brazo justo de lado a 90° sin `uprot`.
 - Los pasos de cada ejercicio (`exercise_info.json`) mandan en agarre, postura y ángulos. Los de sacar y dejar la barra
