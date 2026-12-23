@@ -346,6 +346,11 @@ Hazlo al final, sobre las posturas (volver a pasarlo sobre su resultado conserva
 
 Suele venir de un punto que casi no pesa a la vista: `ritmo.py` frena todo el cuerpo para que ninguno dé un salto. En `sentadilla-pistola`, el pie suelto estaba casi quieto media bajada y luego salía cuatro veces más deprisa y hacia otro lado. Se arregla en la postura de en medio: que ese punto avance en cada tramo más o menos lo que le toca y no vuelva atrás. Si tiene que dar la vuelta (el pie que despega al andar), redondéala con una postura más.
 
+**Apoyos que giran.** `turnedSupports`: una mano o un pie apoyado (en el suelo o en material que no se mueve, sin agarrar) no puede girar sobre la vertical más de 5° sin moverse del sitio. La mano se mide de la muñeca a los nudillos; el pie, por el eje del tobillo, así que levantar el talón o rodar sobre la punta no cuenta. El apoyo acaba al levantarse o cuando su centro se va más de 40 mm.
+- En una mano `flat`, si gira es que sus `fingers` no se alcanzan en alguna de las dos posturas (límites de muñeca o antebrazo): pide una dirección que sí se alcance arriba y abajo, y mira el `yaw` en las dos.
+- En un pie `orient: none`, el giro sale de la espinilla: compénsalo con `ankle_X.rot` en los fotogramas donde empieza y acaba el apoyo.
+- Solo se admite el giro que manda la ficha (arqueras: «deja que la mano del brazo estirado gire»): se declara en `PIVOTS_ON_PURPOSE` de `ClipCatalogTest`, y aun así la mano solo puede girar lo que pidan sus `fingers`.
+
 **Roces.** La piel no puede entrar más de 5 mm en el material ni en el suelo. Lo que se apoya a propósito se declara: `"contacts": [{"piece":"banco","body":["hip_R","hip_L"],"mm":10}]` (`body` = articulaciones; `mm` 10 por defecto, 12 como mucho). No hace falta para la mano o el pie que toca su pieza (10 mm) ni para la mano que rodea su mango (8 mm). Los dedos cerrados que cruzan **otra** pieza sí son un fallo. Lo mira `skinInGear`, no `check`.
 
 **Comprobar.** Todo se hace desde `android/`; un clip no está acabado hasta que pasa y se ha mirado.

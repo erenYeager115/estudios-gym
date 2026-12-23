@@ -61,7 +61,10 @@ class ClipCatalogTest {
     @Test fun everyClipPassesItsChecks() {
         assertTrue(everyClip.isNotEmpty())
         assertEquals(emptySet<String>(), STRETCH_ALLOWED.keys - everyClip.map { it.id }.toSet())
-        val bad = everyClip.flatMap { clip -> clipProblems(model, clip, STRETCH_ALLOWED[clip.id].orEmpty()).map { "${clip.id}: $it" } }
+        assertEquals(emptySet<String>(), PIVOTS_ON_PURPOSE.keys - everyClip.map { it.id }.toSet())
+        val bad = everyClip.flatMap { clip ->
+            clipProblems(model, clip, STRETCH_ALLOWED[clip.id].orEmpty(), PIVOTS_ON_PURPOSE[clip.id].orEmpty()).map { "${clip.id}: $it" }
+        }
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
@@ -165,6 +168,37 @@ class ClipCatalogTest {
         assertEquals("parada de verdad", emptyList<String>(), found(0))
     }
 
+    /** Lo mismo moviendo solo un brazo: ni el cuello ni la raíz se mueven, así que solo lo puede ver la muñeca. */
+    @Test fun aNearStopOfOnlyAWristIsFound() {
+        val clip = parseClips(
+            """{"clips":[{"id":"x","nameEs":"X","durationS":1.3,"keys":[
+                {"t":0,"ease":"in","angles":{"shoulder_R.flex":0}},
+                {"t":0.5,"ease":"linear","angles":{"shoulder_R.flex":10.3}},
+                {"t":0.8,"ease":"out","angles":{"shoulder_R.flex":14}},
+                {"t":1.3,"angles":{"shoulder_R.flex":24.3}}]}]}""",
+            model.skeleton,
+        ).single()
+        val found = nearStops(model, clip)
+        assertEquals(found.toString(), 1, found.size)
+        assertTrue(found.single(), "wrist_R" in found.single())
+    }
+
+    /** De pie, el cuerpo entero gira sobre sí mismo y arrastra los pies; levantar el talón no es girar. */
+    @Test fun aPlantedFootThatTurnsIsFound() {
+        fun found(turnDeg: Int, heelDeg: Int): List<String> {
+            val clip = parseClips(
+                """{"clips":[{"id":"x","nameEs":"X","durationS":1,"keys":[
+                    {"t":0,"root":{"position":[0,0,880],"rotationDeg":[0,0,0]},"angles":{"ankle_R.flex":0,"toes_R.flex":0}},
+                    {"t":1,"root":{"position":[0,0,880],"rotationDeg":[0,0,$turnDeg]},"angles":{"ankle_R.flex":$heelDeg,"toes_R.flex":${-heelDeg}}}]}]}""",
+                model.skeleton,
+            ).single()
+            return turnedSupports(model, clip)
+        }
+        assertEquals("quietos", emptyList<String>(), found(0, 0))
+        assertEquals("talón arriba", emptyList<String>(), found(0, 25).filter { "foot_R" in it })
+        assertEquals("los dos pies giran", 2, found(12, 0).size)
+    }
+
     /** El material de `needed` sin ninguna pieza en `drawn`. Las máquinas y el soporte se montan como se puede: no se miran. */
     private fun missingGear(needed: List<Equipment>, drawn: List<String>): List<Equipment> =
         needed.filter { gear -> PIECES[gear]?.none { it in drawn } == true }
@@ -243,9 +277,14 @@ class ClipCatalogTest {
          */
         val STRETCH_ALLOWED: Map<String, Map<String, Int>> = mapOf("sentadilla-frontal" to mapOf("chest_mid_R" to 1))
 
+        /**
+         * Manos apoyadas que giran porque lo manda la ficha, clip → manos: solo se les descuenta el giro que piden sus `fingers`.
+         * Arqueras: «Deja que la mano del brazo estirado gire en el suelo para que el brazo no se retuerza».
+         */
+        val PIVOTS_ON_PURPOSE: Map<String, Set<String>> = mapOf("flexiones-arqueras" to setOf("hand_R", "hand_L"))
+
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
         private val WITHOUT_CLIP = setOf(
-
         "aperturas-mancuernas", "aperturas-polea", "contractora-pecho", "cruce-polea-baja",
         "remo-barra", "remo-t",
         "remo-mancuernas-inclinado", "remo-banco-inclinado", "remo-polea-sentado", "remo-maquina", "jalon-pecho", "jalon-agarre-cerrado",
@@ -257,7 +296,7 @@ class ClipCatalogTest {
         "curl-mancuernas", "curl-martillo", "curl-inclinado", "curl-concentrado", "curl-predicador-maquina", "curl-predicador-barra", "curl-polea",
         "curl-martillo-cuerda", "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
         "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "maquina-triceps", "fondos-asistidos",
-        "fondos-triceps", "fondos-banco",
+        "fondos-triceps", "fondos-banco", "flexiones-diamante",
         "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna",
         "curl-femoral-tumbado", "curl-femoral-sentado", "curl-femoral-pie", "curl-femoral-mancuerna",
         "curl-femoral-deslizante", "curl-nordico",

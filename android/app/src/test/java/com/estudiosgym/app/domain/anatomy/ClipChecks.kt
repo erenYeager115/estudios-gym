@@ -142,11 +142,101 @@ private fun gripGap(gear: EquipmentScene, p: Vec3, counts: (EquipmentPiece) -> B
     return best
 }
 
+/** Lo más que puede girar (grados, visto desde arriba) una mano o un pie apoyados sin moverse del sitio. */
+private const val PLANTED_TURN_DEG = 5.0
+
+/**
+ * Sigue apoyado en el mismo sitio mientras el centro de la mano o del pie no se vaya más de esto. Tiene que sobrar para un giro
+ * sobre la muñeca o el tobillo: con 40 mm caben más de 25° antes de darlo por un apoyo nuevo.
+ */
+private const val PLANTED_SLIP_MM = 40.0
+
+/** ...y estén a esto como mucho del suelo o de un material que no se mueve. */
+private const val PLANTED_REACH_MM = 45.0
+
+/**
+ * Manos abiertas y pies de apoyo que giran sobre sí mismos, vistos desde arriba. En la mano se mira de la muñeca a los
+ * nudillos; en el pie, su eje de lado a lado, que no cambia al levantar el talón ni al rodar sobre los dedos. Cada apoyo empieza
+ * donde toca y acaba al levantarse o al moverse de sitio; las manos cerradas (agarran) y el material que se mueve no se miran.
+ *
+ * `onPurpose` son las manos a las que la ficha manda girar: de ellas se descuenta el giro que piden sus `fingers`, y solo ese.
+ */
+internal fun turnedSupports(model: AnatomyModel, clip: Clip, onPurpose: Set<String> = emptySet()): List<String> {
+    val skeleton = model.skeleton
+    val gear = clip.scene()
+    val moving = clip.equipment.filter { it.attachTo != null }.map { it.id }.toSet() + clip.pieces.filter { it.position.values.size > 1 || it.turn.values.size > 1 || (it.lever?.values?.size ?: 0) > 1 }.map { clip.equipment[it.piece].id }
+    val problems = mutableListOf<String>()
+    for (limb in Limb.entries) {
+        val side = limb.id.substringAfter('_')
+        val (base, tip) = if (limb.hand) "wrist_$side" to "fingers_$side" else "ankle_$side" to "toes_$side"
+        val asked = clip.steps.mapNotNull { it.limb }.firstOrNull { it.limb == limb && limb.id in onPurpose }
+        fun askedYaw(t: Float): Double {
+            val track = asked?.track ?: return 0.0
+            val span = Span()
+            track.locate(clip.timeline.eased(t), span)
+            val a = track.values[span.from].fingers ?: return 0.0
+            val b = track.values[span.to].fingers ?: return 0.0
+            return Math.toDegrees(kotlin.math.atan2(a[1] + (b[1] - a[1]) * span.mix, a[0] + (b[0] - a[0]) * span.mix))
+        }
+        var anchor: Vec3? = null
+        var first = 0.0
+        var low = 0.0
+        var high = 0.0
+        var worst = 0.0
+        var at = 0f
+        for (i in 0 until POSE_INSTANTS) {
+            val t = clip.durationS * i / (POSE_INSTANTS - 1)
+            val pose = clip.poseAt(t, skeleton, gear)
+            val world = skeleton.solve(pose)
+            fun joint(name: String) = skeleton.requireJoint(name).let { world[it].apply(skeleton.joints[it].center) }
+            val a = joint(base)
+            val b = joint(tip)
+            val closed = limb.hand && pose.angles.filter { it.joint == "fingers_$side" && it.axis == "flex" }.sumOf { it.deg.toDouble() } >= CLOSED_HAND_DEG
+            val along = if (limb.hand) Vec3(b.x - a.x, b.y - a.y, b.z - a.z) else {
+                val bone = skeleton.requireJoint(base)
+                val c = skeleton.joints[bone].center
+                val side1 = world[bone].apply(Vec3(c.x + 100f, c.y, c.z))
+                Vec3(side1.x - a.x, side1.y - a.y, side1.z - a.z)
+            }
+            val dx = along.x.toDouble()
+            val dy = along.y.toDouble()
+            // Casi vertical no hay dirección que mirar.
+            val flat = hypot(dx, dy) > 0.35 * hypot(hypot(dx, dy), along.z.toDouble())
+            val supported = !closed && flat && (b.z <= PLANTED_REACH_MM || gripGap(gear, b) { it.kind != EquipmentKind.FLOOR && it.id !in moving } <= PLANTED_REACH_MM)
+            if (!supported) {
+                anchor = null
+                continue
+            }
+            val yaw = Math.toDegrees(kotlin.math.atan2(dy, dx)) - askedYaw(t)
+            val middle = Vec3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
+            val from = anchor
+            if (from == null || hypot(hypot((middle.x - from.x).toDouble(), (middle.y - from.y).toDouble()), (middle.z - from.z).toDouble()) > PLANTED_SLIP_MM) {
+                anchor = middle
+                first = yaw
+                low = 0.0
+                high = 0.0
+                continue
+            }
+            val turned = (yaw - first + 900.0) % 360.0 - 180.0
+            low = minOf(low, turned)
+            high = maxOf(high, turned)
+            if (high - low > worst) {
+                worst = high - low
+                at = t
+            }
+        }
+        if (worst > PLANTED_TURN_DEG) problems += "apoyo que gira: ${limb.id} gira %.0f° sin moverse del sitio (como mucho %.0f) en t=%.2f".format(worst, PLANTED_TURN_DEG, at)
+    }
+    return problems
+}
+
 /** Instantes en los que se mide `closeToLegs`. */
 internal const val LEG_GAP_INSTANTS = 61
 
 /** Todo lo que falla en un clip; vacía = bien. `allowed` son las aristas que se le admiten fuera de margen, por pieza. */
-internal fun clipProblems(model: AnatomyModel, clip: Clip, allowed: Map<String, Int> = emptyMap()): List<String> {
+internal fun clipProblems(
+    model: AnatomyModel, clip: Clip, allowed: Map<String, Int> = emptyMap(), pivots: Set<String> = emptySet(),
+): List<String> {
     val stretch = stretched(model, clip)
     return clip.check(model.skeleton) +
         poseProblems(model, clip) +
@@ -158,6 +248,7 @@ internal fun clipProblems(model: AnatomyModel, clip: Clip, allowed: Map<String, 
         armProblems(model, clip) +
         speedBursts(model, clip) +
         nearStops(model, clip) +
+        turnedSupports(model, clip, pivots) +
         clip.closeToLegs.mapNotNull { id ->
             val gaps = gapToLegs(model, clip, id, LEG_GAP_INSTANTS)
             val (t, mm) = gaps.maxBy { it.second }
