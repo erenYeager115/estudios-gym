@@ -1,5 +1,6 @@
 package com.estudiosgym.app.domain.anatomy
 
+import com.estudiosgym.app.domain.training.Equipment
 import com.estudiosgym.app.domain.training.realCatalog
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -63,6 +64,32 @@ class ClipCatalogTest {
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
+    @Test fun everyClipDrawsTheGearOfItsExercise() {
+        val bad = realCatalog().all.mapNotNull { exercise ->
+            val clip = library.forExercise(exercise.id) ?: return@mapNotNull null
+            missingGear(exercise.equipment, clip.equipment.map { it.kind }).takeIf { it.isNotEmpty() }?.let { "${exercise.id}: falta $it" }
+        }
+        assertEquals(emptyList<String>(), bad)
+    }
+
+    /** Se le quita a cada clip cada pieza que pide su ejercicio: la comprobación tiene que notarlo siempre. */
+    @Test fun aClipWithoutOneOfItsPiecesIsFound() {
+        var tried = 0
+        for (exercise in realCatalog().all) {
+            val drawn = library.forExercise(exercise.id)?.equipment?.map { it.kind } ?: continue
+            for (needed in exercise.equipment) {
+                val pieces = PIECES[needed] ?: continue
+                assertEquals(exercise.id, listOf(needed), missingGear(listOf(needed), drawn.filterNot { it in pieces }))
+                tried++
+            }
+        }
+        assertTrue(tried > 0)
+    }
+
+    /** El material de `needed` sin ninguna pieza en `drawn`. Las máquinas y el soporte se montan como se puede: no se miran. */
+    private fun missingGear(needed: List<Equipment>, drawn: List<String>): List<Equipment> =
+        needed.filter { gear -> PIECES[gear]?.none { it in drawn } == true }
+
     @Test fun edgesOverTheAllowanceAndUnneededAllowancesFail() {
         assertEquals(emptyList<String>(), stretchProblems(mapOf("lats_L" to 3), mapOf("lats_L" to 3)))
         assertEquals(listOf("piel estirada: lats_L: 4 aristas (se admiten 3)"), stretchProblems(mapOf("lats_L" to 4), mapOf("lats_L" to 3)))
@@ -122,6 +149,15 @@ class ClipCatalogTest {
     }
 
     companion object {
+        /** Con qué piezas se dibuja cada material del catálogo. */
+        private val PIECES: Map<Equipment, Set<String>> = mapOf(
+            Equipment.BARBELL to setOf("BARBELL", "EZ_BAR"),
+            Equipment.DUMBBELL to setOf("DUMBBELL"),
+            Equipment.CABLE to setOf("CABLE"),
+            Equipment.BENCH to setOf("FLAT_BENCH", "INCLINE_BENCH"),
+            Equipment.PULLUP_BAR to setOf("PULLUP_BAR"),
+        )
+
         /**
          * Aristas de piel que se admiten fuera de margen, clip → pieza → cuántas como mucho: un clip correcto que deja unas pocas
          * no se deforma fuera de técnica. **Tiene que quedar vacía tras el reajuste final de los pesos.**
@@ -135,7 +171,7 @@ class ClipCatalogTest {
         "flexiones-inclinadas", "flexiones-rodillas", "flexiones", "flexiones-declinadas", "flexiones-arqueras", "remo-barra", "remo-t",
         "remo-mancuernas-inclinado", "remo-banco-inclinado", "remo-polea-sentado", "remo-maquina", "jalon-pecho", "jalon-agarre-cerrado",
         "jalon-brazos-rectos", "dominada-supinacion", "dominada-negativa", "dominada-asistida", "remo-invertido", "peso-muerto", "face-pull",
-        "elevaciones-y-t", "pullover-mancuerna", "encogimientos-barra", "encogimientos-mancuernas", "hiperextensiones", "superman",
+        "elevaciones-y-t", "pullover-mancuerna", "encogimientos-barra", "encogimientos-mancuernas", "superman",
         "press-militar-barra", "press-hombro-mancuernas-sentado", "press-hombro-mancuernas-pie", "press-arnold", "press-hombro-maquina",
         "flexiones-pica", "elevaciones-laterales", "elevaciones-laterales-polea", "elevaciones-laterales-maquina", "pajaros-mancuernas",
         "pajaros-banco", "contractora-inversa", "pajaros-polea", "elevaciones-frontales", "rotacion-externa-polea", "remo-menton", "curl-barra",
@@ -143,10 +179,10 @@ class ClipCatalogTest {
         "curl-martillo-cuerda", "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
         "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "press-cerrado", "maquina-triceps", "fondos-asistidos",
         "fondos-triceps", "fondos-banco", "flexiones-cerradas-rodillas", "flexiones-diamante",
-        "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna", "peso-muerto-rumano", "peso-muerto-rumano-mancuernas",
-        "peso-muerto-piernas-rigidas", "buenos-dias", "curl-femoral-tumbado", "curl-femoral-sentado", "curl-femoral-pie", "curl-femoral-mancuerna",
-        "curl-femoral-deslizante", "curl-nordico", "hip-thrust-barra", "hip-thrust-mancuerna", "hip-thrust-maquina", "peso-muerto-sumo",
-        "pull-through", "puente-gluteo", "puente-gluteo-una-pierna", "puente-mantenido", "patada-gluteo-polea", "patada-gluteo-suelo",
+        "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna", 
+        "curl-femoral-tumbado", "curl-femoral-sentado", "curl-femoral-pie", "curl-femoral-mancuerna",
+        "curl-femoral-deslizante", "curl-nordico", "peso-muerto-sumo",
+        "puente-mantenido", "patada-gluteo-polea", "patada-gluteo-suelo",
         "maquina-abductora", "abduccion-polea", "abduccion-tumbado", "maquina-aductora", "gemelos-pie-maquina", "gemelos-sentado-maquina",
         "gemelos-prensa", "gemelos-mancuernas", "gemelos-barra", "gemelos-sentado-mancuerna", "gemelos-peso-corporal", "gemelos-una-pierna",
         "crunch", "crunch-polea", "crunch-maquina", "elevacion-piernas-suelo", "elevacion-rodillas-colgado", "elevacion-piernas-colgado",
