@@ -8,7 +8,7 @@ que dice qué clip usa. Los que no la tienen salen sin animación (y sin cargar 
 - **Propio:** el ejercicio tiene su clip, con su mismo id. Para escribirlo se puede partir de una copia de otro parecido.
 - **Variante:** usa el clip de otro cambiando material o ángulos fijos. Solo cuando el resto del movimiento es idéntico.
 - **Material esquemático:** cualquier pieza puede colgar de cualquier articulación (`attachTo`; una barra lisa corta,
-  `lengthMm` desde 300 y `plates` 0, sirve de almohadilla), girarse y moverse con `move`; un `FLOOR` pequeño e inclinado
+  `lengthMm` desde 300 y `plates` 0, sirve de almohadilla; las `MACHINE` ya traen rodillo con superficies), girarse y moverse con `move`; un `FLOOR` pequeño e inclinado
   hace de plataforma. Con eso se intentan las máquinas que no existen como pieza.
 - **Difícil:** con el material o el esqueleto actuales saldría una técnica engañosa. Se publica sin animación y se lista
   al usuario; si se amplía el material, se revisa.
@@ -25,10 +25,10 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 |---|---|---|
 | `sentadilla-barra` — Sentadilla con barra | Propio | Hecho. |
 | `sentadilla-frontal` — Sentadilla frontal | Propio | Barra delante, codos altos y torso casi vertical. |
-| `sentadilla-goblet` — Sentadilla goblet | Propio | Una mancuerna en vertical ante el pecho, sujeta con las dos manos. |
+| `sentadilla-goblet` — Sentadilla goblet | Propio | Mancuerna de pie ante el pecho, palmas en `cup_R`/`cup_L`. |
 | `sentadilla-mancuernas` — Sentadilla con dos mancuernas | Propio | Brazos colgando con dos mancuernas; el tronco se inclina más que en goblet. |
-| `prensa` — Prensa de piernas | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Plataforma: un `FLOOR` pequeño (`widthMm`/`lengthMm` desde 100) inclinado, que se mueve con `move` bajo los pies. |
-| `sentadilla-hack` — Sentadilla hack | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Respaldo y plataforma con `FLOOR` inclinados; hombreras: barras lisas cortas en los hombros. |
+| `prensa` — Prensa de piernas | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Placa: `FLOOR` pequeño girado y movido con `move` (pies: `dir` = su normal); respaldo: `INCLINE_BENCH`. |
+| `sentadilla-hack` — Sentadilla hack | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Placa y respaldo con `FLOOR` girados; hombreras: barras lisas cortas sobre los hombros, declaradas en `contacts`. |
 | `sentadilla-multipower` — Sentadilla en multipower | Propio | Barra que baja recta y pies adelantados; el soporte hace de guías. |
 | `zancada-mancuernas` — Zancadas con mancuernas | Propio | Paso al frente y vuelta. |
 | `zancada-caminando` — Zancadas caminando | Propio | En el sitio (los pies se deslizan hacia atrás): un bucle no puede avanzar sin saltar. |
@@ -44,7 +44,7 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 | Ejercicio | Reparto | Por qué |
 |---|---|---|
 | `peso-muerto` — Peso muerto | Propio | Desde el suelo, agarre por fuera de las piernas. |
-| `hiperextensiones` — Extensiones de espalda en banco romano | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Apoyo de cadera: banco inclinado o barra lisa corta; otra barra sujeta los tobillos. |
+| `hiperextensiones` — Extensiones de espalda en banco romano | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Cadera en un `INCLINE_BENCH`; tobillos bajo el rodillo de una `MACHINE` (`contact: calf`). |
 | `peso-muerto-rumano` — Peso muerto rumano con barra | Propio | Rodillas algo dobladas y fijas, hasta media espinilla. |
 | `peso-muerto-rumano-mancuernas` — Peso muerto rumano con mancuernas | Propio | Dos mancuernas: las manos ya no van a una barra. |
 | `peso-muerto-piernas-rigidas` — Peso muerto con piernas rígidas | Propio | Piernas casi rectas y menos recorrido; la rodilla la decide la raíz, no un parámetro. |
@@ -92,7 +92,7 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 | Ejercicio | Reparto | Por qué |
 |---|---|---|
 | `remo-barra` — Remo con barra | Propio | Tronco inclinado, barra al ombligo. |
-| `remo-t` — Remo en barra T | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Barra girada con un extremo en el suelo (`move` para subirla); como agarre, una barra lisa corta en las manos. |
+| `remo-t` — Remo en barra T | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. `BARBELL` girada con un extremo en el suelo (`move`); agarre: barra lisa corta unida a `hand_R`, que cierra las manos. |
 | `remo-mancuerna-una-mano` — Remo con una mancuerna | Propio | Hecho. |
 | `remo-mancuernas-inclinado` — Remo inclinado con dos mancuernas | Propio | Dos mancuernas, agarre neutro. |
 | `remo-banco-inclinado` — Remo con el pecho en banco inclinado | Propio | Boca abajo en el banco inclinado. |
@@ -118,12 +118,12 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 | `cruce-polea-baja` — Cruce de poleas desde abajo | Propio | Dos cables bajos, sube en arco. |
 | `jalon-brazos-rectos` — Jalón con brazos rectos | Propio | Cable alto, brazos rectos. |
 | `elevaciones-y-t` — Elevaciones en Y y T tumbado | Propio | Boca abajo; alterna Y y T (`loop`). |
-| `pullover-mancuerna` — Pullover con mancuerna | Propio | Una mancuerna con las dos manos por detrás de la cabeza. |
+| `pullover-mancuerna` — Pullover con mancuerna | Propio | Palmas en `cup_*`, por detrás de la cabeza (receta en la guía; pide permiso de aristas). |
 | `encogimientos-barra` — Encogimientos con barra | Propio | Solo sube el omóplato (`scapula.elev`). |
 | `encogimientos-mancuernas` — Encogimientos con mancuernas | Propio | Igual, con los brazos a los lados y dos mancuernas. |
 | `elevaciones-laterales` — Elevaciones laterales con mancuernas | Propio | Brazos en cruz. |
 | `elevaciones-laterales-polea` — Elevaciones laterales en polea | Propio | Un brazo y un cable cruzado. |
-| `elevaciones-laterales-maquina` — Elevaciones laterales en máquina | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Almohadillas: barras lisas cortas unidas a `elbow_R` y `elbow_L`. |
+| `elevaciones-laterales-maquina` — Elevaciones laterales en máquina | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Sentado; almohadillas: barras lisas cortas unidas a `elbow_R` y `elbow_L`. |
 | `pajaros-mancuernas` — Pájaros con mancuernas | Propio | Tronco muy inclinado, de pie. |
 | `pajaros-banco` — Pájaros apoyado en banco inclinado | Propio | Boca abajo en el banco a 30°. |
 | `contractora-inversa` — Contractora inversa | Difícil | La palanca no puede abrirse en horizontal. Opción: brazos sin palanca y asas cortas en las manos, si no engaña. |
@@ -142,26 +142,26 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 | `extension-polea-barra` — Extensión de tríceps en polea con barra | Propio | Codos pegados, empuja abajo. |
 | `extension-polea-cuerda` — Extensión de tríceps en polea con cuerda | Propio | Cuerda: dos cables, manos neutras que se separan. |
 | `extension-sobre-cabeza-polea` — Extensión sobre la cabeza en polea | Propio | De espaldas a la polea. |
-| `extension-sobre-cabeza-mancuerna` — Extensión sobre la cabeza con mancuerna | Propio | Una mancuerna con las dos manos tras la cabeza. |
+| `extension-sobre-cabeza-mancuerna` — Extensión sobre la cabeza con mancuerna | Propio | Palmas en `cup_*` tras la cabeza (receta en la guía). |
 | `patada-triceps` — Patada de tríceps | Propio | Tronco inclinado, un brazo. |
 | `press-frances` — Press francés | Propio | Tumbado, barra a la frente. |
 | `maquina-triceps` — Extensión de tríceps en máquina | Propio | Sentado, palanca. |
-| `extension-cuadriceps` — Extensión de cuádriceps | Propio | Sentado, rodillo en el empeine (palanca). |
-| `curl-femoral-tumbado` — Curl femoral tumbado | Propio | Boca abajo, palanca con rodillo tras los tobillos. |
-| `curl-femoral-sentado` — Curl femoral sentado | Propio | Sentado, palanca. |
-| `curl-femoral-pie` — Curl femoral de pie en máquina | Propio | De pie, una pierna, palanca. |
+| `extension-cuadriceps` — Extensión de cuádriceps | Propio | Sentado; `contact: shin` en `pad_back_R` del rodillo. |
+| `curl-femoral-tumbado` — Curl femoral tumbado | Propio | Boca abajo; rodillo tras los tobillos (`contact: calf`). |
+| `curl-femoral-sentado` — Curl femoral sentado | Propio | Sentado; `contact: calf` en `pad_front_R`. |
+| `curl-femoral-pie` — Curl femoral de pie en máquina | Propio | De pie, una pierna; rodillo con `contact: calf`. |
 | `curl-femoral-mancuerna` — Curl femoral con mancuerna | Propio | Mancuerna sujeta entre los pies. |
 | `curl-femoral-deslizante` — Curl femoral deslizando los pies | Propio | Puente y talones que se deslizan. |
 | `curl-nordico` — Curl nórdico | Propio | La raíz gira alrededor de las rodillas (varios fotogramas). |
 | `patada-gluteo-polea` — Patada de glúteo en polea | Propio | Cable en el tobillo. |
 | `patada-gluteo-suelo` — Patada de glúteo en cuadrupedia | Propio | Cuadrupedia. |
-| `maquina-abductora` — Máquina de abductores | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Sentado, con barras lisas cortas por fuera de `knee_R` y `knee_L`. |
+| `maquina-abductora` — Máquina de abductores | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Sentado; barras lisas cortas por fuera de `knee_R` y `knee_L`. |
 | `abduccion-polea` — Abducción de cadera en polea | Propio | Cable en el tobillo, pierna al lado. |
 | `abduccion-tumbado` — Abducción de cadera tumbado | Propio | De lado en el suelo (postura solo por ángulos). |
-| `maquina-aductora` — Máquina de aductores | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Sentado, con barras lisas cortas por dentro de `knee_R` y `knee_L`. |
+| `maquina-aductora` — Máquina de aductores | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. Sentado; barras lisas cortas por dentro de `knee_R` y `knee_L`. |
 | `gemelos-pie-maquina` — Elevación de talones de pie en máquina | Propio | Hombreras con la palanca; escalón (banco bajo). |
 | `gemelos-sentado-maquina` — Elevación de talones sentado en máquina | Propio | Sentado, rodillo sobre los muslos. |
-| `gemelos-prensa` — Elevación de talones en prensa | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. La plataforma de `prensa`; solo giran los tobillos y la acompañan. |
+| `gemelos-prensa` — Elevación de talones en prensa | Propio | Material esquemático; si no queda claro, a `WITHOUT_CLIP`. La placa de `prensa`; pies `orient: none` y solo se mueve el tobillo. |
 | `gemelos-mancuernas` — Elevación de talones con mancuernas | Propio | Escalón y mancuernas a los lados. |
 | `gemelos-barra` — Elevación de talones con barra | Propio | Barra a la espalda. |
 | `gemelos-sentado-mancuerna` — Elevación de talones sentado con mancuerna | Propio | Sentado, mancuerna sobre el muslo. |
@@ -197,10 +197,13 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 | `colgarse-barra` — Colgarse de la barra | Propio | Colgado, respiración leve. |
 | `paseo-granjero` — Paseo del granjero | Propio | Andar en el sitio con dos mancuernas. |
 
-## La tabla
+## Guía para escribir clips
+
+**Archivo:** `android/app/src/main/assets/exercise_clips.json`, con los clips y la tabla que dice cuál usa cada ejercicio.
+Campo desconocido, punto que no existe, ángulo fuera de límites o círculo = error que nombra el clip.
 
 ```json
-{"clips": [ … ],
+{"clips": [ …clips, como el de abajo… ],
  "exercises": {
    "curl-barra": {"clip": "curl-barra"},
    "curl-martillo": {"clip": "curl-mancuernas", "params": {"angles": {"forearm_R.pron": 80}}},
@@ -209,42 +212,16 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
      {"id": "cable", "kind": "CABLE", "position": [0, -900, 0], "attachTo": "barra.center", "params": {"heightMm": 150}}]}}}
 ```
 
-(Los números del ejemplo son orientativos.)
+(Los números de las variantes son orientativos.)
 
-- `equipment`: cada pieza **sustituye entera** a la del mismo `id` del clip o, si no hay ninguna, se añade.
-- `params.angles`: el ángulo vale eso en **todo** el clip (se quita de los demás fotogramas). Con `mirror` basta el lado `_R`.
-  Por eso `curl-mancuernas` tiene que mover los brazos **por ángulos**, con las mancuernas en las manos.
-- La clave es el id del catálogo (`exercises.json`); `clip` es el id de un elemento de `clips`.
-- TalkBack anuncia el nombre del ejercicio que se está viendo, aunque comparta clip o sea una variante.
-- Todo clip de `clips` tiene que usarlo algún ejercicio.
-- Una variante no puede **quitar** piezas: no hay `remove`. Se añadirá cuando una familia lo necesite.
+- La clave de `exercises` es el id del catálogo (`exercises.json`); `clip` es el `id` de un elemento de `clips`. Todo clip
+  tiene que usarlo algún ejercicio.
+- Variante: cada pieza de `equipment` **sustituye entera** a la del mismo `id` o, si no la hay, se añade (no se pueden
+  quitar: no hay `remove`, se añadirá si una familia lo necesita). `params.angles` vale eso en **todo** el clip; con
+  `mirror` basta el `_R`. Por eso `curl-mancuernas` tiene que mover los brazos **por ángulos**.
+- `nameEs` es el del ejercicio en el catálogo. TalkBack anuncia el ejercicio que se ve, aunque comparta clip.
 - Al añadir un ejercicio, quítalo de `WITHOUT_CLIP` en `ClipCatalogTest.kt`.
 
-## Comprobar y mirar
-
-Desde `android/`: `./gradlew testDebugUnitTest --tests '*ClipCatalogTest'` repasa cada clip y cada variante:
-
-- `Clip.check`: límites, manos y pies en su sitio, polos, suelo y saltos.
-- Piel contra material y suelo (`skinInGear`): lo que se toca a propósito se declara en el clip,
-  `"contacts": [{"piece": "banco", "body": ["hip_R", "hip_L"], "mm": 10}]` (`body` son articulaciones; `mm` 10 por
-  omisión y 12 como mucho). La mano o el pie que agarra o lleva la pieza no hace falta. El cable no se mira.
-- Estirado de la piel (`edgeStretch`) en 31 instantes. Con los pesos antiguos de `anatomy.bin` sale en rojo en los clips
-  de muestra; no se ensancha el margen ni se recorta el recorrido para taparlo.
-
-Desde `tools/anatomia/`: `python -I clips/hoja.py <id...>` deja un PNG por clip en `android/app/build/clip-sheets/png/`
-(columnas: principio, mitad y final, o los cuatro cuartos en un `loop`; arriba de frente, abajo desde la derecha del cuerpo). **Mira todos:** la prueba no
-sabe si la postura es la del ejercicio ni si la trayectoria de la barra es razonable. Lo que no quede bien vuelve a
-`WITHOUT_CLIP` y se apunta en `sin-animacion.md` con el motivo.
-
-## Lo que viene en el esqueleto (todavía no está)
-
-- **Manos que se cierran en los agarres:** automático, sin tocar los clips. Hoy los dedos salen rectos sobre las barras.
-- **Giro del pie (`ankle.rot`):** hoy, con el pie plano, la punta queda unos 18–24° más abierta que la rodilla, sea cual
-  sea el polo. No lo compenses deformando la rodilla.
-
-## Guía para escribir clips
-
-**Archivo:** los clips van en la lista `clips` de `exercise_clips.json`. Campo desconocido, punto que no existe, ángulo fuera de límites o círculo = error que nombra el clip.
 **Unidades:** mm, grados, segundos. **Mundo:** +x izquierda del cuerpo, +y espalda, +z arriba, suelo z = 0; el cuerpo mira a −y. La derecha está en x < 0.
 
 ```json
@@ -258,7 +235,7 @@ sabe si la postura es la del ejercicio ni si la trayectoria de la barra es razon
   {"t":1.2,"move":{"barra":{"position":[0,175,702]}}}]}
 ```
 
-**Tiempo.** `pingpong`: `durationS` es solo la ida. `loop`: vuelve al primer fotograma interpolando; si hay uno en t = `durationS` tiene que ser igual al primero, también en `pole`, `dir` y `fingers`.
+**Tiempo.** `pingpong`: `durationS` es solo la ida. `loop`: vuelve al primer fotograma interpolando; si hay uno en t = `durationS` tiene que ser igual al primero, también en `pole`, `dir`, `fingers` y `toes`.
 
 **Suavizado.** `ease` dice cómo pasa el tiempo **para todo el clip** entre este fotograma y el siguiente: `smooth` (arranca y frena; por defecto), `linear`, `in` (solo arranca despacio), `out` (solo frena). Un valor que no nombra el fotograma de en medio lo cruza al mismo paso que lo demás.
 - `smooth` + `smooth` **se para** en el fotograma de en medio. Úsalo solo si quieres una pausa.
@@ -271,7 +248,7 @@ sabe si la postura es la del ejercicio ni si la trayectoria de la barra es razon
  "angles":{"wrist_R.flex":-40},
  "ik":[{"limb":"hand_R","target":"barra.grip_R","pole":[-0.8,-0.5,-0.8]}]}
 ```
-- Los ángulos pasan a `_L` con el mismo signo. En `world:`, `pole`, `dir` y `fingers` se cambia el signo de la x. `barra.grip_R` pasa a `barra.grip_L`, y `cajon_R.top` a `cajon_L.top` si existe esa pieza.
+- Los ángulos pasan a `_L` con el mismo signo. En `world:`, `pole`, `dir`, `fingers` y `toes` se cambia el signo de la x. `barra.grip_R` pasa a `barra.grip_L`, y `cajon_R.top` a `cajon_L.top` si existe esa pieza.
 - Lo que escribas de la izquierda manda **en todo el clip**: un ángulo o un miembro `_L` que salga en cualquier fotograma ya no se copia en ninguno.
 - El tronco y el material no se reflejan: pon tú las dos mancuernas.
 - Da error: un `_L` sin pareja a la derecha, un punto sin pareja (`barra.center`: escribe tú `hand_L`), la raíz fuera de x = 0 o girada hacia un lado con miembros fijados, y una pieza en `hand_R` sin otra igual en `hand_L`.
@@ -292,51 +269,98 @@ sabe si la postura es la del ejercicio ni si la trayectoria de la barra es razon
 | `forearm_X` | pron (0 = palma al frente) | 0/160 |
 | `wrist_X` | flex (− = extensión), abd radial | −90/80, −30/20 |
 | `hip_X` | flex, abd, rot externa | −30/125, −30/45, ±45 |
-| `ankle_X` | flex = de puntillas, inv | −20/50, −15/35 |
+| `ankle_X` | flex = de puntillas, inv, rot = punta hacia fuera (0 = la de reposo, ya unos 18° afuera; −18 = al frente) | −20/50, −15/35, −30/15 |
 | `toes_X` | flex (− = doblados al apoyar la bola) | −60/40 |
+| `fingers_X`, `fingertips_X`, `thumb_X` | flex = cerrar (nudillos, falanges, pulgar); **se ponen solos**, ver «Manos» | 0/70, 0/75, 0/60 |
+
+Los límites que valen son los del esqueleto de `anatomy.bin`; si alguno cambia, el error dice cuál es.
 
 El omóplato no lo mueve la IK: ponle `uprot` ≈ un tercio de lo que sube el brazo (55–60 colgado de una barra).
 
 **Fijar (`ik`)**, `limb` = `hand_L/R`, `foot_L/R`. No des los ángulos de hombro, codo, cadera ni rodilla de un miembro fijado.
 - `target`: `world:x,y,z`, `pieza.punto` o `free` (suelta).
-- `pole`: dirección **del mundo** hacia donde sale el codo o la rodilla. Sin él: codo abajo-atrás-fuera del tronco, rodilla adelante de la pelvis (giran con el cuerpo).
-- `contact`: mano `grip` (centro de la barra), `palm`, `wrist`; pie `sole` (bajo el tobillo), `heel`, `ball`, `ankle`.
+- `pole`: dirección **del mundo** hacia donde sale el codo o la rodilla. Sin él: codo abajo-atrás-fuera del tronco, rodilla adelante de la pelvis, o hacia `toes` si lo das (giran con el cuerpo).
+- `contact`: mano `grip` (centro de la barra), `palm`, `wrist`; pie `sole` (bajo el tobillo), `heel`, `ball`, `ankle`; pierna, 70 mm por encima del tobillo, `shin` (delante) y `calf` (detrás), para los rodillos: el tobillo queda libre y su ángulo lo das tú.
 - `orient`: mano `over` (pulgar según el eje del punto), `under` (al revés), `flat` (palma contra la superficie), `none` (manda `forearm.pron` y `wrist`); pie `flat` o `none`. Por defecto según el punto; con `world:`, la mano es `none` y el pie `flat`.
-- `dir`: hacia dónde apunta el pulgar, o la normal de la superficie, si el punto no lo da. Agarre neutro: `[0,-1,0]`. `fingers`: dedos de una mano `flat`.
+- `dir`: hacia dónde apunta el pulgar, o la normal de la superficie, si el punto no lo da. Agarre neutro: `[0,-1,0]`. `fingers`: dedos de una mano `flat`. `toes`: hacia dónde apunta la punta de un pie `flat`, ver «Pies».
 - Con `over`/`under`, `wrist.flex` se sigue dando (−40 en un press).
+
+**Manos: se cierran solas.** No escribas nada de los dedos.
+- Mano con `contact: grip` (el normal) en un punto con mango, o que lleva una pieza (`attachTo`) cogida por él: cerrada según el grosor (28 mm → 60/50/42 de nudillos, falanges y pulgar; 35 mm → 50/55/48; entre medias se interpola).
+- `palm`: abierta **siempre, aunque la mano lleve una pieza**; sobre algo redondo (`pad_*` del rodillo, `cup_*`) los dedos se curvan para seguirlo y el pulgar queda al lado.
+- `orient: flat`, un punto sin mango (`banco.edge_R`) o `world:` sin nada en la mano: abierta.
+- Mano sin fijar o `free`: suelta, un poco curvada. Al coger o soltar entre dos fotogramas se cierra o se abre a la vez que llega o se va.
+- Para otra cosa (agarre de gancho, pulgar por encima de la barra), da el eje en `angles`: `"thumb_R.flex": 10`. El eje que escribas es tuyo **en todo el clip**; los otros dos siguen solos.
+- El punto de agarre está a 66 mm de la muñeca hacia los dedos y a 11 mm + el radio del mango por delante de la palma: con mangos gordos la mano queda más lejos. La IK ya lo cuenta.
+- Desde unos 45 mm de grosor el pulgar no llega a rodear el mango. Un rodillo o una bola no se agarran: se apoya la palma en sus puntos de superficie.
+- **Mancuerna de pie en las dos manos** (goblet, pullover, extensión sobre la cabeza): `rotationDeg` `[0,-90,0]` y manos a `cup_R`/`cup_L`. Anima la mancuerna con `move`. Funciona con `mirror`.
+  - Goblet: `fingers` `[0,-1,0]`, `pole` `[-0.5,-0.2,-1]`.
+  - Extensión sobre la cabeza: `fingers` `[0,1,0]`, `pole` `[-0.5,-1,0.3]`; limpia en todo el recorrido (medido en la revisión).
+  - Pullover: `fingers` `[0,1,1]`, `pole` `[-0.5,-1,0.3]`. Probado como clip entero con la raíz del press: palmas en un arco de 530 mm de radio alrededor del hombro (y 240, z 545), de la vertical a 55° hacia la cabeza, mancuerna inclinada solo un cuarto de ese ángulo (`rotationDeg` de `[-90,-90,90]` a `[-90,-76,90]`), `scapula_R.uprot` de 30 a 58. Pasa `check` y no toca nada, pero deja unas pocas aristas de piel fuera de margen (`chest_upper`, `chest_mid`, `lats`): es el caso de `STRETCH_ALLOWED` (ver «Comprobar»). Con más arco (70°), la muñeca no da o la mancuerna toca la cabeza.
+
+**Pies: hacia dónde apuntan.** Un pie `flat` tiene la planta plana y la punta quieta mientras está apoyado.
+- Lo normal es dar solo `toes`: `"toes": [-0.4,-1,0]` son 22° hacia fuera en el pie derecho (x = tangente del ángulo; sentadilla 15–30°: 0,27–0,58). La planta sigue plana y la rodilla va hacia la punta.
+- Solo `pole`: la punta se pone hacia donde dobla la rodilla **en el primer fotograma de cada apoyo** y ahí se queda aunque la rodilla cambie. Los dos: cada uno por su cuenta, y `check` los compara. Es la forma de abrir un poco más la rodilla que el pie.
+- Hay que darlo desde el primer objetivo del pie. Si el tobillo no puede girar tanto se queda en el límite, la rodilla arrastra el pie y `check` avisa: más de 4° de lo pedido, o más de 4° de giro con el pie apoyado.
+- **Rodilla metida:** `check` avisa, a cualquier flexión, si la rodilla queda **más de 15 mm por dentro** de la recta de la cadera al tobillo. Con los pies más abiertos que la cadera no vale la rodilla recta al frente: abre `pole`.
+- **Rodilla fuera del pie:** avisa si cae **a más de 45 mm** de la línea del pie, no está encima del tobillo **y** dobla a más de 4° de donde mira la punta. Un sumo ancho (±300 a ±400, espinilla vertical, `toes` −0,65, `pole` −0,85) pasa.
+- Pie que **no** va plano (gemelos, pie de atrás de una zancada, empeine en un banco): `orient: none` y `ankle_X.rot` entre −18 y −10, o la punta sale 18° hacia fuera.
+- Hip thrust: la rodilla apunta arriba, `pole` ≈ `[-0.05,-0.3,1]`. Placa vertical de prensa: `dir` `[0,1,0]`, `toes` y `pole` `[-0.27,0,1]`.
+- Ejemplo (la sentadilla): pies a ±180, `toes` 0,4 y `pole` 0,55 arriba, 0,5 a media bajada y 0,4 abajo.
 
 **Material.** `position` y `rotationDeg` lo colocan; `move` lo anima. Barra a dos manos: anima la barra y fija las dos manos a ella. Mancuerna: `attachTo: "hand_R"` sin posición, y la mano a `world:` con `orient: over` y `dir`. Barra a la espalda: `attachTo: "thoracic"`, `position` ≈ `[0,130,255]`. Pegado a una mano, los ejes son los de la mano **con el brazo colgando y la palma al frente**: en pronación su x se da la vuelta. Una mano no puede agarrarse a algo que cuelga de ella.
 
-| Tipo (origen) | Puntos | Parámetros |
+| Tipo (origen) | Puntos (**grosor** del mango en mm) | Parámetros |
 |---|---|---|
-| `BARBELL` (centro) | `center`, `grip_L/R`, `end_L/R` | `lengthMm` 2200, `gripMm` 400, `plateMm` 450, `plates` 1 (0 y menos de 1500 mm = barra lisa) |
-| `EZ_BAR` (centro) | `center`, `grip_L/R` | `plateMm` 250, `plates` 1 |
-| `DUMBBELL` (mango) | `grip`, `end_L/R` | `headMm` 130 |
-| `KETTLEBELL` (asa) | `grip`, `horn_L/R`, `bottom` | `ballMm` 200 |
+| `BARBELL` (centro) | `center`, `grip_L/R` (**28**), `end_L/R` | `lengthMm` 2200, `gripMm` 400, `plateMm` 450, `plates` 1 (0 y menos de 1500 mm = barra lisa) |
+| `EZ_BAR` (centro) | `center`, `grip_L/R` (**28**) | `plateMm` 250, `plates` 1 |
+| `DUMBBELL` (mango) | `grip` (**30**), `end_L/R`, `cup_L/R` (palmas bajo el disco de +x, con la mancuerna de pie) | `headMm` 130 |
+| `KETTLEBELL` (asa) | `grip` (**32**), `cup_L/R` (palmas bajo la bola, a 45°), `bottom` | `ballMm` 200 |
 | `FLAT_BENCH` (suelo) | `top`, `head` (+y), `foot` (−y), `side_L/R`, `edge_L/R` | `heightMm` 440, `lengthMm` 1200 |
 | `INCLINE_BENCH` (suelo, bajo la unión) | `seat`, `back_low/mid/high`, `top` | `heightMm` 440, `backDeg` 45 |
-| `RACK` (suelo) | `hook`, `hook_L/R` | `hookMm` 1400, `heightMm` 2200 |
-| `PULLUP_BAR` (suelo) | `center`, `grip_L/R` | `heightMm` 2300, `gripMm` 300 |
-| `DIP_BARS` (suelo) | `grip_L/R` | `heightMm` 1250, `widthMm` 550 |
-| `CABLE` (suelo, bajo la polea) | `pulley` | `heightMm` 2000, `handle` 1; `attachTo` = dónde acaba el cable: mano o `barra.center` |
-| `MACHINE` (como el inclinable) | `seat`, `back_low/mid/high`, `top`, `lever`, `lever_L/R` | `heightMm` 450, `backDeg` 80, `pivotYMm` −420, `pivotZMm` 440, `leverMm` 350, `gripMm` 200, `pad` 1, `leverDeg` 0 (animable con `move`: + = adelante y arriba) |
+| `RACK` (suelo) | `hook`, `hook_L/R` (**28**) | `hookMm` 1400, `heightMm` 2200 |
+| `PULLUP_BAR` (suelo) | `center`, `grip_L/R` (**32**) | `heightMm` 2300, `gripMm` 300 |
+| `DIP_BARS` (suelo) | `grip_L/R` (**36**) | `heightMm` 1250, `widthMm` 550 |
+| `CABLE` (suelo, bajo la polea) | `pulley`; el agarre del extremo (**30**; con `handle` 0, ninguno) | `heightMm` 2000, `handle` 1; `attachTo` = dónde acaba el cable: mano o `barra.center` |
+| `MACHINE` (como el inclinable) | `seat`, `back_low/mid/high`, `top`, `lever`; con `pad` 0, `lever_L/R` (**28**); con rodillo, su superficie: `pad_front/back/top/bottom_L/R` | `heightMm` 450, `backDeg` 80, `pivotYMm` −420, `pivotZMm` 440, `leverMm` 350, `gripMm` 200, `pad` 1, `leverDeg` 0 (animable con `move`: + = adelante y arriba) |
 | `FLOOR` (centro) | `center` | `widthMm`, `lengthMm` 2400 |
+
+No hay cuerda ni barra de jalón propias: `BARBELL` corta con `plates` 0, o el agarre del cable. Los puntos sin grosor no cierran la mano.
+
+**Rodillo.** `front`, `back`, `top` y `bottom` son las caras hacia −y, +y, arriba y abajo **con la palanca colgando**, y giran con ella. Su eje (`lever`) está dentro: fijar ahí un miembro da error. Extensión de cuádriceps: `contact: shin` a `pad_back_R`. Curl femoral sentado: `contact: calf` a `pad_front_R`. Las manos solo van bien en `pad_top` (46 de 256 combinaciones probadas; `pad_front`, 11; `pad_back` y `pad_bottom`, ninguna). Pon `pivotYMm` y `pivotZMm` en la rodilla y `leverMm` para que el rodillo caiga justo encima del tobillo. Con los valores por defecto y la palanca colgando, el rodillo roza el travesaño del suelo: acorta `leverMm`.
 
 En los agarres `over`, los pulgares van hacia el centro (en paralelas, hacia −y).
 
+**Roces.** La piel no puede entrar más de 5 mm en el material ni en el suelo. Lo que se apoya a propósito se declara: `"contacts": [{"piece":"banco","body":["hip_R","hip_L"],"mm":10}]` (`body` = articulaciones; `mm` 10 por defecto, 12 como mucho). No hace falta para la mano o el pie que toca su pieza (10 mm) ni para la mano que rodea su mango (8 mm). Los dedos cerrados que cruzan **otra** pieza sí son un fallo. Lo mira `skinInGear`, no `check`.
+
+**Comprobar.** Todo se hace desde `android/`; un clip no está acabado hasta que pasa y se ha mirado.
+```bash
+./gradlew testDebugUnitTest --rerun --tests '*ClipCatalogTest*'        # la tabla y cada clip y variante de la app
+CLIPS="C:/ruta/borrador.json" ./gradlew testDebugUnitTest --rerun --tests '*ClipAuthorTest*'   # un borrador (lista o archivo entero)
+python -I ../tools/anatomia/clips/hoja.py <id...>                      # hoja de contactos de los de la app
+```
+- Las dos pruebas pasan lo mismo: `check`, piel dentro del material (`skinInGear`) y piel estirada en 31 instantes.
+- **Piel estirada:** si un clip correcto deja unas pocas aristas fuera, **no lo saques de técnica**: apúntalo en
+  `ClipCatalogTest.STRETCH_ALLOWED` (clip → pieza → cuántas como mucho, con las que dice el fallo). Falla si se pasan y
+  si el permiso ya no hace falta. Muchas aristas o una pieza rota no se admiten: eso es la postura.
+- `FittedPosesTest` solo mira los clips que ya están en `tools/anatomia/movimientos.json`: un clip nuevo no obliga a
+  rehacer los pesos. Todos entran en un reajuste final (README de `tools/anatomia`), tras el que `STRETCH_ALLOWED` queda vacía.
+- **Hoja de contactos:** un PNG por clip en `android/app/build/clip-sheets/png/` (columnas: principio, mitad y final, o los
+  cuatro cuartos en un `loop`; arriba de frente, abajo desde la derecha del cuerpo). **Míralos todos:** ninguna prueba
+  sabe si la postura es la del ejercicio ni si la barra va por donde debe. Lo que no quede bien vuelve a `WITHOUT_CLIP`
+  y se apunta en `sin-animacion.md` con el motivo.
+
 **Consejos aprendidos con los clips de prueba**
-- Pasa siempre `check(skeleton)`: dice el momento, el miembro y los milímetros o grados. Avisa de más de 2 mm sin llegar, mano a más de 20° o pie a más de 5° de lo pedido, codo o rodilla a más de 45° del polo, más de 6° de giro en 1/120 s, pie o material a más de 5 mm bajo el suelo y el resto del cuerpo a más de 25 mm. Mientras un miembro se suelta o se fija (`free` en uno de los dos fotogramas) no se le pide que llegue.
+- Pasa siempre `check(skeleton)`: dice el momento, el miembro y los milímetros o grados. Avisa de más de 2 mm sin llegar, mano a más de 20° o pie a más de 5° de lo pedido, codo o rodilla a más de 45° del polo, más de 6° de giro en 1/120 s, pie o material a más de 5 mm bajo el suelo y el resto del cuerpo a más de 25 mm, la punta del pie a más de 4° de lo pedido o girando más de 4° apoyada, la rodilla metida más de 15 mm o a más de 45 del pie, un codo o rodilla que va y viene dos veces entre fotogramas o a más de 1700 mm/s. Mientras un miembro se suelta o se fija (`free` en uno de los dos fotogramas) no se le pide que llegue.
 - **Hombro con la abducción cerca de 90° (84–96°):** ahí flexión y rotación hacen casi lo mismo y la IK puede quedarse corta alguna vez (3 de cada 6 000 posturas). Si `check` lo dice, mueve el objetivo o la raíz 10–20 mm o cambia un poco el polo.
 - Piernas rectas (plancha, flexión): fija `ankle`, no `ball`; con la bola hay dos soluciones y suele salir la rodilla doblada.
-- Sentadilla honda: el tobillo solo da 20°; añade un fotograma intermedio con la cadera ya atrás o los pies se hunden.
+- Muñecas muy dobladas (barra a la espalda): la mano queda torcida respecto a la barra y los dedos la tocan más. Si pasa de 8 mm, abre el agarre o cambia el polo del codo.
+- Sentadilla honda: el tobillo solo da 20° y abrir más la rodilla lo gasta antes; añade un fotograma intermedio con la cadera ya atrás o los pies se hunden.
 - Si el brazo casi no llega, acerca el objetivo 10–20 mm: del todo estirado, el codo se mueve muy deprisa.
 - Si `check` avisa del polo o de un salto, cambia el polo antes que el objetivo; evita el brazo justo de lado a 90° sin `uprot`.
-
-**Además**
-- `"view": {"yawDeg": -125, "pitchDeg": 10}` es desde dónde se mira al empezar (0 de frente, −90 lado derecho, ±180 por
-  detrás; por omisión −35 y 8). Elígela para que el material no tape lo que trabaja: con barra olímpica, tres cuartos.
-- Si el nombre del clip es de un ejercicio, `nameEs` es el del catálogo.
 - Los pasos de cada ejercicio (`exercise_info.json`) mandan en agarre, postura y ángulos. Los de sacar y dejar la barra
   quedan fuera del bucle.
 - Hombro arriba: 180° en total contando la escápula; retracción de escápula 15 como mucho.
 - Isométricos: una postura con respiración leve (`thoracic.flex` un par de grados).
+- `"view": {"yawDeg": -125, "pitchDeg": 10}` es desde dónde se mira al empezar (0 de frente, −90 lado derecho, ±180 por
+  detrás; por omisión −35 y 8). Elígela para que el material no tape lo que trabaja: con barra olímpica, tres cuartos.

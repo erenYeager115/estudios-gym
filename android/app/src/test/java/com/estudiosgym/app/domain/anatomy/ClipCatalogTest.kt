@@ -23,7 +23,7 @@ class ClipCatalogTest {
     private val library by lazy { parseClipLibrary(text, model.skeleton) }
 
     /** Cada animación distinta: los clips base y las variantes que cambian material o ángulos. */
-    private val everyClip by lazy { (library.clips + library.exerciseIds.map { library.forExercise(it)!! }).distinct() }
+    private val everyClip by lazy { everyAnimation(text, model.skeleton) }
 
     /** Clips de `clips` que ningún ejercicio usa: se prepararían al abrir sin verse nunca. */
     private fun orphanClips(json: String): List<String> {
@@ -55,27 +55,19 @@ class ClipCatalogTest {
         for (id in catalogue) assertEquals(id, id !in WITHOUT_CLIP, library.forExercise(id) != null)
     }
 
+    /** Las comprobaciones de [clipProblems] (check, piel en el material y piel estirada) en cada clip y variante. */
     @Test fun everyClipPassesItsChecks() {
         assertTrue(everyClip.isNotEmpty())
-        for (clip in everyClip) assertEquals(clip.id, emptyList<String>(), clip.check(model.skeleton))
+        assertEquals(emptySet<String>(), STRETCH_ALLOWED.keys - everyClip.map { it.id }.toSet())
+        val bad = everyClip.flatMap { clip -> clipProblems(model, clip, STRETCH_ALLOWED[clip.id].orEmpty()).map { "${clip.id}: $it" } }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
-    /** El criterio de la piel en 31 instantes. Si falla solo por los pesos de `anatomy.bin`, se arreglan los pesos. */
-    @Test fun theSkinOfEveryClipKeepsItsShape() {
-        val failures = everyClip.flatMap { clip ->
-            val gear = clip.scene()
-            (0..30).flatMap { i ->
-                val t = clip.durationS * i / 30
-                edgeStretch(model, clip.poseAt(t, model.skeleton, gear)).violations.map { "${clip.id} t=%.2f $it".format(t) }
-            }
-        }
-        assertTrue("fuera de margen (${failures.size}):\n${failures.joinToString("\n")}", failures.isEmpty())
-    }
-
-    /** La piel no se mete en el material ni en el suelo más que donde el clip lo dice (`contacts`). */
-    @Test fun noClipPutsTheSkinIntoTheGear() {
-        val bad = everyClip.flatMap { clip -> skinInGear(model, clip).filterNot { it.ok }.map { "${clip.id} $it" } }
-        assertEquals(emptyList<String>(), bad)
+    @Test fun edgesOverTheAllowanceAndUnneededAllowancesFail() {
+        assertEquals(emptyList<String>(), stretchProblems(mapOf("lats_L" to 3), mapOf("lats_L" to 3)))
+        assertEquals(listOf("piel estirada: lats_L: 4 aristas (se admiten 3)"), stretchProblems(mapOf("lats_L" to 4), mapOf("lats_L" to 3)))
+        assertEquals(listOf("piel estirada: lats_L: 1 aristas (se admiten 0)"), stretchProblems(mapOf("lats_L" to 1), emptyMap()))
+        assertEquals(listOf("sobra el permiso de lats_L: ya no se estira ninguna arista"), stretchProblems(emptyMap(), mapOf("lats_L" to 3)))
     }
 
     // --- El formato de la tabla, con clips de prueba ---
@@ -129,9 +121,15 @@ class ClipCatalogTest {
         }
     }
 
-    private companion object {
+    companion object {
+        /**
+         * Aristas de piel que se admiten fuera de margen, clip → pieza → cuántas como mucho: un clip correcto que deja unas pocas
+         * no se deforma fuera de técnica. **Tiene que quedar vacía tras el reajuste final de los pesos.**
+         */
+        val STRETCH_ALLOWED: Map<String, Map<String, Int>> = emptyMap()
+
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
-        val WITHOUT_CLIP = setOf(
+        private val WITHOUT_CLIP = setOf(
         "press-inclinado-barra", "press-banca-mancuernas", "press-inclinado-mancuernas", "press-suelo-mancuernas", "press-pecho-maquina",
         "press-inclinado-maquina", "aperturas-mancuernas", "aperturas-polea", "contractora-pecho", "cruce-polea-baja", "fondos-pecho",
         "flexiones-inclinadas", "flexiones-rodillas", "flexiones", "flexiones-declinadas", "flexiones-arqueras", "remo-barra", "remo-t",

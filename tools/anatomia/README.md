@@ -202,9 +202,10 @@ python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqu
   abran como alas. Hay prueba de inserciones por músculo y ejercicio (`AGARRES`) y de silueta (`SILUETA_MM`).
 - **Posturas**: `pesos.POSTURAS` (cada articulación en sus límites, ejercicios y sus variaciones, en cuatro instantes) y
   `pesos.SUELTAS` (`movimientos.json` = los 28 movimientos de «Qué hace» de `Movements.kt` y los clips de `exercise_clips.json`,
-  más lo que hay alrededor). `movimientos.json` se queda viejo si cambian `Movements.kt`, los clips o la IK: lo vigila `FittedPosesTest`
-  (pruebas de la app) y así se rehace, desde `android/`:
-  `./gradlew testDebugUnitTest --tests '*FittedPosesTest*' --rerun`; si falla, copia `app/build/movimientos.json` a `tools/anatomia/`,
+  más lo que hay alrededor). `movimientos.json` se queda viejo si cambian `Movements.kt`, los clips que ya tiene o la IK: lo vigila
+  `FittedPosesTest` (pruebas de la app). Un clip **nuevo** no lo invalida: la prueba lo lista como «sin ajustar». Para rehacerlo
+  con todos los clips (el reajuste final), desde `android/`:
+  `FIT_ALL=1 ./gradlew testDebugUnitTest --tests '*FittedPosesTest*' --rerun`; si falla, copia `app/build/movimientos.json` a `tools/anatomia/`,
   pasa `cuerpo.py --pesos` y guarda juntos el JSON y el `anatomy.bin`. Las de
   `APARTE`, en `test_cuerpo.py`, son otras a propósito: miden ejercicios que `arreglar` no ha visto. No las copies a `pesos.py`.
 - **Estirado**: en todas ellas ninguna arista puede quedar por debajo de 0,2 ni por encima de 3 veces su largo (0,1 y 5 a menos de 40 mm del centro del hombro
