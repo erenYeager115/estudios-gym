@@ -22,7 +22,7 @@ private const val RATIO = 1.6f
 /** Por debajo de este cambio (mm/s) no se ve. */
 private const val SEEN_MM_S = 80f
 
-/** Casi parada: el cuello o la raíz bajan de esta parte de lo más deprisa que van antes y después, sin llegar a pararse... */
+/** Casi parada: el cuello, la raíz o una muñeca bajan de esta parte de lo más deprisa que van antes y después, sin llegar a pararse... */
 private const val SLOW = 0.5f
 
 /**
@@ -30,7 +30,7 @@ private const val SLOW = 0.5f
  * es 0: `ritmo.py` arranca con un primer trozo de hasta 0,08 s ya en marcha, y una parada sin pausa da hasta un 12 %.
  */
 private const val STOPPED = 0.16f
-private val TRUNK = listOf("neck", "root")
+private val STEADY = listOf("neck", "root", "wrist_R", "wrist_L")
 
 /** La velocidad (mm/s) de cada punto de [MOVING] en la ventana de [WINDOW_S] (`span` pasos) que empieza en cada `i * step` del bucle. */
 private class Speeds(val step: Float, val span: Int, val of: Map<String, FloatArray>)
@@ -78,8 +78,8 @@ internal fun speedBursts(model: AnatomyModel, clip: Clip): List<String> {
 /** Un mínimo de la velocidad de un punto (mm/s) entre dos picos; `stop`: se para de verdad. */
 private class Valley(val at: Float, val before: Float, val low: Float, val after: Float, val stop: Boolean)
 
-/** Los mínimos de cada punto del tronco, dando la vuelta al bucle: a cada lado, el pico más alto antes de volver a bajar más. */
-private fun valleys(speeds: Speeds): Map<String, List<Valley>> = TRUNK.associateWith { name ->
+/** Los mínimos de cada punto de [STEADY], dando la vuelta al bucle: a cada lado, el pico más alto antes de volver a bajar más. */
+private fun valleys(speeds: Speeds): Map<String, List<Valley>> = STEADY.associateWith { name ->
     val speed = speeds.of.getValue(name)
     val n = speed.size
     val top = speed.max()
@@ -97,7 +97,7 @@ private fun valleys(speeds: Speeds): Map<String, List<Valley>> = TRUNK.associate
         .filter { minOf(it.before, it.after) - it.low > SEEN_MM_S }
 }
 
-/** La peor casi parada a mitad de una fase, del cuello y de la raíz: el gesto se ve hecho en dos mitades. */
+/** La peor casi parada a mitad de una fase, del cuello, la raíz y las muñecas: el gesto se ve hecho en dos mitades. */
 internal fun nearStops(model: AnatomyModel, clip: Clip): List<String> =
     valleys(speeds(model, clip)).mapNotNull { (name, found) ->
         found.filter { !it.stop && it.low < SLOW * minOf(it.before, it.after) }.minByOrNull { it.low / minOf(it.before, it.after) }?.let {

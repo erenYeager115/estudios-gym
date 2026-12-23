@@ -160,7 +160,7 @@ class ClipCatalogTest {
             ).single()
             return nearStops(model, clip)
         }
-        assertEquals("casi parada: cuello y raíz", 2, found(120).size)
+        assertEquals("casi parada: cuello, raíz y muñecas", 4, found(120).size)
         assertEquals("frenar un poco", emptyList<String>(), found(300))
         assertEquals("parada de verdad", emptyList<String>(), found(0))
     }
@@ -245,9 +245,9 @@ class ClipCatalogTest {
 
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
         private val WITHOUT_CLIP = setOf(
-        "press-inclinado-barra", "press-banca-mancuernas", "press-inclinado-mancuernas", "press-suelo-mancuernas", "press-pecho-maquina",
-        "press-inclinado-maquina", "aperturas-mancuernas", "aperturas-polea", "contractora-pecho", "cruce-polea-baja", "fondos-pecho",
-        "flexiones-inclinadas", "flexiones-rodillas", "flexiones", "flexiones-declinadas", "flexiones-arqueras", "remo-barra", "remo-t",
+
+        "aperturas-mancuernas", "aperturas-polea", "contractora-pecho", "cruce-polea-baja",
+        "remo-barra", "remo-t",
         "remo-mancuernas-inclinado", "remo-banco-inclinado", "remo-polea-sentado", "remo-maquina", "jalon-pecho", "jalon-agarre-cerrado",
         "jalon-brazos-rectos", "dominada-supinacion", "dominada-negativa", "dominada-asistida", "remo-invertido", "face-pull",
         "elevaciones-y-t", "pullover-mancuerna", "encogimientos-barra", "encogimientos-mancuernas", "superman",
@@ -256,8 +256,8 @@ class ClipCatalogTest {
         "pajaros-banco", "contractora-inversa", "pajaros-polea", "elevaciones-frontales", "rotacion-externa-polea", "remo-menton", "curl-barra",
         "curl-mancuernas", "curl-martillo", "curl-inclinado", "curl-concentrado", "curl-predicador-maquina", "curl-predicador-barra", "curl-polea",
         "curl-martillo-cuerda", "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
-        "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "press-cerrado", "maquina-triceps", "fondos-asistidos",
-        "fondos-triceps", "fondos-banco", "flexiones-cerradas-rodillas", "flexiones-diamante",
+        "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "maquina-triceps", "fondos-asistidos",
+        "fondos-triceps", "fondos-banco",
         "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna",
         "curl-femoral-tumbado", "curl-femoral-sentado", "curl-femoral-pie", "curl-femoral-mancuerna",
         "curl-femoral-deslizante", "curl-nordico",
