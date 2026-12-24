@@ -450,3 +450,13 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - Isométricos: una postura con respiración leve (`thoracic.flex` un par de grados).
 - `"view": {"yawDeg": -125, "pitchDeg": 10}` es desde dónde se mira al empezar (0 de frente, −90 lado derecho, ±180 por
   detrás; por omisión −35 y 8). Elígela para que el material no tape lo que trabaja: con barra olímpica, tres cuartos.
+
+### Receta: aislamiento de brazos (curls y extensiones)
+
+- **Brazo por ángulos, no por IK**: con `shoulder_*.flex/abd` fijos y `elbow_*.flex` animado el codo no se mueve. Con IK a la
+  barra, el codo se va (sobre todo en supinación).
+- Barra con brazo por ángulos: en cada clave resuelve fuera de la app `shoulder.rot`, `forearm.pron` y `wrist.abd` para que las
+  dos manos queden en el mango horizontal; mueve la barra con `move` al punto de agarre y escribe los dedos (`fingers` 60,
+  `fingertips` 50, `thumb` 42). En asas de máquina hizo falta cerrarlos menos (44/36/52) y separar algo el agarre.
+- `ritmo.py` no ve un brazo dado por ángulos: reparte los tiempos según el recorrido de la mano.
+- Mancuerna de pie tras la cabeza: IK a `cup_*` y, por clave, un `pole` calculado para que el codo se quede donde está.
