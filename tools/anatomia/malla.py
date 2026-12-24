@@ -491,7 +491,7 @@ def _dist2(p, q):
     return (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2
 
 
-def simplificar_aristas(pos, tri, objetivo, arista_minima=0.0):
+def simplificar_aristas(pos, tri, objetivo, arista_minima=0.0, importancia=None):
     """Reduce la malla a unos `objetivo` triángulos juntando cada vez los extremos de la arista que
     menos cambia la superficie (cuádricas de Garland y Heckbert, ponderadas por el área). Así ninguna
     parte desaparece por ser fina, como pasa al agrupar vértices por celdas. No hace un colapso si:
@@ -501,6 +501,7 @@ def simplificar_aristas(pos, tri, objetivo, arista_minima=0.0):
       - junta dos bordes abiertos por dentro, o mueve un vértice de una arista con más de dos
         triángulos (en la v1 hay muchas),
       - deja una arista de menos de `arista_minima` mm.
+    `importancia(p)`, si se da, multiplica el coste de lo que se junta en el punto p: más donde hay que gastar triángulos.
     Puede quedarse por encima de `objetivo` si ya no hay colapsos posibles. Devuelve (pos, tri)."""
     P0, _, T = soldar(np.asarray(pos, np.float64), np.asarray(tri, np.int64), tol=1e-3)
     T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]
@@ -561,7 +562,8 @@ def simplificar_aristas(pos, tri, objetivo, arista_minima=0.0):
             if p is None or _dist2(p, medio) > L2:
                 p = min((medio, P[a], P[b]), key=lambda x: _error(q, x))
         # el segundo término reparte los triángulos donde la superficie es plana y no decide
-        return max(_error(q, p), 0.0) + 1e-3 * L2 * L2, p
+        coste = max(_error(q, p), 0.0) + 1e-3 * L2 * L2
+        return coste if importancia is None else coste * importancia(p), p
 
     version = [0] * len(P)
     monton = []

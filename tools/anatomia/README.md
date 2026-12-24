@@ -286,6 +286,31 @@ Cabecera: `version`, `vertexStride`, `min`/`max`, `vertexBytes`, `indexBytes` y 
 - Capas: 0 = lo que se ve al quitar la piel; 1 = lo que queda al quitar eso; 2 = el resto (huesos
   siempre 2). Están a mano en `CAPAS`.
 
+## Piel (`skin.bin`) (`piel/`)
+
+La piel de cuerpo entero que se puede ver en lugar de los músculos: una sola malla cerrada con las proporciones y el esqueleto de
+`anatomy.bin`, así que sirven las mismas posturas y animaciones. Para rehacerla (unos 10 minutos, solo numpy):
+
+```
+python -I piel/hacer_piel.py
+```
+
+Lee el `anatomy.bin` de la app y escribe `android/app/src/main/assets/skin.bin`; con el mismo `anatomy.bin` sale igual byte a byte. **Hay que
+repetirlo si cambia `anatomy.bin`**, y después `./gradlew testDebugUnitTest`. Otra salida: `piel/hacer_piel.py otra.bin`.
+
+- **Volumen del brazo:** un solo número, `BRAZOS` en `hacer_piel.py` (o `--brazos` para probar): 0 = A, 1 = B y **1.8 = C, el elegido**.
+- `construir.py`: un campo de distancias con los músculos y huesos de cada zona (unión, huecos cerrados, difuminado y unos mm hacia fuera) más
+  formas sencillas para cabeza, cuello, manos, pies y pantalón; de ahí, la superficie de media figura, simplificada y reflejada. Los
+  `REBAJE_*` y `planta()` son lo que se quita donde el cuerpo se apoya en el material: sin eso la piel entraba en él más que los músculos.
+- `pesar.py`: los pesos, copiados de los músculos de debajo y suavizados. `ajustar.py` los retoca para que la piel estire lo mínimo en unas
+  cuantas posturas sencillas y en las de `posturas.json` (la más exigente de 8 ejercicios).
+- **Formato:** el de `anatomy.bin` v2, con una pieza `skin_C` de `kind` `skin` y un bloque más en la cabecera, `paint`, con los colores (RGB de 0 a
+  1). Se decide por la posición **en reposo**, en mm y con |x|:
+  - ojo (`eye`): `y < eyeMaxY` y `((|x| − cx)/rx)² + ((z − cz)/rz)² < 1`, con `eyeCenterXZ` y `eyeRadiiXZ`;
+  - pantalón (`shorts`): `(p − hemOrigin) · hemAxis < hemMm`, `z < waistZ + waistSlopeY · (y − waistY0)`, `z > 560` y
+    `|x| < 176 + 0,15 · (936 − z)` (esto último deja fuera la mano, que en reposo cuelga al lado del muslo);
+  - lo demás, piel (`skin`, #F3712B).
+
 ## Simplificación
 
 Agrupación de vértices en una rejilla (una por malla de origen, con el lado de celda buscado por
