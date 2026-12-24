@@ -396,6 +396,12 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - **Un `FLOOR` visto de canto no se ve:** ponle barras lisas en los cantos (ver `prensa`).
 - **Con `mirror`, las piezas `_R`/`_L` tienen que ser reflejo:** una pieza girada en z lleva el giro cambiado de signo al otro lado.
 
+**Recetas de core, abdomen y agarre** (copia esos clips)
+- **Brazos por encima de la cabeza** (escápula `uprot` ≈ 52, hombro flex 135–180): para que queden paralelos, `shoulder.abd` ≈ +45…+67. Con `abd` ≤ 0 se **cruzan** por la línea media.
+- **La cadera es relativa a la pelvis:** `lumbar.flex` no mueve las piernas. Piernas horizontales: `hip.flex` = 90 + `root` rx.
+- **Andar en el sitio sin avanzar** (`paseo-granjero`): el pie de apoyo resbala a velocidad constante medio ciclo y el otro vuelve por un arco cuyos puntos van repartidos por longitud de arco y sale y llega hacia atrás y arriba; con un arco senoidal el tobillo casi se para al aterrizar («tirón»). La raíz, sin balanceo vertical.
+- **Rodillo de máquina contra el pecho** (`crunch-maquina`): ajusta el eje y `leverMm` a un punto que se mueva con el tórax en varios momentos del recorrido; `leverDeg` de cada fotograma sale de ese ajuste.
+
 **Recetas de la familia de bisagra de cadera** (copia esos clips)
 - **Brazos rectos:** en tirones y bisagras el codo va a 0–5° en todo el bucle; lo escribe `ClipAuthorTest` (`codo flex en todo el clip`). La distancia hombro–agarre es la del brazo estirado (≈ 565–580 mm según lo abierto del agarre) y el hombro se calcula **con la escápula** del fotograma; con fotogramas a medias entre los de referencia no se dobla ni se queda corto. Los tiempos no se ponen a mano: los calcula `ritmo.py` («Ritmo sin tirones», arriba).
 - **Buenos días:** la barra va con el tronco, así que se cuida dónde cae respecto al pie: de pie, tronco 7°, rodilla 13° y cadera ≈ 65 mm por delante del tobillo (barra en y ≈ −30); al inclinarse la cadera va atrás (barra −30 → −55, siempre entre talón y dedos).

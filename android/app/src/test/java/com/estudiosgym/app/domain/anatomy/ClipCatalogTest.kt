@@ -466,6 +466,7 @@ class ClipCatalogTest {
                 "coracobrachialis_L" to 2, "coracobrachialis_R" to 1,
             ),
             "sentadilla-frontal" to mapOf("chest_mid_R" to 1),
+            "lenador-polea" to mapOf("chest_upper_R" to 1),
             "face-pull" to mapOf("biceps_brachii_R" to 1),
             "pajaros-polea" to mapOf("coracobrachialis_L" to 1, "biceps_brachii_R" to 1, "lats_L" to 1),
             "aperturas-mancuernas" to mapOf("biceps_brachii_R" to 1),
@@ -490,9 +491,6 @@ class ClipCatalogTest {
         "contractora-pecho",
         "contractora-inversa",
         "flexiones-diamante",
-        "crunch-polea", "crunch-maquina", 
-        "press-pallof", "lenador-polea", 
-        "paseo-granjero",
         )
     }
 }

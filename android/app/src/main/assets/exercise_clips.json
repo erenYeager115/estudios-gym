@@ -4996,6 +4996,111 @@
         {"t": 6.9, "angles": {"hip_R.flex": 90, "knee_R.flex": 90, "ankle_R.flex": 5, "shoulder_R.flex": 80, "shoulder_R.abd": 0, "scapula_R.uprot": 10, "hip_L.flex": 90, "knee_L.flex": 90, "ankle_L.flex": 5, "shoulder_L.flex": 80, "shoulder_L.abd": 0, "scapula_L.uprot": 10}},
         {"t": 7.2, "angles": {"hip_R.flex": 90, "knee_R.flex": 90, "ankle_R.flex": 5, "shoulder_R.flex": 80, "shoulder_R.abd": 0, "scapula_R.uprot": 10, "hip_L.flex": 90, "knee_L.flex": 90, "ankle_L.flex": 5, "shoulder_L.flex": 80, "shoulder_L.abd": 0, "scapula_L.uprot": 10}}
       ]
+    },
+    {
+      "id": "crunch-polea",
+      "nameEs": "Crunch en polea",
+      "loop": "loop",
+      "durationS": 4,
+      "view": {"yawDeg": -75, "pitchDeg": 12},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "cable_R", "kind": "CABLE", "position": [-130, -850, 0], "rotationDeg": [0, 0, 180], "attachTo": "hand_R", "params": {"heightMm": 2150}},
+        {"id": "cable_L", "kind": "CABLE", "position": [130, -850, 0], "rotationDeg": [0, 0, 180], "attachTo": "hand_L", "params": {"heightMm": 2150}}
+      ],
+      "contacts": [{"piece": "suelo", "body": ["knee_R", "knee_L", "ankle_R", "ankle_L", "toes_R", "toes_L"], "mm": 12}],
+      "keys": [
+        {"t": 0, "root": {"position": [0, 0, 446.8], "rotationDeg": [14, 0, 0]}, "angles": {"hip_L.flex": 32, "knee_L.flex": 112.9, "ankle_L.flex": 38, "hip_L.abd": 5, "shoulder_L.flex": 75.2, "shoulder_L.abd": 21.3, "shoulder_L.rot": 8, "elbow_L.flex": 135.7, "forearm_L.pron": 79.5, "wrist_L.flex": -31.6, "wrist_L.abd": -9.7, "fingers_L.flex": 55, "fingertips_L.flex": 50, "scapula_L.uprot": 12, "neck.flex": 0, "thoracic.flex": 0, "lumbar.flex": 0, "hip_R.flex": 32, "knee_R.flex": 112.9, "ankle_R.flex": 38, "hip_R.abd": 5, "shoulder_R.flex": 75.2, "shoulder_R.abd": 21.3, "shoulder_R.rot": 8, "elbow_R.flex": 135.7, "forearm_R.pron": 79.5, "wrist_R.flex": -31.6, "wrist_R.abd": -9.7, "fingers_R.flex": 55, "fingertips_R.flex": 50, "scapula_R.uprot": 12}},
+        {"t": 1.3, "angles": {"neck.flex": 14, "thoracic.flex": 28, "lumbar.flex": 36}},
+        {"t": 1.8, "angles": {"neck.flex": 14, "thoracic.flex": 28, "lumbar.flex": 36}},
+        {"t": 3.6, "angles": {"neck.flex": 0, "thoracic.flex": 0, "lumbar.flex": 0}},
+        {"t": 4, "angles": {"neck.flex": 0, "thoracic.flex": 0, "lumbar.flex": 0}}
+      ]
+    },
+    {
+      "id": "crunch-maquina",
+      "nameEs": "Crunch en máquina",
+      "loop": "loop",
+      "durationS": 4.1,
+      "view": {"yawDeg": -75, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "maquina", "kind": "MACHINE", "params": {"backDeg": 85, "pivotYMm": -70, "pivotZMm": 786, "leverMm": 247, "gripMm": 250, "leverDeg": 134.1}}
+      ],
+      "contacts": [{"piece": "maquina", "body": ["root", "hip_R", "hip_L", "lumbar", "thoracic"], "mm": 12}],
+      "keys": [
+        {"t": 0, "ease": "in", "ik": [{"limb": "foot_R", "target": "world:-190,-470,0", "toes": [-0.25, -1, 0]}, {"limb": "foot_L", "target": "world:190,-470,0", "toes": [0.25, -1, 0]}], "root": {"position": [0, -75, 572], "rotationDeg": [-5, 0, 0]}, "angles": {"shoulder_L.flex": -2.3, "shoulder_L.abd": 15.2, "shoulder_L.rot": -31.2, "elbow_L.flex": 95.3, "wrist_L.flex": 5.6, "wrist_L.abd": 0.7, "fingers_L.flex": 22, "fingertips_L.flex": 18, "neck.flex": 0, "thoracic.flex": 0, "lumbar.flex": 0, "shoulder_R.flex": -2.3, "shoulder_R.abd": 15.2, "shoulder_R.rot": -31.2, "elbow_R.flex": 95.3, "wrist_R.flex": 5.6, "wrist_R.abd": 0.7, "fingers_R.flex": 22, "fingertips_R.flex": 18}, "move": {"maquina": {"leverDeg": 134.1}}},
+        {"t": 0.65, "ease": "out", "angles": {"neck.flex": 4, "thoracic.flex": 12, "lumbar.flex": 15}, "move": {"maquina": {"leverDeg": 107.5}}},
+        {"t": 1.3, "angles": {"neck.flex": 8, "thoracic.flex": 24, "lumbar.flex": 30}, "move": {"maquina": {"leverDeg": 81.9}}},
+        {"t": 1.8, "ease": "in", "angles": {"neck.flex": 8, "thoracic.flex": 24, "lumbar.flex": 30}, "move": {"maquina": {"leverDeg": 81.9}}},
+        {"t": 2.75, "ease": "out", "angles": {"neck.flex": 4, "thoracic.flex": 12, "lumbar.flex": 15}, "move": {"maquina": {"leverDeg": 107.5}}},
+        {"t": 3.7, "angles": {"neck.flex": 0, "thoracic.flex": 0, "lumbar.flex": 0}, "move": {"maquina": {"leverDeg": 134.1}}},
+        {"t": 4.1, "angles": {"neck.flex": 0, "thoracic.flex": 0, "lumbar.flex": 0}, "move": {"maquina": {"leverDeg": 134.1}}}
+      ]
+    },
+    {
+      "id": "press-pallof",
+      "nameEs": "Press Pallof",
+      "loop": "pingpong",
+      "durationS": 1.7,
+      "view": {"yawDeg": -30, "pitchDeg": 14},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "cable", "kind": "CABLE", "position": [900, -420, 0], "rotationDeg": [0, 0, -90], "attachTo": "hand_R", "params": {"heightMm": 1230}}
+      ],
+      "keys": [
+        {"t": 0, "ease": "in", "ik": [{"limb": "foot_R", "target": "world:-170,0,0", "toes": [-0.15, -1, 0], "pole": [-0.15, -1, 0]}, {"limb": "foot_L", "target": "world:170,0,0", "toes": [0.15, -1, 0], "pole": [0.15, -1, 0]}], "root": {"position": [0, 0, 868], "rotationDeg": [0, 0, 0]}, "angles": {"shoulder_L.flex": 4.4, "shoulder_L.abd": -1.4, "shoulder_L.rot": -30.5, "elbow_L.flex": 100.3, "forearm_L.pron": 93.1, "wrist_L.flex": -32.2, "wrist_L.abd": -3.3, "fingers_L.flex": 28, "fingertips_L.flex": 22, "shoulder_R.flex": 4.4, "shoulder_R.abd": -1.4, "shoulder_R.rot": -30.5, "elbow_R.flex": 100.3, "forearm_R.pron": 93.1, "wrist_R.flex": -32.2, "wrist_R.abd": -3.3, "fingers_R.flex": 28, "fingertips_R.flex": 22}},
+        {"t": 0.6, "ease": "linear", "angles": {"shoulder_L.flex": 24.8, "shoulder_L.abd": -1.2, "shoulder_L.rot": -27.8, "elbow_L.flex": 78.3, "forearm_L.pron": 82.1, "wrist_L.flex": -31.8, "wrist_L.abd": -2.9, "shoulder_R.flex": 24.8, "shoulder_R.abd": -1.2, "shoulder_R.rot": -27.8, "elbow_R.flex": 78.3, "forearm_R.pron": 82.1, "wrist_R.flex": -31.8, "wrist_R.abd": -2.9}},
+        {"t": 1.1, "ease": "linear", "angles": {"shoulder_L.flex": 44.4, "shoulder_L.abd": -4, "shoulder_L.rot": -25.6, "elbow_L.flex": 48.6, "forearm_L.pron": 72.6, "wrist_L.flex": -27.6, "wrist_L.abd": -1.4, "shoulder_R.flex": 44.4, "shoulder_R.abd": -4, "shoulder_R.rot": -25.6, "elbow_R.flex": 48.6, "forearm_R.pron": 72.6, "wrist_R.flex": -27.6, "wrist_R.abd": -1.4}},
+        {"t": 1.7, "angles": {"shoulder_L.flex": 72.1, "shoulder_L.abd": -11.4, "shoulder_L.rot": -21.3, "elbow_L.flex": 0, "forearm_L.pron": 70.2, "wrist_L.flex": -30.4, "wrist_L.abd": -5.1, "shoulder_R.flex": 72.1, "shoulder_R.abd": -11.4, "shoulder_R.rot": -21.3, "elbow_R.flex": 0, "forearm_R.pron": 70.2, "wrist_R.flex": -30.4, "wrist_R.abd": -5.1}}
+      ]
+    },
+    {
+      "id": "lenador-polea",
+      "nameEs": "Leñador en polea",
+      "loop": "pingpong",
+      "durationS": 1.6,
+      "view": {"yawDeg": -20, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "cable", "kind": "CABLE", "position": [900, -300, 0], "rotationDeg": [0, 0, -90], "attachTo": "hand_R", "params": {"heightMm": 2100}}
+      ],
+      "keys": [
+        {"t": 0, "ease": "in", "ik": [{"limb": "foot_R", "target": "world:-200,0,0", "toes": [-0.18, -1, 0], "pole": [-0.18, -1, 0]}, {"limb": "foot_L", "target": "world:200,0,0", "toes": [0.18, -1, 0], "pole": [0.18, -1, 0]}], "root": {"position": [0, 0, 868], "rotationDeg": [0, 0, 0]}, "angles": {"shoulder_R.flex": 92.9, "shoulder_R.abd": -7.2, "shoulder_R.rot": -9.8, "elbow_R.flex": 2.5, "forearm_R.pron": 57.5, "wrist_R.flex": -12.1, "wrist_R.abd": -0.5, "fingers_R.flex": 28, "fingertips_R.flex": 22, "scapula_R.uprot": 18, "shoulder_L.flex": 84.3, "shoulder_L.abd": -1.9, "shoulder_L.rot": -3.9, "elbow_L.flex": 13.5, "forearm_L.pron": 64.2, "wrist_L.flex": -9.6, "wrist_L.abd": -0.7, "fingers_L.flex": 28, "fingertips_L.flex": 22, "scapula_L.uprot": 18, "thoracic.rot": 30, "lumbar.rot": 10, "neck.rot": -7.5}},
+        {"t": 0.8, "ease": "out", "angles": {"shoulder_R.flex": 79, "shoulder_R.abd": -8.8, "shoulder_R.rot": -16.3, "elbow_R.flex": 1.9, "forearm_R.pron": 64.4, "wrist_R.flex": -9.6, "wrist_R.abd": -0.1, "scapula_R.uprot": 0, "shoulder_L.flex": 78.7, "shoulder_L.abd": -9.2, "shoulder_L.rot": -11.2, "elbow_L.flex": 2.1, "forearm_L.pron": 70.2, "wrist_L.flex": -10.2, "wrist_L.abd": -0.3, "scapula_L.uprot": 0, "thoracic.rot": 0, "lumbar.rot": 0, "neck.rot": 0}},
+        {"t": 1.6, "angles": {"shoulder_R.flex": 31.8, "shoulder_R.abd": -5, "shoulder_R.rot": -24.1, "elbow_R.flex": 16.8, "forearm_R.pron": 65.3, "wrist_R.flex": -5.1, "wrist_R.abd": 0.7, "scapula_R.uprot": 0, "shoulder_L.flex": 41.5, "shoulder_L.abd": -20.3, "shoulder_L.rot": -10.7, "elbow_L.flex": 0, "forearm_L.pron": 85, "wrist_L.flex": -7.5, "wrist_L.abd": -4.6, "scapula_L.uprot": 0, "thoracic.rot": -30, "lumbar.rot": -10, "neck.rot": 7.5}}
+      ]
+    },
+    {
+      "id": "paseo-granjero",
+      "nameEs": "Paseo del granjero",
+      "loop": "loop",
+      "durationS": 1.4,
+      "view": {"yawDeg": -60, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "mancuerna_R", "kind": "DUMBBELL", "attachTo": "hand_R"},
+        {"id": "mancuerna_L", "kind": "DUMBBELL", "attachTo": "hand_L"}
+      ],
+      "keys": [
+        {"t": 0, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,-110,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,110,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}, "angles": {"shoulder_L.flex": 3, "shoulder_L.abd": 9, "elbow_L.flex": 6, "forearm_L.pron": 80, "scapula_L.retr": 6, "wrist_L.abd": -18, "fingers_L.flex": 60, "fingertips_L.flex": 55, "thumb_L.flex": 48, "shoulder_R.flex": 3, "shoulder_R.abd": 9, "elbow_R.flex": 6, "forearm_R.pron": 80, "scapula_R.retr": 6, "wrist_R.abd": -18, "fingers_R.flex": 60, "fingertips_R.flex": 55, "thumb_R.flex": 48}},
+        {"t": 0.09, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,-82.5,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,116.1,40.6", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.17, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,-55,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,84,67.7", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.26, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,-27.5,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,42.7,79.2", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.35, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,0,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,0,82.5", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.44, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,27.5,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,-42.7,79.2", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.53, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,55,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,-84,67.7", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.61, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,82.5,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,-116.1,40.6", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.7, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,110,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,-110,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.79, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,116.1,40.6", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,-82.5,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.88, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,84,67.7", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,-55,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.96, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,42.7,79.2", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,-27.5,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 1.05, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,0,82.5", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,0,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 1.14, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,-42.7,79.2", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,27.5,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 1.23, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,-84,67.7", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,55,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 1.31, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-100,-116.1,40.6", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,82.5,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}},
+        {"t": 1.4, "ik": [{"limb": "foot_R", "target": "world:-100,-110,0", "toes": [-0.1, -1, 0], "pole": [-0.1, -1, 0]}, {"limb": "foot_L", "target": "world:100,110,0", "toes": [0.1, -1, 0], "pole": [0.1, -1, 0]}], "root": {"position": [0, 0, 869], "rotationDeg": [0, 0, 0]}}
+      ]
     }
   ],
   "exercises": {
@@ -5138,6 +5243,11 @@
     "elevacion-piernas-colgado": {"clip": "elevacion-piernas-colgado"},
     "bicicleta": {"clip": "bicicleta"},
     "giro-ruso": {"clip": "giro-ruso"},
-    "dead-bug": {"clip": "dead-bug"}
+    "dead-bug": {"clip": "dead-bug"},
+    "crunch-polea": {"clip": "crunch-polea"},
+    "crunch-maquina": {"clip": "crunch-maquina"},
+    "press-pallof": {"clip": "press-pallof"},
+    "lenador-polea": {"clip": "lenador-polea"},
+    "paseo-granjero": {"clip": "paseo-granjero"}
   }
 }
