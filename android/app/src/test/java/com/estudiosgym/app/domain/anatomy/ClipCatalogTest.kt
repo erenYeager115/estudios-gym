@@ -490,8 +490,8 @@ class ClipCatalogTest {
         "contractora-pecho",
         "contractora-inversa",
         "flexiones-diamante",
-        "crunch", "crunch-polea", "crunch-maquina", "elevacion-piernas-suelo", "elevacion-rodillas-colgado", "elevacion-piernas-colgado",
-        "bicicleta", "giro-ruso", "dead-bug", "press-pallof", "lenador-polea", 
+        "crunch-polea", "crunch-maquina", 
+        "press-pallof", "lenador-polea", 
         "paseo-granjero",
         )
     }
