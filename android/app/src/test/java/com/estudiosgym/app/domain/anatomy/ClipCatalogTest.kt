@@ -478,9 +478,9 @@ class ClipCatalogTest {
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
         private val WITHOUT_CLIP = setOf(
         "aperturas-mancuernas", "aperturas-polea", "contractora-pecho", "cruce-polea-baja",
-        "remo-barra", "remo-t",
-        "remo-mancuernas-inclinado", "remo-banco-inclinado", "remo-polea-sentado", "remo-maquina", "jalon-pecho", "jalon-agarre-cerrado",
-        "jalon-brazos-rectos", "dominada-supinacion", "dominada-negativa", "dominada-asistida", "remo-invertido", "face-pull",
+        
+        "jalon-pecho", "jalon-agarre-cerrado",
+        "jalon-brazos-rectos", "dominada-supinacion", "dominada-negativa", "dominada-asistida", "face-pull",
         "elevaciones-y-t", "pullover-mancuerna", "encogimientos-barra", "encogimientos-mancuernas", "superman",
         "elevaciones-laterales", "elevaciones-laterales-polea", "elevaciones-laterales-maquina", "pajaros-mancuernas",
         "pajaros-banco", "contractora-inversa", "pajaros-polea", "elevaciones-frontales", "rotacion-externa-polea", "remo-menton", "curl-barra",
