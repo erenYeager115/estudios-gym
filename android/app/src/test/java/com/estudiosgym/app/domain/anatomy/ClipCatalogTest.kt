@@ -485,9 +485,9 @@ class ClipCatalogTest {
         private val WITHOUT_CLIP = setOf(
         "contractora-pecho",
         "superman",
-        "contractora-inversa", "curl-barra",
-        "curl-mancuernas", "curl-martillo", "curl-inclinado", "curl-concentrado", "curl-predicador-maquina", "curl-predicador-barra", "curl-polea",
-        "curl-martillo-cuerda", "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
+        "contractora-inversa",
+        "curl-concentrado", "curl-predicador-maquina", "curl-predicador-barra",
+        "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
         "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "maquina-triceps",
         "flexiones-diamante",
         "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna",
