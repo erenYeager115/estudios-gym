@@ -463,6 +463,10 @@ class ClipCatalogTest {
             "sentadilla-frontal" to mapOf("chest_mid_R" to 1),
             "face-pull" to mapOf("biceps_brachii_R" to 1),
             "pajaros-polea" to mapOf("coracobrachialis_L" to 1, "biceps_brachii_R" to 1, "lats_L" to 1),
+            "aperturas-mancuernas" to mapOf("biceps_brachii_R" to 1),
+            "aperturas-polea" to mapOf("rotator_cuff_R" to 1, "biceps_brachii_R" to 1),
+            "cruce-polea-baja" to mapOf("lats_L" to 1),
+            "pullover-mancuerna" to mapOf("chest_upper_R" to 1),
         )
 
         /**
@@ -479,9 +483,8 @@ class ClipCatalogTest {
 
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
         private val WITHOUT_CLIP = setOf(
-        "aperturas-mancuernas", "aperturas-polea", "contractora-pecho", "cruce-polea-baja",
-        "jalon-brazos-rectos",
-        "pullover-mancuerna", "superman",
+        "contractora-pecho",
+        "superman",
         "contractora-inversa", "curl-barra",
         "curl-mancuernas", "curl-martillo", "curl-inclinado", "curl-concentrado", "curl-predicador-maquina", "curl-predicador-barra", "curl-polea",
         "curl-martillo-cuerda", "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",

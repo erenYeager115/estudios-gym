@@ -429,6 +429,13 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - **Palanca que no puede pasar por el cuerpo** (remo en máquina): el travesaño de `MACHINE` cruza de lado a lado; los brazos se hacen con barras lisas animadas con `move` y las piezas `_L` llevan los giros en y y z cambiados de signo.
 - **Colgado:** el codo recto depende de la altura de la raíz (agarre 320 mm: z 1172; agarre 230: z 1143). Con el codo sin estirar del todo, el aviso del polo suele ser de eso.
 
+**Recetas del aislamiento de torso** (copia esos clips)
+- **Brazos en arco** (laterales, frontales, pájaros, aperturas, cruces): van **por ángulos**, con el codo fijo. Los ángulos salen de la dirección del brazo en el mundo (flex y abd no bastan: cerca de 90° de abducción, `flex` solo gira el húmero), y los tiempos hay que repartirlos según lo que recorre la muñeca: `ritmo.py` no ve un brazo dado por ángulos.
+- **Manos que se juntan:** el codo doblado y el ángulo de reposo meten la mano hacia dentro; deja el agarre a ≈ 55 mm del centro o los dedos cruzan el otro cable.
+- **Encogimientos:** `scapula.elev` separa además el brazo; compénsalo con `shoulder.abd` para que cuelgue recto (barra: mueve la barra y fija las manos a ella).
+- **Codo fijo con IK** (jalón recto, pullover): el radio hombro–agarre se toma con el hombro de ese fotograma (la escápula lo mueve) y `fingers` y `pole` giran con el arco.
+- **Sujetarse a la torre:** la columna de `CABLE` no se agarra; pon delante un montante (`BARBELL` lisa vertical sobre la base) y la mano en `grip_R`.
+
 **Consejos aprendidos con los clips de prueba**
 - Pasa siempre `check(skeleton)`: dice el momento, el miembro y los milímetros o grados. Avisa de más de 2 mm sin llegar, mano a más de 20° o pie a más de 5° de lo pedido, codo o rodilla a más de 45° del polo, más de 6° de giro en 1/120 s, pie o material a más de 5 mm bajo el suelo y el resto del cuerpo a más de 25 mm, la punta del pie a más de 4° de lo pedido o girando más de 4° apoyada, la rodilla metida más de 15 mm o a más de 45 del pie (y, con el pie plano, más de 90 mm por fuera de él, mire donde mire la punta), en un clip con material una mano cerrada sin nada a menos de 40 mm del agarre, un instante en el que nada del cuerpo toca el suelo (8 mm) ni material que no lleve puesto, un codo o rodilla que va y viene dos veces entre fotogramas o a más de 1700 mm/s. Mientras un miembro se suelta o se fija (`free` en uno de los dos fotogramas) no se le pide que llegue.
 - **Hombro con la abducción cerca de 90° (84–96°):** ahí flexión y rotación hacen casi lo mismo y la IK puede quedarse corta alguna vez (3 de cada 6 000 posturas). Si `check` lo dice, mueve el objetivo o la raíz 10–20 mm o cambia un poco el polo.
