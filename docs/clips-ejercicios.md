@@ -462,3 +462,13 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - Mancuerna de pie tras la cabeza: IK a `cup_*` y, por clave, un `pole` calculado para que el codo se quede donde está.
 - **Predicador y máquina de tríceps:** con el ancho de siempre (±140) los brazos caen por fuera del cojín; usa `backWidthMm` 540.
 - Las pruebas no miden el húmero contra el costado: míralo (en los curls de muñeca hizo falta `shoulder.abd` 7).
+
+### Receta: aislamiento de piernas
+
+- **Gemelos:** el eje es la punta apoyada. No basta con `ankle.flex` y subir la raíz: el eje del tobillo está algo inclinado y
+  la punta gira; resuelve por clave `hip.abd`, `ankle.rot` y `ankle.inv` para que no se mueva.
+- **Máquinas de rodilla:** eje de `MACHINE` en la rodilla; calcula `leverDeg` y `leverMm` desde la superficie de la espinilla y
+  comprueba que el rodillo toca en todo el recorrido.
+- **Máquinas de abductores y aductores:** las almohadillas son barras lisas con `attachTo` `hip_*`; los brazos de la máquina,
+  por delante de la rodilla para no atravesar la pantorrilla.
+- Un `FLOOR` se ve de canto en las vistas de lado: para tarimas, escalones o reposapiés añade barras en sus bordes.
