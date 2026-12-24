@@ -262,6 +262,18 @@ class ClipTest {
         assertEquals(emptyList<String>(), jumps(10, 170))
     }
 
+    /** En un bucle también cuenta la vuelta de la última clave a la primera; en `pingpong` se desanda el camino. */
+    @Test fun aLeverThatJumpsWhenTheLoopClosesIsReported() {
+        fun jumps(loop: String) = leverJumps(
+            clip(
+                """{"t":0,"move":{"m":{"leverDeg":100}}},{"t":0.3,"move":{"m":{"leverDeg":0}}},{"t":0.6,"move":{"m":{"leverDeg":-100}}}""",
+                """{"id":"m","kind":"MACHINE"}""", loop = loop,
+            ),
+        )
+        assertEquals(1, jumps("loop").size)
+        assertEquals(emptyList<String>(), jumps("pingpong"))
+    }
+
     // --- Encuadre ---
 
     /** Caja de unos puntos: x, y, z mínimos y después máximos. */
