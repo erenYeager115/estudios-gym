@@ -480,16 +480,13 @@ class ClipCatalogTest {
          * va hacia una mano y los pies acompañan; sin eso deja de ser una arquera.
          */
         val FEET_THAT_PIVOT: Map<String, Map<String, Double>> = mapOf("flexiones-arqueras" to mapOf("foot_R" to 10.0, "foot_L" to 10.0))
-
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
         private val WITHOUT_CLIP = setOf(
         "contractora-pecho",
         "superman",
         "contractora-inversa",
         "flexiones-diamante",
-        "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna",
-        "curl-femoral-tumbado", "curl-femoral-sentado", "curl-femoral-pie", "curl-femoral-mancuerna",
-        "curl-femoral-deslizante", "curl-nordico",
+        "sentadilla-pared", "sentadilla-pared-una-pierna",
         "puente-mantenido", "patada-gluteo-polea", "patada-gluteo-suelo",
         "maquina-abductora", "abduccion-polea", "abduccion-tumbado", "maquina-aductora",
         "crunch", "crunch-polea", "crunch-maquina", "elevacion-piernas-suelo", "elevacion-rodillas-colgado", "elevacion-piernas-colgado",
