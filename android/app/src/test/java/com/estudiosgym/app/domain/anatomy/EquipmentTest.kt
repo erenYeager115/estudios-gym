@@ -181,6 +181,24 @@ class EquipmentTest {
         assertNear(v(200f, -770f, 440f), lever(90f))
     }
 
+    @Test fun backWidthOnlyWidensTheBackrest() {
+        for (kind in listOf("INCLINE_BENCH", "MACHINE")) {
+            fun vertices(scene: EquipmentScene) = scene.pieces.flatMap { it.parts }.flatMap { it.vertices() }
+            val usual = vertices(one(kind))
+            // 280 mm es el ancho de siempre: sin el parámetro, la misma geometría.
+            assertEquals(usual, vertices(one(kind, "backWidthMm" to 280f)))
+            val wide = vertices(one(kind, "backWidthMm" to 540f))
+            assertEquals(usual.size, wide.size)
+            val moved = usual.zip(wide).filter { (a, b) -> distance(a, b) > 0.01f }
+            assertTrue("$kind: no se ensancha nada", moved.isNotEmpty())
+            for ((a, b) in moved) {
+                assertEquals(kind, 140f, kotlin.math.abs(a.x), 0.01f)
+                assertEquals(kind, 270f, kotlin.math.abs(b.x), 0.01f)
+                assertNear(v(b.x, a.y, a.z), b, what = kind)
+            }
+        }
+    }
+
     @Test fun trianglesFitTheBudget() {
         // Las dos escenas más cargadas que se me ocurren con 148 ejercicios, y todo a la vez.
         val bench = EquipmentScene(listOf(item("BARBELL", "bar", params = arrayOf("plates" to 3f)), item("FLAT_BENCH", "bench"), item("RACK", "rack"), item("FLOOR", "floor")))

@@ -467,7 +467,6 @@ class ClipCatalogTest {
             "aperturas-polea" to mapOf("rotator_cuff_R" to 1),
             "cruce-polea-baja" to mapOf("lats_L" to 1),
             "pullover-mancuerna" to mapOf("chest_upper_R" to 1),
-            "press-frances" to mapOf("chest_upper_R" to 1),
         )
 
         /**
@@ -487,9 +486,6 @@ class ClipCatalogTest {
         "contractora-pecho",
         "superman",
         "contractora-inversa",
-
-
-
         "flexiones-diamante",
         "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna",
         "curl-femoral-tumbado", "curl-femoral-sentado", "curl-femoral-pie", "curl-femoral-mancuerna",

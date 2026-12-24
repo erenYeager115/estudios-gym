@@ -317,12 +317,12 @@ El omóplato no lo mueve la IK: ponle `uprot` ≈ un tercio de lo que sube el br
 | `DUMBBELL` (mango) | `grip` (**30**), `end_L/R`, `cup_L/R` (palmas bajo el disco de +x, con la mancuerna de pie) | `headMm` 130 |
 | `KETTLEBELL` (asa) | `grip` (**32**), `cup_L/R` (palmas bajo la bola, a 45°), `bottom` | `ballMm` 200 |
 | `FLAT_BENCH` (suelo) | `top`, `head` (+y), `foot` (−y), `side_L/R`, `edge_L/R` | `heightMm` 440, `lengthMm` 1200 |
-| `INCLINE_BENCH` (suelo, bajo la unión) | `seat`, `back_low/mid/high`, `top` | `heightMm` 440, `backDeg` 45 |
+| `INCLINE_BENCH` (suelo, bajo la unión) | `seat`, `back_low/mid/high`, `top` | `heightMm` 440, `backDeg` 45, `backWidthMm` 280 (solo el ancho del respaldo, 200–700) |
 | `RACK` (suelo) | `hook`, `hook_L/R` (**28**) | `hookMm` 1400, `heightMm` 2200 |
 | `PULLUP_BAR` (suelo) | `center`, `grip_L/R` (**32**) | `heightMm` 2300, `gripMm` 300 |
 | `DIP_BARS` (suelo) | `grip_L/R` (**36**) | `heightMm` 1250, `widthMm` 550 |
 | `CABLE` (suelo, bajo la polea) | `pulley`; el agarre del extremo (**30**; con `handle` 0, ninguno) | `heightMm` 2000, `handle` 1; `attachTo` = dónde acaba el cable: mano o `barra.center` |
-| `MACHINE` (como el inclinable) | `seat`, `back_low/mid/high`, `top`, `lever`; con `pad` 0, `lever_L/R` (**28**); con rodillo, su superficie: `pad_front/back/top/bottom_L/R` | `heightMm` 450, `backDeg` 80, `pivotYMm` −420, `pivotZMm` 440, `leverMm` 350, `gripMm` 200, `pad` 1, `leverDeg` 0 (animable con `move`: + = adelante y arriba) |
+| `MACHINE` (como el inclinable) | `seat`, `back_low/mid/high`, `top`, `lever`; con `pad` 0, `lever_L/R` (**28**); con rodillo, su superficie: `pad_front/back/top/bottom_L/R` | `heightMm` 450, `backDeg` 80, `backWidthMm` 280 (solo el ancho del respaldo), `pivotYMm` −420, `pivotZMm` 440, `leverMm` 350, `gripMm` 200, `pad` 1, `leverDeg` 0 (animable con `move`: + = adelante y arriba) |
 | `FLOOR` (centro) | `center` | `widthMm`, `lengthMm` 2400 |
 
 No hay cuerda ni barra de jalón propias: `BARBELL` corta con `plates` 0, o el agarre del cable. Los puntos sin grosor no cierran la mano.
@@ -457,6 +457,8 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
   barra, el codo se va (sobre todo en supinación).
 - Barra con brazo por ángulos: en cada clave resuelve fuera de la app `shoulder.rot`, `forearm.pron` y `wrist.abd` para que las
   dos manos queden en el mango horizontal; mueve la barra con `move` al punto de agarre y escribe los dedos (`fingers` 60,
-  `fingertips` 50, `thumb` 42). En asas de máquina hizo falta cerrarlos menos (44/36/52) y separar algo el agarre.
+  `fingertips` 40–50, `thumb` 42). En asas de máquina hizo falta cerrarlos menos (44/36/52) y separar algo el agarre.
 - `ritmo.py` no ve un brazo dado por ángulos: reparte los tiempos según el recorrido de la mano.
 - Mancuerna de pie tras la cabeza: IK a `cup_*` y, por clave, un `pole` calculado para que el codo se quede donde está.
+- **Predicador y máquina de tríceps:** con el ancho de siempre (±140) los brazos caen por fuera del cojín; usa `backWidthMm` 540.
+- Las pruebas no miden el húmero contra el costado: míralo (en los curls de muñeca hizo falta `shoulder.abd` 7).

@@ -21,12 +21,12 @@ import kotlinx.serialization.Serializable
  * | `DUMBBELL` | centro del mango, a lo largo de x | `grip` (eje +x), `end_L/R` (normal ±x), `cup_L/R` (canto de dentro del disco de +x, para llevarla de pie en las palmas; normal hacia fuera y hacia el mango) | `headMm` 130 |
  * | `KETTLEBELL` | centro del asa, a lo largo de x; la bola cuelga hacia −z | `grip` (eje +x), `cup_L/R` (la bola por los lados y abajo, para las palmas), `bottom` (normal −z) | `ballMm` 200 |
  * | `FLAT_BENCH` | suelo, bajo el centro; se tumba uno a lo largo de y | `top` (centro), `head` (450 mm hacia +y), `foot` (450 mm hacia −y), `side_L/R` (x = ±100), todos con normal +z; `edge_L/R` (borde, x = ±140, eje −y) | `heightMm` 440, `lengthMm` 1200 |
- * | `INCLINE_BENCH` | suelo, bajo la unión de asiento y respaldo; el asiento va hacia −y y el respaldo sube hacia +y | `seat` (normal +z), `back_low/mid/high` (a 150, 400 y 700 mm por el respaldo; normal del respaldo), `top` (canto de arriba, normal +z) | `heightMm` 440 (asiento), `backDeg` 45 (sobre la horizontal) |
+ * | `INCLINE_BENCH` | suelo, bajo la unión de asiento y respaldo; el asiento va hacia −y y el respaldo sube hacia +y | `seat` (normal +z), `back_low/mid/high` (a 150, 400 y 700 mm por el respaldo; normal del respaldo), `top` (canto de arriba, normal +z) | `heightMm` 440 (asiento), `backDeg` 45 (sobre la horizontal), `backWidthMm` 280 (ancho del respaldo) |
  * | `RACK` | suelo, entre los dos postes | `hook` (donde va `center` de la barra), `hook_L/R` (x = ±560), todos con eje como una barra | `hookMm` 1400, `heightMm` 2200 |
  * | `PULLUP_BAR` | suelo, bajo el centro de la barra | `center`, `grip_L/R` (x = ±gripMm; pulgares hacia el centro) | `heightMm` 2300, `gripMm` 300 |
  * | `DIP_BARS` | suelo, entre las dos barras, que van a lo largo de y | `grip_L/R` (x = ±widthMm/2; pulgares hacia −y) | `heightMm` 1250, `widthMm` 550 |
  * | `CABLE` | suelo, bajo la polea; la columna queda detrás (+y) | `pulley` (de donde sale el cable) | `heightMm` 2000 (polea), `handle` 1 (agarre en la mano; 0 = no) |
- * | `MACHINE` | suelo, bajo la unión de asiento y respaldo (como `INCLINE_BENCH`) | `seat`, `back_low/mid/high` (100, 300 y 550 mm), `lever` (centro de la punta); con `pad` 0, `lever_L/R` (x = ±gripMm; pulgares hacia el centro); con rodillo, su superficie: `pad_front/back/top/bottom_L/R` (hacia −y, +y, el eje y la punta con la palanca colgando; x = ±gripMm) | `heightMm` 450, `backDeg` 80, `pivotYMm` −420, `pivotZMm` 440, `leverMm` 350, `gripMm` 200, `pad` 1 (rodillo; 0 = barra de agarre) y **`leverDeg`** 0, el único que se puede animar: 0 = palanca colgando, positivo = la punta va hacia −y y sube |
+ * | `MACHINE` | suelo, bajo la unión de asiento y respaldo (como `INCLINE_BENCH`) | `seat`, `back_low/mid/high` (100, 300 y 550 mm), `lever` (centro de la punta); con `pad` 0, `lever_L/R` (x = ±gripMm; pulgares hacia el centro); con rodillo, su superficie: `pad_front/back/top/bottom_L/R` (hacia −y, +y, el eje y la punta con la palanca colgando; x = ±gripMm) | `heightMm` 450, `backDeg` 80, `backWidthMm` 280 (ancho del respaldo), `pivotYMm` −420, `pivotZMm` 440, `leverMm` 350, `gripMm` 200, `pad` 1 (rodillo; 0 = barra de agarre) y **`leverDeg`** 0, el único que se puede animar: 0 = palanca colgando, positivo = la punta va hacia −y y sube |
  * | `FLOOR` | centro, a la altura del suelo | `center` (normal +z) | `widthMm` 2400, `lengthMm` 2400 |
  */
 enum class EquipmentKind { BARBELL, EZ_BAR, DUMBBELL, KETTLEBELL, FLAT_BENCH, INCLINE_BENCH, RACK, PULLUP_BAR, DIP_BARS, CABLE, MACHINE, FLOOR }
@@ -521,13 +521,13 @@ private fun PieceBuilder.flatBench(params: Params) {
 }
 
 /** Asiento y respaldo con la superficie a `seat` mm y `back` grados; puntos del respaldo a las distancias dadas. */
-private fun PieceBuilder.seatAndBack(seat: Double, back: Double, low: Double, mid: Double, high: Double) {
+private fun PieceBuilder.seatAndBack(seat: Double, back: Double, low: Double, mid: Double, high: Double, backWidth: Double = BENCH_WIDTH) {
     val a = Math.toRadians(back)
     main.box(p(0.0, -190.0, seat - PAD_MM / 2), p(BENCH_WIDTH + 40, 380.0, PAD_MM))
     // Respaldo: caja echada a lo largo de y con la superficie en z = 0, girada alrededor de la unión.
     val tilt = Rigid().apply { set(Quat.about(Vec3(1f, 0f, 0f), back.toFloat()), 0.0, 20.0, seat) }
     val length = high + 50
-    main.box(p(0.0, length / 2, -PAD_MM / 2), p(BENCH_WIDTH, length, PAD_MM), tilt)
+    main.box(p(0.0, length / 2, -PAD_MM / 2), p(backWidth, length, PAD_MM), tilt)
     // Armazón: larguero en el suelo, dos patas y un puntal hasta medio respaldo.
     main.box(p(0.0, 50.0, 25.0), p(60.0, 900.0, 50.0))
     for (y in doubleArrayOf(-375.0, 475.0)) main.box(p(0.0, y, 25.0), p(450.0, 60.0, 50.0))
@@ -544,7 +544,7 @@ private fun PieceBuilder.seatAndBack(seat: Double, back: Double, low: Double, mi
 }
 
 private fun PieceBuilder.inclineBench(params: Params) =
-    seatAndBack(params.get("heightMm", 440f, 250f..700f), params.get("backDeg", 45f, 0f..90f), 150.0, 400.0, 700.0)
+    seatAndBack(params.get("heightMm", 440f, 250f..700f), params.get("backDeg", 45f, 0f..90f), 150.0, 400.0, 700.0, params.get("backWidthMm", BENCH_WIDTH.toFloat(), 200f..700f))
 
 private fun PieceBuilder.rack(dto: EquipmentDto, params: Params) {
     val height = params.get("heightMm", 2200f, 300f..2600f)
@@ -606,7 +606,7 @@ private fun PieceBuilder.cable(dto: EquipmentDto, params: Params) {
 }
 
 private fun PieceBuilder.machine(params: Params) {
-    seatAndBack(params.get("heightMm", 450f, 250f..900f), params.get("backDeg", 80f, 0f..90f), 100.0, 300.0, 550.0)
+    seatAndBack(params.get("heightMm", 450f, 250f..900f), params.get("backDeg", 80f, 0f..90f), 100.0, 300.0, 550.0, params.get("backWidthMm", BENCH_WIDTH.toFloat(), 200f..700f))
     val y = params.get("pivotYMm", -420f, -1500f..1500f)
     val z = params.get("pivotZMm", 440f, 50f..2300f)
     val length = params.get("leverMm", 350f, 100f..1500f)
