@@ -26,7 +26,7 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 | 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **Hecha a nivel técnico** (12 tareas, revisión final con opus y tanda de arreglos; versión 2.2). Falta la revisión del usuario | `feat/anatomia` (sale de `feat/progreso`) |
 | 4 | Análisis de técnica por vídeo en el móvil, v2.3 | **Hecha a nivel técnico** (13 tareas, revisión final con opus y tanda de arreglos; reglas versión 5). Falta la prueba y las decisiones del usuario | `feat/tecnica` (sale de `feat/anatomia`) |
 | 5 | **Revisión del usuario, bloque 1: entreno** (rutinas editables por id, entreno libre, cronómetro con pausa, burbuja flotante y notificación, resumen con comparación, estadísticas por semana/mes/trimestre), v2.4 | **Hecha a nivel técnico** (11 tareas en `feat/entreno2`, versión 2.4, versionCode 6, Room 4). Falta la prueba del usuario en su móvil | `feat/entreno2` (sale de `feat/tecnica`) |
-| 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | Base común **hecha** (v2.6, §4e y §4f; el usuario ve bien el aspecto). Biblioteca en marcha: ficha, buscador y nota hechos; animaciones por familias en curso (v2.7). Después, el resto de Anatomía (v2.8) | `feat/cuerpo` → `feat/biblioteca` |
+| 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | Base común **hecha** (v2.6, §4e y §4f; el usuario ve bien el aspecto). Biblioteca en marcha: ficha, buscador y nota hechos; las 145 animaciones terminadas y revisadas (2026-12-24); faltan la piel, el botón y el cierre de la v2.7. Después, el resto de Anatomía (v2.8) | `feat/cuerpo` → `feat/biblioteca` |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
 **Ramas (a 2026-12-22):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque). Después vienen, encadenadas, `feat/entreno2` → `feat/mejoras` → `feat/cuerpo`.
@@ -161,29 +161,41 @@ Son dos entregas. **Entrega 1 (aspecto): hecha. El usuario todavía NO ha visto 
 
 **Qué debe comprobar el usuario en su móvil:** fluidez de una animación (nunca medida en un móvil real; el emulador da 4–9 cuadros por segundo), calor y batería tras unos 5 minutos, girar el móvil o salir a mitad de animación, tema oscuro, y que siguen sus entrenos.
 
-**Para seguir (rama `feat/biblioteca`, copia de trabajo en `.superpowers/wt-biblioteca`, sale de cf0c5f5):**
-1. Animaciones por familias (tareas 5–10 de `docs/superpowers/plans/2026-12-22-biblioteca.md`), cada una con revisor.
-2. Una regeneración de pesos con las posturas de todos los clips (`FIT_ALL=1`).
-3. Cierre de la 2.7, con los menores que dejó la revisión final (al final de `docs/historial-sdd/cuerpo.md`).
-4. Plan y ejecución del resto de Anatomía (versión 2.8).
+**Para seguir:** ver «Corte del 2026-12-24», más abajo.
 
 Antes de publicar, el usuario debe leer los textos de los ejercicios (14 puntos dudosos en `.superpowers/sdd/2026-12-22-biblioteca/review.md`). El detalle está en los `progress.md` de `.superpowers/sdd/` (no versionados: no los borres). Nada está subido ni fusionado.
 
-### Pausa del 2026-12-23 (19:06), pedida por el usuario
+### Corte del 2026-12-24: animaciones terminadas; se sigue en una conversación nueva
 
-**Animaciones** (`feat/biblioteca`, commit 5bd8891): 31 aprobadas (sentadillas, zancadas, bisagra y las de muestra) y 14 empujes horizontales hechos cuya **última ronda de arreglos está sin revisar** (diff 4bb13c4..5bd8891; mirar también zancada inversa y búlgaras, que retocó). `flexiones-diamante` se queda sin animación. Faltan empujes verticales (9), tirones, aislamiento y abdomen: unas 100.
+El usuario pidió cerrar la conversación anterior al acabar las animaciones, para gastar menos. **Todo lo de abajo se hace en la nueva.**
 
-**Petición nueva del usuario: dos aspectos que se puedan alternar, «Piel» y «Músculos».** Lo decidido por el usuario:
-- Piel lisa tipo maniquí, color `#F3712B` o parecido, estética.
-- Cabeza de dibujo animado, distinta de la imagen que enseñó sobre todo en los ojos: **ovalados, blancos, sin pupila, un poco más redondeados** que en el boceto.
-- Vio el prototipo: «lo veo bien pero el grosor de los brazos un poco desproporcionado»; y después: «quiza el personaje tendria que tener un poco mas de brazo, aparte de la desproporcion que has dicho».
-- Quiere que se le avise de cualquier novedad sobre esto.
+**Hecho en `feat/biblioteca`** (copia de trabajo `.superpowers/wt-biblioteca`, commit d2e978f): **145 ejercicios con animación, todas revisadas** (tareas 1–10 del plan `docs/superpowers/plans/2026-12-22-biblioteca.md`). Sin animación, a propósito: `contractora-pecho`, `contractora-inversa` y `flexiones-diamante`. Unitarias: 1232, 0 fallos, 1 saltada. Tamaño de `exercise_clips.json` + `exercise_info.json`: 1 462 366 B (tope 1,5 MB; escribir el JSON sin espacios ahorra unos 160 KB). **Las últimas tandas no se han visto moverse en la app**, solo en láminas y con medidas.
 
-Propuesto por Claude y sin objeción: la misma cabeza en los dos aspectos (tono hueso en «Músculos»), pantalón corto oscuro, sin cascos ni boca.
+**Decidido por el usuario:**
+- Dos aspectos que se alternan, «Piel» y «Músculos». Piel color `#F3712B` o parecido, lisa y estética; cabeza de dibujo animado con ojos ovalados, blancos, sin pupila, algo redondeados; **brazos C** (`--brazos 1.8`). Quiere que se le avise de cualquier novedad sobre esto (con imágenes).
+- Retiró el tope de uso semanal: lo vigila él. El uso de pago sigue prohibido.
 
-Prototipo en `.superpowers/sdd/2026-12-22-biblioteca/piel/` (imágenes, `visor-piel.html`, `informe.md`). La segunda versión está **apenas empezada**, sin malla ni imágenes: leer `piel/v2/PAUSA.md`. Debe entregar una comparación A (actual), B (un poco más de brazo) y C (bastante más), y corregir hombros con los brazos arriba, pliegues de rodilla y cadera, dedos y grosor del pantalón.
+**Lo que falta para la 2.7 (versionCode 10), por orden:**
+1. **Rematar la piel**, sin cambiar la forma C: hoyo en la axila (press de banca), pliegue interior del codo mellado y pico del codo muy doblado, dientes entre cuello y brazo con los brazos arriba, bajo del pantalón dentado en sentadilla, hoyito junto a la rodilla, punta del pie muy afilada, garganta marcada, hombro algo recto. Se hace con `python -I piel/hacer_piel.py` desde `tools/anatomia` (10–12 min). Al acabar, bajar los permisos de `SKIN_ALLOWED` que sobren.
+2. **Botón «Piel / Músculos» y cabeza** (P2 de `docs/superpowers/plans/2026-12-23-piel.md`; diseño en `specs/2026-12-23-piel-design.md`, los dos en la rama `feat/biblioteca`). Enseñar imágenes al usuario.
+3. **Un solo recálculo final de pesos** con las posturas de todos los clips (`FIT_ALL=1`, `STRETCH_ALLOWED` vacío, `solo_pesos`).
+4. **Tarea 11, cierre de la 2.7:** quitar «Animaciones de prueba»; traer de `feat/cuerpo` los commits de documentación (01fefa8 en adelante); menores aplazados; ver los clips en movimiento en el emulador, sobre todo donde la columna de la polea o el cojín tapan el cuerpo; todas las pruebas, también las instrumentadas en el **emulador** arrancado en frío (borran los datos de la app: reponer el perfil con `.superpowers/sdd/2026-12-20-cuerpo/perfil-prueba/README.md`); probar la actualización 2.6 → 2.7; revisión final con opus; estado, historial y APK.
+5. **Mensaje final de la 2.7:** textos que el usuario debe leer (14 puntos dudosos en `review.md`), ejercicios sin animación y todas las decisiones tomadas por Claude con su coste.
 
-**Al seguir:** (1) revisar la última ronda de empujes; (2) piel v2 y que el usuario elija los brazos; (3) meter la piel en `anatomy.bin` y en las comprobaciones, antes de más animaciones; (4) resto de animaciones; (5) 2.7 con la biblioteca y el botón Piel/Músculos; (6) resto de Anatomía (2.8).
+**Después, versión 2.8:** escribir el plan del resto de Anatomía (diseño aprobado el 2026-12-22) y ejecutarlo.
+
+**Dónde está el detalle** (carpeta `.superpowers/sdd/2026-12-22-biblioteca/`, no versionada: **no borrarla**):
+- `progress.md`: registro completo. Las líneas `Ruling:` son las decisiones de Claude con su coste; las `minor (deferred)`, los detalles aplazados. **Leer las dos listas antes de cerrar la 2.7** (`grep -n "Ruling\|deferred"`).
+- `task-N-report.md`: decisiones de cada implementador con su coste. `task-N-review*.md`: revisiones con medidas.
+- `encargo-clips.md`: requisitos comunes por si hay que rehacer un clip. `clips/`: láminas. `piel/`: prototipos e imágenes de la piel. `sin-animacion.md`.
+
+**Menores aplazados que conviene mirar en movimiento:**
+- Polea y máquinas: la columna o el cojín tapan el cuerpo de frente (quizá girar la cámara inicial); el travesaño de la máquina de hombro tapa la cara; `colgarse-barra` abre de espaldas.
+- Dedos dentro del hombro en la sentadilla frontal (40 mm) y del muslo en el peso muerto sumo (60 mm); manos 11 mm dentro de la cabeza en `crunch-polea`.
+- `invertido`, `remo-t`, `remo-maquina`, `gemelos-prensa` (recorrido corto), `maquina-triceps` (brazo en el aire junto al hombro), máquinas de abductores y aductores (esquemáticas).
+- La ficha de `crunch-maquina` habla de «asas» que el dibujo no tiene.
+- De la 2.6: pecho abombado con brazos arriba, créditos del modelo rehecho, botón «Reintentar» si falla el 3D, indicador de carga en «Qué hace», comentarios viejos en `AnatomyRenderer`, `Skeleton` y `pesos.py`.
+- Nunca se ha medido la fluidez en un móvil real.
 
 ## 5. Entorno (Windows)
 
