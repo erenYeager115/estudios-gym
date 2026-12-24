@@ -464,7 +464,7 @@ class ClipCatalogTest {
             "face-pull" to mapOf("biceps_brachii_R" to 1),
             "pajaros-polea" to mapOf("coracobrachialis_L" to 1, "biceps_brachii_R" to 1, "lats_L" to 1),
             "aperturas-mancuernas" to mapOf("biceps_brachii_R" to 1),
-            "aperturas-polea" to mapOf("rotator_cuff_R" to 1, "biceps_brachii_R" to 1),
+            "aperturas-polea" to mapOf("rotator_cuff_R" to 1),
             "cruce-polea-baja" to mapOf("lats_L" to 1),
             "pullover-mancuerna" to mapOf("chest_upper_R" to 1),
         )
