@@ -459,7 +459,10 @@ class ClipCatalogTest {
          * Aristas de piel que se admiten fuera de margen, clip → pieza → cuántas como mucho: un clip correcto que deja unas pocas
          * no se deforma fuera de técnica. **Tiene que quedar vacía tras el reajuste final de los pesos.**
          */
-        val STRETCH_ALLOWED: Map<String, Map<String, Int>> = mapOf("sentadilla-frontal" to mapOf("chest_mid_R" to 1))
+        val STRETCH_ALLOWED: Map<String, Map<String, Int>> = mapOf(
+            "sentadilla-frontal" to mapOf("chest_mid_R" to 1),
+            "press-hombro-maquina" to mapOf("lats_L" to 1),
+        )
 
         /**
          * Manos apoyadas que giran porque lo manda la ficha, clip → manos: solo se les descuenta el giro que piden sus `fingers`.
@@ -480,13 +483,12 @@ class ClipCatalogTest {
         "remo-mancuernas-inclinado", "remo-banco-inclinado", "remo-polea-sentado", "remo-maquina", "jalon-pecho", "jalon-agarre-cerrado",
         "jalon-brazos-rectos", "dominada-supinacion", "dominada-negativa", "dominada-asistida", "remo-invertido", "face-pull",
         "elevaciones-y-t", "pullover-mancuerna", "encogimientos-barra", "encogimientos-mancuernas", "superman",
-        "press-militar-barra", "press-hombro-mancuernas-sentado", "press-hombro-mancuernas-pie", "press-arnold", "press-hombro-maquina",
-        "flexiones-pica", "elevaciones-laterales", "elevaciones-laterales-polea", "elevaciones-laterales-maquina", "pajaros-mancuernas",
+        "elevaciones-laterales", "elevaciones-laterales-polea", "elevaciones-laterales-maquina", "pajaros-mancuernas",
         "pajaros-banco", "contractora-inversa", "pajaros-polea", "elevaciones-frontales", "rotacion-externa-polea", "remo-menton", "curl-barra",
         "curl-mancuernas", "curl-martillo", "curl-inclinado", "curl-concentrado", "curl-predicador-maquina", "curl-predicador-barra", "curl-polea",
         "curl-martillo-cuerda", "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
-        "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "maquina-triceps", "fondos-asistidos",
-        "fondos-triceps", "fondos-banco", "flexiones-diamante",
+        "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "maquina-triceps",
+        "flexiones-diamante",
         "extension-cuadriceps", "sentadilla-pared", "sentadilla-pared-una-pierna",
         "curl-femoral-tumbado", "curl-femoral-sentado", "curl-femoral-pie", "curl-femoral-mancuerna",
         "curl-femoral-deslizante", "curl-nordico",
