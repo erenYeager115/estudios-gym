@@ -422,7 +422,7 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - **Pica:** con la palma plana la piel queda 3 mm por encima del objetivo: pide la mano a z 12, no a 17, o «no toca el suelo». Abajo, raíz (y −170, z 598) y tronco 137° dejan la cabeza a ≈35 mm del suelo y el antebrazo a 47°; el pie gira sobre los dedos (tobillo a y 571 z 125 arriba, 505 y 152 abajo).
 
 **Recetas de la familia de tirones** (copia esos clips)
-- **Remo inclinado:** raíz (305, 790) y tronco 55°, rodillas algo dobladas; la barra cuelga en (y −80, z 505) y sube en diagonal al ombligo (−8, 805). Con mancuernas, el polo del codo con x ≥ −0,1 o los codos se abren como en un pájaro.
+- **Remo inclinado:** raíz (305, 790) y tronco 55°, rodillas algo dobladas; la barra cuelga en (y −80, z 492) y sube en diagonal al ombligo (−8, 805). Con mancuernas, el polo del codo con x ≥ −0,1 o los codos se abren como en un pájaro.
 - **Cable y columna:** la columna de `CABLE` sale 180 mm detrás de la polea y llega hasta el suelo. Si la polea cae encima del cuerpo (jalón), gira la pieza 180° en z y deja la columna por delante de los pies.
 - **Agarre en V o cuerda:** dos `CABLE` desde el mismo punto, uno a cada mano.
 - **Boca abajo en el banco inclinado:** gira el banco 180° en z (la raíz se queda sin girar) y saca los pies por fuera del asiento (tobillos a ±300).

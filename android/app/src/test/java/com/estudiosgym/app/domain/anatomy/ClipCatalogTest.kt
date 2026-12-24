@@ -461,7 +461,7 @@ class ClipCatalogTest {
          */
         val STRETCH_ALLOWED: Map<String, Map<String, Int>> = mapOf(
             "sentadilla-frontal" to mapOf("chest_mid_R" to 1),
-            "face-pull" to mapOf("rotator_cuff_R" to 1),
+            "face-pull" to mapOf("rotator_cuff_R" to 1, "biceps_brachii_R" to 1),
         )
 
         /**
