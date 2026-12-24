@@ -3279,6 +3279,237 @@
         {"t": 0.9, "ease": "linear", "angles": {"thoracic.flex": 12, "neck.flex": -30, "scapula_R.retr": -14, "scapula_L.retr": -14, "scapula_R.elev": -8, "scapula_L.elev": -8, "shoulder_R.flex": 13.5, "shoulder_R.abd": -1.7, "shoulder_R.rot": 28.3, "elbow_R.flex": 107.1, "forearm_R.pron": 160, "wrist_R.flex": -48}},
         {"t": 1.5, "angles": {"thoracic.flex": 12, "neck.flex": -30, "scapula_R.retr": -14, "scapula_L.retr": -14, "scapula_R.elev": -8, "scapula_L.elev": -8, "shoulder_R.flex": 13.5, "shoulder_R.abd": -1.7, "shoulder_R.rot": 28.3, "elbow_R.flex": 107.1, "forearm_R.pron": 160, "wrist_R.flex": -48}}
       ]
+    },
+    {
+      "id": "extension-polea-barra",
+      "nameEs": "Extensión de tríceps en polea con barra",
+      "loop": "pingpong",
+      "durationS": 1.7,
+      "mirror": true,
+      "view": {"yawDeg": -60, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "barra", "kind": "BARBELL", "position": [0, -395.1, 1155.1], "params": {"lengthMm": 560, "gripMm": 142, "plates": 0}},
+        {"id": "cable", "kind": "CABLE", "position": [0, -520, 0], "rotationDeg": [0, 0, 180], "attachTo": "barra.center", "params": {"heightMm": 2100}}
+      ],
+      "keys": [
+        {"t": 0, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 92, "wrist_R.flex": 0, "shoulder_R.rot": -6.33, "forearm_R.pron": 160, "wrist_R.abd": -24.13, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -395.1, 1155.1]}}, "root": {"position": [0, 0, 878], "rotationDeg": [10, 0, 0]}, "ik": [{"limb": "foot_R", "target": "world:-110,0,0", "toes": [-0.15, -1, 0]}]},
+        {"t": 0.08, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 91.19, "wrist_R.flex": 0, "shoulder_R.rot": -6.49, "forearm_R.pron": 160, "wrist_R.abd": -24.27, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -395.7, 1150.7]}}},
+        {"t": 0.17, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 88.77, "wrist_R.flex": 0, "shoulder_R.rot": -6.95, "forearm_R.pron": 160, "wrist_R.abd": -24.45, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -397.2, 1137.5]}}},
+        {"t": 0.25, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 84.74, "wrist_R.flex": 0, "shoulder_R.rot": -7.69, "forearm_R.pron": 160, "wrist_R.abd": -24.57, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -398.5, 1115.4]}}},
+        {"t": 0.34, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 79.12, "wrist_R.flex": 0, "shoulder_R.rot": -8.77, "forearm_R.pron": 160, "wrist_R.abd": -24.68, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -397.5, 1084.4]}}},
+        {"t": 0.42, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 71.93, "wrist_R.flex": 0, "shoulder_R.rot": -10.3, "forearm_R.pron": 160, "wrist_R.abd": -24.75, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -391.7, 1045]}}},
+        {"t": 0.51, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 63.81, "wrist_R.flex": 0, "shoulder_R.rot": -12.27, "forearm_R.pron": 160, "wrist_R.abd": -24.68, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -379, 1001.6]}}},
+        {"t": 0.59, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 55.76, "wrist_R.flex": 0, "shoulder_R.rot": -14.59, "forearm_R.pron": 160, "wrist_R.abd": -24.36, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -360, 960.4]}}},
+        {"t": 0.68, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 47.83, "wrist_R.flex": 0, "shoulder_R.rot": -17.3, "forearm_R.pron": 157.85, "wrist_R.abd": -24.24, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -334.9, 922.7]}}},
+        {"t": 0.76, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 40.07, "wrist_R.flex": 0, "shoulder_R.rot": -20.76, "forearm_R.pron": 154.47, "wrist_R.abd": -24.18, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -304.4, 889.1]}}},
+        {"t": 0.84, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 32.6, "wrist_R.flex": 0, "shoulder_R.rot": -25.36, "forearm_R.pron": 149.93, "wrist_R.abd": -24.05, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -269.2, 860.6]}}},
+        {"t": 0.93, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 25.58, "wrist_R.flex": 0, "shoulder_R.rot": -31.75, "forearm_R.pron": 143.58, "wrist_R.abd": -23.73, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -230.2, 837.8]}}},
+        {"t": 1.01, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 19.98, "wrist_R.flex": 0, "shoulder_R.rot": -39.68, "forearm_R.pron": 135.67, "wrist_R.abd": -23.11, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -193.2, 822.8]}}},
+        {"t": 1.1, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 16.18, "wrist_R.flex": 0, "shoulder_R.rot": -47.95, "forearm_R.pron": 127.37, "wrist_R.abd": -22.1, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -163.4, 814.5]}}},
+        {"t": 1.18, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 13.8, "wrist_R.flex": 0, "shoulder_R.rot": -55.25, "forearm_R.pron": 119.97, "wrist_R.abd": -20.73, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -141.6, 810.4]}}},
+        {"t": 1.27, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 12.45, "wrist_R.flex": 0, "shoulder_R.rot": -60.19, "forearm_R.pron": 114.87, "wrist_R.abd": -19.31, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -128.4, 808.6]}}},
+        {"t": 1.35, "ease": "linear", "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 12, "wrist_R.flex": 0, "shoulder_R.rot": -61.87, "forearm_R.pron": 113.1, "wrist_R.abd": -18.67, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -124.1, 808.1]}}},
+        {"t": 1.7, "angles": {"neck.flex": -6, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 12, "wrist_R.flex": 0, "shoulder_R.rot": -61.87, "forearm_R.pron": 113.1, "wrist_R.abd": -18.67, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, -124.1, 808.1]}}}
+      ]
+    },
+    {
+      "id": "extension-polea-cuerda",
+      "nameEs": "Extensión de tríceps en polea con cuerda",
+      "loop": "pingpong",
+      "durationS": 1.7,
+      "mirror": true,
+      "view": {"yawDeg": -55, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "cable_R", "kind": "CABLE", "position": [0, -520, 0], "rotationDeg": [0, 0, 180], "attachTo": "hand_R", "params": {"heightMm": 2100}},
+        {"id": "cable_L", "kind": "CABLE", "position": [0, -520, 0], "rotationDeg": [0, 0, 180], "attachTo": "hand_L", "params": {"heightMm": 2100}}
+      ],
+      "keys": [
+        {"t": 0, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 92, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -9.09}, "root": {"position": [0, 0, 878], "rotationDeg": [14, 0, 0]}, "ik": [{"limb": "foot_R", "target": "world:-110,0,0", "toes": [-0.15, -1, 0]}]},
+        {"t": 0.08, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 91.23, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -9.19}},
+        {"t": 0.17, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 88.94, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -9.49}},
+        {"t": 0.25, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 85.12, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -10.02}},
+        {"t": 0.34, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 79.79, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -10.82}},
+        {"t": 0.42, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 72.99, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -12}},
+        {"t": 0.51, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 65.33, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -13.56}},
+        {"t": 0.59, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 57.76, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -15.43}},
+        {"t": 0.68, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 50.1, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -16.42}},
+        {"t": 0.76, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 42.25, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -14.93}},
+        {"t": 0.84, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 34.43, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -12.25}},
+        {"t": 0.93, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 26.67, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -8.19}},
+        {"t": 1.01, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 19.87, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -2.92}},
+        {"t": 1.1, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 14.63, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 2.88}},
+        {"t": 1.18, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 10.93, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 8.38}},
+        {"t": 1.27, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 8.73, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 12.41}},
+        {"t": 1.35, "ease": "linear", "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 8, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 13.9}},
+        {"t": 1.7, "angles": {"neck.flex": -10, "shoulder_R.flex": 14, "shoulder_R.abd": 0, "elbow_R.flex": 8, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 13.9}}
+      ]
+    },
+    {
+      "id": "extension-sobre-cabeza-polea",
+      "nameEs": "Extensión sobre la cabeza en polea",
+      "loop": "pingpong",
+      "durationS": 1.65,
+      "mirror": true,
+      "view": {"yawDeg": -70, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "cable_R", "kind": "CABLE", "position": [0, 620, 0], "rotationDeg": [0, 0, 0], "attachTo": "hand_R", "params": {"heightMm": 1850}},
+        {"id": "cable_L", "kind": "CABLE", "position": [0, 620, 0], "rotationDeg": [0, 0, 0], "attachTo": "hand_L", "params": {"heightMm": 1850}}
+      ],
+      "keys": [
+        {"t": 0, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 128, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 24.63}, "root": {"position": [0, -30, 850], "rotationDeg": [18, 0, 0]}, "ik": [{"limb": "foot_R", "target": "world:-120,-240,0", "toes": [-0.15, -1, 0]}, {"limb": "foot_L", "target": "world:120,200,0", "toes": [0.2, -1, 0]}]},
+        {"t": 0.08, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 126.66, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 24.5}},
+        {"t": 0.16, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 122.65, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 24.12}},
+        {"t": 0.24, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 115.97, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 23.5}},
+        {"t": 0.33, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 106.64, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 22.63}},
+        {"t": 0.41, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 96.02, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 21.6}},
+        {"t": 0.49, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 85.43, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 20.46}},
+        {"t": 0.57, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 74.9, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 19.15}},
+        {"t": 0.65, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 64.45, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 17.6}},
+        {"t": 0.73, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 54.11, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 15.68}},
+        {"t": 0.81, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 43.95, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 13.18}},
+        {"t": 0.89, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 34.08, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 9.75}},
+        {"t": 0.97, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 24.72, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 4.69}},
+        {"t": 1.06, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 17.34, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -2.09}},
+        {"t": 1.14, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 12.83, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -9.3}},
+        {"t": 1.22, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 10.71, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -14.69}},
+        {"t": 1.3, "ease": "linear", "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 10, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -17.11}},
+        {"t": 1.65, "angles": {"neck.flex": -6, "scapula_R.uprot": 40, "scapula_L.uprot": 40, "scapula_R.elev": 8, "scapula_L.elev": 8, "shoulder_R.flex": 131.2, "shoulder_R.abd": 51.6, "elbow_R.flex": 10, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -17.11}}
+      ]
+    },
+    {
+      "id": "extension-sobre-cabeza-mancuerna",
+      "nameEs": "Extensión sobre la cabeza con mancuerna",
+      "loop": "pingpong",
+      "durationS": 1.8,
+      "mirror": true,
+      "view": {"yawDeg": -70, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "mancuerna", "kind": "DUMBBELL", "position": [0, 219.8, 1544.4], "rotationDeg": [0, -90, 0], "params": {"headMm": 110}}
+      ],
+      "keys": [
+        {"t": 0, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-110,0,0", "toes": [-0.15, -1, 0]}, {"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.23, -0.49, 0.84]}], "move": {"mancuerna": {"position": [0, 219.8, 1544.4]}}, "angles": {"neck.flex": -4, "scapula_R.uprot": 45, "scapula_R.elev": 10}, "root": {"position": [0, 0, 878], "rotationDeg": [0, 0, 0]}},
+        {"t": 0.09, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.23, -0.5, 0.83]}], "move": {"mancuerna": {"position": [0, 222.2, 1547.8]}}},
+        {"t": 0.17, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.24, -0.52, 0.82]}], "move": {"mancuerna": {"position": [0, 228.9, 1558.3]}}},
+        {"t": 0.26, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.24, -0.55, 0.8]}], "move": {"mancuerna": {"position": [0, 238.8, 1576.5]}}},
+        {"t": 0.35, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.25, -0.59, 0.76]}], "move": {"mancuerna": {"position": [0, 249.9, 1603.2]}}},
+        {"t": 0.44, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.26, -0.65, 0.72]}], "move": {"mancuerna": {"position": [0, 259.2, 1639.3]}}},
+        {"t": 0.53, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.28, -0.7, 0.66]}], "move": {"mancuerna": {"position": [0, 262.9, 1681.4]}}},
+        {"t": 0.61, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.3, -0.74, 0.6]}], "move": {"mancuerna": {"position": [0, 259.1, 1723.6]}}},
+        {"t": 0.7, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.33, -0.78, 0.53]}], "move": {"mancuerna": {"position": [0, 247.8, 1764.4]}}},
+        {"t": 0.79, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.37, -0.81, 0.47]}], "move": {"mancuerna": {"position": [0, 229.5, 1802.6]}}},
+        {"t": 0.88, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.41, -0.82, 0.4]}], "move": {"mancuerna": {"position": [0, 204.8, 1837]}}},
+        {"t": 0.96, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.48, -0.81, 0.33]}], "move": {"mancuerna": {"position": [0, 174.3, 1866.3]}}},
+        {"t": 1.05, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.55, -0.79, 0.28]}], "move": {"mancuerna": {"position": [0, 143.6, 1887.4]}}},
+        {"t": 1.14, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.62, -0.74, 0.24]}], "move": {"mancuerna": {"position": [0, 117.7, 1900.3]}}},
+        {"t": 1.23, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.68, -0.7, 0.22]}], "move": {"mancuerna": {"position": [0, 98.3, 1907.5]}}},
+        {"t": 1.31, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.72, -0.66, 0.21]}], "move": {"mancuerna": {"position": [0, 86.4, 1911.1]}}},
+        {"t": 1.4, "ease": "linear", "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.73, -0.65, 0.21]}], "move": {"mancuerna": {"position": [0, 82.4, 1912.1]}}},
+        {"t": 1.8, "ik": [{"limb": "hand_R", "target": "mancuerna.cup_R", "fingers": [0, 1, 0], "pole": [-0.73, -0.65, 0.21]}], "move": {"mancuerna": {"position": [0, 82.4, 1912.1]}}}
+      ]
+    },
+    {
+      "id": "patada-triceps",
+      "nameEs": "Patada de tríceps",
+      "loop": "pingpong",
+      "durationS": 1.95,
+      "view": {"yawDeg": -105, "pitchDeg": 12},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR", "position": [0, -750, 0], "params": {"lengthMm": 3000}},
+        {"id": "banco", "kind": "FLAT_BENCH", "position": [170, -1180, 0]},
+        {"id": "mancuerna", "kind": "DUMBBELL", "attachTo": "hand_R", "params": {"headMm": 100}}
+      ],
+      "keys": [
+        {"t": 0, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 90, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 8.56}, "root": {"position": [0, 0, 794], "rotationDeg": [74, 0, 0]}, "ik": [{"limb": "foot_R", "target": "world:-150,-30,0", "pole": [0, -1, 0]}, {"limb": "foot_L", "target": "world:140,-200,0", "pole": [0, -1, 0]}, {"limb": "hand_L", "target": "banco.head", "orient": "flat", "dir": [0, 0.17, 1], "fingers": [0.35, -1, 0], "pole": [0.5, 1, 0]}]},
+        {"t": 0.08, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 89.22, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 8.28}},
+        {"t": 0.17, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 86.87, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 7.45}},
+        {"t": 0.25, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 82.95, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 6.18}},
+        {"t": 0.34, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 77.44, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 4.6}},
+        {"t": 0.42, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 70.32, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 2.84}},
+        {"t": 0.51, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 62.21, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 1.14}},
+        {"t": 0.59, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 54.06, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -0.27}},
+        {"t": 0.68, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 45.88, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -1.43}},
+        {"t": 0.76, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 37.68, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -2.33}},
+        {"t": 0.84, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 29.43, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -2.92}},
+        {"t": 0.93, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 21.14, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -3.09}},
+        {"t": 1.01, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 13.76, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -2.61}},
+        {"t": 1.1, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 7.91, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": -1.44}},
+        {"t": 1.18, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 3.6, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 0.33}},
+        {"t": 1.27, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 0.91, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 2.17}},
+        {"t": 1.35, "ease": "linear", "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 0, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 3}},
+        {"t": 1.95, "angles": {"neck.flex": -15, "scapula_R.retr": 8, "shoulder_R.flex": -20.3, "shoulder_R.abd": 7.3, "elbow_R.flex": 0, "forearm_R.pron": 80, "wrist_R.flex": 0, "shoulder_R.rot": 3}}
+      ]
+    },
+    {
+      "id": "press-frances",
+      "nameEs": "Press francés",
+      "loop": "pingpong",
+      "durationS": 1.8,
+      "mirror": true,
+      "view": {"yawDeg": -65, "pitchDeg": 22},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "banco", "kind": "FLAT_BENCH"},
+        {"id": "barra", "kind": "BARBELL", "position": [0, 305.2, 1091.9], "params": {"lengthMm": 1100, "gripMm": 125, "plateMm": 220}}
+      ],
+      "contacts": [{"piece": "banco", "body": ["hip_R", "hip_L"], "mm": 10}],
+      "keys": [
+        {"t": 0, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 6, "shoulder_R.rot": -18, "forearm_R.pron": 146.76, "wrist_R.abd": -13.99, "wrist_R.flex": 7.81, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 305.2, 1091.9]}}, "root": {"position": [0, -240, 545], "rotationDeg": [-90, 0, 0]}, "ik": [{"limb": "foot_R", "target": "world:-235,-600,0", "toes": [-0.4, -1, 0]}]},
+        {"t": 0.09, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 7.09, "shoulder_R.rot": -18, "forearm_R.pron": 146.91, "wrist_R.abd": -14.65, "wrist_R.flex": 7.67, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 310.4, 1091]}}},
+        {"t": 0.19, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 10.34, "shoulder_R.rot": -18, "forearm_R.pron": 146.93, "wrist_R.abd": -16.81, "wrist_R.flex": 7.29, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 325.8, 1087.4]}}},
+        {"t": 0.28, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 15.68, "shoulder_R.rot": -18, "forearm_R.pron": 147.34, "wrist_R.abd": -20.23, "wrist_R.flex": 6.73, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 350.6, 1079.5]}}},
+        {"t": 0.38, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 22.57, "shoulder_R.rot": -15.11, "forearm_R.pron": 153.32, "wrist_R.abd": -22.09, "wrist_R.flex": 0.05, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 393, 1066.2]}}},
+        {"t": 0.47, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 29.69, "shoulder_R.rot": -10.51, "forearm_R.pron": 158.1, "wrist_R.abd": -22.16, "wrist_R.flex": 0.03, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 430.3, 1045.7]}}},
+        {"t": 0.56, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 37.76, "shoulder_R.rot": -7.13, "forearm_R.pron": 160, "wrist_R.abd": -22.52, "wrist_R.flex": 3.75, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 463, 1018.7]}}},
+        {"t": 0.66, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 46.48, "shoulder_R.rot": -4.59, "forearm_R.pron": 160, "wrist_R.abd": -23.27, "wrist_R.flex": 9.73, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 490.4, 986]}}},
+        {"t": 0.75, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 54.4, "shoulder_R.rot": -3.31, "forearm_R.pron": 160, "wrist_R.abd": -24.43, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 515.1, 951.6]}}},
+        {"t": 0.84, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 62.31, "shoulder_R.rot": -2.09, "forearm_R.pron": 160, "wrist_R.abd": -25.18, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 535.2, 914]}}},
+        {"t": 0.94, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 70.23, "shoulder_R.rot": -0.94, "forearm_R.pron": 160, "wrist_R.abd": -25.61, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 550, 874.1]}}},
+        {"t": 1.03, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 78.17, "shoulder_R.rot": 0.19, "forearm_R.pron": 160, "wrist_R.abd": -25.76, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 559.2, 832.5]}}},
+        {"t": 1.12, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 86.1, "shoulder_R.rot": 1.31, "forearm_R.pron": 160, "wrist_R.abd": -25.63, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 562.6, 790.1]}}},
+        {"t": 1.22, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 93.06, "shoulder_R.rot": 2.33, "forearm_R.pron": 160, "wrist_R.abd": -25.31, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 560.8, 752.9]}}},
+        {"t": 1.31, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 98.03, "shoulder_R.rot": 2.97, "forearm_R.pron": 160, "wrist_R.abd": -25.22, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 556.6, 726.7]}}},
+        {"t": 1.41, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 101.01, "shoulder_R.rot": 3.39, "forearm_R.pron": 160, "wrist_R.abd": -25.04, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 553, 711.2]}}},
+        {"t": 1.5, "ease": "linear", "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 102, "shoulder_R.rot": 3.56, "forearm_R.pron": 160, "wrist_R.abd": -24.92, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 551.7, 706]}}},
+        {"t": 1.8, "angles": {"scapula_R.retr": 8, "scapula_L.retr": 8, "neck.flex": 0, "shoulder_R.flex": 92.6, "shoulder_R.abd": -2, "elbow_R.flex": 102, "shoulder_R.rot": 3.56, "forearm_R.pron": 160, "wrist_R.abd": -24.92, "wrist_R.flex": 10, "fingers_R.flex": 60, "fingertips_R.flex": 50, "thumb_R.flex": 42}, "move": {"barra": {"position": [0, 551.7, 706]}}}
+      ]
+    },
+    {
+      "id": "maquina-triceps",
+      "nameEs": "Extensión de tríceps en máquina",
+      "loop": "pingpong",
+      "durationS": 1.85,
+      "mirror": true,
+      "view": {"yawDeg": -70, "pitchDeg": 14},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "maquina", "kind": "MACHINE", "params": {"heightMm": 450, "backDeg": 85, "pad": 0, "gripMm": 205, "pivotYMm": -291.5, "pivotZMm": 975.6, "leverMm": 304.5, "leverDeg": 176}},
+        {"id": "apoyo", "kind": "INCLINE_BENCH", "position": [0, -947.5, 0], "params": {"heightMm": 678, "backDeg": 22}}
+      ],
+      "contacts": [{"piece": "apoyo", "body": ["shoulder_R", "shoulder_L", "elbow_R", "elbow_L"], "mm": 12}, {"piece": "maquina", "body": ["hip_R", "hip_L", "thoracic", "lumbar", "root"], "mm": 12}],
+      "keys": [
+        {"t": 0, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 104, "shoulder_R.rot": 24.59, "forearm_R.pron": 160, "wrist_R.abd": -5.18, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 176}}, "root": {"position": [0, -75, 578], "rotationDeg": [-5, 0, 0]}, "ik": [{"limb": "foot_R", "target": "world:-330,-440,0", "toes": [-0.4, -1, 0]}]},
+        {"t": 0.09, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 103.14, "shoulder_R.rot": 24.47, "forearm_R.pron": 160, "wrist_R.abd": -5.2, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 175.15}}},
+        {"t": 0.18, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 100.58, "shoulder_R.rot": 23.91, "forearm_R.pron": 160, "wrist_R.abd": -5.54, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 172.59}}},
+        {"t": 0.27, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 96.35, "shoulder_R.rot": 22.96, "forearm_R.pron": 160, "wrist_R.abd": -6.31, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 168.34}}},
+        {"t": 0.36, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 90.35, "shoulder_R.rot": 21.71, "forearm_R.pron": 160, "wrist_R.abd": -7.58, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 162.3}}},
+        {"t": 0.45, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 82.65, "shoulder_R.rot": 20.18, "forearm_R.pron": 160, "wrist_R.abd": -9.38, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 154.53}}},
+        {"t": 0.54, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 73.9, "shoulder_R.rot": 18.55, "forearm_R.pron": 160, "wrist_R.abd": -11.54, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 145.69}}},
+        {"t": 0.63, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 65.16, "shoulder_R.rot": 16.96, "forearm_R.pron": 160, "wrist_R.abd": -13.72, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 136.83}}},
+        {"t": 0.72, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 56.44, "shoulder_R.rot": 15.39, "forearm_R.pron": 160, "wrist_R.abd": -15.92, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 127.98}}},
+        {"t": 0.82, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 47.76, "shoulder_R.rot": 13.69, "forearm_R.pron": 160, "wrist_R.abd": -18.1, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 119.14}}},
+        {"t": 0.91, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 39.13, "shoulder_R.rot": 11.73, "forearm_R.pron": 160, "wrist_R.abd": -20.14, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 110.31}}},
+        {"t": 1, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 30.58, "shoulder_R.rot": 9.33, "forearm_R.pron": 160, "wrist_R.abd": -21.88, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 101.49}}},
+        {"t": 1.09, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 23.13, "shoulder_R.rot": 6.72, "forearm_R.pron": 160, "wrist_R.abd": -22.93, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 93.74}}},
+        {"t": 1.18, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 17.37, "shoulder_R.rot": 4.34, "forearm_R.pron": 160, "wrist_R.abd": -23.23, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 87.72}}},
+        {"t": 1.27, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 13.27, "shoulder_R.rot": 2.44, "forearm_R.pron": 160, "wrist_R.abd": -23.09, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 83.41}}},
+        {"t": 1.36, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 10.82, "shoulder_R.rot": 1.23, "forearm_R.pron": 160, "wrist_R.abd": -22.83, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 80.84}}},
+        {"t": 1.45, "ease": "linear", "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 10, "shoulder_R.rot": 0.75, "forearm_R.pron": 160, "wrist_R.abd": -22.75, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 79.97}}},
+        {"t": 1.85, "angles": {"neck.flex": 0, "scapula_R.retr": -6, "scapula_L.retr": -6, "shoulder_R.flex": 62.9, "shoulder_R.abd": 4.7, "elbow_R.flex": 10, "shoulder_R.rot": 0.75, "forearm_R.pron": 160, "wrist_R.abd": -22.75, "wrist_R.flex": 12, "fingers_R.flex": 44, "fingertips_R.flex": 36, "thumb_R.flex": 52}, "move": {"maquina": {"leverDeg": 79.97}}}
+      ]
     }
   ],
   "exercises": {
@@ -3376,6 +3607,13 @@
     "curl-predicador-barra": {"clip": "curl-predicador-barra"},
     "curl-predicador-maquina": {"clip": "curl-predicador-maquina"},
     "curl-muneca": {"clip": "curl-muneca"},
-    "curl-muneca-inverso": {"clip": "curl-muneca-inverso"}
+    "curl-muneca-inverso": {"clip": "curl-muneca-inverso"},
+    "extension-polea-barra": {"clip": "extension-polea-barra"},
+    "extension-polea-cuerda": {"clip": "extension-polea-cuerda"},
+    "extension-sobre-cabeza-polea": {"clip": "extension-sobre-cabeza-polea"},
+    "extension-sobre-cabeza-mancuerna": {"clip": "extension-sobre-cabeza-mancuerna"},
+    "patada-triceps": {"clip": "patada-triceps"},
+    "press-frances": {"clip": "press-frances"},
+    "maquina-triceps": {"clip": "maquina-triceps"}
   }
 }
