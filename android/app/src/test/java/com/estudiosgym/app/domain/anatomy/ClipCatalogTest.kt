@@ -488,14 +488,11 @@ class ClipCatalogTest {
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
         private val WITHOUT_CLIP = setOf(
         "contractora-pecho",
-        "superman",
         "contractora-inversa",
         "flexiones-diamante",
-        "sentadilla-pared", "sentadilla-pared-una-pierna",
-        "puente-mantenido",
         "crunch", "crunch-polea", "crunch-maquina", "elevacion-piernas-suelo", "elevacion-rodillas-colgado", "elevacion-piernas-colgado",
-        "bicicleta", "giro-ruso", "dead-bug", "press-pallof", "lenador-polea", "plancha", "plancha-lateral", "hollow", "plancha-copenhague", "l-sit",
-        "colgarse-barra", "paseo-granjero",
+        "bicicleta", "giro-ruso", "dead-bug", "press-pallof", "lenador-polea", 
+        "paseo-granjero",
         )
     }
 }

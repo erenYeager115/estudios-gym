@@ -70,6 +70,9 @@ internal val SKIN_ALLOWED: Map<String, SkinAllowance> = mapOf(
     "extension-sobre-cabeza-polea" to SkinAllowance(edges = 384),
     "extension-sobre-cabeza-mancuerna" to SkinAllowance(edges = 376),
     "press-frances" to SkinAllowance(edges = 130),
+    "superman" to SkinAllowance(edges = 322),
+    "hollow" to SkinAllowance(edges = 380),
+    "colgarse-barra" to SkinAllowance(edges = 330),
 )
 
 /** Lo que falla con la piel exterior en un clip; vacía = bien. */

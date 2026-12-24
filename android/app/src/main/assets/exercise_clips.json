@@ -4703,6 +4703,171 @@
         {"t": 3.8, "ease": "linear", "root": {"position": [0, 0, 641.8], "rotationDeg": [-10, 0, 0]}, "angles": {"neck.flex": 8, "thoracic.flex": 2, "hip_R.flex": 78, "knee_R.flex": 86, "hip_R.abd": 36, "ankle_R.flex": -4, "shoulder_R.flex": -4.92, "shoulder_R.abd": 7.64, "shoulder_R.rot": -51.3, "elbow_R.flex": 0, "forearm_R.pron": 40.03, "wrist_R.flex": -6.65, "wrist_R.abd": -7.05, "fingers_R.flex": 60, "fingertips_R.flex": 48, "thumb_R.flex": 38, "ankle_R.rot": -20}, "move": {"brazo_R": {"position": [-171.4, -370.9, 410], "rotationDeg": [0, 0, -145]}, "poste_R": {"position": [-272.9, -441.8, 504.8], "rotationDeg": [0, -90, 0]}, "reposapies_R": {"position": [-384.3, -370.8, 145.2]}, "apoyoa_R": {"position": [-418.3, -370.8, 131.2], "rotationDeg": [0, 0, 90]}, "apoyob_R": {"position": [-350.3, -370.8, 131.2], "rotationDeg": [0, 0, 90]}, "brazo_L": {"position": [171.4, -370.9, 410], "rotationDeg": [0, 0, -35]}, "poste_L": {"position": [272.9, -441.8, 504.8], "rotationDeg": [0, -90, 0]}, "reposapies_L": {"position": [384.3, -370.8, 145.2]}, "apoyoa_L": {"position": [350.3, -370.8, 131.2], "rotationDeg": [0, 0, 90]}, "apoyob_L": {"position": [418.3, -370.8, 131.2], "rotationDeg": [0, 0, 90]}}},
         {"t": 4.2, "root": {"position": [0, 0, 641.8], "rotationDeg": [-10, 0, 0]}, "angles": {"neck.flex": 8, "thoracic.flex": 2, "hip_R.flex": 78, "knee_R.flex": 86, "hip_R.abd": 36, "ankle_R.flex": -4, "shoulder_R.flex": -4.92, "shoulder_R.abd": 7.64, "shoulder_R.rot": -51.3, "elbow_R.flex": 0, "forearm_R.pron": 40.03, "wrist_R.flex": -6.65, "wrist_R.abd": -7.05, "fingers_R.flex": 60, "fingertips_R.flex": 48, "thumb_R.flex": 38, "ankle_R.rot": -20}, "move": {"brazo_R": {"position": [-171.4, -370.9, 410], "rotationDeg": [0, 0, -145]}, "poste_R": {"position": [-272.9, -441.8, 504.8], "rotationDeg": [0, -90, 0]}, "reposapies_R": {"position": [-384.3, -370.8, 145.2]}, "apoyoa_R": {"position": [-418.3, -370.8, 131.2], "rotationDeg": [0, 0, 90]}, "apoyob_R": {"position": [-350.3, -370.8, 131.2], "rotationDeg": [0, 0, 90]}, "brazo_L": {"position": [171.4, -370.9, 410], "rotationDeg": [0, 0, -35]}, "poste_L": {"position": [272.9, -441.8, 504.8], "rotationDeg": [0, -90, 0]}, "reposapies_L": {"position": [384.3, -370.8, 145.2]}, "apoyoa_L": {"position": [350.3, -370.8, 131.2], "rotationDeg": [0, 0, 90]}, "apoyob_L": {"position": [418.3, -370.8, 131.2], "rotationDeg": [0, 0, 90]}}}
       ]
+    },
+    {
+      "id": "plancha",
+      "nameEs": "Plancha",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "mirror": true,
+      "view": {"yawDeg": -75, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"}
+      ],
+      "contacts": [{"piece": "suelo", "body": ["elbow_R", "forearm_R", "wrist_R", "fingers_R", "fingertips_R", "thumb_R", "toes_R", "elbow_L", "forearm_L", "wrist_L", "fingers_L", "fingertips_L", "thumb_L", "toes_L", "shoulder_R", "shoulder_L"], "mm": 10}],
+      "keys": [
+        {"t": 0, "root": {"position": [0, 0, 244.5], "rotationDeg": [82.87, 0, 0]}, "angles": {"neck.flex": -6, "ankle_R.flex": 0, "toes_R.flex": -45, "forearm_R.pron": 81.2, "wrist_R.flex": -2.8, "fingers_R.flex": 8, "fingertips_R.flex": 8, "thumb_R.flex": 8, "shoulder_R.flex": 85.3, "shoulder_R.rot": 10.4, "elbow_R.flex": 73.5, "shoulder_R.abd": -2.8, "scapula_R.retr": 2, "thoracic.flex": 0}},
+        {"t": 2.4, "root": {"position": [0, 1.3, 249.8], "rotationDeg": [82.52, 0, 0]}, "angles": {"shoulder_R.flex": 87, "shoulder_R.abd": -2.5, "thoracic.flex": 2}}
+      ]
+    },
+    {
+      "id": "plancha-lateral",
+      "nameEs": "Plancha lateral",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "view": {"yawDeg": -12, "pitchDeg": 8},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"}
+      ],
+      "contacts": [{"piece": "suelo", "body": ["elbow_R", "forearm_R", "wrist_R", "fingers_R", "fingertips_R", "thumb_R", "ankle_R", "toes_R", "shoulder_R"], "mm": 10}, {"piece": "cuerpo", "body": ["lumbar", "root"], "mm": 25}],
+      "keys": [
+        {"t": 0, "root": {"position": [0, 0, 359.2], "rotationDeg": [0, -76.73, 0]}, "angles": {"neck.abd": 0, "thoracic.flex": 0, "shoulder_R.abd": 72.4, "shoulder_R.flex": 5.1, "shoulder_R.rot": -3.6, "elbow_R.flex": 78.2, "forearm_R.pron": 148.5, "wrist_R.flex": 0, "fingers_R.flex": 10, "fingertips_R.flex": 10, "thumb_R.flex": 8, "scapula_R.elev": -6, "hip_L.abd": -3.7, "ankle_R.flex": 0, "ankle_L.flex": 0, "hip_R.abd": 0, "shoulder_L.flex": -30.72, "shoulder_L.abd": 11.58, "shoulder_L.rot": -28.5, "elbow_L.flex": 59.25, "forearm_L.pron": 76.55, "wrist_L.flex": -27.53, "wrist_L.abd": 5.44, "fingers_L.flex": 12, "fingertips_L.flex": 10, "thumb_L.flex": 10}},
+        {"t": 2.4, "root": {"position": [0, 0, 359.1], "rotationDeg": [0, -76.74, 0]}, "angles": {"thoracic.flex": 2, "shoulder_R.abd": 72.5, "shoulder_R.flex": 1, "shoulder_R.rot": 2.2, "elbow_R.flex": 79.9}}
+      ]
+    },
+    {
+      "id": "plancha-copenhague",
+      "nameEs": "Plancha Copenhague",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "view": {"yawDeg": -22, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "banco", "kind": "FLAT_BENCH", "position": [720, -100, 0], "params": {"heightMm": 349, "lengthMm": 340}}
+      ],
+      "contacts": [{"piece": "suelo", "body": ["elbow_R", "forearm_R", "wrist_R", "fingers_R", "fingertips_R", "thumb_R", "shoulder_R"], "mm": 10}, {"piece": "banco", "body": ["knee_L", "ankle_L", "toes_L", "hip_L"], "mm": 12}, {"piece": "cuerpo", "body": ["lumbar", "root"], "mm": 25}],
+      "keys": [
+        {"t": 0, "root": {"position": [0, 0, 413.7], "rotationDeg": [0, -82.9, 0]}, "angles": {"neck.abd": 0, "thoracic.flex": 0, "shoulder_R.abd": 78.4, "shoulder_R.flex": 9.1, "shoulder_R.rot": -7.8, "elbow_R.flex": 78.2, "forearm_R.pron": 148.7, "wrist_R.flex": 0, "fingers_R.flex": 10, "fingertips_R.flex": 10, "thumb_R.flex": 8, "scapula_R.elev": -6, "ankle_R.flex": 0, "ankle_L.flex": 0, "hip_L.abd": 0, "hip_R.abd": 6, "hip_R.flex": -7, "knee_R.flex": 4, "shoulder_L.flex": -23.26, "shoulder_L.abd": 14.01, "shoulder_L.rot": -37.19, "elbow_L.flex": 53.05, "forearm_L.pron": 63.22, "wrist_L.flex": -25.45, "wrist_L.abd": 6.4, "fingers_L.flex": 12, "fingertips_L.flex": 10, "thumb_L.flex": 10}},
+        {"t": 2.4, "root": {"position": [0, 0, 413.6], "rotationDeg": [0, -82.91, 0]}, "angles": {"thoracic.flex": 2, "shoulder_R.abd": 78.6, "shoulder_R.flex": 1.9, "shoulder_R.rot": 1.2, "elbow_R.flex": 79.9}}
+      ]
+    },
+    {
+      "id": "superman",
+      "nameEs": "Superman",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "mirror": true,
+      "view": {"yawDeg": -80, "pitchDeg": 12},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"}
+      ],
+      "contacts": [{"piece": "suelo", "body": ["root", "hip_R", "hip_L", "lumbar", "thoracic"], "mm": 10}],
+      "keys": [
+        {"t": 0, "root": {"position": [0, 0, 146.5], "rotationDeg": [92.43, 0, 0]}, "angles": {"shoulder_R.rot": 30.2, "neck.flex": -10, "lumbar.flex": -10, "thoracic.flex": -9, "hip_R.flex": 0, "ankle_R.flex": 40, "hip_R.abd": -3, "shoulder_R.flex": 100, "shoulder_R.abd": 53.7, "scapula_R.uprot": 55, "scapula_R.elev": 8, "forearm_R.pron": 120, "elbow_R.flex": 3, "wrist_R.flex": 0, "fingers_R.flex": 6, "fingertips_R.flex": 6, "thumb_R.flex": 6}},
+        {"t": 2.4, "angles": {"thoracic.flex": -10.5, "shoulder_R.flex": 101.5}}
+      ]
+    },
+    {
+      "id": "hollow",
+      "nameEs": "Hollow hold",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "mirror": true,
+      "view": {"yawDeg": -80, "pitchDeg": 12},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"}
+      ],
+      "contacts": [{"piece": "suelo", "body": ["root", "hip_R", "hip_L", "lumbar", "thoracic"], "mm": 10}],
+      "keys": [
+        {"t": 0, "root": {"position": [0, 0, 97.1], "rotationDeg": [-96.41, 0, 0]}, "angles": {"neck.flex": 20, "lumbar.flex": 11.8, "thoracic.flex": 13.4, "hip_R.flex": 0.6, "ankle_R.flex": 35, "hip_R.abd": -3, "shoulder_R.flex": 141.5, "shoulder_R.abd": 67, "shoulder_R.rot": -3.9, "scapula_R.uprot": 52, "scapula_R.elev": 6, "forearm_R.pron": 80, "elbow_R.flex": 4, "wrist_R.flex": 0, "fingers_R.flex": 6, "fingertips_R.flex": 6, "thumb_R.flex": 6}},
+        {"t": 2.4, "angles": {"thoracic.flex": 11.9, "shoulder_R.flex": 143}}
+      ]
+    },
+    {
+      "id": "puente-mantenido",
+      "nameEs": "Puente de glúteos mantenido",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "mirror": true,
+      "view": {"yawDeg": -80, "pitchDeg": 14},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"}
+      ],
+      "keys": [
+        {"t": 0, "ik": [{"limb": "foot_R", "target": "world:-110,-295,0", "pole": [-0.1, -0.3, 1], "toes": [-0.1, -1, 0]}, {"limb": "hand_R", "target": "world:-275,-12,8", "contact": "palm", "orient": "flat", "dir": [0, 0, 1], "fingers": [0, -1, 0], "pole": [-1, 0, 0]}], "root": {"position": [0, 81.4, 298.1], "rotationDeg": [-114.5, 0, 0]}, "angles": {"neck.flex": 42, "thoracic.flex": 0}},
+        {"t": 2.4, "angles": {"neck.flex": 40.5, "thoracic.flex": 1.5}}
+      ]
+    },
+    {
+      "id": "sentadilla-pared",
+      "nameEs": "Sentadilla isométrica en pared",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "mirror": true,
+      "view": {"yawDeg": -70, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "pared", "kind": "FLOOR", "position": [0, 103, 800], "rotationDeg": [90, 0, 0], "params": {"widthMm": 700, "lengthMm": 1600}},
+        {"id": "canto_R", "kind": "BARBELL", "position": [-350, 117, 800], "rotationDeg": [0, -90, 0], "params": {"lengthMm": 1600, "plates": 0, "gripMm": 0}},
+        {"id": "canto_L", "kind": "BARBELL", "position": [350, 117, 800], "rotationDeg": [0, -90, 0], "params": {"lengthMm": 1600, "plates": 0, "gripMm": 0}},
+        {"id": "canto_alto", "kind": "BARBELL", "position": [0, 117, 1600], "rotationDeg": [0, 0, 0], "params": {"lengthMm": 700, "plates": 0, "gripMm": 0}}
+      ],
+      "contacts": [{"piece": "pared", "body": ["root", "hip_R", "hip_L", "lumbar", "thoracic", "scapula_R", "scapula_L", "neck", "shoulder_R", "shoulder_L"], "mm": 10}],
+      "keys": [
+        {"t": 0, "ik": [{"limb": "foot_R", "target": "world:-130,-415,0", "pole": [-0.05, -1, 0.2], "toes": [-0.12, -1, 0]}], "root": {"position": [0, 0, 470], "rotationDeg": [0, 0, 0]}, "angles": {"thoracic.flex": 0, "shoulder_R.abd": 10, "shoulder_R.flex": 0, "elbow_R.flex": 8, "forearm_R.pron": 80, "neck.flex": 0}},
+        {"t": 2.4, "angles": {"thoracic.flex": 1.5}}
+      ]
+    },
+    {
+      "id": "sentadilla-pared-una-pierna",
+      "nameEs": "Sentadilla en pared a una pierna",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "view": {"yawDeg": -65, "pitchDeg": 10},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "pared", "kind": "FLOOR", "position": [0, 103, 800], "rotationDeg": [90, 0, 0], "params": {"widthMm": 700, "lengthMm": 1600}},
+        {"id": "canto_R", "kind": "BARBELL", "position": [-350, 117, 800], "rotationDeg": [0, -90, 0], "params": {"lengthMm": 1600, "plates": 0, "gripMm": 0}},
+        {"id": "canto_L", "kind": "BARBELL", "position": [350, 117, 800], "rotationDeg": [0, -90, 0], "params": {"lengthMm": 1600, "plates": 0, "gripMm": 0}},
+        {"id": "canto_alto", "kind": "BARBELL", "position": [0, 117, 1600], "rotationDeg": [0, 0, 0], "params": {"lengthMm": 700, "plates": 0, "gripMm": 0}}
+      ],
+      "contacts": [{"piece": "pared", "body": ["root", "hip_R", "hip_L", "lumbar", "thoracic", "scapula_R", "scapula_L", "neck", "shoulder_R", "shoulder_L"], "mm": 10}],
+      "keys": [
+        {"t": 0, "ik": [{"limb": "foot_R", "target": "world:-65,-415,0", "pole": [-0.05, -1, 0.2], "toes": [-0.1, -1, 0]}], "root": {"position": [0, 0, 470], "rotationDeg": [0, 0, 0]}, "angles": {"shoulder_L.abd": 10, "shoulder_L.flex": 0, "elbow_L.flex": 8, "forearm_L.pron": 80, "thoracic.flex": 0, "shoulder_R.abd": 10, "shoulder_R.flex": 0, "elbow_R.flex": 8, "forearm_R.pron": 80, "neck.flex": 0, "hip_L.flex": 90, "knee_L.flex": 0, "ankle_L.flex": 0, "hip_L.abd": 0}},
+        {"t": 2.4, "angles": {"thoracic.flex": 1.5}}
+      ]
+    },
+    {
+      "id": "l-sit",
+      "nameEs": "L-sit en paralelas",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "mirror": true,
+      "view": {"yawDeg": -48, "pitchDeg": 14},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "barra", "kind": "DIP_BARS", "params": {"heightMm": 600, "widthMm": 500}}
+      ],
+      "keys": [
+        {"t": 0, "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.25, 1, 0]}], "root": {"position": [0, 139.6, 693.8], "rotationDeg": [4, 0, 0]}, "angles": {"neck.flex": 2, "hip_R.flex": 94, "knee_R.flex": 0, "ankle_R.flex": 35, "scapula_R.elev": -13, "thoracic.flex": 0, "lumbar.flex": 6, "hip_R.abd": -3}},
+        {"t": 2.4, "angles": {"thoracic.flex": 1.5}}
+      ]
+    },
+    {
+      "id": "colgarse-barra",
+      "nameEs": "Colgarse de la barra",
+      "loop": "pingpong",
+      "durationS": 2.4,
+      "mirror": true,
+      "view": {"yawDeg": -150, "pitchDeg": 0},
+      "equipment": [
+        {"id": "suelo", "kind": "FLOOR"},
+        {"id": "barra", "kind": "PULLUP_BAR", "params": {"gripMm": 240}}
+      ],
+      "keys": [
+        {"t": 0, "ik": [{"limb": "hand_R", "target": "barra.grip_R", "pole": [-1, -0.3, -0.3]}], "root": {"position": [0, 0, 1170], "rotationDeg": [0, 0, 0]}, "angles": {"scapula_R.uprot": 52, "scapula_R.elev": -6, "knee_R.flex": 14, "hip_R.flex": 4, "neck.flex": 0, "ankle_R.flex": 15, "thoracic.flex": 0}},
+        {"t": 2.4, "angles": {"thoracic.flex": 2}}
+      ]
     }
   ],
   "exercises": {
@@ -4828,6 +4993,16 @@
     "abduccion-polea": {"clip": "abduccion-polea"},
     "abduccion-tumbado": {"clip": "abduccion-tumbado"},
     "maquina-abductora": {"clip": "maquina-abductora"},
-    "maquina-aductora": {"clip": "maquina-aductora"}
+    "maquina-aductora": {"clip": "maquina-aductora"},
+    "plancha": {"clip": "plancha"},
+    "plancha-lateral": {"clip": "plancha-lateral"},
+    "plancha-copenhague": {"clip": "plancha-copenhague"},
+    "superman": {"clip": "superman"},
+    "hollow": {"clip": "hollow"},
+    "puente-mantenido": {"clip": "puente-mantenido"},
+    "sentadilla-pared": {"clip": "sentadilla-pared"},
+    "sentadilla-pared-una-pierna": {"clip": "sentadilla-pared-una-pierna"},
+    "l-sit": {"clip": "l-sit"},
+    "colgarse-barra": {"clip": "colgarse-barra"}
   }
 }
