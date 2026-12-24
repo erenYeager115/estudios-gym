@@ -17,7 +17,7 @@ import construir  # noqa: E402
 import pesar  # noqa: E402
 
 BRAZOS = 1.8  # volumen del brazo que lleva la app: 0 = A (el del primer prototipo), 1 = B, 1.8 = C (el elegido); vale cualquier punto intermedio
-TRIANGULOS = 56000
+TRIANGULOS = 60000
 VUELTAS = 110
 MAX_BYTES = 1_000_000
 

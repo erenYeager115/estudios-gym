@@ -109,6 +109,53 @@ def soportes(v, W0, tri):
     return s
 
 
+# Anchos (grados a cada lado) de la transición en los pliegues de codo y rodilla, por el lado de la flexión y por el de fuera. Más
+# anchos que los de los músculos: con la piel doblada del todo el borde salía mellado y con un hoyo al lado
+CODO_GRADOS, RODILLA_GRADOS = (100.0, 80.0), (90.0, 70.0)
+ALISAR_HOMBRO = 120  # pasadas que alisan los pesos del hombro y la axila al final: menos aristas estiradas y sin pellizcos
+APOYO_BRAZO = 0.65   # lo que se le quita a la escápula por detrás del brazo (ver apoyos())
+
+
+def _pliegue(v, W, c, segmentos, grados, centro, radio):
+    """Vuelve a repartir entre el primer segmento de `segmentos` y los demás, cerca de la articulación `c`, con una rampa de `grados`."""
+    antes, despues, resto = NUM[segmentos[0]], NUM[segmentos[1]], [NUM[n] for n in segmentos[2:]]
+    ancho = grados[0] * (1 - centro) + grados[1] * centro
+    nuevo = pesos.rampa((pesos._angulo(v, *c[0]) + ancho) / (2 * ancho), 0.25)
+    cerca = 1 - suave(np.linalg.norm(v - c[0][2], axis=1), *radio)
+    mas = W[:, despues] + W[:, resto].sum(1)
+    total = W[:, antes] + mas
+    parte = mas / np.maximum(total, 1e-9) * (1 - cerca) + nuevo * cerca
+    lejos = W[:, resto].sum(1) / np.maximum(mas, 1e-9)  # la parte de `mas` que ya iba con lo de más allá
+    escala = total * parte * lejos / np.maximum(W[:, resto].sum(1), 1e-9)
+    W[:, antes] = total * (1 - parte)
+    W[:, despues] = total * parte * (1 - lejos)
+    W[:, resto] *= escala[:, None]
+
+
+def acabado(v, tri, W):
+    """Lo que se corrige al final: los pliegues de codo y rodilla y la suavidad del hombro."""
+    C = pesar.C
+    _pliegue(v, W, ((C["shoulder"], C["wrist"], C["elbow"], 40.0),), [n + "_L" for n in ("shoulder", "elbow", "forearm", "wrist", "fingers", "fingertips", "thumb")],
+             CODO_GRADOS, suave(v[:, 1] - C["elbow"][1], -5.0, 25.0), (90, 130))
+    _pliegue(v, W, ((C["hip"], C["ankle"], C["knee"], 65.0),), ["hip_L", "knee_L", "ankle_L", "toes_L"],
+             RODILLA_GRADOS, suave(-(v[:, 1] - C["knee"][1]), -10.0, 35.0), (100, 160))
+    x, z = v[:, 0], v[:, 2]
+    hombro = suave(x, 60, 90) * (1 - suave(x, 210, 240)) * suave(z, 1100, 1150) * (1 - suave(z, 1370, 1400))
+    return pesar.suavizar(W, tri, ALISAR_HOMBRO, hombro)
+
+
+def apoyos(v, W, brazo):
+    """La cara de atrás del brazo, cerca del codo, va más con los huesos del brazo: con la parte de escápula que le daba el ajuste se
+    descolgaba 16 mm dentro del cojín del banco Scott. Solo en parte: quitársela toda estiraba la piel con el brazo arriba."""
+    hombro, codo = np.array(JUNTAS["shoulder_L"]["center"]), np.array(JUNTAS["elbow_L"]["center"])
+    s = (v - hombro) @ (codo - hombro) / np.linalg.norm(codo - hombro)
+    f = APOYO_BRAZO * suave(v[:, 1], -60, -35) * suave(s, 90, 180) * suave(v[:, 2], 1040, 1070) * brazo
+    otros = np.ones(W.shape[1], bool); otros[[NUM[n + "_L"] for n in ("shoulder", "elbow", "forearm", "wrist")]] = False
+    quita = W[:, otros].sum(1) * f
+    W[:, otros] *= (1 - f)[:, None]; W[:, NUM["shoulder_L"]] += quita
+    return W
+
+
 def retocar(m, vueltas):
     """Nuevos (índices, pesos) de la malla `m`, que ya trae los suyos en `idx` y `w`."""
     v, tri = m["pos"], m["tri"]; n = len(v)
@@ -117,7 +164,7 @@ def retocar(m, vueltas):
     c, f = pesos.marco_mano(JUNTAS); q = (v * (-1, 1, 1) - c) @ f.T
     brazo = pesar.es_brazo(v, m["lado"])
     libre = np.where(brazo, suave(-q[:, 2], 25, 60), 1.0) * (1 - suave(z, 1350, 1410)) * suave(z, 0, 60) * np.maximum(suave(x, 1, 25), 1 - suave(z, 728, 752))
-    W1 = ajustar(v, tri, W, libre, vueltas, soporte=soportes(v, W, tri))
+    W1 = apoyos(v, acabado(v, tri, ajustar(v, tri, W, libre, vueltas, soporte=soportes(v, W, tri))), brazo)
     # solo cuatro segmentos por vértice
     o = np.argsort(-W1, 1)[:, :4]; X = np.zeros_like(W1); np.put_along_axis(X, o, np.take_along_axis(W1, o, 1), 1)
     i, w = pesar.dos_lados(X / X.sum(1, keepdims=True), v)

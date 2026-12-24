@@ -106,7 +106,7 @@ def repartir(v, tri, lado):
     s = (v - C["shoulder"]) @ unit(C["elbow"] - C["shoulder"])
     fijo0 = ~brazo & ((x < 26) | (z < BAJO_T) | (z > 1395) | ((x < 62) & (z > 1350)))
     lado = suave(x, 160, 215)  # por fuera del hombro el paso es más largo que en la axila
-    fijo1 = brazo & (s > DESDE_B + 45 * lado)
+    fijo1 = brazo & (s > DESDE_B + FUERA_B * lado)
     u = np.where(fijo0, 0.0, np.where(fijo1, 1.0, u))
     u = armonico(u, tri, ~(fijo0 | fijo1), u.copy(), LAMBDA, 1200)
     p = suavizar(r[:, 3:4], tri, 90, np.ones(len(v)))[:, 0]
@@ -114,7 +114,10 @@ def repartir(v, tri, lado):
     return np.concatenate([q * (1 - p[:, None]), p[:, None]], 1)
 
 
-BAJO_T, DESDE_B, LAMBDA = 1030.0, 100.0, 0.004
+BAJO_T, LAMBDA = 1030.0, 0.004
+# Desde aquí (mm a lo largo del húmero desde el hombro) la piel va entera con el brazo. Por dentro, donde está la axila, más abajo: con
+# 100 la pared del brazo se quedaba fija y todo el paso al tronco caía en las aristas cortas del techo de la rendija, que se pellizcaban
+DESDE_B, FUERA_B = 170.0, -25.0  # FUERA_B: lo que se corre por fuera del hombro
 
 
 def es_brazo(v, lado):

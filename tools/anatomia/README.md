@@ -302,8 +302,12 @@ repetirlo si cambia `anatomy.bin`**, y después `./gradlew testDebugUnitTest`. O
 - `construir.py`: un campo de distancias con los músculos y huesos de cada zona (unión, huecos cerrados, difuminado y unos mm hacia fuera) más
   formas sencillas para cabeza, cuello, manos, pies y pantalón; de ahí, la superficie de media figura, simplificada y reflejada. Los
   `REBAJE_*` y `planta()` son lo que se quita donde el cuerpo se apoya en el material: sin eso la piel entraba en él más que los músculos.
+  `rellenar_hoyos()` suaviza la base del cuello, y `alisar()` quita de la malla los bultos pequeños de las
+  zonas que se pliegan (con el brazo o la pierna doblados salían como dientes). La tabla `RETOQUES` mete o corre unos mm la piel en
+  los puntos donde se hundía en el material o los dedos en ella.
 - `pesar.py`: los pesos, copiados de los músculos de debajo y suavizados. `ajustar.py` los retoca para que la piel estire lo mínimo en unas
-  cuantas posturas sencillas y en las de `posturas.json` (la más exigente de 8 ejercicios).
+  cuantas posturas sencillas y en las de `posturas.json` (la más exigente de 8 ejercicios), y al final (`acabado()`) ensancha la transición
+  del codo y la rodilla y suaviza los pesos del hombro, que es donde más se notan los pellizcos.
 - **Formato:** el de `anatomy.bin` v2, con una pieza `skin_C` de `kind` `skin` y un bloque más en la cabecera, `paint`, con los colores (RGB de 0 a
   1). Se decide por la posición **en reposo**, en mm y con |x|:
   - ojo (`eye`): `y < eyeMaxY` y `((|x| − cx)/rx)² + ((z − cz)/rz)² < 1`, con `eyeCenterXZ` y `eyeRadiiXZ`;

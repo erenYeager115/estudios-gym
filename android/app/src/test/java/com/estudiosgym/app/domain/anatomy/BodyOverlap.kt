@@ -11,6 +11,9 @@ internal const val BODY_INSTANTS = 31
 /** Lo más que se hunden en el muslo los dedos que rodean lo que va apoyado en él. */
 private const val HELD_DIGITS_MM = 45f
 
+/** Lo más que puede sobrar a un tope de `also` sin que falle por holgado. */
+private const val SPARE_ARM_MM = 10f
+
 private const val VOXEL_MM = 5f
 private val DIGITS = listOf("fingers_", "fingertips_", "thumb_")
 private val ARM = listOf("elbow_", "forearm_", "wrist_") + DIGITS
@@ -32,7 +35,7 @@ internal data class Buried(val arm: String, val digits: Boolean, val into: Strin
  * articulación se mueve. La piel se marca en la rejilla, se rellena desde fuera y lo que no se alcanza es dentro (así no
  * importa que las mallas se solapen o tengan huecos entre sí). La piel exterior es una sola malla cerrada: sin los triángulos del
  * brazo quedaría un agujero en el hombro por el que se vaciaría todo, así que se marca entera y lo que hay dentro del brazo pasa
- * a contar como fuera.
+ * a contar como fuera. Por eso junto a la axila, donde brazo y tronco son la misma bolsa, la profundidad se queda corta.
  */
 private class Voxels(model: AnatomyModel, private val pieces: List<Triple<FloatArray, IntArray, IntArray>>, triangles: List<IntArray>, arm: (Int) -> Boolean) {
     private val lowX = model.min.x - 4 * VOXEL_MM
@@ -190,7 +193,7 @@ internal fun armsInBody(model: AnatomyModel, clip: Clip, instants: Int = BODY_IN
  * antebrazo y la muñeca se miran igual.
  *
  * `extra` (mm) se suma a cualquiera de esos topes y `also` da el tope de alguna articulación en vez de esa suma, si es más; un `also` que
- * no hace falta es un fallo. Los usa la piel exterior ([skinProblems]).
+ * no hace falta, o que pasa en más de [SPARE_ARM_MM] de lo que entra, es un fallo. Los usa la piel exterior ([skinProblems]).
  */
 internal fun armProblems(model: AnatomyModel, clip: Clip, extra: Float = 0f, also: Map<String, Float> = emptyMap()): List<String> {
     val declared = clip.contacts.filter { it.piece == BODY_PIECE }.flatMap { c -> c.body.map { it to c.mm } }.toMap()
@@ -210,5 +213,12 @@ internal fun armProblems(model: AnatomyModel, clip: Clip, extra: Float = 0f, als
     fun most(joint: String) = maxOf(allowed(joint), also[joint] ?: 0f)
     return over.filter { it.mm > most(it.into) }
         .map { "brazo en el cuerpo: ${it.what} entra %.0f mm en ${it.into} en t=%.2f (hasta %.0f)".format(it.mm, it.at, most(it.into)) } +
-        also.keys.filter { joint -> over.none { it.into == joint } }.map { "sobra el permiso del brazo en $it: ya no hace falta" }
+        also.entries.mapNotNull { (joint, mm) ->
+            val worst = over.filter { it.into == joint }.maxOfOrNull { it.mm }
+            when {
+                worst == null -> "sobra el permiso del brazo en $joint: ya no hace falta"
+                mm - worst > SPARE_ARM_MM -> "permiso holgado: el brazo en $joint tiene %.0f mm y entra %.0f".format(mm, worst)
+                else -> null
+            }
+        }
 }

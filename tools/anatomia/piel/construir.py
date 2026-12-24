@@ -22,6 +22,7 @@ BAJO_ROPA_MM = 2.6      # lo que baja la piel (tronco y muslo) donde va el panta
 PANTALON_MM = 2.2       # y lo que sobresale el pantalón de esa piel
 # Lo que se rebaja donde el cuerpo se apoya en el material, para que la piel no entre en él más que los músculos
 REBAJE_NUCA_MM, REBAJE_PECHO_MM, REBAJE_MUSLO_MM = 6.0, 2.2, 1.6  # espalda alta en el suelo; máquina de press; apoyo de las hiperextensiones
+REDONDO_MM, REDONDO_Z = 4.0, 1250.0  # tripa del deltoides por fuera: sin ella el contorno del hombro bajaba recto
 
 
 # ------------------------------------------------------------------------------------------- distancia y difuminado
@@ -190,9 +191,9 @@ def pie(P):
     lo = np.interp(s, est, [-29, -33, -34, -33, -30, -30, -33, -34, -33, -30])
     hi = np.interp(s, est, [27, 32, 36, 39, 42, 48, 54, 56, 54, 48])
     arriba = np.interp(s1, [-56, 0, 36, 60, 84, 108, 132, 156, 183], [-2, 4, 12, -2, -17, -29, -38, -45, -50])
-    remate = np.sqrt(np.clip(1 - np.clip((s1 - 128) / 50, 0, 1) ** 2.4, 1e-4, 1)) * np.sqrt(np.clip(1 - np.clip((-22 - s) / 34, 0, 1) ** 2.2, 1e-4, 1))
+    remate = np.sqrt(np.clip(1 - np.clip((s1 - 116) / 60, 0, 1) ** 2.0, 1e-4, 1)) * np.sqrt(np.clip(1 - np.clip((-22 - s) / 34, 0, 1) ** 2.2, 1e-4, 1))
     w, c = (hi - lo) / 2 * remate, (hi + lo) / 2
-    h, zc = (arriba + 84) / 2 * (0.35 + 0.65 * remate), None
+    h = (arriba + 84) / 2 * (0.6 + 0.4 * remate)
     zc = -84 + h
     n = (np.abs((l - c) / w) ** 2.5 + np.abs((z - zc) / h) ** 2.5) ** (1 / 2.5)
     return ((n - 1) * np.minimum(w, h)).astype(np.float32)
@@ -201,7 +202,7 @@ def pie(P):
 def planta(x, y):
     """Altura de la planta: plana, y desde la bola del pie sube un poco hacia la punta, como los huesos."""
     s = (x - 75) * EJE_PIE[0] + (y + 71) * EJE_PIE[1]
-    return -73.0 + 5.5 * np.clip((s - 112) / 55, 0, 1.2) ** 2
+    return -73.0 + 8.0 * np.clip((s - 112) / 55, 0, 1.2) ** 2 + 1.5 * np.exp(-((s - 72) / 18) ** 2)  # lo último: el canto del escalón de gemelos
 
 
 def cabeza(P):
@@ -224,6 +225,7 @@ def orejas(P):
 
 # ------------------------------------------------------------------------------------------- pantalón
 CADERA, RODILLA = np.array(JUNTAS["hip_L"]["center"]), np.array(JUNTAS["knee_L"]["center"])
+CODO = np.array(JUNTAS["elbow_L"]["center"])
 EJE_MUSLO = (RODILLA - CADERA) / np.linalg.norm(RODILLA - CADERA)
 BAJO_MM = 205.0        # del centro de la cadera al bajo, a lo largo del fémur
 CINTURA_Z = 936.0
@@ -239,6 +241,16 @@ def bajo_pantalon(P):
 def cintura(P):
     """Negativo por debajo de la cintura (un poco más alta por detrás)."""
     return P[2] - (CINTURA_Z + 0.10 * (P[1] + 90))
+
+
+def rellenar_hoyos(F):
+    """Delante, en la base del cuello y junto a las clavículas, quedaban hoyos que marcaban mucho la garganta. Ahí se difumina
+    el campo y solo se añade lo que ese difuminado rellena."""
+    h = Caja((-39, -215, 1240), (80, -60, 1440))
+    g = tuple(slice(a, b) for a, b in zip(h.i0, h.i1))
+    x, y, z = h.ejes()
+    m = suave(-y, 85, 110) * suave(z, 1255, 1285) * (1 - suave(z, 1395, 1420)) * (1 - suave(x, 50, 75))
+    F[g] += (m * (np.minimum(gauss(F[g], 16.0), F[g]) - F[g])).astype(np.float32)
 
 
 def campo(piezas, V=1.0):
@@ -312,6 +324,8 @@ def campo(piezas, V=1.0):
         xb, _, zb = b.ejes()
         m = np.broadcast_to(min(V, 1) * suave(xb, 172, 200) * suave(zb, 1085, 1150) * (1 - suave(zb, 1245, 1300)), b.forma)[bb]
         F[gb] += (m * (gauss(F[gb], (9, 9, 24)) - F[gb])).astype(np.float32)
+        tripa = suave(xb, 200, 232) * np.exp(-((zb - REDONDO_Z) / 42.0) ** 2)  # más arriba, los dedos se hundían en la frontal
+        F[gb] -= (min(V, 1) * REDONDO_MM * np.broadcast_to(tripa, b.forma)[bb]).astype(np.float32)
     # axila: rendija entre brazo y costado hasta AXILA_Z, para que con el brazo arriba la piel no haga una capa
     Tb = np.full(FORMA, 60.0, np.float32); poner(Tb, c, T, 1e-3)
     raja = np.maximum(np.abs(Tb[gb] - B[bb]) * 0.6 - 3.0, np.broadcast_to(b.ejes()[2], b.forma)[bb] - AXILA_Z)
@@ -342,6 +356,7 @@ def campo(piezas, V=1.0):
     detras = suave(P[1], -120, -40)
     poner(F, e, C, np.broadcast_to(8 + 14 * detras, e.forma).astype(np.float32))
     poner(F, e, orejas(P), 5)
+    rellenar_hoyos(F)
 
     # --- pantalón: el cuerpo más liso y unos mm más gordo, entre la cintura y el bajo
     s = Caja((-39, -250, 560), (230, 45, 975))
@@ -429,9 +444,60 @@ def importancia(p):
         return 12.0 if z < 745 else 5.0
     if z > 1415:
         return 14.0 if x > 70 and abs(z - 1512) < 30 and abs(y + 74) < 24 else 3.0
-    if 130 < x < 200 and 1190 < z < 1265:
+    if 130 < x < 200 and 1100 < z < 1265:
         return 4.0
+    if min(np.linalg.norm(np.subtract(p, c)) for c in (CODO, RODILLA)) < 75:  # los pliegues: con triángulos grandes el borde salía mellado
+        return 2.0
     return 1.0
+
+
+ALISAR_ARRIBA = 100
+
+
+def alisar(pos, tri, vueltas=25):
+    """Quita los bultos de 1 o 2 mm de la malla donde luego se pliega (hombro y axila, codo, cadera y muslo, rodilla), sin encoger
+    (Taubin): al comprimirse la piel se juntaban y salían dientes en el contorno."""
+    e, _ = malla.aristas(tri)
+    a, b = np.concatenate([e[:, 0], e[:, 1]]), np.concatenate([e[:, 1], e[:, 0]])
+    g = np.maximum(np.bincount(a, minlength=len(pos)), 1)[:, None]
+    x, _, z = pos.T
+    hombro = suave(x, 45, 70) * (1 - suave(x, 200, 225)) * suave(z, 1160, 1200) * (1 - suave(z, 1385, 1410))
+    pierna = (1 - suave(x, 175, 200)) * suave(z, 300, 360) * (1 - suave(z, 900, 950))
+    codo = 1 - suave(np.linalg.norm(pos - CODO, axis=1), 80, 130)
+    f = np.maximum.reduce([hombro, pierna, codo])[:, None]
+    centro = np.abs(pos[:, 0]) < 1e-6
+    for _ in range(vueltas):
+        for k in (0.5, -0.53):
+            media = np.stack([np.bincount(a, pos[b, c], len(pos)) for c in range(3)], 1) / g
+            pos = pos + k * f * (media - pos)
+            pos[centro, 0] = 0
+    # encima del hombro, muchas más: con el brazo arriba esa franja se comprime y los bultos se ven como dientes en el contorno
+    f = (suave(x, 40, 70) * (1 - suave(x, 250, 280)) * suave(z, 1220, 1260) * (1 - suave(z, 1430, 1460)))[:, None]
+    for _ in range(ALISAR_ARRIBA):
+        for k in (0.5, -0.53):
+            media = np.stack([np.bincount(a, pos[b, c], len(pos)) for c in range(3)], 1) / g
+            pos = pos + k * f * (media - pos)
+            pos[centro, 0] = 0
+    return pos
+
+
+# Retoques de unos mm donde la piel (o los dedos en ella) pasaba del tope de las pruebas de los clips:
+# (centro, radio, desplazamiento, solo la piel del brazo). En los del brazo no se toca el costado, que está al otro lado de la rendija,
+# a 6 mm, y se atravesaban.
+RETOQUES = (
+    ((146.0, -30.0, 1195.0), 30.0, (3.0, 0.0, 0.0), True),    # cara interior junto a la axila: entraba 7 mm en el banco (press cerrado)
+    ((158.0, -17.0, 1155.0), 30.0, (0.0, -1.5, 0.0), True),   # cara de atrás: 10,3 mm en el banco inclinado (curl), con 10 de tope
+    ((72.0, -140.0, 681.0), 40.0, (0.0, 3.0, 0.0), False),    # delante del muslo: los dedos, 65 mm al final del sumo, con 60 de tope
+    ((146.0, -48.0, 1358.0), 35.0, (0.0, 0.0, -4.0), False),  # encima del hombro: los dedos, 45 mm en la frontal, con 40 de tope
+)
+
+
+def retoques(pos, lado):
+    """Aplica los RETOQUES (`lado` < 0 es brazo). Los vértices del plano de simetría no se mueven."""
+    for centro, radio, mm, brazo in RETOQUES:
+        f = np.exp(-(np.linalg.norm(pos - centro, axis=1) / radio) ** 2) * (np.abs(pos[:, 0]) > 1e-6) * (lado < 0 if brazo else 1)
+        pos = pos + f[:, None] * mm
+    return pos
 
 
 def reflejar(pos, tri):
@@ -449,7 +515,8 @@ def hacer(F, lado, paso, triangulos=0):
         pos, tri = malla.simplificar_aristas(pos, tri, triangulos // 2, importancia=importancia)
         e, k = malla.aristas(tri)
         pos[np.unique(e[k == 1]), 0] = 0
-        pos = afinar(F, pos, 2)
+        pos = alisar(afinar(F, pos, 2), tri)
+        pos = retoques(pos, trilineal(lado, pos))
     n = unit(gradiente(F, pos))
     P = pos.T  # en el bajo y la cintura, normales de un campo más liso: sin rayas en el escalón del pantalón
     m = np.maximum(1 - suave(np.abs(bajo_pantalon(P)), 5, 14), 1 - suave(np.abs(cintura(P)), 5, 14)) * (P[0] < 176 + (936 - P[2]) * 0.15)
