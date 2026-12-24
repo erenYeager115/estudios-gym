@@ -1,5 +1,6 @@
 package com.estudiosgym.app.domain.anatomy
 
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sqrt
 import kotlinx.serialization.json.Json
@@ -329,6 +330,25 @@ internal fun turnedSupports(
 internal const val LEG_GAP_INSTANTS = 61
 
 /**
+ * La palanca de una máquina se interpola en línea recta entre claves (a diferencia de los giros, que van por el camino corto): dos
+ * claves seguidas a [LEVER_JUMP_DEG] o más, p. ej. de 177 a −167, la hacen dar la vuelta por el otro lado.
+ */
+internal fun leverJumps(clip: Clip): List<String> = clip.pieces.flatMap { piece ->
+    val lever = piece.lever ?: return@flatMap emptyList()
+    val n = lever.values.size
+    // En un bucle, de la última clave se vuelve a la primera.
+    val last = if (clip.pingpong) n - 2 else n - 1
+    (0..last).mapNotNull { i ->
+        val from = lever.values[i]
+        val to = lever.values[(i + 1) % n]
+        if (abs(to - from) < LEVER_JUMP_DEG) null
+        else "la palanca de «%s» salta de %.0f° a %.0f° en t=%.2f".format(clip.equipment[piece.piece].id, from, to, lever.time(i))
+    }
+}
+
+internal const val LEVER_JUMP_DEG = 180f
+
+/**
  * Todo lo que falla en un clip; vacía = bien. `allowed` son las aristas que se le admiten fuera de margen, por pieza. `skin` es la piel
  * exterior; con null no se mira.
  */
@@ -338,6 +358,7 @@ internal fun clipProblems(
 ): List<String> {
     val stretch = stretched(model, clip)
     return clip.check(model.skeleton) +
+        leverJumps(clip) +
         poseProblems(model, clip) +
         unsupportedInstants(model, clip, POSE_INSTANTS).let { air ->
             if (air.isEmpty()) emptyList()

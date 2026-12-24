@@ -472,3 +472,5 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - **Máquinas de abductores y aductores:** las almohadillas son barras lisas con `attachTo` `hip_*`; los brazos de la máquina,
   por delante de la rodilla para no atravesar la pantorrilla.
 - Un `FLOOR` se ve de canto en las vistas de lado: para tarimas, escalones o reposapiés añade barras en sus bordes.
+- **Palanca:** `leverDeg` se interpola en línea recta; dos claves seguidas no pueden cruzar ±180 (escribe 193, no −167; llega a ±270).
+- **Gemelos de pie:** inclina el cuerpo entero sobre los tobillos para que el centro de masas caiga sobre el escalón, no detrás.

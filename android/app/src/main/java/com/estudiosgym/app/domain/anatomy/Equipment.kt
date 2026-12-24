@@ -641,5 +641,5 @@ private fun PieceBuilder.machine(params: Params) {
 
 private const val ROLLER_RADIUS = 50.0
 
-/** Lo que puede girar la palanca de una máquina. */
-internal val LEVER_RANGE = -180f..180f
+/** Lo que puede girar la palanca de una máquina. Pasa de ±180 para animarla sin que una clave salte al otro lado. */
+internal val LEVER_RANGE = -270f..270f

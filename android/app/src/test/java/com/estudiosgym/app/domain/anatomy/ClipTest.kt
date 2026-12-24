@@ -253,6 +253,15 @@ class ClipTest {
         assertTrue(distance(end, contact(s, pose, Limb.HAND_R, handleMm = 30.0)) < 0.1f)
     }
 
+    /** De 170 a −170 la palanca no da los 20° cortos: barre 340° hacia atrás. */
+    @Test fun aLeverThatJumpsBetweenKeysIsReported() {
+        fun jumps(a: Int, b: Int) = leverJumps(
+            clip("""{"t":0,"move":{"m":{"leverDeg":$a}}},{"t":1,"move":{"m":{"leverDeg":$b}}}""", """{"id":"m","kind":"MACHINE"}"""),
+        )
+        assertEquals(1, jumps(170, -170).size)
+        assertEquals(emptyList<String>(), jumps(10, 170))
+    }
+
     // --- Encuadre ---
 
     /** Caja de unos puntos: x, y, z mínimos y después máximos. */
