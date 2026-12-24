@@ -462,6 +462,7 @@ class ClipCatalogTest {
         val STRETCH_ALLOWED: Map<String, Map<String, Int>> = mapOf(
             "sentadilla-frontal" to mapOf("chest_mid_R" to 1),
             "face-pull" to mapOf("biceps_brachii_R" to 1),
+            "pajaros-polea" to mapOf("coracobrachialis_L" to 1, "biceps_brachii_R" to 1, "lats_L" to 1),
         )
 
         /**
@@ -479,10 +480,9 @@ class ClipCatalogTest {
         /** Ejercicios que todavía no tienen animación. Cada tarea de familia quita los suyos. */
         private val WITHOUT_CLIP = setOf(
         "aperturas-mancuernas", "aperturas-polea", "contractora-pecho", "cruce-polea-baja",
-        "jalon-brazos-rectos", 
-        "elevaciones-y-t", "pullover-mancuerna", "encogimientos-barra", "encogimientos-mancuernas", "superman",
-        "elevaciones-laterales", "elevaciones-laterales-polea", "elevaciones-laterales-maquina", "pajaros-mancuernas",
-        "pajaros-banco", "contractora-inversa", "pajaros-polea", "elevaciones-frontales", "rotacion-externa-polea", "curl-barra",
+        "jalon-brazos-rectos",
+        "pullover-mancuerna", "superman",
+        "contractora-inversa", "curl-barra",
         "curl-mancuernas", "curl-martillo", "curl-inclinado", "curl-concentrado", "curl-predicador-maquina", "curl-predicador-barra", "curl-polea",
         "curl-martillo-cuerda", "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
         "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "maquina-triceps",
