@@ -48,6 +48,13 @@ internal val SKIN_ALLOWED: Map<String, SkinAllowance> = mapOf(
     "press-hombro-maquina" to SkinAllowance(edges = 300),
     "flexiones-pica" to SkinAllowance(edges = 320),
     "remo-invertido" to SkinAllowance(edges = 140),
+    "jalon-pecho" to SkinAllowance(edges = 240),
+    "jalon-agarre-cerrado" to SkinAllowance(edges = 310),
+    "dominada-supinacion" to SkinAllowance(edges = 390),
+    "dominada-negativa" to SkinAllowance(edges = 320),
+    "dominada-asistida" to SkinAllowance(edges = 340),
+    "face-pull" to SkinAllowance(edges = 210),
+    "remo-menton" to SkinAllowance(edges = 120),
 )
 
 /** Lo que falla con la piel exterior en un clip; vacía = bien. */
