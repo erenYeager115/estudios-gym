@@ -27,6 +27,7 @@ internal class SkinAllowance(val arms: Map<String, Float> = emptyMap(), val edge
  * Aristas: casi todas de la axila, con los brazos arriba o al frente, y del bajo del pantalón. **Tienen que bajar cuando se retoque ahí la malla.**
  */
 internal val SKIN_ALLOWED: Map<String, SkinAllowance> = mapOf(
+    "abduccion-tumbado" to SkinAllowance(edges = 181),
     "sentadilla-frontal" to SkinAllowance(arms = mapOf("scapula_R" to 40f, "scapula_L" to 40f), edges = 220),
     "hiperextensiones" to SkinAllowance(arms = mapOf("wrist_L" to 30f, "shoulder_R" to 30f)),
     "peso-muerto-sumo" to SkinAllowance(arms = mapOf("hip_R" to 60f, "hip_L" to 60f), edges = 120),

@@ -460,6 +460,11 @@ class ClipCatalogTest {
          * no se deforma fuera de técnica. **Tiene que quedar vacía tras el reajuste final de los pesos.**
          */
         val STRETCH_ALLOWED: Map<String, Map<String, Int>> = mapOf(
+            // Tumbado de lado: un brazo bajo la cabeza y el otro apoyado delante del pecho.
+            "abduccion-tumbado" to mapOf(
+                "chest_upper_L" to 1, "chest_mid_L" to 1, "chest_mid_R" to 1, "delt_front_R" to 4, "delt_side_L" to 2,
+                "coracobrachialis_L" to 2, "coracobrachialis_R" to 1,
+            ),
             "sentadilla-frontal" to mapOf("chest_mid_R" to 1),
             "face-pull" to mapOf("biceps_brachii_R" to 1),
             "pajaros-polea" to mapOf("coracobrachialis_L" to 1, "biceps_brachii_R" to 1, "lats_L" to 1),
@@ -487,8 +492,7 @@ class ClipCatalogTest {
         "contractora-inversa",
         "flexiones-diamante",
         "sentadilla-pared", "sentadilla-pared-una-pierna",
-        "puente-mantenido", "patada-gluteo-polea", "patada-gluteo-suelo",
-        "maquina-abductora", "abduccion-polea", "abduccion-tumbado", "maquina-aductora",
+        "puente-mantenido",
         "crunch", "crunch-polea", "crunch-maquina", "elevacion-piernas-suelo", "elevacion-rodillas-colgado", "elevacion-piernas-colgado",
         "bicicleta", "giro-ruso", "dead-bug", "press-pallof", "lenador-polea", "plancha", "plancha-lateral", "hollow", "plancha-copenhague", "l-sit",
         "colgarse-barra", "paseo-granjero",
