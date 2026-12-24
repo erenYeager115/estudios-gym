@@ -355,6 +355,12 @@ Suele venir de un punto que casi no pesa a la vista: `ritmo.py` frena todo el cu
 
 **Roces.** La piel no puede entrar más de 5 mm en el material ni en el suelo. Lo que se apoya a propósito se declara: `"contacts": [{"piece":"banco","body":["hip_R","hip_L"],"mm":10}]` (`body` = articulaciones; `mm` 10 por defecto, 12 como mucho). No hace falta para la mano o el pie que toca su pieza (10 mm) ni para la mano que rodea su mango (8 mm). Los dedos cerrados que cruzan **otra** pieza sí son un fallo. Lo mira `skinInGear`, no `check`.
 
+**Piel exterior.** El cuerpo se puede ver con músculos o con piel (`skin.bin`), y la piel abulta unos milímetros más. `ClipCatalogTest` repite con ella lo que depende de la forma (`skinProblems`; los fallos empiezan por «piel exterior:»):
+- **Material y suelo:** los mismos topes que los músculos, sin permisos aparte. Si falla en varios clips, lo que se arregla es la piel (`tools/anatomia/piel/`), no los clips.
+- **Brazos contra el cuerpo:** 10 mm más que los músculos (`SKIN_PRESSED_MM`), porque ahí se aprietan dos pieles. Si un clip correcto necesita más, se apunta en `SKIN_ALLOWED` (`SkinChecks.kt`) con su articulación y sus mm.
+- **Piel estirada:** hasta 100 aristas a la vez de las 84 000 (`SKIN_EDGES`); los clips que pasan tienen su número en `SKIN_ALLOWED`. Son casi todas de la axila con el brazo arriba o al frente y del bajo del pantalón, y bajarán cuando se retoque ahí la malla. Falla también el permiso que ya no hace falta.
+- El húmero contra el costado no lo mide ninguna prueba, ni con músculos ni con piel: se mira en la hoja de contactos.
+
 **Comprobar.** Todo se hace desde `android/`; un clip no está acabado hasta que pasa y se ha mirado.
 ```bash
 ./gradlew testDebugUnitTest --rerun --tests '*ClipCatalogTest*'        # la tabla y cada clip y variante de la app
@@ -362,7 +368,8 @@ CLIPS="C:/ruta/borrador.json" ./gradlew testDebugUnitTest --rerun --tests '*Clip
 python -I ../tools/anatomia/clips/hoja.py <id...>                      # hoja de contactos de los de la app
 CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja de contactos de un borrador
 ```
-- Las dos pruebas pasan lo mismo: `check`, piel dentro del material (`skinInGear`) y piel estirada en 31 instantes.
+- Las dos pruebas pasan lo mismo: `check`, piel dentro del material (`skinInGear`) y piel estirada en 31 instantes. La piel exterior
+  la miran `ClipCatalogTest` y, solo con `CLIPS`, `ClipAuthorTest`.
 - **Piel estirada:** si un clip correcto deja unas pocas aristas fuera, **no lo saques de técnica**: apúntalo en
   `ClipCatalogTest.STRETCH_ALLOWED` (clip → pieza → cuántas como mucho, con las que dice el fallo). Falla si se pasan y
   si el permiso ya no hace falta. Muchas aristas o una pieza rota no se admiten: eso es la postura.

@@ -8,9 +8,9 @@ package com.estudiosgym.app.domain.anatomy
 fun isVisible(piece: Piece, visibleFromLayer: Int): Boolean =
     when (piece.kind) {
         PieceKind.MUSCLE -> piece.layer >= visibleFromLayer
-        PieceKind.BONE -> true
+        PieceKind.BONE, PieceKind.SKIN -> true
         PieceKind.BASE -> piece.layer == visibleFromLayer
     }
 
-/** Si un toque puede elegir la pieza; el cuerpo base es solo relleno. */
-fun Piece.isPickable(): Boolean = kind != PieceKind.BASE
+/** Si un toque puede elegir la pieza; el cuerpo base es solo relleno y la piel no es ningún músculo. */
+fun Piece.isPickable(): Boolean = kind != PieceKind.BASE && kind != PieceKind.SKIN

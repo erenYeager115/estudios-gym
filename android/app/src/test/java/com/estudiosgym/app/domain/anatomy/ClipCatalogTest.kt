@@ -67,6 +67,7 @@ class ClipCatalogTest {
         assertEquals(emptySet<String>(), STRETCH_ALLOWED.keys - everyClip.map { it.id }.toSet())
         assertEquals(emptySet<String>(), PIVOTS_ON_PURPOSE.keys - everyClip.map { it.id }.toSet())
         assertEquals(emptySet<String>(), FEET_THAT_PIVOT.keys - everyClip.map { it.id }.toSet())
+        assertEquals(emptySet<String>(), SKIN_ALLOWED.keys - everyClip.map { it.id }.toSet())
         val bad = everyClip.flatMap { clip ->
             clipProblems(
                 model, clip, STRETCH_ALLOWED[clip.id].orEmpty(), PIVOTS_ON_PURPOSE[clip.id].orEmpty(), FEET_THAT_PIVOT[clip.id].orEmpty(),

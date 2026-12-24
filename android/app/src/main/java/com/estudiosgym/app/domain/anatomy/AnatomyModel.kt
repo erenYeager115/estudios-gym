@@ -8,8 +8,11 @@ import kotlinx.serialization.json.Json
 
 data class Vec3(val x: Float, val y: Float, val z: Float)
 
-/** `BASE` es el cuerpo liso de relleno que va debajo de los músculos; no se puede elegir. */
-enum class PieceKind { MUSCLE, BONE, BASE }
+/**
+ * `BASE` es el cuerpo liso de relleno que va debajo de los músculos; no se puede elegir. `SKIN` es la piel de cuerpo entero de
+ * `skin.bin` ([parseSkin]): va sola en su archivo, nunca junto a músculos y huesos.
+ */
+enum class PieceKind { MUSCLE, BONE, BASE, SKIN }
 
 /** Lado del cuerpo; el modelo tiene +x hacia la izquierda del cuerpo (LEFT: x > 0, RIGHT: x < 0). */
 enum class Side { LEFT, RIGHT, CENTER }
@@ -215,6 +218,17 @@ fun parseAnatomy(bytes: ByteArray): AnatomyModel {
     }
 }
 
+/**
+ * Lee `skin.bin`: el mismo envase que `anatomy.bin` con una sola pieza de piel. Se mueve con las posturas del cuerpo de
+ * `skeleton`, así que las articulaciones tienen que ser las mismas y en el mismo orden; si no, [AnatomyFormatException].
+ */
+fun parseSkin(bytes: ByteArray, skeleton: Skeleton): AnatomyModel {
+    val skin = parseAnatomy(bytes)
+    if (skin.pieces.singleOrNull()?.kind != PieceKind.SKIN) fail("la piel no es una sola pieza de tipo piel")
+    if (skin.skeleton.joints != skeleton.joints) fail("el esqueleto de la piel no es el del cuerpo")
+    return skin
+}
+
 private fun parse(bytes: ByteArray): AnatomyModel {
     if (bytes.size < 8) fail("archivo demasiado corto")
     if (bytes[0] != 'A'.code.toByte() || bytes[1] != 'N'.code.toByte() ||
@@ -299,6 +313,7 @@ private fun piece(index: Int, dto: PieceDto, header: HeaderDto, indexData: ByteB
         "muscle" -> PieceKind.MUSCLE
         "bone" -> PieceKind.BONE
         "base" -> PieceKind.BASE
+        "skin" -> PieceKind.SKIN
         else -> fail("$id: tipo «${dto.kind}» desconocido")
     }
     val muscle = dto.muscle?.let { name ->

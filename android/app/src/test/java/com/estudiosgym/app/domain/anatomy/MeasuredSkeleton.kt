@@ -56,6 +56,9 @@ internal object MeasuredSkeleton {
 
     val model: AnatomyModel by lazy { parseAnatomy(File("src/main/assets/anatomy.bin").readBytes()) }
 
+    /** La piel de cuerpo entero, con el mismo esqueleto. */
+    val skin: AnatomyModel by lazy { parseSkin(File("src/main/assets/skin.bin").readBytes(), model.skeleton) }
+
     /** El medido y el del archivo. */
     val all: List<Skeleton> by lazy { listOf(body, model.skeleton) }
 

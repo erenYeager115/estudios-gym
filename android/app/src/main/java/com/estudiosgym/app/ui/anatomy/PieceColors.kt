@@ -15,6 +15,7 @@ internal object PieceColors {
     private val MUSCLE = rgb(0xE2786A)
     private val DEEP_MUSCLE = rgb(0xC99088)
     private val BASE_BODY = rgb(0x9A5249)
+    private val SKIN = rgb(0xF3712B)
     val SELECTED = floatArrayOf(1.00f, 0.60f, 0.00f)
     val SYNERGIST = floatArrayOf(0.26f, 0.52f, 0.96f)
     val ANTAGONIST = floatArrayOf(0.62f, 0.36f, 0.84f)
@@ -23,6 +24,7 @@ internal object PieceColors {
     fun base(piece: Piece): FloatArray = when (piece.kind) {
         PieceKind.BONE -> BONE
         PieceKind.BASE -> BASE_BODY
+        PieceKind.SKIN -> SKIN
         PieceKind.MUSCLE -> if (piece.layer == 0) MUSCLE else DEEP_MUSCLE
     }.copyOf()
 

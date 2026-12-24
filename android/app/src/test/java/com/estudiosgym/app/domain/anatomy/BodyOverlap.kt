@@ -30,7 +30,9 @@ internal data class Buried(val arm: String, val digits: Boolean, val into: Strin
 /**
  * El cuerpo sin los brazos, en reposo, en cubitos de [VOXEL_MM]: de cada uno de dentro, cuánto le falta para salir y con qué
  * articulación se mueve. La piel se marca en la rejilla, se rellena desde fuera y lo que no se alcanza es dentro (así no
- * importa que las mallas se solapen o tengan huecos entre sí).
+ * importa que las mallas se solapen o tengan huecos entre sí). La piel exterior es una sola malla cerrada: sin los triángulos del
+ * brazo quedaría un agujero en el hombro por el que se vaciaría todo, así que se marca entera y lo que hay dentro del brazo pasa
+ * a contar como fuera.
  */
 private class Voxels(model: AnatomyModel, private val pieces: List<Triple<FloatArray, IntArray, IntArray>>, triangles: List<IntArray>, arm: (Int) -> Boolean) {
     private val lowX = model.min.x - 4 * VOXEL_MM
@@ -48,12 +50,13 @@ private class Voxels(model: AnatomyModel, private val pieces: List<Triple<FloatA
     }
 
     init {
+        val whole = model.pieces.singleOrNull()?.kind == PieceKind.SKIN
         for ((n, piece) in pieces.withIndex()) {
             val (p, idx, w) = piece
             val tri = triangles[n]
             for (t in tri.indices step 3) {
                 val joint = main(idx, w, tri[t])
-                if (arm(joint)) continue
+                if (arm(joint) && !whole) continue
                 val a = 3 * tri[t]; val b = 3 * tri[t + 1]; val c = 3 * tri[t + 2]
                 val edge = maxOf(side(p, a, b), side(p, b, c), side(p, c, a))
                 val steps = (edge / (VOXEL_MM / 2)).toInt() + 1
@@ -82,16 +85,6 @@ private class Voxels(model: AnatomyModel, private val pieces: List<Triple<FloatA
                 depth[o] = 0; queue[end++] = o
             }
         }
-        // Hacia dentro, un paso cada vez: la distancia hasta fuera.
-        at = 0
-        while (at < end) {
-            val c = queue[at++]
-            for (d in step) {
-                val o = c + d
-                if (o < 0 || o >= label.size || depth[o] != Short.MAX_VALUE) continue
-                depth[o] = (depth[c] + 1).toShort(); queue[end++] = o
-            }
-        }
         // Las articulaciones, desde la piel hacia dentro.
         end = 0
         for (c in label.indices) if (label[c] >= 0) queue[end++] = c
@@ -102,6 +95,18 @@ private class Voxels(model: AnatomyModel, private val pieces: List<Triple<FloatA
                 val o = c + d
                 if (o < 0 || o >= label.size || label[o] >= 0 || depth[o] == 0.toShort()) continue
                 label[o] = label[c]; queue[end++] = o
+            }
+        }
+        // Hacia dentro, un paso cada vez: la distancia hasta fuera.
+        end = 0
+        for (c in depth.indices) if (depth[c] == 0.toShort() || whole && label[c] >= 0 && arm(label[c].toInt())) { depth[c] = 0; queue[end++] = c }
+        at = 0
+        while (at < end) {
+            val c = queue[at++]
+            for (d in step) {
+                val o = c + d
+                if (o < 0 || o >= label.size || depth[o] != Short.MAX_VALUE) continue
+                depth[o] = (depth[c] + 1).toShort(); queue[end++] = o
             }
         }
     }
@@ -183,10 +188,13 @@ internal fun armsInBody(model: AnatomyModel, clip: Clip, instants: Int = BODY_IN
  * `cuerpo`. Una excepción: los dedos de la mano que sujeta lo que va apoyado en ese muslo (una pieza de `closeToLegs`, o con un
  * `contacts` suyo con `hip_X`) quedan entre la pieza y el muslo y no caben sin hundirse en él, hasta [HELD_DIGITS_MM]; el
  * antebrazo y la muñeca se miran igual.
+ *
+ * `extra` (mm) se suma a cualquiera de esos topes y `also` da el tope de alguna articulación en vez de esa suma, si es más; un `also` que
+ * no hace falta es un fallo. Los usa la piel exterior ([skinProblems]).
  */
-internal fun armProblems(model: AnatomyModel, clip: Clip): List<String> {
+internal fun armProblems(model: AnatomyModel, clip: Clip, extra: Float = 0f, also: Map<String, Float> = emptyMap()): List<String> {
     val declared = clip.contacts.filter { it.piece == BODY_PIECE }.flatMap { c -> c.body.map { it to c.mm } }.toMap()
-    fun allowed(joint: String) = maxOf(declared[joint] ?: 0f, BODY_DEPTH_MM)
+    fun allowed(joint: String) = maxOf(declared[joint] ?: 0f, BODY_DEPTH_MM) + extra
 
     /** Las piezas que coge la mano de ese lado: las que la llevan de objetivo o van unidas a ella. */
     fun held(side: String): Set<String> =
@@ -196,8 +204,11 @@ internal fun armProblems(model: AnatomyModel, clip: Clip): List<String> {
 
     fun resting(joint: String) = clip.closeToLegs + clip.contacts.filter { it.piece != BODY_PIECE && joint in it.body }.map { it.piece }
 
-    return armsInBody(model, clip)
-        .filterNot { it.digits && it.into.startsWith("hip_") && it.mm <= HELD_DIGITS_MM && resting(it.into).any { piece -> piece in held(it.arm) } }
+    val over = armsInBody(model, clip)
+        .filterNot { it.digits && it.into.startsWith("hip_") && it.mm <= HELD_DIGITS_MM + extra && resting(it.into).any { piece -> piece in held(it.arm) } }
         .filter { it.mm > allowed(it.into) }
-        .map { "brazo en el cuerpo: ${it.what} entra %.0f mm en ${it.into} en t=%.2f (hasta %.0f)".format(it.mm, it.at, allowed(it.into)) }
+    fun most(joint: String) = maxOf(allowed(joint), also[joint] ?: 0f)
+    return over.filter { it.mm > most(it.into) }
+        .map { "brazo en el cuerpo: ${it.what} entra %.0f mm en ${it.into} en t=%.2f (hasta %.0f)".format(it.mm, it.at, most(it.into)) } +
+        also.keys.filter { joint -> over.none { it.into == joint } }.map { "sobra el permiso del brazo en $it: ya no hace falta" }
 }

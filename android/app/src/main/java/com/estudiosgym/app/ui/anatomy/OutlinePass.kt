@@ -24,12 +24,14 @@ internal object OutlineIds {
     const val FIRST_MUSCLE_GROUP = 3
     const val SELECTED_BIT = 4
     const val EQUIPMENT = 0xFF
+    const val SKIN = 0xFE
 
     fun encode(lineKey: Int, side: Side, group: MuscleGroup?, kind: PieceKind, selected: Boolean): Int {
         require(lineKey in 1..MAX_KEY) { "clave de línea fuera de rango: $lineKey" }
         val g = when (kind) {
             PieceKind.BONE -> BONE
             PieceKind.BASE -> BASE
+            PieceKind.SKIN -> SKIN
             PieceKind.MUSCLE -> FIRST_MUSCLE_GROUP + requireNotNull(group) { "músculo sin grupo" }.ordinal
         }
         val flags = 1 + side.ordinal + if (selected) SELECTED_BIT else 0

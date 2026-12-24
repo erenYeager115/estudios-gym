@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonObject
  * Lo que tiene que pasar un clip, en un solo sitio: lo usan `ClipCatalogTest` (los de la app) y `ClipAuthorTest` (también un
  * borrador). Son [Clip.check], la piel fuera del material ([skinInGear]) y sin estirarse ([edgeStretch]), y tres cosas que se
  * colaron en una tanda de clips: manos cerradas en el aire y una rodilla muy por fuera del pie ([poseProblems]) y el cuerpo entero
- * en el aire ([unsupportedInstants]).
+ * en el aire ([unsupportedInstants]). Lo que depende de la forma del cuerpo se mira también con la piel exterior ([skinProblems]).
  */
 
 private const val STRETCH_INSTANTS = 31
@@ -38,9 +38,9 @@ internal fun everyAnimation(json: String, skeleton: Skeleton): List<Clip> {
 }
 
 /** De cada pieza de piel con aristas fuera de margen: cuántas en el peor de los 31 instantes, y cuál es ese instante. */
-private class Stretched(val edges: Int, val at: Float, val what: String)
+internal class Stretched(val edges: Int, val at: Float, val what: String)
 
-private fun stretched(model: AnatomyModel, clip: Clip): Map<String, Stretched> {
+internal fun stretched(model: AnatomyModel, clip: Clip): Map<String, Stretched> {
     val gear = clip.scene()
     val worst = LinkedHashMap<String, Stretched>()
     for (i in 0 until STRETCH_INSTANTS) {
@@ -328,10 +328,13 @@ internal fun turnedSupports(
 /** Instantes en los que se mide `closeToLegs`. */
 internal const val LEG_GAP_INSTANTS = 61
 
-/** Todo lo que falla en un clip; vacía = bien. `allowed` son las aristas que se le admiten fuera de margen, por pieza. */
+/**
+ * Todo lo que falla en un clip; vacía = bien. `allowed` son las aristas que se le admiten fuera de margen, por pieza. `skin` es la piel
+ * exterior; con null no se mira.
+ */
 internal fun clipProblems(
     model: AnatomyModel, clip: Clip, allowed: Map<String, Int> = emptyMap(), pivots: Set<String> = emptySet(),
-    turnMax: Map<String, Double> = emptyMap(),
+    turnMax: Map<String, Double> = emptyMap(), skin: AnatomyModel? = MeasuredSkeleton.skin,
 ): List<String> {
     val stretch = stretched(model, clip)
     return clip.check(model.skeleton) +
@@ -353,5 +356,6 @@ internal fun clipProblems(
         } +
         stretchProblems(stretch.mapValues { it.value.edges }, allowed) { piece ->
             stretch.getValue(piece).let { " en t=%.2f (${it.what})".format(it.at) }
-        }
+        } +
+        skin?.let { skinProblems(it, clip) }.orEmpty()
 }

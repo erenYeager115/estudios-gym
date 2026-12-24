@@ -1,0 +1,56 @@
+package com.estudiosgym.app.domain.anatomy
+
+/*
+ * Las comprobaciones de un clip que dependen de la forma del cuerpo, repetidas con la piel exterior (`skin.bin`): ni los apoyos ni los
+ * ritmos cambian con ella, pero sí lo que entra en el material, lo que entran los brazos en el cuerpo y lo que se estira.
+ *
+ * Contra el material no tiene ningún permiso propio: los mismos topes que los músculos ([skinInGear]).
+ */
+
+/**
+ * Lo que se suma, para la piel, a los topes de los brazos contra el cuerpo: lo que abulta sobre los músculos el antebrazo (6 mm de media)
+ * más el tronco (5). Los clips están hechos para que se toquen los músculos, así que ahí las dos pieles se aprietan.
+ */
+internal const val SKIN_PRESSED_MM = 10f
+
+/** Aristas de la piel que se admiten a la vez fuera de margen (tiene 84 000): más, y se ve un pliegue o un pico. */
+internal const val SKIN_EDGES = 100
+
+/** Lo que se admite a la piel en un clip concreto: mm del brazo por articulación, y aristas. Falla también lo que ya no hace falta. */
+internal class SkinAllowance(val arms: Map<String, Float> = emptyMap(), val edges: Int = SKIN_EDGES)
+
+/**
+ * Brazos: en la frontal los dedos quedan entre la barra y el hombro, y el deltoides, que los músculos no miran por ser del propio brazo,
+ * en la piel va unido a la escápula; en las hiperextensiones los brazos se cruzan uno sobre otro; en el sumo los dedos cogen la barra pegada
+ * al muslo (los músculos ya entran 40 mm).
+ *
+ * Aristas: casi todas de la axila, con los brazos arriba o al frente, y del bajo del pantalón. **Tienen que bajar cuando se retoque ahí la malla.**
+ */
+internal val SKIN_ALLOWED: Map<String, SkinAllowance> = mapOf(
+    "sentadilla-frontal" to SkinAllowance(arms = mapOf("scapula_R" to 40f, "scapula_L" to 40f), edges = 220),
+    "hiperextensiones" to SkinAllowance(arms = mapOf("wrist_L" to 30f, "shoulder_R" to 30f)),
+    "peso-muerto-sumo" to SkinAllowance(arms = mapOf("hip_R" to 60f, "hip_L" to 60f), edges = 120),
+    "dominada-pronacion" to SkinAllowance(edges = 340),
+    "sentadilla-pistola" to SkinAllowance(edges = 250),
+    "sentadilla-aire" to SkinAllowance(edges = 240),
+    "press-inclinado-mancuernas" to SkinAllowance(edges = 200),
+    "press-inclinado-barra" to SkinAllowance(edges = 190),
+    "press-suelo-mancuernas" to SkinAllowance(edges = 160),
+    "press-banca-mancuernas" to SkinAllowance(edges = 150),
+    "press-inclinado-maquina" to SkinAllowance(edges = 120),
+    "press-cerrado" to SkinAllowance(edges = 120),
+    "press-banca-barra" to SkinAllowance(edges = 120),
+    "peso-muerto" to SkinAllowance(edges = 120),
+)
+
+/** Lo que falla con la piel exterior en un clip; vacía = bien. */
+internal fun skinProblems(skin: AnatomyModel, clip: Clip, allowance: SkinAllowance = SKIN_ALLOWED[clip.id] ?: SkinAllowance()): List<String> {
+    val stretch = stretched(skin, clip).values.maxByOrNull { it.edges }
+    val edges = stretch?.edges ?: 0
+    return (skinInGear(skin, clip).filterNot { it.ok }.map { "en el material: $it" } +
+        armProblems(skin, clip, SKIN_PRESSED_MM, allowance.arms) +
+        listOfNotNull(
+            stretch?.takeIf { it.edges > allowance.edges }?.let { "estirada en t=%.2f (${it.what}; se admiten ${allowance.edges})".format(it.at) },
+            "sobra el permiso de ${allowance.edges} aristas: como mucho hay $edges".takeIf { allowance.edges > SKIN_EDGES && edges <= SKIN_EDGES },
+        )).map { "piel exterior: $it" }
+}

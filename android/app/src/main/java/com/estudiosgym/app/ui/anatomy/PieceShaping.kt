@@ -48,6 +48,7 @@ internal object PieceShaping {
     fun sinkMm(piece: Piece): Float = when (piece.kind) {
         PieceKind.MUSCLE -> piece.layer * 3f
         PieceKind.BASE -> 10f
+        PieceKind.SKIN -> 0f
         PieceKind.BONE -> {
             val name = piece.id
             when {

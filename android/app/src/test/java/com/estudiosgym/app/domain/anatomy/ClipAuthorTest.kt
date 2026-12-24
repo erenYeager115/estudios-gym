@@ -21,10 +21,12 @@ class ClipAuthorTest {
         val file = System.getenv("CLIPS")?.takeIf { it.isNotBlank() } ?: "src/main/assets/exercise_clips.json"
         val clips = everyAnimation(File(file).readText(), skeleton)
         assertTrue("$file está vacío", clips.isNotEmpty())
+        // La piel exterior de los clips de la app ya la mira `ClipCatalogTest`, y no es rápido.
+        val skin = MeasuredSkeleton.skin.takeIf { !System.getenv("CLIPS").isNullOrBlank() }
         val bad = clips.flatMap { clip ->
             val pivots = ClipCatalogTest.PIVOTS_ON_PURPOSE[clip.id].orEmpty()
             val turnMax = ClipCatalogTest.FEET_THAT_PIVOT[clip.id].orEmpty()
-            clipProblems(model, clip, ClipCatalogTest.STRETCH_ALLOWED[clip.id].orEmpty(), pivots, turnMax).map { "${clip.id}: $it" }
+            clipProblems(model, clip, ClipCatalogTest.STRETCH_ALLOWED[clip.id].orEmpty(), pivots, turnMax, skin).map { "${clip.id}: $it" }
         }
         println("$file: ${clips.size} clips, ${bad.size} fallos")
         // Dónde queda cada cosa en cada fotograma: ahorra tantear a ciegas. Solo al escribir un borrador.
