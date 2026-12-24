@@ -486,7 +486,7 @@ class ClipCatalogTest {
         "contractora-pecho",
         "superman",
         "contractora-inversa",
-        "curl-concentrado", "curl-predicador-maquina", "curl-predicador-barra",
+
         "extension-polea-barra", "extension-polea-cuerda", "extension-sobre-cabeza-polea",
         "extension-sobre-cabeza-mancuerna", "patada-triceps", "press-frances", "maquina-triceps",
         "flexiones-diamante",
@@ -498,7 +498,7 @@ class ClipCatalogTest {
         "gemelos-prensa", "gemelos-mancuernas", "gemelos-barra", "gemelos-sentado-mancuerna", "gemelos-peso-corporal", "gemelos-una-pierna",
         "crunch", "crunch-polea", "crunch-maquina", "elevacion-piernas-suelo", "elevacion-rodillas-colgado", "elevacion-piernas-colgado",
         "bicicleta", "giro-ruso", "dead-bug", "press-pallof", "lenador-polea", "plancha", "plancha-lateral", "hollow", "plancha-copenhague", "l-sit",
-        "curl-muneca", "curl-muneca-inverso", "colgarse-barra", "paseo-granjero",
+        "colgarse-barra", "paseo-granjero",
         )
     }
 }
