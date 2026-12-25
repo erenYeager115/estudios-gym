@@ -1,6 +1,6 @@
 # Resto del bloque 3 (Anatomía): diseño
 
-**Estado: PROPUESTA, sin aprobar por el usuario.** Escrito por Claude la noche del 2026-12-22 con su permiso de seguir con los bloques siguientes. Petición original en `docs/revision-1-peticion.md`.
+**Estado: aprobado por el usuario el 2026-12-22.** Escrito por Claude la noche del 2026-12-22 con su permiso de seguir con los bloques siguientes. Petición original en `docs/revision-1-peticion.md`.
 
 ## 1. Qué falta de lo que pidió
 
