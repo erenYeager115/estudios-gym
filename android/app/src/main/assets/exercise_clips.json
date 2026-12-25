@@ -209,7 +209,7 @@
       "loop": "pingpong",
       "durationS": 1.6,
       "mirror": true,
-      "view": {"yawDeg": -65, "pitchDeg": 10},
+      "view": {"yawDeg": -45, "pitchDeg": 10},
       "equipment": [
         {"id": "suelo", "kind": "FLOOR"},
         {"id": "guias", "kind": "RACK", "params": {"hookMm": 1850}, "position": [0, -54, 0]},
@@ -803,7 +803,7 @@
       "loop": "loop",
       "durationS": 4.6,
       "mirror": true,
-      "view": {"yawDeg": -110, "pitchDeg": 10},
+      "view": {"yawDeg": -140, "pitchDeg": 14},
       "equipment": [{"id": "suelo", "kind": "FLOOR"}, {"id": "barra", "kind": "BARBELL", "attachTo": "thoracic", "position": [0, 122, 265], "params": {"gripMm": 420}}],
       "keys": [
         {"t": 0.0, "ease": "linear", "ik": [{"limb": "foot_R", "target": "world:-115,0,0", "pole": [-0.1, -1, 0], "toes": [-0.1, -1, 0]}, {"limb": "hand_R", "target": "barra.grip_R", "pole": [-0.5, 0.4, -1]}], "angles": {"wrist_R.flex": -40, "scapula_R.retr": 15, "neck.flex": 0}, "root": {"position": [0, -77.4, 875.1], "rotationDeg": [7, 0, 0]}},
@@ -3483,7 +3483,7 @@
       "loop": "pingpong",
       "durationS": 1.85,
       "mirror": true,
-      "view": {"yawDeg": -70, "pitchDeg": 14},
+      "view": {"yawDeg": -95, "pitchDeg": 6},
       "equipment": [
         {"id": "suelo", "kind": "FLOOR"},
         {"id": "maquina", "kind": "MACHINE", "params": {"heightMm": 450, "backDeg": 85, "pad": 0, "gripMm": 205, "pivotYMm": -291.5, "pivotZMm": 975.6, "leverMm": 304.5, "leverDeg": 176}},
@@ -3728,7 +3728,7 @@
       "loop": "loop",
       "durationS": 4,
       "mirror": true,
-      "view": {"yawDeg": -105, "pitchDeg": 8},
+      "view": {"yawDeg": -140, "pitchDeg": 12},
       "equipment": [
         {"id": "suelo", "kind": "FLOOR"},
         {"id": "barra", "kind": "BARBELL", "attachTo": "thoracic", "position": [0, 122, 265], "params": {"gripMm": 420}},
