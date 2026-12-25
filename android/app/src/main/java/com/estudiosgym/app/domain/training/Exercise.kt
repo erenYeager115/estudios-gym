@@ -22,6 +22,9 @@ enum class LoadType { BARBELL, DUMBBELL_PAIR, DUMBBELL_SINGLE, MACHINE, CABLE, B
 
 enum class Measure { REPS, SECONDS }
 
+/** Un apoyo de casa que hace falta aunque no sea material de gimnasio. */
+enum class Support(val label: String) { SEAT("silla o banco firme"), ANCHOR("algo que sujete los pies") }
+
 @Serializable
 data class Exercise(
     val id: String,
@@ -43,6 +46,8 @@ data class Exercise(
     val measure: Measure = Measure.REPS,
     /** Ejercicio básico: el generador lo prefiere a una alternativa parecida. */
     val staple: Boolean = false,
+    /** Solo informa: no cuenta como material, así que no descarta el ejercicio. */
+    val support: Support? = null,
 ) {
     // Se calculan una vez por ejercicio y no en cada letra que se escribe (no van en el JSON: son delegados).
     /** El nombre sin tildes ni mayúsculas, para buscar y ordenar. */

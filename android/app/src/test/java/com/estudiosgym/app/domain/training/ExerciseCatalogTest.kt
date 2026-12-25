@@ -2,6 +2,7 @@ package com.estudiosgym.app.domain.training
 
 import com.estudiosgym.app.domain.MUSCLES
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,6 +44,56 @@ class ExerciseCatalogTest {
     @Test fun carriesAndAssistedPullUpsSayWhatTheyLoad() {
         assertTrue(catalog.find("paseo-granjero")!!.stresses.containsAll(listOf(PainZone.WRIST, PainZone.LOWER_BACK)))
         assertTrue(catalog.find("dominada-asistida")!!.stresses.containsAll(listOf(PainZone.SHOULDER, PainZone.ELBOW)))
+    }
+
+    /** Zonas que faltaban según la revisión del catálogo: si alguien dice que le molestan, no se le propone el ejercicio. */
+    @Test fun reviewedStressesAreDeclared() {
+        val reviewed = mapOf(
+            PainZone.LOWER_BACK to listOf("sentadilla-frontal", "hip-thrust-mancuerna"),
+            PainZone.SHOULDER to listOf(
+                "dominada-negativa", "dominada-supinacion", "contractora-pecho", "flexiones-rodillas", "flexiones-inclinadas",
+            ),
+            PainZone.ELBOW to listOf("press-cerrado", "fondos-asistidos", "extension-polea-cuerda"),
+            PainZone.HIP to listOf(
+                "buenos-dias", "peso-muerto-rumano", "peso-muerto-rumano-mancuernas", "peso-muerto-piernas-rigidas",
+                "zancada-inversa",
+            ),
+        )
+        val missing = reviewed.flatMap { (zone, ids) ->
+            ids.filterNot { zone in catalog.find(it)!!.stresses }.map { "$it: $zone" }
+        }
+        assertEquals(emptyList<String>(), missing)
+    }
+
+    @Test fun reviewedMusclesAreDeclared() {
+        assertTrue(Muscle.ERECTORS in catalog.find("remo-t")!!.secondary)
+        val copenhagen = catalog.find("plancha-copenhague")!!
+        assertEquals(listOf(Muscle.OBLIQUES, Muscle.ADDUCTORS), copenhagen.primary)
+        assertFalse(Muscle.ADDUCTORS in copenhagen.secondary)
+        listOf("sentadilla-pared", "sentadilla-pared-una-pierna").forEach {
+            assertEquals(it, Pattern.ISOLATION, catalog.find(it)!!.pattern)
+        }
+    }
+
+    @Test fun supportIsDeclared() {
+        fun with(support: Support) = catalog.all.filter { it.support == support }.map { it.id }.toSet()
+        assertEquals(
+            setOf(
+                "fondos-banco", "sentadilla-bulgara-corporal", "flexiones-inclinadas", "flexiones-declinadas",
+                "curl-concentrado", "curl-muneca", "curl-muneca-inverso", "hip-thrust-mancuerna",
+                "remo-mancuerna-una-mano", "plancha-copenhague", "patada-triceps",
+            ),
+            with(Support.SEAT),
+        )
+        assertEquals(setOf("curl-nordico"), with(Support.ANCHOR))
+    }
+
+    /** El apoyo solo informa: quien entrena en casa no pierde ejercicios por él. */
+    @Test fun supportDoesNotChangeWhatIsEligible() {
+        for (gear in Gear.entries) {
+            val p = profile(level = Level.ADVANCED, gear = gear)
+            catalog.all.forEach { assertEquals("${it.id} $gear", eligible(it.copy(support = null), p), eligible(it, p)) }
+        }
     }
 
     @Test fun incrementIsPositive() = catalog.all.forEach { assertTrue(it.id, it.increment > 0) }

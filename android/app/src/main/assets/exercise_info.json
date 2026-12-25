@@ -220,7 +220,7 @@
       "Abrir de golpe: deja que el peso vuelva despacio y sin tocar el tope."
     ],
     "cautions": [
-      "No fijes el inicio muy por detrás del cuerpo: ese estiramiento inicial con carga puede resultar brusco."
+      "No fijes el inicio muy por detrás del cuerpo: ese estiramiento inicial con carga puede resultar brusco. Si te molesta el hombro, acorta el recorrido."
     ]
   },
   "cruce-polea-baja": {
@@ -286,7 +286,7 @@
     ],
     "cautions": [
       "Comprueba que el mueble no se desliza ni vuelca; pégalo a la pared si puedes.",
-      "Si la muñeca te molesta al apoyar la palma, agarra el borde para llevarla menos doblada."
+      "Si la muñeca te molesta al apoyar la palma, agarra el borde para llevarla menos doblada. Si te molesta el hombro, baja menos."
     ]
   },
   "flexiones-rodillas": {
@@ -307,7 +307,7 @@
       "Abrir los codos en cruz: ciérralos hasta que brazos y torso dibujen una flecha."
     ],
     "cautions": [
-      "Reparte el peso por toda la mano; si la muñeca se resiente, usa agarres de flexiones o apoya los puños sobre algo blando."
+      "Reparte el peso por toda la mano; si la muñeca se resiente, usa agarres de flexiones o apoya los puños sobre algo blando. Si te molesta el hombro, baja menos."
     ]
   },
   "flexiones": {
@@ -632,7 +632,7 @@
       "Dar una patada para arrancar: quédate quieto un segundo abajo."
     ],
     "cautions": [
-      "El codo trabaja mucho con las palmas hacia ti: suma repeticiones poco a poco y baja sin tirones.",
+      "El codo trabaja mucho con las palmas hacia ti: suma repeticiones poco a poco y baja sin tirones. Si te molesta el hombro, no te dejes colgar suelto abajo.",
       "Si la muñeca va forzada en la barra recta, usa agarres neutros o anillas."
     ]
   },
@@ -654,7 +654,7 @@
       "Seguir cuando ya no puedes frenar: corta la serie en ese momento."
     ],
     "cautions": [
-      "Las bajadas lentas cargan mucho el codo y dejan agujetas: empieza con pocas y deja días de descanso entre sesiones.",
+      "Las bajadas lentas cargan mucho el codo y dejan agujetas: empieza con pocas y deja días de descanso entre sesiones. Frena hasta el final para no dar un tirón al hombro.",
       "Comprueba que el cajón no se mueve al saltar y que tienes sitio libre para apoyar los pies."
     ]
   },
@@ -1457,7 +1457,7 @@
       "Quedarse corto abajo: estira los codos antes de volver."
     ],
     "cautions": [
-      "Deja la cabeza a un lado del cable, no pegada a él, y acompaña la cuerda hasta arriba al terminar."
+      "Deja la cabeza a un lado del cable, no pegada a él, y acompaña la cuerda hasta arriba al terminar. Si te molesta el codo, usa menos peso."
     ]
   },
   "extension-sobre-cabeza-polea": {
@@ -1568,7 +1568,7 @@
       "Bajar la barra hacia el cuello: llévala al esternón."
     ],
     "cautions": [
-      "Un agarre demasiado estrecho tuerce la muñeca; si te molesta, abre un poco las manos.",
+      "Un agarre demasiado estrecho tuerce la muñeca; si te molesta, abre un poco las manos. Si te molesta el codo, usa menos peso.",
       "Si el hombro se resiente abajo, para unos centímetros antes del pecho.",
       "Usa topes de seguridad o alguien que te vigile, como en cualquier press con barra."
     ]
@@ -1613,7 +1613,7 @@
       "Encoger los hombros abajo: mantén el cuello largo."
     ],
     "cautions": [
-      "No bajes más allá del ángulo recto: el hombro queda muy atrás y no hace falta.",
+      "No bajes más allá del ángulo recto: el hombro queda muy atrás y no hace falta. Tampoco estires el codo de golpe arriba.",
       "No quites las dos rodillas a la vez: la plataforma sube de golpe."
     ]
   },
@@ -1756,7 +1756,7 @@
     "cautions": [
       "Si la muñeca duele con este agarre, no la fuerces: usa los brazos cruzados o las correas.",
       "La rodilla trabaja muy doblada; añade profundidad y peso poco a poco.",
-      "Pon topes de seguridad. Si pierdes la postura, la barra debe poder caer sobre ellos por delante."
+      "Pon topes de seguridad. Si pierdes la postura, la barra debe poder caer sobre ellos por delante. Si te molesta la zona lumbar, baja menos y usa menos peso."
     ]
   },
   "sentadilla-goblet": {
@@ -1958,7 +1958,7 @@
       "Girar la cadera hacia un lado: mantén los dos huesos de la cadera mirando al frente."
     ],
     "cautions": [
-      "Si la rodilla delantera te molesta, baja menos y reparte el peso hacia el talón."
+      "Si la rodilla delantera te molesta, baja menos y reparte el peso hacia el talón. Si lo que molesta es la cadera, da un paso más corto."
     ]
   },
   "sentadilla-bulgara": {
@@ -2139,7 +2139,7 @@
       "Redondear la espalda buscando el suelo: tu límite es el estiramiento, no los discos."
     ],
     "cautions": [
-      "Si la zona lumbar se cansa antes que las piernas, baja menos y revisa que la espalda sigue neutra."
+      "Si la zona lumbar se cansa antes que las piernas, baja menos y revisa que la espalda sigue neutra. Haz lo mismo si te molesta la cadera."
     ]
   },
   "peso-muerto-rumano-mancuernas": {
@@ -2160,7 +2160,7 @@
       "Echarse hacia atrás al terminar: quédate recto, con los glúteos firmes."
     ],
     "cautions": [
-      "La espalda debe seguir recta de principio a fin; si la zona lumbar se dobla, has bajado demasiado."
+      "La espalda debe seguir recta de principio a fin; si la zona lumbar se dobla, has bajado demasiado. Si te molesta la cadera, baja menos."
     ]
   },
   "peso-muerto-piernas-rigidas": {
@@ -2182,7 +2182,7 @@
       "Hacerlo rápido: tarda unos tres segundos en bajar."
     ],
     "cautions": [
-      "Carga más la zona lumbar que el rumano: empieza muy ligero y evítalo si llegas con la espalda cansada."
+      "Carga más la zona lumbar que el rumano: empieza muy ligero y evítalo si llegas con la espalda cansada. Si te molesta la cadera, baja menos."
     ]
   },
   "buenos-dias": {
@@ -2205,7 +2205,7 @@
       "Inclinarse sin mover la cadera: piensa en llevar los glúteos hacia atrás."
     ],
     "cautions": [
-      "La palanca sobre la zona lumbar es larga: sube el peso muy poco a poco y para si pierdes la espalda neutra.",
+      "La palanca sobre la zona lumbar es larga: sube el peso muy poco a poco y para si pierdes la espalda neutra. Si te molesta la cadera, baja menos.",
       "Hazlo dentro de una jaula con los topes algo por debajo de donde queda la barra al inclinarte."
     ]
   },
@@ -2384,7 +2384,7 @@
     ],
     "cautions": [
       "Pon una toalla doblada bajo la mancuerna para que no se clave en la cadera.",
-      "Comprueba que el sofá o banco no se desplaza cuando empujas."
+      "Comprueba que el sofá o banco no se desplaza cuando empujas. Arriba, no arquees la zona lumbar."
     ]
   },
   "hip-thrust-maquina": {

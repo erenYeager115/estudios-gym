@@ -108,6 +108,16 @@ class ExerciseSearchTest {
         queries.forEach { assertEquals(it, before(it), searchByName(all, it)) }
     }
 
+    /** Lo que se apoya en una silla o se ancla sigue siendo «Sin material», pero se avisa. */
+    @Test fun equipmentTextNamesTheSupport() {
+        val catalog = realCatalog()
+        assertEquals("Sin material · con apoyo: silla o banco firme", equipmentText(catalog.find("fondos-banco")!!))
+        assertEquals("Sin material · con apoyo: algo que sujete los pies", equipmentText(catalog.find("curl-nordico")!!))
+        assertEquals("Mancuernas · con apoyo: silla o banco firme", equipmentText(catalog.find("curl-concentrado")!!))
+        val found = searchExercises(catalog.all, LibraryFilter(noEquipment = true), emptyMap()).map { it.id }
+        assertTrue(found.containsAll(listOf("fondos-banco", "curl-nordico")))
+    }
+
     @Test fun equipmentTextInSpanish() {
         assertEquals("Sin material", equipmentText(all.first { it.id == "flexiones" }))
         val bench = equipmentText(all.first { it.id == "press-banca-barra" })

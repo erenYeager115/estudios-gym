@@ -51,6 +51,8 @@ fun searchExercises(all: List<Exercise>, filter: LibraryFilter, ratings: Map<Str
 
 const val NO_EQUIPMENT = "Sin material"
 
-/** El material de un ejercicio, para enseñarlo. */
-fun equipmentText(exercise: Exercise): String =
-    if (exercise.equipment.isEmpty()) NO_EQUIPMENT else exercise.equipment.joinToString(" · ") { it.label }
+/** El material de un ejercicio, para enseñarlo, y el apoyo de casa que pida. */
+fun equipmentText(exercise: Exercise): String {
+    val gear = if (exercise.equipment.isEmpty()) NO_EQUIPMENT else exercise.equipment.joinToString(" · ") { it.label }
+    return exercise.support?.let { "$gear · con apoyo: ${it.label}" } ?: gear
+}

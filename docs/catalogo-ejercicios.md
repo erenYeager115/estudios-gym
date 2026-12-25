@@ -9,14 +9,14 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Ejercicio | Músculos principales | Secundarios | Material | Nivel | Medida | Carga | Indicaciones |
 |---|---|---|---|---|---|---|---|
 | Aperturas con mancuernas | Pectoral medio e inferior | Deltoides anterior | mancuernas, banco | Principiante | repeticiones | hombro | Codos ligeramente doblados y fijos. Abre hasta notar estiramiento, sin forzar. Cierra como si abrazaras |
-| Contractora de pecho | Pectoral medio e inferior | Deltoides anterior | máquina | Principiante | repeticiones | — | Espalda pegada al respaldo. Junta los brazos apretando el pecho. Abre despacio |
+| Contractora de pecho | Pectoral medio e inferior | Deltoides anterior | máquina | Principiante | repeticiones | hombro | Espalda pegada al respaldo. Junta los brazos apretando el pecho. Abre despacio |
 | Cruce de poleas | Pectoral medio e inferior | Deltoides anterior | polea | Principiante | repeticiones | hombro | Un pie adelantado y el torso algo inclinado. Junta las manos delante del pecho. Controla la vuelta |
 | Cruce de poleas desde abajo | Pectoral superior | Deltoides anterior | polea | Intermedio | repeticiones | hombro | Poleas en la posición baja. Sube las manos hacia la altura de los ojos. Codos algo doblados |
 | Flexiones | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior, Recto abdominal | ninguno | Principiante | repeticiones | hombro, muñeca | Cuerpo recto, abdomen firme. Baja el pecho casi hasta el suelo. Empuja hasta extender los brazos |
-| Flexiones apoyando las rodillas | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | ninguno | Principiante | repeticiones | muñeca | Línea recta de rodillas a cabeza. Codos a unos 45 grados del torso. Baja el pecho casi hasta el suelo |
+| Flexiones apoyando las rodillas | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | ninguno | Principiante | repeticiones | muñeca, hombro | Línea recta de rodillas a cabeza. Codos a unos 45 grados del torso. Baja el pecho casi hasta el suelo |
 | Flexiones arqueras | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior, Recto abdominal | ninguno | Avanzado | repeticiones | hombro, muñeca, codo | Manos muy separadas. Baja hacia un lado dejando el otro brazo estirado. Alterna lados |
-| Flexiones con las manos elevadas | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | ninguno | Principiante | repeticiones | muñeca | Manos en una mesa o banco estable. Cuerpo en línea recta. Acerca el pecho al borde |
-| Flexiones con los pies elevados | Pectoral superior | Tríceps braquial, Deltoides anterior | ninguno | Intermedio | repeticiones | hombro, muñeca | Pies sobre una silla estable. No hundas la zona lumbar. Baja con control |
+| Flexiones con las manos elevadas | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | ninguno (apoyo: silla o banco firme) | Principiante | repeticiones | muñeca, hombro | Manos en una mesa o banco estable. Cuerpo en línea recta. Acerca el pecho al borde |
+| Flexiones con los pies elevados | Pectoral superior | Tríceps braquial, Deltoides anterior | ninguno (apoyo: silla o banco firme) | Intermedio | repeticiones | hombro, muñeca | Pies sobre una silla estable. No hundas la zona lumbar. Baja con control |
 | Fondos en paralelas inclinando el torso | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | paralelas | Intermedio | repeticiones | hombro, codo | Inclina el torso hacia delante. Baja hasta que el codo forme un ángulo recto. Sube sin encoger los hombros |
 | Press banca con barra | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | barra, banco, soportes | Principiante | repeticiones | hombro, muñeca | Junta las escápulas y apoya bien los pies. Baja la barra al pecho con control. Empuja sin despegar los glúteos del banco |
 | Press banca con mancuernas | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | mancuernas, banco | Principiante | repeticiones | hombro | Escápulas juntas contra el banco. Baja hasta notar el pecho estirado. Sube sin chocar las mancuernas |
@@ -32,8 +32,8 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 |---|---|---|---|---|---|---|---|
 | Dominadas | Dorsal ancho | Redondo mayor, Bíceps braquial, Trapecio medio e inferior | barra de dominadas | Intermedio | repeticiones | hombro, codo | Empieza con los brazos estirados. Sube hasta pasar la barbilla. Baja con control |
 | Dominadas asistidas en máquina | Dorsal ancho | Bíceps braquial, Redondo mayor | máquina | Principiante | repeticiones | hombro, codo | El peso que pongas es la ayuda: menos es más difícil. Sube hasta pasar la barbilla. Baja despacio |
-| Dominadas con las palmas hacia ti | Dorsal ancho | Bíceps braquial, Redondo mayor | barra de dominadas | Intermedio | repeticiones | codo, muñeca | Agarre al ancho de los hombros. Pecho hacia la barra. Baja del todo |
-| Dominadas negativas | Dorsal ancho | Bíceps braquial, Redondo mayor | barra de dominadas | Principiante | repeticiones | codo | Sube de un salto hasta arriba. Baja lo más despacio que puedas. Termina con los brazos estirados |
+| Dominadas con las palmas hacia ti | Dorsal ancho | Bíceps braquial, Redondo mayor | barra de dominadas | Intermedio | repeticiones | codo, muñeca, hombro | Agarre al ancho de los hombros. Pecho hacia la barra. Baja del todo |
+| Dominadas negativas | Dorsal ancho | Bíceps braquial, Redondo mayor | barra de dominadas | Principiante | repeticiones | codo, hombro | Sube de un salto hasta arriba. Baja lo más despacio que puedas. Termina con los brazos estirados |
 | Elevaciones en Y y T tumbado | Trapecio medio e inferior | Deltoides posterior, Manguito rotador | ninguno | Principiante | repeticiones | — | Boca abajo con la frente apoyada. Sube los brazos en forma de Y y luego de T. Aguanta un segundo arriba |
 | Encogimientos con barra | Trapecio superior | Flexores del antebrazo | barra | Principiante | repeticiones | — | Brazos estirados. Sube los hombros hacia las orejas. Baja despacio sin girarlos |
 | Encogimientos con mancuernas | Trapecio superior | Flexores del antebrazo | mancuernas | Principiante | repeticiones | — | Mancuernas a los lados. Sube los hombros sin doblar los codos. Aguanta un momento arriba |
@@ -44,8 +44,8 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Pullover con mancuerna | Dorsal ancho | Pectoral medio e inferior, Redondo mayor | mancuernas, banco | Intermedio | repeticiones | hombro | Espalda apoyada en el banco. Lleva la mancuerna atrás con los codos algo doblados. Vuelve sobre el pecho |
 | Remo con barra | Dorsal ancho, Trapecio medio e inferior | Romboides, Bíceps braquial, Deltoides posterior, Erectores espinales | barra | Intermedio | repeticiones | zona lumbar | Torso inclinado y espalda neutra. Lleva la barra hacia el ombligo. No te impulses con el cuerpo |
 | Remo con el pecho en banco inclinado | Trapecio medio e inferior, Romboides | Dorsal ancho, Bíceps braquial, Deltoides posterior | mancuernas, banco | Principiante | repeticiones | — | Pecho apoyado en el banco inclinado. Sube los codos juntando las escápulas. Baja del todo |
-| Remo con una mancuerna | Dorsal ancho | Trapecio medio e inferior, Romboides, Bíceps braquial, Deltoides posterior | mancuernas | Principiante | repeticiones | — | Apoya la otra mano en un mueble o banco. Lleva el codo hacia la cadera. No gires el torso |
-| Remo en barra T | Trapecio medio e inferior, Dorsal ancho | Romboides, Bíceps braquial, Deltoides posterior | barra | Intermedio | repeticiones | zona lumbar | Rodillas dobladas y pecho alto. Tira con los codos hacia atrás. Baja estirando bien |
+| Remo con una mancuerna | Dorsal ancho | Trapecio medio e inferior, Romboides, Bíceps braquial, Deltoides posterior | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | — | Apoya la otra mano en un mueble o banco. Lleva el codo hacia la cadera. No gires el torso |
+| Remo en barra T | Trapecio medio e inferior, Dorsal ancho | Romboides, Bíceps braquial, Deltoides posterior, Erectores espinales | barra | Intermedio | repeticiones | zona lumbar | Rodillas dobladas y pecho alto. Tira con los codos hacia atrás. Baja estirando bien |
 | Remo en máquina | Trapecio medio e inferior, Romboides | Dorsal ancho, Bíceps braquial, Deltoides posterior | máquina | Principiante | repeticiones | — | Pecho contra el apoyo. Tira llevando los codos atrás. Vuelve despacio |
 | Remo en polea sentado | Trapecio medio e inferior, Dorsal ancho | Romboides, Bíceps braquial | polea | Principiante | repeticiones | — | Pecho alto y rodillas algo dobladas. Lleva el agarre al abdomen. Estira los brazos sin redondear la espalda |
 | Remo inclinado con dos mancuernas | Dorsal ancho, Trapecio medio e inferior | Romboides, Bíceps braquial, Deltoides posterior | mancuernas | Principiante | repeticiones | zona lumbar | Inclina el torso con la espalda neutra. Tira de las mancuernas hacia las caderas. Aprieta las escápulas arriba |
@@ -80,7 +80,7 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 |---|---|---|---|---|---|---|---|
 | Curl con barra | Bíceps braquial | Braquial, Flexores del antebrazo | barra | Principiante | repeticiones | codo, muñeca | Codos pegados al cuerpo. Sube sin balancearte. Baja estirando del todo |
 | Curl con mancuernas | Bíceps braquial | Braquial | mancuernas | Principiante | repeticiones | codo | Gira la palma hacia arriba al subir. Codos quietos. Baja despacio |
-| Curl concentrado | Bíceps braquial | Braquial | mancuernas | Principiante | repeticiones | — | Sentado, codo apoyado en el muslo. Sube hacia el hombro. Baja con control |
+| Curl concentrado | Bíceps braquial | Braquial | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | — | Sentado, codo apoyado en el muslo. Sube hacia el hombro. Baja con control |
 | Curl en banco inclinado | Bíceps braquial | Braquial | mancuernas, banco | Intermedio | repeticiones | hombro, codo | Brazos colgando por detrás del torso. Sube sin adelantar los codos. Estira del todo |
 | Curl en máquina predicador | Bíceps braquial | Braquial | máquina | Principiante | repeticiones | codo | Axilas sobre el borde del apoyo. No te levantes al subir. Estira sin golpe |
 | Curl en polea baja | Bíceps braquial | Braquial | polea | Principiante | repeticiones | — | Codos junto al cuerpo. Sube el agarre hacia el pecho. Frena la vuelta |
@@ -94,16 +94,16 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 |---|---|---|---|---|---|---|---|
 | Extensión de tríceps en máquina | Tríceps braquial | — | máquina | Principiante | repeticiones | — | Ajusta el asiento a los codos. Extiende del todo. Vuelve con control |
 | Extensión de tríceps en polea con barra | Tríceps braquial | — | polea | Principiante | repeticiones | codo | Codos pegados al torso. Extiende hasta abajo. Sube solo hasta el ángulo recto |
-| Extensión de tríceps en polea con cuerda | Tríceps braquial | — | polea | Principiante | repeticiones | — | Codos fijos. Separa la cuerda al final. Controla la subida |
+| Extensión de tríceps en polea con cuerda | Tríceps braquial | — | polea | Principiante | repeticiones | codo | Codos fijos. Separa la cuerda al final. Controla la subida |
 | Extensión sobre la cabeza con mancuerna | Tríceps braquial | — | mancuernas | Principiante | repeticiones | hombro, codo | Sujeta la mancuerna con las dos manos. Bájala detrás de la cabeza. Codos sin abrirse |
 | Extensión sobre la cabeza en polea | Tríceps braquial | — | polea | Principiante | repeticiones | hombro, codo | De espaldas a la polea. Codos apuntando al frente. Estira bien detrás de la cabeza |
 | Flexiones cerradas apoyando las rodillas | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | ninguno | Principiante | repeticiones | muñeca, codo | Manos bajo los hombros. Codos pegados al cuerpo. Línea recta de rodillas a cabeza |
 | Flexiones diamante | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | ninguno | Intermedio | repeticiones | muñeca, codo | Manos juntas formando un rombo. Codos hacia atrás. Cuerpo recto |
-| Fondos asistidos en máquina | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | máquina | Principiante | repeticiones | hombro | El peso que pongas es la ayuda. Torso vertical. Baja hasta el ángulo recto |
+| Fondos asistidos en máquina | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | máquina | Principiante | repeticiones | hombro, codo | El peso que pongas es la ayuda. Torso vertical. Baja hasta el ángulo recto |
 | Fondos en paralelas | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | paralelas | Intermedio | repeticiones | hombro, codo | Torso vertical. Codos hacia atrás. Sube hasta extender |
-| Fondos entre bancos o sillas | Tríceps braquial | Deltoides anterior | ninguno | Principiante | repeticiones | hombro, muñeca | Manos en el borde de una silla estable. Baja con la espalda cerca del asiento. No bajes más si molesta el hombro |
-| Patada de tríceps | Tríceps braquial | Deltoides posterior | mancuernas | Principiante | repeticiones | — | Torso inclinado y codo alto. Estira el brazo hacia atrás. Vuelve despacio |
-| Press banca con agarre cerrado | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | barra, banco, soportes | Intermedio | repeticiones | muñeca, hombro | Manos al ancho de los hombros. Codos cerca del torso. Baja al esternón |
+| Fondos entre bancos o sillas | Tríceps braquial | Deltoides anterior | ninguno (apoyo: silla o banco firme) | Principiante | repeticiones | hombro, muñeca | Manos en el borde de una silla estable. Baja con la espalda cerca del asiento. No bajes más si molesta el hombro |
+| Patada de tríceps | Tríceps braquial | Deltoides posterior | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | — | Torso inclinado y codo alto. Estira el brazo hacia atrás. Vuelve despacio |
+| Press banca con agarre cerrado | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | barra, banco, soportes | Intermedio | repeticiones | muñeca, hombro, codo | Manos al ancho de los hombros. Codos cerca del torso. Baja al esternón |
 | Press francés | Tríceps braquial | — | barra, banco | Intermedio | repeticiones | codo, muñeca | Tumbado, brazos verticales. Baja la barra hacia la frente doblando solo los codos. Extiende sin abrirlos |
 
 ## Glúteos (14)
@@ -113,7 +113,7 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Abducción de cadera en polea | Glúteo medio | — | polea | Principiante | repeticiones | — | De lado a la polea baja. Separa la pierna sin inclinar el torso. Baja despacio |
 | Abducción de cadera tumbado | Glúteo medio | — | ninguno | Principiante | repeticiones | — | Tumbado de lado. Sube la pierna de arriba algo hacia atrás. Haz las mismas por cada lado |
 | Hip thrust con barra | Glúteo mayor | Isquiotibiales | barra, banco | Principiante | repeticiones | zona lumbar, cadera | Parte alta de la espalda en el banco. Sube la cadera hasta alinear el torso. Mentón recogido |
-| Hip thrust con mancuerna | Glúteo mayor | Isquiotibiales | mancuernas | Principiante | repeticiones | cadera | Mancuerna sobre la cadera. Empuja con los talones. Aprieta arriba |
+| Hip thrust con mancuerna | Glúteo mayor | Isquiotibiales | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | cadera, zona lumbar | Mancuerna sobre la cadera. Empuja con los talones. Aprieta arriba |
 | Hip thrust en máquina | Glúteo mayor | Isquiotibiales | máquina | Principiante | repeticiones | cadera | Ajusta el cinturón o rodillo. Sube sin arquear la zona lumbar. Baja despacio |
 | Máquina de abductores | Glúteo medio | Glúteo mayor | máquina | Principiante | repeticiones | — | Espalda apoyada. Abre las piernas con control. Vuelve sin golpear |
 | Patada de glúteo en cuadrupedia | Glúteo mayor | — | ninguno | Principiante | repeticiones | — | A cuatro apoyos. Sube la pierna hasta alinear con el torso. Cadera quieta |
@@ -134,12 +134,12 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Prensa de piernas | Cuádriceps | Glúteo mayor, Aductores | máquina | Principiante | repeticiones | rodilla | Espalda y glúteos siempre apoyados. Baja hasta donde no se despeguen. No bloquees las rodillas de golpe |
 | Sentadilla a una pierna | Cuádriceps, Glúteo mayor | Isquiotibiales | ninguno | Avanzado | repeticiones | rodilla, cadera | La otra pierna estirada al frente. Baja con control, agárrate si hace falta. Sube sin hundir la rodilla |
 | Sentadilla búlgara | Cuádriceps, Glúteo mayor | Isquiotibiales, Aductores | mancuernas, banco | Intermedio | repeticiones | rodilla, cadera | Pie trasero sobre el banco. Baja en vertical. Mantén el peso en la pierna delantera |
-| Sentadilla búlgara sin peso | Cuádriceps, Glúteo mayor | Isquiotibiales | ninguno | Intermedio | repeticiones | rodilla, cadera | Pie trasero en una silla estable. Baja despacio. Rodilla alineada con el pie |
+| Sentadilla búlgara sin peso | Cuádriceps, Glúteo mayor | Isquiotibiales | ninguno (apoyo: silla o banco firme) | Intermedio | repeticiones | rodilla, cadera | Pie trasero en una silla estable. Baja despacio. Rodilla alineada con el pie |
 | Sentadilla con barra | Cuádriceps, Glúteo mayor | Aductores, Erectores espinales | barra, soportes | Principiante | repeticiones | rodilla, zona lumbar, cadera | Barra sobre el trapecio, abdomen firme. Baja con las rodillas siguiendo a los pies. Sube empujando con toda la planta |
 | Sentadilla con dos mancuernas | Cuádriceps, Glúteo mayor | Aductores | mancuernas | Principiante | repeticiones | rodilla | Mancuernas a los lados. Baja como si te sentaras. Talones en el suelo |
 | Sentadilla en multipower | Cuádriceps | Glúteo mayor | máquina | Principiante | repeticiones | rodilla | Pies algo adelantados. Espalda neutra. Gira los ganchos solo cuando estés firme |
 | Sentadilla en pared a una pierna | Cuádriceps | Glúteo mayor | ninguno | Intermedio | segundos | rodilla | Posición de sentadilla en pared. Estira una pierna al frente. Aguanta por cada lado |
-| Sentadilla frontal | Cuádriceps | Glúteo mayor, Erectores espinales | barra, soportes | Avanzado | repeticiones | rodilla, muñeca | Barra sobre los hombros, codos altos. Torso lo más vertical posible. Baja hasta donde mantengas la postura |
+| Sentadilla frontal | Cuádriceps | Glúteo mayor, Erectores espinales | barra, soportes | Avanzado | repeticiones | rodilla, muñeca, zona lumbar | Barra sobre los hombros, codos altos. Torso lo más vertical posible. Baja hasta donde mantengas la postura |
 | Sentadilla goblet | Cuádriceps | Glúteo mayor, Aductores | mancuernas | Principiante | repeticiones | rodilla | Mancuerna pegada al pecho. Codos por dentro de las rodillas. Baja con el pecho alto |
 | Sentadilla hack | Cuádriceps | Glúteo mayor | máquina | Intermedio | repeticiones | rodilla | Hombros bajo los apoyos. Baja con control. Empuja con toda la planta |
 | Sentadilla isométrica en pared | Cuádriceps | Glúteo mayor | ninguno | Principiante | segundos | rodilla | Espalda apoyada en la pared. Muslos cerca de la horizontal. Respira sin aguantar el aire |
@@ -147,22 +147,22 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Subidas al banco | Cuádriceps, Glúteo mayor | Isquiotibiales | mancuernas, banco | Principiante | repeticiones | rodilla | Pie entero sobre el banco. Sube empujando con la pierna de arriba. Baja despacio |
 | Zancadas caminando | Cuádriceps, Glúteo mayor | Isquiotibiales | mancuernas | Intermedio | repeticiones | rodilla, cadera | Torso erguido. Encadena pasos largos. La rodilla delantera sigue al pie |
 | Zancadas con mancuernas | Cuádriceps, Glúteo mayor | Isquiotibiales, Aductores | mancuernas | Principiante | repeticiones | rodilla, cadera | Paso largo al frente. Baja la rodilla trasera casi al suelo. Vuelve empujando con el pie delantero |
-| Zancadas hacia atrás | Cuádriceps, Glúteo mayor | Isquiotibiales | ninguno | Principiante | repeticiones | rodilla | Paso atrás largo. Baja en vertical. Vuelve empujando con la pierna de delante |
+| Zancadas hacia atrás | Cuádriceps, Glúteo mayor | Isquiotibiales | ninguno | Principiante | repeticiones | rodilla, cadera | Paso atrás largo. Baja en vertical. Vuelve empujando con la pierna de delante |
 
 ## Isquiotibiales (10)
 
 | Ejercicio | Músculos principales | Secundarios | Material | Nivel | Medida | Carga | Indicaciones |
 |---|---|---|---|---|---|---|---|
-| Buenos días | Isquiotibiales | Glúteo mayor, Erectores espinales | barra, soportes | Intermedio | repeticiones | zona lumbar | Barra sobre el trapecio. Inclina el torso llevando la cadera atrás. Empieza con poco peso |
+| Buenos días | Isquiotibiales | Glúteo mayor, Erectores espinales | barra, soportes | Intermedio | repeticiones | zona lumbar, cadera | Barra sobre el trapecio. Inclina el torso llevando la cadera atrás. Empieza con poco peso |
 | Curl femoral con mancuerna | Isquiotibiales | Gemelo | mancuernas, banco | Intermedio | repeticiones | rodilla | Boca abajo con la mancuerna entre los pies. Sube con control. No dejes que se escape |
 | Curl femoral de pie en máquina | Isquiotibiales | Gemelo | máquina | Principiante | repeticiones | — | Torso quieto. Sube el talón hacia el glúteo. Alterna piernas |
 | Curl femoral deslizando los pies | Isquiotibiales | Glúteo mayor | ninguno | Principiante | repeticiones | — | Tumbado boca arriba con los talones sobre toallas. Eleva la cadera. Estira y recoge las piernas despacio |
 | Curl femoral sentado | Isquiotibiales | Gemelo | máquina | Principiante | repeticiones | — | Muslos bien sujetos. Flexiona del todo. Vuelve con control |
 | Curl femoral tumbado | Isquiotibiales | Gemelo | máquina | Principiante | repeticiones | — | Cadera pegada al banco. Lleva los talones hacia los glúteos. Baja despacio |
-| Curl nórdico | Isquiotibiales | Glúteo mayor | ninguno | Avanzado | repeticiones | rodilla | Tobillos bien sujetos. Baja el cuerpo recto lo más despacio posible. Ayúdate con las manos para volver |
-| Peso muerto con piernas rígidas | Isquiotibiales | Glúteo mayor, Erectores espinales | barra | Intermedio | repeticiones | zona lumbar | Piernas casi estiradas. Baja solo hasta mantener la espalda neutra. Movimiento lento |
-| Peso muerto rumano con barra | Isquiotibiales, Glúteo mayor | Erectores espinales | barra | Principiante | repeticiones | zona lumbar | Rodillas algo dobladas y fijas. Lleva la cadera atrás con la espalda neutra. Para cuando notes el estiramiento |
-| Peso muerto rumano con mancuernas | Isquiotibiales, Glúteo mayor | Erectores espinales | mancuernas | Principiante | repeticiones | zona lumbar | Mancuernas cerca de las piernas. Cadera atrás, espalda recta. Sube apretando los glúteos |
+| Curl nórdico | Isquiotibiales | Glúteo mayor | ninguno (apoyo: algo que sujete los pies) | Avanzado | repeticiones | rodilla | Tobillos bien sujetos. Baja el cuerpo recto lo más despacio posible. Ayúdate con las manos para volver |
+| Peso muerto con piernas rígidas | Isquiotibiales | Glúteo mayor, Erectores espinales | barra | Intermedio | repeticiones | zona lumbar, cadera | Piernas casi estiradas. Baja solo hasta mantener la espalda neutra. Movimiento lento |
+| Peso muerto rumano con barra | Isquiotibiales, Glúteo mayor | Erectores espinales | barra | Principiante | repeticiones | zona lumbar, cadera | Rodillas algo dobladas y fijas. Lleva la cadera atrás con la espalda neutra. Para cuando notes el estiramiento |
+| Peso muerto rumano con mancuernas | Isquiotibiales, Glúteo mayor | Erectores espinales | mancuernas | Principiante | repeticiones | zona lumbar, cadera | Mancuernas cerca de las piernas. Cadera atrás, espalda recta. Sube apretando los glúteos |
 
 ## Gemelos (8)
 
@@ -194,7 +194,7 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | L-sit en paralelas | Recto abdominal | Tríceps braquial, Cuádriceps | paralelas | Avanzado | segundos | hombro, muñeca | Brazos estirados y hombros abajo. Piernas al frente. Dobla las rodillas para hacerlo más fácil |
 | Leñador en polea | Oblicuos | Recto abdominal | polea | Principiante | repeticiones | zona lumbar | Brazos casi estirados. Gira el tronco en diagonal. Vuelve despacio |
 | Plancha | Recto abdominal | Oblicuos | ninguno | Principiante | segundos | — | Antebrazos en el suelo y cuerpo recto. Aprieta glúteos y abdomen. Respira sin hundir la cadera |
-| Plancha Copenhague | Oblicuos | Aductores, Recto abdominal | ninguno | Intermedio | segundos | cadera, rodilla | Plancha lateral con la pierna de arriba sobre un banco o silla. Cuerpo recto. Aguanta por cada lado |
+| Plancha Copenhague | Oblicuos, Aductores | Recto abdominal | ninguno (apoyo: silla o banco firme) | Intermedio | segundos | cadera, rodilla | Plancha lateral con la pierna de arriba sobre un banco o silla. Cuerpo recto. Aguanta por cada lado |
 | Plancha lateral | Oblicuos | Recto abdominal, Glúteo medio | ninguno | Principiante | segundos | hombro | Apoya el antebrazo bajo el hombro. Cadera alta y cuerpo recto. Aguanta por cada lado |
 | Press Pallof | Oblicuos | Recto abdominal | polea | Principiante | repeticiones | — | De lado a la polea. Estira los brazos sin dejar que te gire. Haz las mismas por cada lado |
 
@@ -203,6 +203,6 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Ejercicio | Músculos principales | Secundarios | Material | Nivel | Medida | Carga | Indicaciones |
 |---|---|---|---|---|---|---|---|
 | Colgarse de la barra | Flexores del antebrazo | Dorsal ancho | barra de dominadas | Principiante | segundos | hombro | Agarre al ancho de los hombros. Hombros activos, no encogidos. Aguanta sin balancearte |
-| Curl de muñeca | Flexores del antebrazo | — | mancuernas | Principiante | repeticiones | muñeca | Antebrazos apoyados en los muslos. Sube solo las muñecas. Baja despacio |
-| Curl de muñeca inverso | Extensores del antebrazo | — | mancuernas | Principiante | repeticiones | muñeca, codo | Palmas hacia abajo. Sube el dorso de la mano. Peso ligero |
+| Curl de muñeca | Flexores del antebrazo | — | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | muñeca | Antebrazos apoyados en los muslos. Sube solo las muñecas. Baja despacio |
+| Curl de muñeca inverso | Extensores del antebrazo | — | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | muñeca, codo | Palmas hacia abajo. Sube el dorso de la mano. Peso ligero |
 | Paseo del granjero | Flexores del antebrazo | Trapecio superior, Recto abdominal | mancuernas | Principiante | segundos | muñeca, zona lumbar | Una mancuerna en cada mano. Camina erguido con pasos cortos. Hombros atrás |
