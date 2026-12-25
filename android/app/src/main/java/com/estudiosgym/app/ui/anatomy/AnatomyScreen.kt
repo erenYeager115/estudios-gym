@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -78,6 +80,9 @@ private val LAYER_LABELS = listOf("Superficial", "Intermedia", "Profunda")
 
 /** Altura fija de la tarjeta de selección: así elegir o quitar un músculo no cambia el tamaño del 3D. */
 private val CARD_HEIGHT = 76.dp
+
+/** En vertical, lo más que ocupan los créditos; a letra normal caben enteros. */
+private val CREDITS_MAX_HEIGHT = 80.dp
 
 /**
  * Pantalla de Anatomía: el cuerpo en 3D con Frente/Espalda, Capas, Lista y los aspectos «Animación» y «Anatomía». En el
@@ -239,7 +244,8 @@ private fun Body(
                 controls()
                 body(Modifier.weight(1f).fillMaxWidth())
                 card()
-                BodyCredits(Modifier.padding(bottom = 8.dp))
+                // Con letra muy grande los créditos se comían la pantalla y el cuerpo desaparecía: se limitan y se leen desplazando.
+                BodyCredits(Modifier.padding(bottom = 8.dp).heightIn(max = CREDITS_MAX_HEIGHT).verticalScroll(rememberScrollState()))
             }
         }
     }
@@ -285,19 +291,52 @@ private fun Controls(
             }
         }
         lookButtons()
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Capas", style = MaterialTheme.typography.labelLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+        LayerSelector(layer, onLayer, layersEnabled)
+    }
+}
+
+/**
+ * «Capas» con sus tres botones en una línea. Si con la letra grande no caben los nombres enteros, «Capas» pasa a su propia
+ * línea y, si aún así no caben, la letra de los botones encoge lo justo: nunca se cortan.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LayerSelector(layer: Int, onLayer: (Int) -> Unit, enabled: Boolean) {
+    val style = MaterialTheme.typography.labelMedium
+    val titleStyle = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val padding = 4.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widest = LAYER_LABELS.maxOf { measurer.measure(it, style).size.width }
+        val title = measurer.measure("Capas", titleStyle).size.width
+        val spare = with(LocalDensity.current) { (padding * 2 + 2.dp).toPx() } // relleno y borde de cada botón
+        val full = constraints.maxWidth.toFloat()
+        val inline = widest <= (full - title - with(LocalDensity.current) { 8.dp.toPx() }) / LAYER_LABELS.size - spare
+        val shrink = if (inline) 1f else minOf(1f, (full / LAYER_LABELS.size - spare) / widest)
+        val buttons = @Composable { modifier: Modifier ->
+            SingleChoiceSegmentedButtonRow(modifier) {
                 LAYER_LABELS.forEachIndexed { i, label ->
                     SegmentedButton(
                         selected = layer == i,
                         onClick = { onLayer(i) },
-                        enabled = layersEnabled,
+                        enabled = enabled,
                         shape = SegmentedButtonDefaults.itemShape(i, LAYER_LABELS.size),
                         icon = {}, // sin la marca: en pantallas estrechas no cabe junto al texto
-                        label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium) },
+                        contentPadding = PaddingValues(horizontal = padding),
+                        label = { Text(label, maxLines = 1, softWrap = false, style = style.copy(fontSize = style.fontSize * shrink)) },
                     )
                 }
+            }
+        }
+        if (inline) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Capas", style = titleStyle)
+                buttons(Modifier.weight(1f))
+            }
+        } else {
+            Column {
+                Text("Capas", style = titleStyle)
+                buttons(Modifier.fillMaxWidth())
             }
         }
     }
