@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.estudiosgym.app.App
+import com.estudiosgym.app.data.anatomy.AnatomyRepository
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.BodyLook
 import kotlinx.coroutines.CoroutineStart
@@ -29,27 +30,27 @@ internal class LoadedSkin(val model: AnatomyModel?, val failed: Boolean)
 
 /** La piel de `skin.bin`, leída fuera del hilo principal una sola vez para toda la app. */
 @Composable
-internal fun rememberSkin(): LoadedSkin {
-    val context = LocalContext.current
-    val anatomy = (context.applicationContext as App).anatomy
-    val forcedBad = remember(context) { AnatomyDebug.forcedBadSkin(context) }
-    val result by produceState(anatomy.skinNow(), anatomy) { value = anatomy.skin() }
-    val error = result?.exceptionOrNull()
-    LaunchedEffect(error) { if (error != null) Log.w("AnatomyGL", "sin piel: ${error.message}", error) }
-    if (forcedBad) return LoadedSkin(null, failed = true)
-    return LoadedSkin(result?.getOrNull(), failed = error != null)
-}
+internal fun rememberSkin(): LoadedSkin = rememberFromSkin("sin piel", { skinNow() }, { skin() })
 
 /** La cabeza del aspecto Anatomía, o `null` mientras carga y si no se puede sacar (entonces se dibuja el cráneo). */
 @Composable
-internal fun rememberHead(): AnatomyModel? {
+internal fun rememberHead(): AnatomyModel? = rememberFromSkin("sin cabeza", { headNow() }, { head() }).model
+
+/** Lo que sale de `skin.bin`: lo ya leído sin esperar y, si no, cargado fuera del hilo principal. El fallo queda en el registro. */
+@Composable
+private fun rememberFromSkin(
+    missing: String,
+    now: AnatomyRepository.() -> Result<AnatomyModel>?,
+    load: suspend AnatomyRepository.() -> Result<AnatomyModel>,
+): LoadedSkin {
     val context = LocalContext.current
     val anatomy = (context.applicationContext as App).anatomy
     val forcedBad = remember(context) { AnatomyDebug.forcedBadSkin(context) }
-    val result by produceState(anatomy.headNow(), anatomy) { value = anatomy.head() }
+    val result by produceState(anatomy.now(), anatomy) { value = anatomy.load() }
     val error = result?.exceptionOrNull()
-    LaunchedEffect(error) { if (error != null) Log.w("AnatomyGL", "sin cabeza: ${error.message}", error) }
-    return if (forcedBad) null else result?.getOrNull()
+    LaunchedEffect(error) { if (error != null) Log.w("AnatomyGL", "$missing: ${error.message}", error) }
+    if (forcedBad) return LoadedSkin(null, failed = true)
+    return LoadedSkin(result?.getOrNull(), failed = error != null)
 }
 
 /**
