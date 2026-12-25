@@ -116,7 +116,10 @@ class AnatomyNavigationTest {
 
     private val noLinesFlag = File(instrumentation.targetContext.filesDir, AnatomyDebug.NO_LINES_FLAG)
 
+    private val no3dFlag = File(instrumentation.targetContext.filesDir, "debug_anatomy_no3d")
+
     @After fun removeFlag() {
+        no3dFlag.delete()
         noLinesFlag.delete()
     }
 
@@ -229,60 +232,68 @@ class AnatomyNavigationTest {
         assertTrue("no aparece «$label» al bajar. En pantalla: ${visibleTexts()}", findNode(label) != null)
     }
 
-    /** Ajustes › Animaciones de prueba: se abre la lista y cada clip se dibuja, se pausa y sigue tras recrear la pantalla. */
-    @Test fun everySampleClipIsDrawnFromSettings() {
-        val context = instrumentation.targetContext
-        val model = parseAnatomy(context.assets.open("anatomy.bin").use { it.readBytes() })
-        val clips = parseClips(context.assets.open("exercise_clips.json").bufferedReader().use { it.readText() }, model.skeleton)
+    /** El clip de una ficha se dibuja de verdad, se pausa y sigue en pausa tras recrear la pantalla. */
+    @Test fun anExerciseClipIsDrawnAndStaysPausedAfterRecreating() {
+        val name = "Press banca con barra"
+        val description = clipDescription(clipNamed("press-banca-barra"), name)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitFor("botón Ajustes") { "Ajustes" in it }
-            clickDescribed("Ajustes")
-            waitFor("pantalla de Ajustes") { "Actualizar ahora" in it || "Actualizando…" in it }
-            scrollTo(CLIP_PREVIEW_TITLE)
-            click(CLIP_PREVIEW_TITLE)
-            for ((i, clip) in clips.withIndex()) {
-                waitFor("la lista de clips") { texts -> clips.all { it.nameEs in texts } }
-                click(clip.nameEs)
-                waitForClip(clip)
-                if (i == 0) {
-                    waitFor("los mandos del reproductor") { "Pausar" in it || "Reproducir" in it }
-                    if ("Pausar" in visibleTexts()) click("Pausar") // con las animaciones del sistema apagadas ya empieza en pausa
-                    waitFor("el reproductor en pausa") { "Reproducir" in it }
-                    scenario.recreate()
-                    waitForClip(clip)
-                    waitFor("sigue en pausa") { "Reproducir" in it }
-                }
-                assertFalse("${clip.id}: aviso de que no hay 3D", ANIMATION_UNAVAILABLE in visibleTexts())
-                assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-            }
+            waitFor("pestaña Entreno") { "Entreno" in it }
+            scrollTo("Biblioteca de ejercicios")
+            click("Biblioteca de ejercicios")
+            waitFor("el buscador") { findEditable() }
+            search(name.lowercase())
+            waitFor("el ejercicio") { name in it }
+            click(name)
+            waitForClip(name, description)
+            waitFor("los mandos del reproductor") { "Pausar" in it || "Reproducir" in it }
+            if ("Pausar" in visibleTexts()) click("Pausar") // con las animaciones del sistema apagadas ya empieza en pausa
+            waitFor("el reproductor en pausa") { "Reproducir" in it }
+            scenario.recreate()
+            waitForClip(name, description)
+            waitFor("sigue en pausa") { "Reproducir" in it }
+            assertFalse("aviso de que no hay 3D", ANIMATION_UNAVAILABLE in visibleTexts())
         }
     }
 
-    private fun waitForClip(clip: Clip) {
+    /** «Reintentar» vuelve a dibujar el cuerpo cuando el fallo del 3D ha pasado. */
+    @Test fun retryBringsTheBodyBack() {
+        assertTrue(no3dFlag.createNewFile() || no3dFlag.exists())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("pestaña Anatomía") { "Anatomía" in it }
+            click("Anatomía")
+            waitFor("el aviso con su botón") { "No se puede mostrar el cuerpo en 3D" in it && "Reintentar" in it }
+            assertTrue(no3dFlag.delete())
+            click("Reintentar")
+            waitForBody("tras reintentar", lines = true)
+        }
+    }
+
+    private fun clipNamed(id: String): Clip {
+        val assets = instrumentation.targetContext.assets
+        val model = parseAnatomy(assets.open("anatomy.bin").use { it.readBytes() })
+        return parseClips(assets.open("exercise_clips.json").bufferedReader().use { it.readText() }, model.skeleton).first { it.id == id }
+    }
+
+    private fun findEditable(): Boolean {
+        fun walk(node: AccessibilityNodeInfo): Boolean =
+            node.isEditable || (0 until node.childCount).any { i -> node.getChild(i)?.let(::walk) == true }
+        return freshRoot()?.let(::walk) == true
+    }
+
+    private fun waitForClip(name: String, description: String) {
         val limit = System.currentTimeMillis() + 15_000
-        var seen = musclesAndInk(clipDescription(clip))
-        while (seen.first < 3_000 && System.currentTimeMillis() < limit) {
+        var seen = musclesAndInk(description)
+        while (seen.first < CLIP_MUSCLE_PIXELS && System.currentTimeMillis() < limit) {
             Thread.sleep(200)
-            seen = musclesAndInk(clipDescription(clip))
+            seen = musclesAndInk(description)
         }
-        assertTrue("${clip.id}: solo ${seen.first} px de músculo", seen.first >= 3_000)
-    }
-
-    /** Toca un icono por su descripción. */
-    private fun clickDescribed(label: String) {
-        fun walk(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            if (node.contentDescription?.toString() == label) return node
-            for (i in 0 until node.childCount) node.getChild(i)?.let { child -> walk(child)?.let { return it } }
-            return null
-        }
-        var target = instrumentation.uiAutomation.rootInActiveWindow?.let(::walk)
-        while (target != null && !target.isClickable) target = target.parent
-        assertTrue("«$label» no se puede tocar", target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+        assertTrue("$name: solo ${seen.first} px de músculo", seen.first >= CLIP_MUSCLE_PIXELS)
     }
 
     private companion object {
         const val STRIP = 9
         const val LINE_DROP = 12
+        const val CLIP_MUSCLE_PIXELS = 400 // en una ficha solo van en rojo los músculos del ejercicio
     }
 
     private fun waitForBody(what: String, lines: Boolean) {

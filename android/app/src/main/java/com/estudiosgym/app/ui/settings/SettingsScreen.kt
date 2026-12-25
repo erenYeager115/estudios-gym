@@ -46,7 +46,6 @@ import com.estudiosgym.app.data.technique.TechniqueRepository
 import com.estudiosgym.app.data.training.TrainingRepository
 import com.estudiosgym.app.domain.ScoreBand
 import com.estudiosgym.app.ui.anatomy.BODYPARTS3D_CREDIT
-import com.estudiosgym.app.ui.anatomy.CLIP_PREVIEW_TITLE
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.news.NEEDS_APP_UPDATE
@@ -69,7 +68,6 @@ fun SettingsScreen(
     trainingSettings: TrainingSettingsViewModel,
     onBack: () -> Unit,
     onOverlay: () -> Unit = {},
-    onClips: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -114,10 +112,6 @@ fun SettingsScreen(
             SectionHeader("Cronómetro del entreno")
             Text("El tiempo del entreno puede verse en una burbuja encima de otras apps y en una notificación.")
             OutlinedButton(onClick = onOverlay) { Text("Cronómetro sobre otras apps") }
-
-            SectionHeader("Ejercicios en 3D")
-            Text("Unos pocos ejercicios hechos por el cuerpo en 3D, para probar cómo se ven.")
-            OutlinedButton(onClick = onClips) { Text(CLIP_PREVIEW_TITLE) }
 
             SectionHeader("Cómo se calcula la nota")
             ScoreExplanation()
