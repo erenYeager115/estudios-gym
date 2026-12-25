@@ -1,6 +1,9 @@
 package com.estudiosgym.app.domain.anatomy
 
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sqrt
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -282,6 +285,252 @@ class OrbitCameraTest {
         repeat(2_000) { camera.matrices(0.5f, view, vp); camera.viewProjection(0.5f, vp) }
         val used = allocatedBytes() - before
         // Cuatro mil llamadas por cuadro de arrastre no pueden dejar basura: se admite solo el ruido de medir.
+        assertTrue("se asignaron $used bytes en 4000 llamadas", used < 2_000)
+    }
+
+    // --- Acercarse donde se le dice ---
+
+    /** La caja del cuerpo de las pruebas de acercamiento. */
+    private val bodyMin = Vec3(-300f, -150f, 0f)
+    private val bodyMax = Vec3(300f, 150f, 1800f)
+
+    private fun framed(aspect: Float = 0.6f, pitch: Float = 0.1f) = OrbitCamera(pitch = pitch).also {
+        it.setBounds(bodyMin, bodyMax)
+        it.frame(bodyMin, bodyMax, aspect)
+    }
+
+    /** Dónde se ve un punto: x e y de −1 a 1. */
+    private fun onScreen(camera: OrbitCamera, p: Vec3): Pair<Float, Float> {
+        val c = clip(matrix(camera, camera.aspect), p)
+        assertTrue("detrás de la cámara: $p", c[3] > 0f)
+        return c[0] / c[3] to c[1] / c[3]
+    }
+
+    private fun minus(a: Vec3, b: Vec3) = Vec3(a.x - b.x, a.y - b.y, a.z - b.z)
+    private fun dot(a: Vec3, b: Vec3) = a.x * b.x + a.y * b.y + a.z * b.z
+    private fun length(a: Vec3) = sqrt(dot(a, a))
+
+    /** El ojo y lo lejos que está del centro: la distancia efectiva. */
+    private fun eye(camera: OrbitCamera) = camera.ray(0f, 0f).origin
+    private fun effective(camera: OrbitCamera) = length(minus(eye(camera), camera.target))
+
+    private fun inside(p: Vec3) = p.x in bodyMin.x..bodyMax.x && p.y in bodyMin.y..bodyMax.y && p.z in bodyMin.z..bodyMax.z
+
+    @Test fun aspectIsTheLastOneFramed() {
+        val camera = OrbitCamera()
+        assertEquals(0.5f, camera.aspect, 0f)
+        camera.frame(boxMin, boxMax, 0.6f)
+        assertEquals(0.6f, camera.aspect, 0f)
+        camera.refit(boxMin, boxMax, 1.6f)
+        assertEquals(1.6f, camera.aspect, 0f)
+        camera.frame(floatArrayOf(-300f, 0f, 0f, 300f, 0f, 1800f), 0.8f)
+        assertEquals(0.8f, camera.aspect, 0f)
+    }
+
+    @Test fun pinchKeepsTheBodyPointUnderTheFingers() {
+        // Pecho, brazo, muslo y gemelo.
+        val points = listOf(Vec3(0f, -110f, 1300f), Vec3(220f, -40f, 1250f), Vec3(100f, -80f, 700f), Vec3(-100f, 90f, 450f))
+        for (point in points) for (pitch in listOf(0f, 0.6f)) for (factor in listOf(1.5f, 3f, 0.5f)) {
+            val camera = framed(pitch = pitch)
+            val before = onScreen(camera, point)
+            camera.zoomAt(factor, before.first, before.second)
+            val after = onScreen(camera, point)
+            val what = "$point pitch $pitch factor $factor: $before → $after"
+            assertEquals(what, before.first, after.first, 0.02f)
+            assertEquals(what, before.second, after.second, 0.02f)
+        }
+    }
+
+    @Test fun pinchingAgainstTheBodyDoesNotSlideTheView() {
+        val camera = framed()
+        repeat(40) { camera.zoomAt(1.3f, 0.2f, 0.1f) }
+        val target = camera.target
+        val distance = effective(camera)
+        assertEquals("parado a 60 mm de la caja", 60f, -150f - eye(camera).y, 5f)
+        camera.zoomAt(1.3f, 0.2f, 0.1f)
+        assertEquals(target, camera.target)
+        assertEquals(distance, effective(camera), 1e-2f)
+        // Y alejarse responde al primer pellizco.
+        camera.zoomAt(0.5f, 0f, 0f)
+        assertEquals(distance * 2, effective(camera), 1e-1f)
+    }
+
+    @Test fun panMovesTheTargetPlaneWithTheFingers() {
+        for (pitch in listOf(0f, 0.6f)) {
+            val camera = framed(pitch = pitch)
+            camera.rotate(0.7f, 0f)
+            // Un punto a la misma profundidad que el centro.
+            val ray = camera.ray(-0.2f, 0.3f)
+            val toTarget = minus(camera.target, ray.origin)
+            val s = length(toTarget) * length(toTarget) / dot(ray.direction, toTarget)
+            val point = Vec3(ray.origin.x + s * ray.direction.x, ray.origin.y + s * ray.direction.y, ray.origin.z + s * ray.direction.z)
+            camera.pan(0.15f, -0.1f)
+            val after = onScreen(camera, point)
+            assertEquals(-0.05f, after.first, 0.02f)
+            assertEquals(0.2f, after.second, 0.02f)
+        }
+    }
+
+    @Test fun targetStaysInsideTheBody() {
+        val camera = framed(pitch = 0.6f)
+        camera.rotate(0.7f, 0f)
+        for ((dx, dy) in listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f)) {
+            repeat(20) {
+                camera.pan(dx, dy)
+                assertTrue("pan $dx $dy: ${camera.target}", inside(camera.target))
+            }
+        }
+        for ((x, y) in listOf(1f to 1f, -1f to -1f, 1f to -1f, -1f to 1f)) {
+            repeat(20) {
+                camera.zoomAt(0.8f, x, y)
+                assertTrue("zoomAt $x $y: ${camera.target}", inside(camera.target))
+            }
+        }
+        camera.moveTo(CameraView(0f, 0f, 500f, Vec3(9000f, -9000f, 9000f)))
+        assertEquals(Vec3(300f, -150f, 1800f), camera.target)
+    }
+
+    @Test fun turningCloseUpStaysOutsideTheBody() {
+        val camera = framed()
+        camera.moveTo(CameraView(0f, 0f, 200f, Vec3(220f, 0f, 1250f)))
+        val atStart = effective(camera)
+        for (pitch in listOf(-1f, 0f, 1f)) {
+            camera.rotate(0f, pitch - camera.pitch)
+            repeat(72) {
+                camera.rotate((2 * PI / 72).toFloat(), 0f)
+                val at = eye(camera)
+                assertFalse("ojo dentro con pitch $pitch: $at", inside(at))
+                // La matriz usa el mismo ojo: el centro sigue en medio.
+                val (x, y) = onScreen(camera, camera.target)
+                assertEquals(0f, x, 1e-3f)
+                assertEquals(0f, y, 1e-3f)
+            }
+        }
+        assertEquals(200f, camera.distance, 0f)
+        camera.rotate(0f, -camera.pitch)
+        assertEquals(atStart, effective(camera), 1e-1f)
+    }
+
+    @Test fun refitKeepsAMovedTarget() {
+        val camera = framed()
+        val moved = Vec3(220f, 0f, 1250f)
+        camera.moveTo(CameraView(0.5f, 0.2f, 300f, moved))
+        val ratio = 300f / camera.homeView().distance
+        camera.refit(bodyMin, bodyMax, 1.6f)
+        assertEquals(moved, camera.target)
+        val reference = OrbitCamera().also { it.frame(bodyMin, bodyMax, 1.6f) }
+        assertEquals(reference.distance * ratio, camera.distance, 1e-2f)
+        assertEquals(reference.target, camera.homeView().target)
+    }
+
+    @Test fun refitWithoutMovingStillRecentres() {
+        val camera = framed()
+        camera.zoom(2f)
+        val max = Vec3(300f, 150f, 1400f)
+        camera.refit(bodyMin, max, 1.6f)
+        assertEquals(700f, camera.target.z, 1e-3f)
+    }
+
+    @Test fun viewOfFitsTheBox() {
+        val min = Vec3(190f, -30f, 1100f)
+        val max = Vec3(250f, 30f, 1350f)
+        for (aspect in listOf(0.6f, 1.6f)) {
+            val camera = framed(aspect)
+            val current = camera.view()
+            val home = camera.homeView()
+            val view = camera.viewOf(min, max, 0.8f, 0.3f)
+            assertEquals(current.distance, camera.view().distance, 0f)
+            assertEquals(current.yaw, camera.view().yaw, 0f)
+            assertEquals(current.target, camera.view().target)
+            assertEquals(home.distance, camera.homeView().distance, 0f)
+            assertEquals(home.target, camera.homeView().target)
+
+            val free = OrbitCamera().also { it.frame(bodyMin, bodyMax, aspect) }
+            free.moveTo(view)
+            val seen = corners(min, max).map { onScreen(free, it) }
+            val most = seen.maxOf { maxOf(abs(it.first), abs(it.second)) }
+            assertTrue("aspecto $aspect: $seen", most <= 1f && most >= 0.8f)
+        }
+    }
+
+    @Test fun closeViewsGoDownTo150AndSurviveRestore() {
+        val camera = framed()
+        val tiny = camera.viewOf(Vec3(0f, 0f, 900f), Vec3(1f, 1f, 901f), 0f, 0f)
+        assertEquals(150f, tiny.distance, 0f)
+        camera.moveTo(CameraView(0f, 0f, 1f, Vec3(0f, 0f, 900f)))
+        assertEquals(150f, camera.distance, 0f)
+        camera.moveTo(CameraView(0f, 0f, 250f, Vec3(0f, 0f, 900f)))
+        val restored = OrbitCamera().also { it.restore(camera.snapshot()) }
+        assertEquals(250f, restored.distance, 0f)
+        // `zoom` no aleja al pedir acercar desde una vista más cercana que su mínimo.
+        restored.zoom(1.2f)
+        assertEquals(250f, restored.distance, 0f)
+        restored.zoom(0.5f)
+        assertEquals(500f, restored.distance, 1e-3f)
+    }
+
+    @Test fun moveToDoesNotChangeTheResetView() {
+        val camera = framed()
+        val home = camera.homeView()
+        camera.moveTo(CameraView(4f, 3f, 99_000f, Vec3(0f, 0f, 500f)))
+        assertEquals((4 - 2 * PI).toFloat(), camera.yaw, 1e-5f)
+        assertEquals(Math.toRadians(80.0).toFloat(), camera.pitch, 1e-5f)
+        assertEquals(camera.maxDistance, camera.distance, 0f)
+        camera.reset()
+        assertEquals(home.distance, camera.distance, 0f)
+        assertEquals(home.target, camera.target)
+        assertEquals(home.yaw, camera.yaw, 0f)
+    }
+
+    @Test fun rayGoesThroughTheProjectedPoint() {
+        val points = listOf(Vec3(0f, -110f, 1300f), Vec3(220f, -40f, 1250f), Vec3(-100f, 90f, 450f))
+        for (close in listOf(false, true)) for (point in points) {
+            val camera = framed(pitch = 0.6f)
+            camera.rotate(0.7f, 0f)
+            // Muy cerca, con el ojo apartado por la caja.
+            if (close) camera.moveTo(CameraView(0.7f, 0.6f, 150f, point))
+            val (x, y) = onScreen(camera, point)
+            val ray = camera.ray(x, y)
+            assertEquals(1f, length(ray.direction), 1e-5f)
+            val to = minus(point, ray.origin)
+            val along = dot(to, ray.direction)
+            val off = Vec3(to.x - along * ray.direction.x, to.y - along * ray.direction.y, to.z - along * ray.direction.z)
+            assertTrue("a ${length(off)} mm de $point", along > 0f && length(off) < 1f)
+        }
+    }
+
+    @Test fun nonFiniteValuesDoNothing() {
+        val camera = framed()
+        val before = camera.snapshot()
+        val nan = Float.NaN
+        val infinite = Float.POSITIVE_INFINITY
+        camera.zoomAt(0f, 0f, 0f)
+        camera.zoomAt(-1f, 0f, 0f)
+        camera.zoomAt(nan, 0f, 0f)
+        camera.zoomAt(2f, nan, 0f)
+        camera.zoomAt(2f, 0f, infinite)
+        camera.pan(nan, 0f)
+        camera.pan(0f, infinite)
+        val target = camera.target
+        camera.moveTo(CameraView(nan, 0f, 500f, target))
+        camera.moveTo(CameraView(0f, infinite, 500f, target))
+        camera.moveTo(CameraView(0f, 0f, nan, target))
+        camera.moveTo(CameraView(0f, 0f, 500f, Vec3(0f, nan, 0f)))
+        camera.setBounds(Vec3(nan, 0f, 0f), bodyMax)
+        camera.setBounds(bodyMax, bodyMin) // del revés
+        camera.pan(0f, 0f)
+        assertArrayEquals(before, camera.snapshot(), 0f)
+    }
+
+    @Test fun matricesDoesNotAllocateWithBounds() {
+        val camera = framed()
+        camera.moveTo(CameraView(0.4f, 0.3f, 150f, Vec3(220f, 0f, 1250f)))
+        val view = FloatArray(16)
+        val vp = FloatArray(16)
+        repeat(20_000) { camera.matrices(0.5f, view, vp) }
+        val before = allocatedBytes()
+        repeat(4_000) { camera.matrices(0.5f, view, vp) }
+        val used = allocatedBytes() - before
         assertTrue("se asignaron $used bytes en 4000 llamadas", used < 2_000)
     }
 }

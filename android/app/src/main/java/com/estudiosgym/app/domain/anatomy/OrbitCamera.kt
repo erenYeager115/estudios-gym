@@ -23,8 +23,17 @@ class OrbitCamera(
     var distance: Float = 3000f,
     var target: Vec3 = Vec3(0f, 0f, 800f),
 ) {
+    /** Lo más cerca que llegan [frame], [refit] y [zoom]; [zoomAt], [viewOf] y [moveTo] bajan hasta 150 mm. */
     val minDistance = 400f
     val maxDistance = 8000f
+
+    /** Proporción (ancho / alto) del último [frame] o [refit]: la que usan [zoomAt], [pan], [viewOf] y [ray]. */
+    var aspect = 0.5f
+        private set
+
+    // La caja del cuerpo (ver [setBounds]); sin ella no se limita nada.
+    private var boundsMin: Vec3? = null
+    private var boundsMax: Vec3? = null
 
     // Vista a la que vuelve `reset()`: la orientación inicial, y la distancia y el centro que dejó `frame`.
     private var homeYaw = yaw
@@ -48,7 +57,87 @@ class OrbitCamera(
     @Synchronized
     fun zoom(factor: Float) {
         if (!factor.isFinite() || factor <= 0f) return
-        distance = (distance / factor).coerceIn(minDistance, maxDistance)
+        // Desde una vista ya más cercana que el mínimo, pedir acercar no la aleja.
+        distance = (distance / factor).coerceIn(min(minDistance, distance), maxDistance)
+    }
+
+    /**
+     * La caja del cuerpo. Con ella, el centro que mueven [zoomAt], [pan] y [moveTo] no sale de la caja y el ojo se
+     * queda al menos 60 mm por fuera, aunque [distance] sea menor (al volver a girar se recupera).
+     */
+    @Synchronized
+    fun setBounds(min: Vec3, max: Vec3) {
+        if (!isFinite(min) || !isFinite(max) || min.x > max.x || min.y > max.y || min.z > max.z) return
+        boundsMin = min
+        boundsMax = max
+    }
+
+    /**
+     * Acerca (`factor` > 1) o aleja por el rayo del dedo: lo que hay en (`ndcX`, `ndcY`), de −1 a 1 con la y hacia
+     * arriba, se queda bajo el dedo a cualquier profundidad (salvo que el centro llegue al borde de la caja).
+     */
+    @Synchronized
+    fun zoomAt(factor: Float, ndcX: Float, ndcY: Float) {
+        if (!factor.isFinite() || factor <= 0f || !ndcX.isFinite() || !ndcY.isFinite()) return
+        val from = effectiveDistance()
+        // Pegado al cuerpo ya no se acerca más: si no, el centro resbalaría sin que la vista avanzara.
+        val nearest = max(CLOSE_DISTANCE, outsideBody()).coerceAtMost(from)
+        distance = (from / factor).coerceIn(nearest, maxDistance)
+        val tanY = tan(FOV_Y / 2)
+        moveTarget(ndcX * tanY * aspect * (from - distance), ndcY * tanY * (from - distance))
+    }
+
+    /** Arrastra el contenido con los dedos: `ndcDx` y `ndcDy` en las mismas unidades que [zoomAt]. */
+    @Synchronized
+    fun pan(ndcDx: Float, ndcDy: Float) {
+        if (!ndcDx.isFinite() || !ndcDy.isFinite()) return
+        distance = effectiveDistance()
+        val tanY = tan(FOV_Y / 2)
+        moveTarget(-ndcDx * tanY * aspect * distance, -ndcDy * tanY * distance)
+    }
+
+    /** La vista actual. */
+    @Synchronized
+    fun view(): CameraView = CameraView(yaw, pitch, distance, target)
+
+    /** La vista a la que vuelve [reset]. */
+    @Synchronized
+    fun homeView(): CameraView = CameraView(homeYaw, homePitch, homeDistance, homeTarget)
+
+    /** Pone esa vista; la de [reset] no cambia. */
+    @Synchronized
+    fun moveTo(view: CameraView) {
+        if (!view.yaw.isFinite() || !view.pitch.isFinite() || !view.distance.isFinite() || !isFinite(view.target)) return
+        yaw = wrapAngle(view.yaw)
+        pitch = view.pitch.coerceIn(-MAX_PITCH, MAX_PITCH)
+        distance = view.distance.coerceIn(CLOSE_DISTANCE, maxDistance)
+        target = insideBody(view.target)
+    }
+
+    /** La vista que encuadra la caja con esa orientación y la proporción actual, sin mover la cámara. */
+    @Synchronized
+    fun viewOf(min: Vec3, max: Vec3, yaw: Float, pitch: Float): CameraView {
+        val turn = wrapAngle(yaw)
+        val tilt = pitch.coerceIn(-MAX_PITCH, MAX_PITCH)
+        val center = center(min, max)
+        computeBasis(turn, tilt)
+        val needed = fitDistance(min, max, center, aspect, CLOSE_DISTANCE)
+        return CameraView(turn, tilt, needed.coerceAtMost(maxDistance), center)
+    }
+
+    /** El rayo que sale del ojo por el punto (`ndcX`, `ndcY`) de la pantalla. */
+    @Synchronized
+    fun ray(ndcX: Float, ndcY: Float): Ray {
+        val from = effectiveDistance()
+        computeEye(from)
+        val b = basisScratch
+        val across = ndcX * tan(FOV_Y / 2) * aspect
+        val up = ndcY * tan(FOV_Y / 2)
+        val x = b[6] + across * b[0] + up * b[3]
+        val y = b[7] + across * b[1] + up * b[4]
+        val z = b[8] + across * b[2] + up * b[5]
+        val length = sqrt(x * x + y * y + z * z)
+        return Ray(Vec3(eyeX, eyeY, eyeZ), Vec3(x / length, y / length, z / length))
     }
 
     /**
@@ -58,22 +147,10 @@ class OrbitCamera(
      */
     @Synchronized
     fun frame(min: Vec3, max: Vec3, aspect: Float = 0.5f) {
-        val ratio = if (aspect.isFinite() && aspect > 0.05f) aspect else 0.5f
-        val center = Vec3((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2)
+        this.aspect = if (aspect.isFinite() && aspect > 0.05f) aspect else 0.5f
+        val center = center(min, max)
         computeBasis()
-        val basis = basisScratch
-        val tanY = tan(FOV_Y / 2) * FIT_MARGIN
-        val tanX = tanY * ratio
-        var needed = minDistance
-        for (x in listOf(min.x, max.x)) for (y in listOf(min.y, max.y)) for (z in listOf(min.z, max.z)) {
-            val dx = x - center.x
-            val dy = y - center.y
-            val dz = z - center.z
-            val across = dx * basis[0] + dy * basis[1] + dz * basis[2]
-            val up = dx * basis[3] + dy * basis[4] + dz * basis[5]
-            val ahead = dx * basis[6] + dy * basis[7] + dz * basis[8] // hacia donde mira: más lejos de la cámara
-            needed = max(needed, max(abs(across) / tanX, abs(up) / tanY) - ahead)
-        }
+        val needed = fitDistance(min, max, center, this.aspect, minDistance)
         target = center
         distance = needed.coerceIn(minDistance, maxDistance)
         homeDistance = distance
@@ -89,6 +166,7 @@ class OrbitCamera(
     fun frame(points: FloatArray, aspect: Float = 0.5f) {
         require(points.size >= 3 && points.size % 3 == 0) { "faltan puntos que encuadrar" }
         val ratio = if (aspect.isFinite() && aspect > 0.05f) aspect else 0.5f
+        this.aspect = ratio
         computeBasis()
         val b = basisScratch
         val tanY = tan(FOV_Y / 2) * FIT_MARGIN
@@ -133,7 +211,8 @@ class OrbitCamera(
     /**
      * Vuelve a encuadrar para una vista de proporción `aspect` (p. ej. al girar la pantalla o cambiar el
      * espacio disponible) sin perder lo que hizo el usuario: conserva el giro actual y cuánto acercó o
-     * alejó respecto de la vista encuadrada. [reset] vuelve al nuevo encuadre.
+     * alejó respecto de la vista encuadrada. Si el usuario movió el centro, lo conserva. [reset] vuelve al nuevo
+     * encuadre.
      */
     @Synchronized
     fun refit(min: Vec3, max: Vec3, aspect: Float) = refit { frame(min, max, aspect) }
@@ -146,13 +225,18 @@ class OrbitCamera(
         val zoomRatio = if (isFramed && homeDistance > 0f) distance / homeDistance else 1f
         val userYaw = yaw
         val userPitch = pitch
+        val userTarget = target
+        val moved = target != homeTarget
+        // Solo quien movió el centro o se acercó de más baja del mínimo de siempre.
+        val nearest = if (moved || distance < minDistance) CLOSE_DISTANCE else minDistance
         // El encuadre se calcula con la orientación inicial, no con la que tenga ahora el cuerpo.
         yaw = homeYaw
         pitch = homePitch
         frame()
         yaw = userYaw
         pitch = userPitch
-        distance = (homeDistance * zoomRatio).coerceIn(minDistance, maxDistance)
+        distance = (homeDistance * zoomRatio).coerceIn(nearest, maxDistance)
+        if (moved) target = userTarget
     }
 
     /** Vuelve a la vista inicial (de frente, o la encuadrada por [frame]). */
@@ -182,8 +266,8 @@ class OrbitCamera(
     @Synchronized
     fun matrices(aspect: Float, view: FloatArray, viewProjection: FloatArray) {
         require(view.size >= 16 && viewProjection.size >= 16)
-        computeBasis()
-        computeEye()
+        val from = effectiveDistance()
+        computeEye(from)
         val b = basisScratch
         // Filas: derecha, arriba y −adelante; la traslación lleva el ojo al origen. Sin arreglos temporales:
         // esto corre en cada cuadro mientras el dedo arrastra.
@@ -199,8 +283,8 @@ class OrbitCamera(
         }
         view[3] = 0f; view[7] = 0f; view[11] = 0f; view[15] = 1f
 
-        val near = max(10f, distance * 0.05f)
-        val far = distance + FAR_MARGIN
+        val near = max(10f, from * 0.05f)
+        val far = from + FAR_MARGIN
         val f = 1f / tan(FOV_Y / 2)
         val p = projectionScratch
         p.fill(0f)
@@ -234,7 +318,7 @@ class OrbitCamera(
         if (values.size != 13 || values.any { !it.isFinite() }) return
         yaw = values[0]
         pitch = values[1].coerceIn(-MAX_PITCH, MAX_PITCH)
-        distance = values[2].coerceIn(minDistance, maxDistance)
+        distance = values[2].coerceIn(CLOSE_DISTANCE, maxDistance)
         target = Vec3(values[3], values[4], values[5])
         homeYaw = values[6]
         homePitch = values[7]
@@ -251,15 +335,86 @@ class OrbitCamera(
     private var eyeY = 0f
     private var eyeZ = 0f
 
-    private fun computeEye() {
-        val cp = cos(pitch)
-        eyeX = target.x + distance * sin(yaw) * cp
-        eyeY = target.y - distance * cos(yaw) * cp
-        eyeZ = target.z + distance * sin(pitch)
+    /** [distance], salvo que así el ojo quedara dentro de la caja del cuerpo o casi. Deja hecha la base. */
+    private fun effectiveDistance(): Float {
+        computeBasis()
+        return max(distance, outsideBody())
+    }
+
+    /**
+     * La distancia a la que el ojo queda 60 mm fuera de la caja: lo que recorre el rayo del centro hacia la cámara
+     * hasta salir de ella, más el margen; 0 sin caja. Usa la base ya calculada y no crea objetos.
+     */
+    private fun outsideBody(): Float {
+        val low = boundsMin ?: return 0f
+        val high = boundsMax ?: return 0f
+        var enter = 0f
+        var exit = Float.MAX_VALUE
+        for (axis in 0..2) {
+            val step = -basisScratch[6 + axis] // hacia la cámara
+            val from = target[axis]
+            if (step == 0f) {
+                if (from < low[axis] || from > high[axis]) return BODY_MARGIN
+                continue
+            }
+            val a = (low[axis] - from) / step
+            val b = (high[axis] - from) / step
+            enter = max(enter, min(a, b))
+            exit = min(exit, max(a, b))
+        }
+        return if (exit >= enter) exit + BODY_MARGIN else BODY_MARGIN
+    }
+
+    /** Mueve el centro `across` mm a la derecha de la cámara y `up` mm hacia arriba, sin sacarlo de la caja. */
+    private fun moveTarget(across: Float, up: Float) {
+        val b = basisScratch
+        val moved = Vec3(
+            target.x + across * b[0] + up * b[3],
+            target.y + across * b[1] + up * b[4],
+            target.z + across * b[2] + up * b[5],
+        )
+        if (isFinite(moved)) target = insideBody(moved)
+    }
+
+    private fun insideBody(p: Vec3): Vec3 {
+        val low = boundsMin ?: return p
+        val high = boundsMax ?: return p
+        return Vec3(p.x.coerceIn(low.x, high.x), p.y.coerceIn(low.y, high.y), p.z.coerceIn(low.z, high.z))
+    }
+
+    /** La distancia a `center` a la que caben las ocho esquinas, mirando con la base ya calculada. */
+    private fun fitDistance(min: Vec3, max: Vec3, center: Vec3, ratio: Float, nearest: Float): Float {
+        val basis = basisScratch
+        val tanY = tan(FOV_Y / 2) * FIT_MARGIN
+        val tanX = tanY * ratio
+        var needed = nearest
+        for (x in listOf(min.x, max.x)) for (y in listOf(min.y, max.y)) for (z in listOf(min.z, max.z)) {
+            val dx = x - center.x
+            val dy = y - center.y
+            val dz = z - center.z
+            val across = dx * basis[0] + dy * basis[1] + dz * basis[2]
+            val up = dx * basis[3] + dy * basis[4] + dz * basis[5]
+            val ahead = dx * basis[6] + dy * basis[7] + dz * basis[8] // hacia donde mira: más lejos de la cámara
+            needed = max(needed, max(abs(across) / tanX, abs(up) / tanY) - ahead)
+        }
+        return needed
+    }
+
+    private fun center(min: Vec3, max: Vec3) = Vec3((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2)
+
+    private fun isFinite(p: Vec3) = p.x.isFinite() && p.y.isFinite() && p.z.isFinite()
+
+    private operator fun Vec3.get(axis: Int) = when (axis) { 0 -> x; 1 -> y; else -> z }
+
+    /** El ojo a `from` mm del centro, hacia atrás de la base ya calculada. */
+    private fun computeEye(from: Float) {
+        eyeX = target.x - from * basisScratch[6]
+        eyeY = target.y - from * basisScratch[7]
+        eyeZ = target.z - from * basisScratch[8]
     }
 
     /** Deja en `basisScratch` derecha, arriba y adelante (9 números, unitarios) de la cámara. */
-    private fun computeBasis() {
+    private fun computeBasis(yaw: Float = this.yaw, pitch: Float = this.pitch) {
         val cp = cos(pitch)
         val fx = -sin(yaw) * cp
         val fy = cos(yaw) * cp
@@ -277,19 +432,13 @@ class OrbitCamera(
         b[6] = fx; b[7] = fy; b[8] = fz
     }
 
-    private fun wrapAngle(a: Float): Float {
-        val twoPi = (2 * PI).toFloat()
-        var r = a % twoPi
-        if (r > PI) r -= twoPi
-        if (r < -PI) r += twoPi
-        return r
-    }
-
     companion object {
         /** Campo de visión vertical (40°). */
         const val FOV_Y = (40.0 * PI / 180.0).toFloat()
         private val MAX_PITCH = (80.0 * PI / 180.0).toFloat()
         private const val FIT_MARGIN = 0.92f
         private const val FAR_MARGIN = 4000f
+        private const val CLOSE_DISTANCE = 150f
+        private const val BODY_MARGIN = 60f
     }
 }
