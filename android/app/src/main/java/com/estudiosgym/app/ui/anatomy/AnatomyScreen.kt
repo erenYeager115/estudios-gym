@@ -56,6 +56,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.estudiosgym.app.ui.components.fitScale
+import com.estudiosgym.app.ui.components.scaled
 import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyFormatException
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
@@ -82,7 +84,7 @@ private val LAYER_LABELS = listOf("Superficial", "Intermedia", "Profunda")
 private val CARD_HEIGHT = 76.dp
 
 /** En vertical, lo más que ocupan los créditos; a letra normal caben enteros. */
-private val CREDITS_MAX_HEIGHT = 80.dp
+private val CREDITS_MAX_HEIGHT = 112.dp
 
 /**
  * Pantalla de Anatomía: el cuerpo en 3D con Frente/Espalda, Capas, Lista y los aspectos «Animación» y «Anatomía». En el
@@ -312,7 +314,7 @@ private fun LayerSelector(layer: Int, onLayer: (Int) -> Unit, enabled: Boolean) 
         val spare = with(LocalDensity.current) { (padding * 2 + 2.dp).toPx() } // relleno y borde de cada botón
         val full = constraints.maxWidth.toFloat()
         val inline = widest <= (full - title - with(LocalDensity.current) { 8.dp.toPx() }) / LAYER_LABELS.size - spare
-        val shrink = if (inline) 1f else minOf(1f, (full / LAYER_LABELS.size - spare) / widest)
+        val shrink = if (inline) 1f else fitScale(widest.toFloat(), full / LAYER_LABELS.size - spare)
         val buttons = @Composable { modifier: Modifier ->
             SingleChoiceSegmentedButtonRow(modifier) {
                 LAYER_LABELS.forEachIndexed { i, label ->
@@ -323,7 +325,7 @@ private fun LayerSelector(layer: Int, onLayer: (Int) -> Unit, enabled: Boolean) 
                         shape = SegmentedButtonDefaults.itemShape(i, LAYER_LABELS.size),
                         icon = {}, // sin la marca: en pantallas estrechas no cabe junto al texto
                         contentPadding = PaddingValues(horizontal = padding),
-                        label = { Text(label, maxLines = 1, softWrap = false, style = style.copy(fontSize = style.fontSize * shrink)) },
+                        label = { Text(label, maxLines = 1, softWrap = false, style = style.scaled(shrink)) },
                     )
                 }
             }

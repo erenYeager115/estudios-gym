@@ -1,6 +1,7 @@
 package com.estudiosgym.app.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -31,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +52,8 @@ import com.estudiosgym.app.App
 import com.estudiosgym.app.data.training.toggleClockPause
 import com.estudiosgym.app.service.TimerPrefs
 import com.estudiosgym.app.ui.components.FloatingTimer
+import com.estudiosgym.app.ui.components.fitScale
+import com.estudiosgym.app.ui.components.scaled
 import com.estudiosgym.app.ui.launchSafely
 import com.estudiosgym.app.ui.components.WORKOUT_ROUTE
 import com.estudiosgym.app.ui.library.ExerciseInfoScreen
@@ -116,6 +122,31 @@ private val TABS = listOf(
     Tab("social", "Social", Icons.Filled.Groups),
 )
 
+/**
+ * La barra inferior. Las cinco etiquetas comparten tamaño de letra: el que necesita la más ancha para caber entera
+ * (con la letra normal del sistema, el de siempre).
+ */
+@Composable
+private fun TabBar(route: String?, onTab: (String) -> Unit) {
+    val style = MaterialTheme.typography.labelMedium
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val widest = TABS.maxOf { measurer.measure(it.label, style).size.width }
+        val available = constraints.maxWidth.toFloat() / TABS.size - with(LocalDensity.current) { 8.dp.toPx() }
+        val labelStyle = style.scaled(fitScale(widest.toFloat(), available))
+        NavigationBar {
+            TABS.forEach { tab ->
+                NavigationBarItem(
+                    selected = route == tab.route,
+                    onClick = { onTab(tab.route) },
+                    icon = { Icon(tab.icon, contentDescription = null) },
+                    label = { Text(tab.label, maxLines = 1, softWrap = false, style = labelStyle) },
+                )
+            }
+        }
+    }
+}
+
 fun NavHostController.openStudy(id: String) = navigate("study/" + android.net.Uri.encode(id))
 
 /** Lleva al entreno en curso: si ya está en la pila vuelve a él (sin duplicarlo), si no lo abre. */
@@ -172,20 +203,11 @@ fun AppNav(
     Scaffold(
         bottomBar = {
             if (TABS.any { it.route == route }) {
-                NavigationBar {
-                    TABS.forEach { tab ->
-                        NavigationBarItem(
-                            selected = route == tab.route,
-                            onClick = {
-                                nav.navigate(tab.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label, maxLines = 1) },
-                        )
+                TabBar(route) { tab ->
+                    nav.navigate(tab) {
+                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
                     }
                 }
             }
