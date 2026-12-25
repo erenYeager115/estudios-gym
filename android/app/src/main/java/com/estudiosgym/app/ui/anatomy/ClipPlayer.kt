@@ -233,8 +233,16 @@ private fun ClipBody(
     }
 }
 
-/** El botón que vuelve a intentar dibujar cuando el 3D ha fallado. */
-internal const val RETRY = "Reintentar"
+/**
+ * Vuelve a intentarlo cuando el 3D ha fallado. No sale si reintentar no puede servir: sin OpenGL ES 3.0 el fallo no se
+ * arregla solo.
+ */
+@Composable
+internal fun RetryButton(onRetry: () -> Unit) {
+    val context = LocalContext.current
+    val hopeless = remember(context) { Gles3Probe.check(context).reason != null || AnatomyDebug.forcedNoGles(context) != null }
+    if (!hopeless) TextButton(onClick = onRetry) { Text("Reintentar") }
+}
 
 /** En lugar del reproductor cuando no se puede dibujar: lo demás de la pantalla sigue igual. */
 @Composable
@@ -247,7 +255,7 @@ internal fun ClipUnavailable(reason: String, modifier: Modifier = Modifier, onRe
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(ANIMATION_UNAVAILABLE, style = MaterialTheme.typography.titleSmall)
                 Text(reason, style = MaterialTheme.typography.bodySmall)
-                onRetry?.let { TextButton(onClick = it) { Text(RETRY) } }
+                onRetry?.let { RetryButton(it) }
             }
         }
     }

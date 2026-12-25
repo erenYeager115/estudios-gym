@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.estudiosgym.app.ui.anatomy.ResizeForKeyboard
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.domain.training.Equipment
 import com.estudiosgym.app.domain.training.Exercise
@@ -97,6 +98,7 @@ fun LibraryScreen(
     }
 
     Scaffold(topBar = { BackTopBar("Biblioteca de ejercicios", onBack) }) { padding ->
+        ResizeForKeyboard() // sin él, en Android 8 a 10 `imePadding` vale 0
         Column(Modifier.padding(padding).imePadding().fillMaxSize()) {
             OutlinedTextField(
                 value = filter.query,

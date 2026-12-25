@@ -35,7 +35,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -111,7 +110,10 @@ fun AnatomyScreen(viewModel: AnatomyViewModel, onOpenMuscle: (Muscle) -> Unit, o
         result == null -> Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
             CircularProgressIndicator()
         }
-        failure != null -> NoBody(failure, onOpenMuscle, onExercises, onRetry = { unavailable = null; attempt++ })
+        failure != null -> NoBody(failure, onOpenMuscle, onExercises, onRetry = {
+            unavailable = null
+            if (result?.isFailure == true) attempt++ // con el modelo ya cargado solo hay que volver a dibujar
+        })
         else -> Body(result.getOrThrow(), viewModel, state, onOpenMuscle, onExercises, onUnavailable = { unavailable = it })
     }
 }
@@ -128,7 +130,7 @@ private fun NoBody(reason: String, onOpenMuscle: (Muscle) -> Unit, onExercises: 
                 Text("No se puede mostrar el cuerpo en 3D", style = MaterialTheme.typography.titleMedium)
                 Text(reason, style = MaterialTheme.typography.bodyMedium)
                 Text("La lista de músculos y sus fichas siguen funcionando.", style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onRetry) { Text(RETRY) }
+                RetryButton(onRetry)
             }
         }
         OutlinedButton(onClick = onExercises, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Ejercicios") }

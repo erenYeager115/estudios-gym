@@ -85,7 +85,7 @@ fun AnatomyView(
     val probe = remember { Gles3Probe.check(context) }
     val currentOnPick by rememberUpdatedState(onPick)
     val currentOnUnavailable by rememberUpdatedState(onUnavailable)
-    val unavailableReason = remember(probe) { probe.reason ?: AnatomyDebug.forcedUnavailable(context) }
+    val unavailableReason = remember(probe) { probe.reason ?: AnatomyDebug.forcedNoGles(context) ?: AnatomyDebug.forcedUnavailable(context) }
     if (unavailableReason != null) {
         LaunchedEffect(unavailableReason) { currentOnUnavailable(unavailableReason) }
         return
@@ -269,6 +269,10 @@ internal object AnatomyDebug {
     /** Motivo de «no hay 3D» forzado, o `null`. */
     fun forcedUnavailable(context: Context): String? =
         if (flag(context, "debug_anatomy_no3d")) "Fallo de OpenGL simulado (solo en depuración)." else null
+
+    /** Como [forcedUnavailable], pero haciendo de móvil sin OpenGL ES 3.0: el fallo que no se arregla reintentando. */
+    fun forcedNoGles(context: Context): String? =
+        if (flag(context, "debug_anatomy_no_gles")) "Falta de OpenGL ES 3.0 simulada (solo en depuración)." else null
 
     /** `true` si hay que tratar el modelo como dañado. */
     fun forcedBadModel(context: Context): Boolean = flag(context, "debug_anatomy_bad_model")

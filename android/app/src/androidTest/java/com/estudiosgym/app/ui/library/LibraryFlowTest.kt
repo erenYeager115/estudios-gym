@@ -1,5 +1,7 @@
 package com.estudiosgym.app.ui.library
 
+import android.view.WindowManager.LayoutParams
+import org.junit.Assert.assertEquals
 import android.accessibilityservice.AccessibilityService
 import android.app.UiAutomation
 import android.graphics.Rect
@@ -213,6 +215,26 @@ class LibraryFlowTest {
             waitFor("sin resultados") { "0 ejercicios" in it && "Ningún ejercicio coincide." in it }
             click("Quitar filtros")
             waitFor("todo otra vez") { count(LibraryFilter()) in it && "Quitar filtro Pecho" !in it && "zzzz" !in it }
+        }
+    }
+
+    /** En Android 8 a 10 el alto del teclado solo llega con «ajustar tamaño»: sin él tapa los últimos resultados. */
+    @Test fun theKeyboardResizesTheLibraryAndIsLeftAsItWas() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun adjust(): Int {
+                var mode = 0
+                scenario.onActivity { mode = it.window.attributes.softInputMode and LayoutParams.SOFT_INPUT_MASK_ADJUST }
+                return mode
+            }
+            waitFor("Entreno") { "Entreno" in it }
+            click("Biblioteca de ejercicios")
+            waitFor("la biblioteca") { count(LibraryFilter()) in it }
+            instrumentation.waitForIdleSync()
+            assertEquals(LayoutParams.SOFT_INPUT_ADJUST_RESIZE, adjust())
+            instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            waitFor("fuera de la biblioteca") { count(LibraryFilter()) !in it }
+            Thread.sleep(600)
+            assertTrue(adjust() != LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
     }
 

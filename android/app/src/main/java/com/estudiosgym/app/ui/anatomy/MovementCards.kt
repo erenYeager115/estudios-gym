@@ -131,7 +131,7 @@ internal fun DoesTab(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(ANIMATION_UNAVAILABLE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(state.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    state.onRetry?.let { TextButton(onClick = it) { Text(RETRY) } }
+                    state.onRetry?.let { RetryButton(it) }
                 }
             }
         }

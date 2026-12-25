@@ -99,7 +99,11 @@ fun ExerciseAnimation(anatomy: AnatomyRepository, exercise: Exercise, height: Dp
             BodyCredits(Modifier.padding(top = 4.dp))
         }
         ClipState.Missing -> NoClipLine()
-        is ClipState.Failed -> ClipUnavailable(shown.reason, Modifier.fillMaxWidth()) { no3d = null; attempt++ }
+        is ClipState.Failed -> ClipUnavailable(shown.reason, Modifier.fillMaxWidth()) {
+            no3d = null
+            // Con el clip ya cargado solo hay que volver a dibujarlo: cargar otra vez montaría el 3D dos veces.
+            if (state is ClipState.Failed) attempt++
+        }
         is ClipState.Ready -> {
             ExerciseClipView(shown.model, shown.clip, exercise, { no3d = it }, Modifier.fillMaxWidth().height(height))
             BodyCredits(Modifier.padding(top = 4.dp))

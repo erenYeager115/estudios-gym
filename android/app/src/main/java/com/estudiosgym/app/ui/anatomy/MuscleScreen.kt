@@ -35,7 +35,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -136,7 +135,10 @@ fun MuscleScreen(
     val loading3d = no3d == null && (model == null || infoResult == null || zonesResult == null)
 
     // Con el 3D desactivado en la pantalla no hay nada que reintentar.
-    val retry: (() -> Unit)? = if (!render3d) null else ({ unavailable = null; attempt++ })
+    val retry: (() -> Unit)? = if (!render3d) null else ({
+        unavailable = null
+        if (model?.isFailure == true) attempt++ // con el modelo ya cargado solo hay que volver a dibujar
+    })
 
     // «Qué hace» tiene un 3D por tarjeta: el de arriba se quita en esa pestaña (así no hay dos vistas de OpenGL a la vez).
     val doesState: DoesState = when {
@@ -228,11 +230,11 @@ fun MuscleScreen(
 private val softInputHolds = WeakHashMap<Window, SoftInputHold>()
 
 /**
- * Mientras la ficha está a la vista, el teclado avisa de su alto en vez de desplazar la ventana (en Android 8 a 10 es la
+ * Mientras la pantalla está a la vista (ficha de músculo o biblioteca), el teclado avisa de su alto en vez de desplazar la ventana (en Android 8 a 10 es la
  * única forma de saberlo). Al salir se deja como estaba.
  */
 @Composable
-private fun ResizeForKeyboard() {
+internal fun ResizeForKeyboard() {
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
         @Suppress("DEPRECATION")
@@ -338,7 +340,7 @@ private fun Unavailable3D(reason: String, onRetry: (() -> Unit)?) {
             Text("No se puede mostrar el músculo en 3D", style = MaterialTheme.typography.titleSmall)
             Text(reason, style = MaterialTheme.typography.bodySmall)
             Text("Las pestañas siguen funcionando.", style = MaterialTheme.typography.bodySmall)
-            onRetry?.let { TextButton(onClick = it) { Text(RETRY) } }
+            onRetry?.let { RetryButton(it) }
         }
     }
 }

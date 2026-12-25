@@ -43,10 +43,14 @@ class ExerciseInfoFlowTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = ApplicationProvider.getApplicationContext<App>()
     private val no3dFlag = File(instrumentation.targetContext.filesDir, "debug_anatomy_no3d")
+    private val badModelFlag = File(instrumentation.targetContext.filesDir, "debug_anatomy_bad_model")
+    private val noGlesFlag = File(instrumentation.targetContext.filesDir, "debug_anatomy_no_gles")
 
     @After
     fun removeFlag() {
         no3dFlag.delete()
+        badModelFlag.delete()
+        noGlesFlag.delete()
     }
 
     private fun nodes(): List<AccessibilityNodeInfo> {
@@ -153,6 +157,27 @@ class ExerciseInfoFlowTest {
             assertTrue(no3dFlag.delete())
             click("Reintentar")
             waitFor("la animación") { "Cámara lenta" in it && ANIMATION_UNAVAILABLE !in it }
+        }
+    }
+
+    /** Si falló la carga del modelo, «Reintentar» vuelve a cargarlo. */
+    @Test fun retryLoadsTheModelAgain() {
+        assertTrue(badModelFlag.createNewFile() || badModelFlag.exists())
+        page(BENCH) {
+            waitFor("el aviso con su botón") { ANIMATION_UNAVAILABLE in it && "Reintentar" in it }
+            assertTrue(badModelFlag.delete())
+            click("Reintentar")
+            waitFor("la animación") { "Cámara lenta" in it && ANIMATION_UNAVAILABLE !in it }
+        }
+    }
+
+    /** Sin OpenGL ES 3.0 reintentar no puede servir: no se ofrece. */
+    @Test fun withoutOpenGlThereIsNothingToRetry() {
+        assertTrue(noGlesFlag.createNewFile() || noGlesFlag.exists())
+        page(BENCH) {
+            waitFor("el aviso") { ANIMATION_UNAVAILABLE in it }
+            Thread.sleep(500)
+            waitFor("sin botón") { ANIMATION_UNAVAILABLE in it && "Reintentar" !in it }
         }
     }
 
