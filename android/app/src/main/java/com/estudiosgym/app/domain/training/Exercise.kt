@@ -23,7 +23,7 @@ enum class LoadType { BARBELL, DUMBBELL_PAIR, DUMBBELL_SINGLE, MACHINE, CABLE, B
 enum class Measure { REPS, SECONDS }
 
 /** Un apoyo de casa que hace falta aunque no sea material de gimnasio. */
-enum class Support(val label: String) { SEAT("silla o banco firme"), ANCHOR("algo que sujete los pies") }
+enum class Support(val label: String) { SEAT("silla o banco firme"), ANCHOR("algo que sujete los pies"), STEP("escalón o cajón firme") }
 
 @Serializable
 data class Exercise(

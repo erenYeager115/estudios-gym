@@ -33,7 +33,7 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Dominadas | Dorsal ancho | Redondo mayor, Bíceps braquial, Trapecio medio e inferior | barra de dominadas | Intermedio | repeticiones | hombro, codo | Empieza con los brazos estirados. Sube hasta pasar la barbilla. Baja con control |
 | Dominadas asistidas en máquina | Dorsal ancho | Bíceps braquial, Redondo mayor | máquina | Principiante | repeticiones | hombro, codo | El peso que pongas es la ayuda: menos es más difícil. Sube hasta pasar la barbilla. Baja despacio |
 | Dominadas con las palmas hacia ti | Dorsal ancho | Bíceps braquial, Redondo mayor | barra de dominadas | Intermedio | repeticiones | codo, muñeca, hombro | Agarre al ancho de los hombros. Pecho hacia la barra. Baja del todo |
-| Dominadas negativas | Dorsal ancho | Bíceps braquial, Redondo mayor | barra de dominadas | Principiante | repeticiones | codo, hombro | Sube de un salto hasta arriba. Baja lo más despacio que puedas. Termina con los brazos estirados |
+| Dominadas negativas | Dorsal ancho | Bíceps braquial, Redondo mayor | barra de dominadas (apoyo: escalón o cajón firme) | Principiante | repeticiones | codo, hombro | Sube de un salto hasta arriba. Baja lo más despacio que puedas. Termina con los brazos estirados |
 | Elevaciones en Y y T tumbado | Trapecio medio e inferior | Deltoides posterior, Manguito rotador | ninguno | Principiante | repeticiones | — | Boca abajo con la frente apoyada. Sube los brazos en forma de Y y luego de T. Aguanta un segundo arriba |
 | Encogimientos con barra | Trapecio superior | Flexores del antebrazo | barra | Principiante | repeticiones | — | Brazos estirados. Sube los hombros hacia las orejas. Baja despacio sin girarlos |
 | Encogimientos con mancuernas | Trapecio superior | Flexores del antebrazo | mancuernas | Principiante | repeticiones | — | Mancuernas a los lados. Sube los hombros sin doblar los codos. Aguanta un momento arriba |
@@ -168,14 +168,14 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 
 | Ejercicio | Músculos principales | Secundarios | Material | Nivel | Medida | Carga | Indicaciones |
 |---|---|---|---|---|---|---|---|
-| Elevación de talones a una pierna | Gemelo | Sóleo | ninguno | Principiante | repeticiones | — | Un pie en un escalón y el otro en el aire. Sube del todo. Haz las mismas por cada lado |
+| Elevación de talones a una pierna | Gemelo | Sóleo | ninguno (apoyo: escalón o cajón firme) | Principiante | repeticiones | — | Un pie en un escalón y el otro en el aire. Sube del todo. Haz las mismas por cada lado |
 | Elevación de talones con barra | Gemelo | Sóleo | barra, soportes | Principiante | repeticiones | zona lumbar | Barra sobre el trapecio. Sube sin doblar las rodillas. Pausa arriba |
 | Elevación de talones con mancuernas | Gemelo | Sóleo | mancuernas | Principiante | repeticiones | — | De pie sobre un escalón si puedes. Sube sobre las puntas. Baja despacio |
 | Elevación de talones de pie en máquina | Gemelo | Sóleo | máquina | Principiante | repeticiones | — | Baja los talones del todo. Sube lo más alto posible. Pausa arriba y abajo |
 | Elevación de talones en prensa | Gemelo | Sóleo | máquina | Principiante | repeticiones | — | Puntas en el borde de la plataforma. Rodillas casi estiradas. Controla el estiramiento |
 | Elevación de talones sentado con mancuerna | Sóleo | — | mancuernas, banco | Principiante | repeticiones | — | Mancuerna sobre la rodilla. Sube el talón del todo. Cambia de pierna |
 | Elevación de talones sentado en máquina | Sóleo | Gemelo | máquina | Principiante | repeticiones | — | Almohadilla sobre los muslos. Recorrido completo. Sin rebotes |
-| Elevación de talones sin peso | Gemelo | Sóleo | ninguno | Principiante | repeticiones | — | Puntas en un escalón. Recorrido completo y lento. Apóyate en la pared |
+| Elevación de talones sin peso | Gemelo | Sóleo | ninguno (apoyo: escalón o cajón firme) | Principiante | repeticiones | — | Puntas en un escalón. Recorrido completo y lento. Apóyate en la pared |
 
 ## Abdomen (16)
 
@@ -202,7 +202,7 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 
 | Ejercicio | Músculos principales | Secundarios | Material | Nivel | Medida | Carga | Indicaciones |
 |---|---|---|---|---|---|---|---|
-| Colgarse de la barra | Flexores del antebrazo | Dorsal ancho | barra de dominadas | Principiante | segundos | hombro | Agarre al ancho de los hombros. Hombros activos, no encogidos. Aguanta sin balancearte |
+| Colgarse de la barra | Flexores del antebrazo | Dorsal ancho | barra de dominadas (apoyo: escalón o cajón firme) | Principiante | segundos | hombro | Agarre al ancho de los hombros. Hombros activos, no encogidos. Aguanta sin balancearte |
 | Curl de muñeca | Flexores del antebrazo | — | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | muñeca | Antebrazos apoyados en los muslos. Sube solo las muñecas. Baja despacio |
 | Curl de muñeca inverso | Extensores del antebrazo | — | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | muñeca, codo | Palmas hacia abajo. Sube el dorso de la mano. Peso ligero |
 | Paseo del granjero | Flexores del antebrazo | Trapecio superior, Recto abdominal | mancuernas | Principiante | segundos | muñeca, zona lumbar | Una mancuerna en cada mano. Camina erguido con pasos cortos. Hombros atrás |

@@ -86,6 +86,10 @@ class ExerciseCatalogTest {
             with(Support.SEAT),
         )
         assertEquals(setOf("curl-nordico"), with(Support.ANCHOR))
+        assertEquals(
+            setOf("gemelos-peso-corporal", "gemelos-una-pierna", "dominada-negativa", "colgarse-barra"),
+            with(Support.STEP),
+        )
     }
 
     /** El apoyo solo informa: quien entrena en casa no pierde ejercicios por él. */

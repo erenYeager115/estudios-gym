@@ -113,6 +113,7 @@ class ExerciseSearchTest {
         val catalog = realCatalog()
         assertEquals("Sin material · con apoyo: silla o banco firme", equipmentText(catalog.find("fondos-banco")!!))
         assertEquals("Sin material · con apoyo: algo que sujete los pies", equipmentText(catalog.find("curl-nordico")!!))
+        assertEquals("Sin material · con apoyo: escalón o cajón firme", equipmentText(catalog.find("gemelos-peso-corporal")!!))
         assertEquals("Mancuernas · con apoyo: silla o banco firme", equipmentText(catalog.find("curl-concentrado")!!))
         val found = searchExercises(catalog.all, LibraryFilter(noEquipment = true), emptyMap()).map { it.id }
         assertTrue(found.containsAll(listOf("fondos-banco", "curl-nordico")))
