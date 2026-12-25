@@ -15,8 +15,7 @@ data class Joint2(
     val limits: Map<String, ClosedFloatingPointRange<Float>>,
 )
 
-/** Los índices de segmento de los vértices son u8. */
-/** Los que caben en la matriz de uniformes del sombreador del cuerpo (dos `vec4` por segmento). */
+/** Los que caben en la matriz de uniformes del sombreador del cuerpo (dos `vec4` por segmento; los índices de los vértices son u8). */
 internal const val MAX_JOINTS = 32
 private const val AXIS_UNIT_TOLERANCE = 1e-3
 

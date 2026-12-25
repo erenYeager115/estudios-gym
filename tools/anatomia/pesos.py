@@ -761,7 +761,7 @@ def _posturas():
 
 def _movimientos():
     """{nombre: ángulos} de lo que la app mueve de verdad: `movimientos.json`, con los movimientos de «Qué hace» (`Movements.kt`, 11
-    instantes) y los clips de muestra (`exercise_clips.json`, 31 instantes, ya con los ángulos que da la IK), sin los repetidos. Si
+    instantes) y los clips de ejercicios (`exercise_clips.json`, 31 instantes, ya con los ángulos que da la IK), sin los repetidos. Si
     allí cambia algo hay que volver a sacarlos; `SkinStretchTest` y `ClipSamplesTest` lo comprueban."""
     return json.loads((Path(__file__).parent / "movimientos.json").read_text(encoding="utf-8"))
 
@@ -916,6 +916,7 @@ def _distintas(duales, usados, v):
     return salida
 
 
+# Las cachés suponen que POSTURAS, SUELTAS e INSTANTES no cambian mientras dura el proceso (la clave solo mira el esqueleto).
 _DUALES = {}    # esqueleto -> transformaciones de todas las posturas que se comprueban
 _DISTINTAS = {}  # (esqueleto, segmentos, caja de la pieza) -> las de _DUALES distintas para esa pieza
 

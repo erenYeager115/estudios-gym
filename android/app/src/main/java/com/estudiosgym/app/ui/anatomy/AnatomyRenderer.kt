@@ -50,7 +50,7 @@ import javax.microedition.khronos.opengles.GL10
  * sin asignar memoria; cada pieza lleva su máscara de zonas.
  *
  * Postura: con `scene.animation` el sombreador mueve cada vértice con la mezcla de cuaterniones duales de sus segmentos
- * (`uBones`, ver `solveInto`: el signo viene de la cadena del esqueleto y no se corrige). La CPU solo recalcula esos 22
+ * (`uBones`, ver `solveInto`: el signo viene de la cadena del esqueleto y no se corrige). La CPU solo recalcula esos 28
  * movimientos cuando llega otra postura, y las cajas de las piezas para el recorte de la pasada de líneas ([SkinBoxes]). La
  * unión de las mitades y las zonas se calculan en el reposo, antes de mover, así que siguen al cuerpo. La elección al tocar
  * pinta lo mismo con el mismo sombreador. El bucle de dibujo no reserva memoria.

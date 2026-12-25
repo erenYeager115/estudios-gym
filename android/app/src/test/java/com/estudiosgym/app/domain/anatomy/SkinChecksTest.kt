@@ -42,6 +42,7 @@ class SkinChecksTest {
         // un roce no se puede declarar de más de 80 mm.
         fun less(contacts: String = "") = armAcross(contacts, abd = -20, rot = 30, flex = 50)
         val inside = armsInBody(skin, less())
+        assertTrue("entra ${inside.maxOf { it.mm }} mm", inside.maxOf { it.mm } > 25f)
         val joints = inside.map { it.into }.distinct().joinToString { "\"$it\"" }
         val declared = less(""""contacts":[{"piece":"cuerpo","body":[$joints],"mm":${inside.maxOf { it.mm } - 5}}],""")
         assertEquals(emptyList<String>(), armProblems(skin, declared, SKIN_PRESSED_MM))

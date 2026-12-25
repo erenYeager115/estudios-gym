@@ -51,7 +51,7 @@ python -I cuerpo.py --check ../../android/app/src/main/assets/anatomy.bin
 python -I test_cuerpo.py
 ```
 
-Convierte el `anatomy.bin` v1 en v2 sin el zip de BodyParts3D (tarda unos 25 minutos con `-X cpu_count=4`; solo numpy; las operaciones
+Convierte el `anatomy.bin` v1 en v2 sin el zip de BodyParts3D (tarda unos 25 minutos, estimado, con `-X cpu_count=4`; solo numpy; las operaciones
 con mallas y vóxeles están en `malla.py`). No escribe nada si un músculo no tiene grupo, si no cabe en el presupuesto o si la comprobación falla.
 
 - **Suavizado**: Taubin solo en la dirección de la normal (en los huesos largos, el normal arrastraba vértices
@@ -307,7 +307,11 @@ repetirlo si cambia `anatomy.bin`**, y después `./gradlew testDebugUnitTest`. O
   los puntos donde se hundía en el material o los dedos en ella.
 - `pesar.py`: los pesos, copiados de los músculos de debajo y suavizados. `ajustar.py` los retoca para que la piel estire lo mínimo en unas
   cuantas posturas sencillas y en las de `posturas.json` (la más exigente de 8 ejercicios), y al final (`acabado()`) ensancha la transición del codo y la de detrás
-  de la rodilla y suaviza los pesos del hombro, que es donde más se notan los pellizcos.
+  de la rodilla y suaviza los pesos del hombro, que es donde más se notan los pellizcos. Después, `apoyos()` quita parte de la escápula
+  (`APOYO_BRAZO`) a la cara de atrás del brazo cerca del codo, para que no se hunda en los apoyos (banco Scott).
+- **¿Siguen haciendo falta `RETOQUES` y `APOYO_BRAZO`?** Son parches medidos sobre el `anatomy.bin` y los clips de cuando se pusieron. Para
+  comprobarlo: poner a 0 `APOYO_BRAZO` (`ajustar.py`) y los desplazamientos de `RETOQUES` (`construir.py`), regenerar con `hacer_piel.py` y
+  pasar `ClipCatalogTest` (desde `android/`: `./gradlew testDebugUnitTest --tests '*ClipCatalogTest*'`). Si pasa, sobran; si no, se restauran.
 - **Formato:** el de `anatomy.bin` v2, con una pieza `skin_C` de `kind` `skin` y un bloque más en la cabecera, `paint`, con los colores (RGB de 0 a
   1). Se decide por la posición **en reposo**, en mm y con |x|:
   - ojo (`eye`): `y < eyeMaxY` y `((|x| − cx)/rx)² + ((z − cz)/rz)² < 1`, con `eyeCenterXZ` y `eyeRadiiXZ`;

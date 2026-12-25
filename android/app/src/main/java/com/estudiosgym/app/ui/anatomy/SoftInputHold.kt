@@ -6,7 +6,7 @@ import android.view.WindowManager.LayoutParams
 internal interface SoftInputWindow {
     /**
      * `attributes.softInputMode`. Al escribirlo hay que tocar el atributo: `Window.setSoftInputMode(0)` no lo cambia,
-     * y 0 (sin especificar) es justo lo que suele haber que devolver.
+     * y 0 (sin especificar) es justo lo que suele tener la ventana al entrar.
      */
     var softInputMode: Int
 }
