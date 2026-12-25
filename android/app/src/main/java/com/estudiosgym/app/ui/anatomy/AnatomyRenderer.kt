@@ -732,7 +732,7 @@ vec3 skinColor() {
     float sky = 0.5 + 0.5 * n.y;
     float t = smoothstep(0.0, 0.95, wrapped);
     float nv = dot(n, v);
-    float fresnel = (1.0 - max(nv, 0.0)) * (1.0 - smoothstep(0.0, 0.25, -nv));
+    float fresnel = (1.0 - clamp(nv, 0.0, 1.0)) * (1.0 - smoothstep(0.0, 0.25, -nv));
     vec3 c = base * mix(vec3(0.56, 0.42, 0.46), vec3(1.04, 1.03, 1.02), t) * (0.90 + 0.14 * sky);
     c += pow(fresnel, 3.0) * (0.10 + 0.16 * sky) * vec3(1.0, 0.86, 0.76);
     c += pow(max(dot(n, normalize(l + v)), 0.0), 24.0) * (0.07 - 0.03 * shorts);
