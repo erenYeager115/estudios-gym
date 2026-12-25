@@ -328,7 +328,7 @@
    ],
    "radius": 40.0,
    "boneEs": "Costillas y vértebras",
-   "partEs": "Ángulos de las costillas, hasta el cráneo"
+   "partEs": "Ángulos de las costillas y vértebras, hasta el cráneo"
   }
  ],
  "DELT_FRONT": [

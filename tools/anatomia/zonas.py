@@ -117,7 +117,7 @@ ORIGEN_INSERCION = {
         origen("Sacro", "Cara posterior y cresta sacra", "sacrum_C"),
         origen("Ilion", "Cresta ilíaca: parte posterior", "hip_bone_R"),
         origen("Vértebras lumbares", "Apófisis espinosas", *LUMBARES),
-        insercion("Costillas y vértebras", "Ángulos de las costillas, hasta el cráneo", *COSTILLAS),
+        insercion("Costillas y vértebras", "Ángulos de las costillas y vértebras, hasta el cráneo", *COSTILLAS),
     ],
     "DELT_FRONT": [
         origen("Clavícula", "Tercio lateral", "clavicle_R", tramo=("x", 0.0, 0.5)),
