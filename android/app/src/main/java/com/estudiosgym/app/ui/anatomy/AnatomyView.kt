@@ -46,8 +46,8 @@ private const val RADIANS_PER_PIXEL = 0.005f
 /**
  * El cuerpo en 3D: un `GLSurfaceView` (ES 3.0, solo dibuja cuando algo cambia) con arrastre para girar,
  * pellizco para acercar, doble toque para volver a la vista inicial y un toque para elegir una pieza
- * (`onPick` recibe la pieza, `null` si se toca el fondo, y el rayo del toque; con `onPick = null` los toques sueltos no hacen nada, como en la ficha de
- * un músculo). Si el móvil no admite OpenGL ES 3.0 o falla, avisa con
+ * (`onPick` recibe la pieza, `null` si se toca el fondo, y el rayo del toque; con `onPick = null` los toques sueltos no hacen nada, como en los
+ * clips). Si el móvil no admite OpenGL ES 3.0 o falla, avisa con
  * `onUnavailable(motivo)` y no dibuja nada.
  *
  * `scene` y `camera` pueden cambiar entre recomposiciones; el modelo es el mismo mientras viva la vista.

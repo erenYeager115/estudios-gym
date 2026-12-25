@@ -323,10 +323,10 @@ class MuscleSceneTest {
 
     /** Las zonas con las que hay que quitar el músculo para verlas desde su lado. */
     private val hidingTheMuscle = listOf(
-        "CHEST_MID 0", "CHEST_MID 1", "CHEST_MID 2", "SERRATUS 0", "SERRATUS 1", "TERES_MAJOR 0",
+        "CHEST_MID 0", "CHEST_MID 1", "CHEST_MID 2", "SERRATUS 0", "SERRATUS 1", "LATS 4", "TERES_MAJOR 0",
         "TRAPS_UPPER 0", "TRAPS_UPPER 1", "TRAPS_UPPER 2", "TRAPS_MID 1", "TRAPS_MID 2", "ERECTORS 0",
         "ERECTORS 2", "ERECTORS 3", "DELT_FRONT 0", "DELT_SIDE 0", "DELT_REAR 0", "ROTATOR_CUFF 0",
-        "ROTATOR_CUFF 1", "BRACHIALIS 0", "BRACHIALIS 1", "TRICEPS_BRACHII 1", "FOREARM_FLEXORS 0", "FOREARM_FLEXORS 1",
+        "ROTATOR_CUFF 1", "BRACHIALIS 0", "BRACHIALIS 1", "TRICEPS_BRACHII 0", "TRICEPS_BRACHII 1", "FOREARM_FLEXORS 0", "FOREARM_FLEXORS 1",
         "FOREARM_EXTENSORS 0", "FOREARM_EXTENSORS 1", "RECTUS_ABDOMINIS 1", "RECTUS_ABDOMINIS 2", "OBLIQUES 0", "OBLIQUES 1",
         "GLUTE_MAX 0", "GLUTE_MAX 1", "GLUTE_MAX 2", "GLUTE_MED 0", "GLUTE_MED 1", "QUADRICEPS 1",
         "QUADRICEPS 2", "ADDUCTORS 0", "ADDUCTORS 1", "HAMSTRING_MUSCLES 0", "HAMSTRING_MUSCLES 1", "GASTROCNEMIUS 0",
@@ -355,8 +355,11 @@ class MuscleSceneTest {
 
     /** El esternón se mira desde delante, el sacro desde detrás y el ilion por fuera, aunque haya que quitar el músculo. */
     @Test fun aZoneOnTheNearSideIsNotSeenThroughTheBodyFromBehind() {
-        // Los cartílagos costales del pectoral (CHEST_MID 1) se quedan fuera: de cada tubo, desde delante no se ve un 45 %.
-        for ((muscle, i) in listOf(Muscle.CHEST_MID to 0, Muscle.CHEST_MID to 2, Muscle.GLUTE_MAX to 0, Muscle.GLUTE_MED to 0, Muscle.DELT_FRONT to 0)) {
+        // Los cartílagos costales del pectoral no llegan al 45 % desde su lado, pero sí al 25 %; redondo mayor 1 y dorsal 3 se ven a 90°.
+        for ((muscle, i) in listOf(
+            Muscle.CHEST_MID to 0, Muscle.CHEST_MID to 1, Muscle.CHEST_MID to 2, Muscle.TERES_MAJOR to 1, Muscle.LATS to 3,
+            Muscle.GLUTE_MAX to 0, Muscle.GLUTE_MED to 0, Muscle.DELT_FRONT to 0,
+        )) {
             val aim = aimAtZone(realModel, muscle, realZones.getValue(muscle)[i])
             assertTrue("$muscle $i: ${turnFrom(muscle, aim.yaw)}", turnFrom(muscle, aim.yaw) <= PI / 2 + 0.001)
         }

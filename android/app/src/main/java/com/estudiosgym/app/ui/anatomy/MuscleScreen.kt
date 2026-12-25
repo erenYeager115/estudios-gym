@@ -76,6 +76,7 @@ import com.estudiosgym.app.ui.components.fitScale
 import com.estudiosgym.app.ui.components.scaled
 import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Texto al pie de todas las fichas. */
@@ -174,10 +175,23 @@ fun MuscleScreen(
         if (body == null || index == aimedZone) return@LaunchedEffect
         val zone = zones.getOrNull(index) ?: return@LaunchedEffect
         val aim = withContext(Dispatchers.Default) { aimAtZone(body, muscle, zone) }
+        // Mientras se calculaba se ha tocado el 3D: la vista ya es del usuario.
+        if (index == aimedZone) return@LaunchedEffect
         hideMuscle = aim.hideMuscle
         cameraMoved = true
         aimedZone = index
         motion.go(camera.viewOf(aim.min, aim.max, aim.yaw, ZONE_SIGHT_PITCH))
+    }
+    // La zona elegida sin mover la cámara (tocada en el 3D, o un toque que anula el acercamiento): el músculo solo sigue
+    // oculto si ya lo estaba y la zona nueva también lo necesita.
+    fun keepViewOn(index: Int) {
+        aimedZone = index
+        val zone = zones.getOrNull(index) ?: return
+        if (!hideMuscle || body == null) return
+        scope.launch {
+            val aim = withContext(Dispatchers.Default) { aimAtZone(body, muscle, zone) }
+            if (zoneIndex == index) hideMuscle = hideMuscle && aim.hideMuscle
+        }
     }
     // Sin 3D las filas son de solo lectura y no hay ninguna marcada.
     val onZoneRow: ((Int) -> Unit)? = if (body == null) null else ({ index ->
@@ -221,10 +235,15 @@ fun MuscleScreen(
                             redraw = motion.frames,
                             // Tocar el color de una zona marca su fila sin mover la cámara.
                             onZoneTouched = {
-                                zoneIndex = it
-                                aimedZone = it
+                                if (it != zoneIndex) {
+                                    zoneIndex = it
+                                    keepViewOn(it)
+                                }
                             },
-                            onTouch = motion::stop,
+                            onTouch = {
+                                zoneIndex?.let { if (it != aimedZone) keepViewOn(it) }
+                                motion.stop()
+                            },
                             onReset = { dropZone(goHome = false) }, // el doble toque ya puso la vista inicial
                             onUnavailable = { unavailable = it },
                         )
