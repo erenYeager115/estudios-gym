@@ -916,6 +916,23 @@ def _distintas(duales, usados, v):
     return salida
 
 
+_DUALES = {}    # esqueleto -> transformaciones de todas las posturas que se comprueban
+_DISTINTAS = {}  # (esqueleto, segmentos, caja de la pieza) -> las de _DUALES distintas para esa pieza
+
+
+def _distintas_una_vez(esqueleto, usados, v):
+    """`_distintas` de todas las posturas. Calcularlas cuesta más de un minuto y cada pieza las pide varias veces (`_arreglar`,
+    `_pulir` y otra vez si no basta): cada proceso las calcula una sola vez y las guarda."""
+    clave = json.dumps(esqueleto, sort_keys=True)
+    if clave not in _DUALES:
+        _DUALES[clave] = [transformaciones(esqueleto, a_medias(ang, f)) for ang in POSTURAS.values() for f in INSTANTES]
+        _DUALES[clave] += [transformaciones(esqueleto, ang) for ang in SUELTAS.values()]
+    suya = (clave, tuple(usados), v.min(0).tobytes(), v.max(0).tobytes())
+    if suya not in _DISTINTAS:
+        _DISTINTAS[suya] = _distintas(_DUALES[clave], usados, v)
+    return _DISTINTAS[suya]
+
+
 def arreglar(soldada, w, fijo, esqueleto, agarre=None):
     """`_arreglar` y `_pulir`, que además lo repasa todo al final. Si aun así no basta, otra vez juntando aristas al final: lo que deje menos fuera."""
     mejor = None
@@ -932,9 +949,7 @@ def arreglar(soldada, w, fijo, esqueleto, agarre=None):
 def _por_comprobar(soldada, w, esqueleto):
     """(posturas, aristas, largos, mínimos, máximos) que mira el arreglo en una pieza."""
     v, _, t = soldada
-    duales = [transformaciones(esqueleto, a_medias(ang, f)) for ang in POSTURAS.values() for f in INSTANTES]
-    duales += [transformaciones(esqueleto, ang) for ang in SUELTAS.values()]
-    duales = _distintas(duales, np.flatnonzero(w.any(0)), v)
+    duales = _distintas_una_vez(esqueleto, np.flatnonzero(w.any(0)), v)
     a = aristas(t)[0]
     largo = np.linalg.norm(v[a[:, 0]] - v[a[:, 1]], axis=1)
     a, largo = a[largo > 1e-3], largo[largo > 1e-3]

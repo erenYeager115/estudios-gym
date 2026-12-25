@@ -456,24 +456,10 @@ class ClipCatalogTest {
         )
 
         /**
-         * Aristas de piel que se admiten fuera de margen, clip → pieza → cuántas como mucho: un clip correcto que deja unas pocas
-         * no se deforma fuera de técnica. **Tiene que quedar vacía tras el reajuste final de los pesos.**
+         * Aristas fuera de margen que se admiten a los músculos, clip → pieza → cuántas como mucho. Vacía desde el reajuste final de los pesos;
+         * un clip nuevo que las necesite se apunta aquí hasta el siguiente reajuste.
          */
-        val STRETCH_ALLOWED: Map<String, Map<String, Int>> = mapOf(
-            // Tumbado de lado: un brazo bajo la cabeza y el otro apoyado delante del pecho.
-            "abduccion-tumbado" to mapOf(
-                "chest_upper_L" to 1, "chest_mid_L" to 1, "chest_mid_R" to 1, "delt_front_R" to 4, "delt_side_L" to 2,
-                "coracobrachialis_L" to 2, "coracobrachialis_R" to 1,
-            ),
-            "sentadilla-frontal" to mapOf("chest_mid_R" to 1),
-            "lenador-polea" to mapOf("chest_upper_R" to 1),
-            "face-pull" to mapOf("biceps_brachii_R" to 1),
-            "pajaros-polea" to mapOf("coracobrachialis_L" to 1, "biceps_brachii_R" to 1, "lats_L" to 1),
-            "aperturas-mancuernas" to mapOf("biceps_brachii_R" to 1),
-            "aperturas-polea" to mapOf("rotator_cuff_R" to 1),
-            "cruce-polea-baja" to mapOf("lats_L" to 1),
-            "pullover-mancuerna" to mapOf("chest_upper_R" to 1),
-        )
+        val STRETCH_ALLOWED: Map<String, Map<String, Int>> = emptyMap()
 
         /**
          * Manos apoyadas que giran porque lo manda la ficha, clip → manos: solo se les descuenta el giro que piden sus `fingers`.

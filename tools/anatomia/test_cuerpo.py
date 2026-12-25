@@ -906,8 +906,12 @@ def _en_paralelo():
         nombres = [f"PruebasCuerpo.{n}" for n in unittest.TestLoader().getTestCaseNames(PruebasCuerpo)]
         entorno = dict(os.environ, **{VARIABLE: str(_tmp)})
 
+        # `-X cpu_count` no lo heredan los hijos: sin pasárselo, la prueba que rehace los pesos abre un proceso por hilo y no cabe en memoria
+        hilos_max = sys._xoptions.get("cpu_count")
+        opciones = ["-X", f"cpu_count={hilos_max}"] if hilos_max else []
+
         def una(nombre):
-            return nombre, subprocess.run([sys.executable, "-I", "-X", "utf8", __file__, nombre], env=entorno,
+            return nombre, subprocess.run([sys.executable, "-I", "-X", "utf8", *opciones, __file__, nombre], env=entorno,
                                           capture_output=True, encoding="utf-8")
 
         fallos = 0

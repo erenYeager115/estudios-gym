@@ -118,7 +118,7 @@ Total: 144 con clip propio, 2 variantes y 2 difíciles con el material o el esqu
 | `cruce-polea-baja` — Cruce de poleas desde abajo | Propio | Dos cables bajos, sube en arco. |
 | `jalon-brazos-rectos` — Jalón con brazos rectos | Propio | Cable alto, brazos rectos. |
 | `elevaciones-y-t` — Elevaciones en Y y T tumbado | Propio | Boca abajo; alterna Y y T (`loop`). |
-| `pullover-mancuerna` — Pullover con mancuerna | Propio | Palmas en `cup_*`, por detrás de la cabeza (receta en la guía; pide permiso de aristas). |
+| `pullover-mancuerna` — Pullover con mancuerna | Propio | Palmas en `cup_*`, por detrás de la cabeza (receta en la guía). |
 | `encogimientos-barra` — Encogimientos con barra | Propio | Solo sube el omóplato (`scapula.elev`). |
 | `encogimientos-mancuernas` — Encogimientos con mancuernas | Propio | Igual, con los brazos a los lados y dos mancuernas. |
 | `elevaciones-laterales` — Elevaciones laterales con mancuernas | Propio | Brazos en cruz. |
@@ -296,7 +296,7 @@ El omóplato no lo mueve la IK: ponle `uprot` ≈ un tercio de lo que sube el br
 - **Mancuerna de pie en las dos manos** (goblet, pullover, extensión sobre la cabeza): `rotationDeg` `[0,-90,0]` y manos a `cup_R`/`cup_L`. Anima la mancuerna con `move`. Funciona con `mirror`.
   - Goblet: `fingers` `[0,-1,0]`, `pole` `[-0.5,-0.2,-1]`.
   - Extensión sobre la cabeza: `fingers` `[0,1,0]`, `pole` `[-0.5,-1,0.3]`; limpia en todo el recorrido (medido en la revisión).
-  - Pullover: `fingers` `[0,1,1]`, `pole` `[-0.5,-1,0.3]`. Probado como clip entero con la raíz del press: palmas en un arco de 530 mm de radio alrededor del hombro (y 240, z 545), de la vertical a 55° hacia la cabeza, mancuerna inclinada solo un cuarto de ese ángulo (`rotationDeg` de `[-90,-90,90]` a `[-90,-76,90]`), `scapula_R.uprot` de 30 a 58. Pasa `check` y no toca nada, pero deja unas pocas aristas de piel fuera de margen (`chest_upper`, `chest_mid`, `lats`): es el caso de `STRETCH_ALLOWED` (ver «Comprobar»). Con más arco (70°), la muñeca no da o la mancuerna toca la cabeza.
+  - Pullover: `fingers` `[0,1,1]`, `pole` `[-0.5,-1,0.3]`. Probado como clip entero con la raíz del press: palmas en un arco de 530 mm de radio alrededor del hombro (y 240, z 545), de la vertical a 55° hacia la cabeza, mancuerna inclinada solo un cuarto de ese ángulo (`rotationDeg` de `[-90,-90,90]` a `[-90,-76,90]`), `scapula_R.uprot` de 30 a 58. Pasa `check` y no toca nada, pero antes del reajuste final de los pesos dejaba unas pocas aristas fuera de margen (`chest_upper`, `chest_mid`, `lats`). Con más arco (70°), la muñeca no da o la mancuerna toca la cabeza.
 
 **Pies: hacia dónde apuntan.** Un pie `flat` tiene la planta plana y la punta quieta mientras está apoyado.
 - Lo normal es dar solo `toes`: `"toes": [-0.4,-1,0]` son 22° hacia fuera en el pie derecho (x = tangente del ángulo; sentadilla 15–30°: 0,27–0,58). La planta sigue plana y la rodilla va hacia la punta.
@@ -374,7 +374,7 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
   `ClipCatalogTest.STRETCH_ALLOWED` (clip → pieza → cuántas como mucho, con las que dice el fallo). Falla si se pasan y
   si el permiso ya no hace falta. Muchas aristas o una pieza rota no se admiten: eso es la postura.
 - `FittedPosesTest` solo mira los clips que ya están en `tools/anatomia/movimientos.json`: un clip nuevo no obliga a
-  rehacer los pesos. Todos entran en un reajuste final (README de `tools/anatomia`), tras el que `STRETCH_ALLOWED` queda vacía.
+  rehacer los pesos. El reajuste final (README de `tools/anatomia`) ya metió los 145 clips y dejó `STRETCH_ALLOWED` vacía.
 - **Hoja de contactos:** un PNG por clip en `android/app/build/clip-sheets/png/` (columnas: principio, mitad y final, o los
   cuatro cuartos en un `loop`; arriba de frente, abajo desde la derecha del cuerpo). **Míralos todos:** ninguna prueba
   sabe si la postura es la del ejercicio ni si la barra va por donde debe. Lo que no quede bien vuelve a `WITHOUT_CLIP`

@@ -51,7 +51,7 @@ python -I cuerpo.py --check ../../android/app/src/main/assets/anatomy.bin
 python -I test_cuerpo.py
 ```
 
-Convierte el `anatomy.bin` v1 en v2 sin el zip de BodyParts3D (tarda unos 13 minutos con `-X cpu_count=4`; solo numpy; las operaciones
+Convierte el `anatomy.bin` v1 en v2 sin el zip de BodyParts3D (tarda unos 25 minutos con `-X cpu_count=4`; solo numpy; las operaciones
 con mallas y vóxeles están en `malla.py`). No escribe nada si un músculo no tiene grupo, si no cabe en el presupuesto o si la comprobación falla.
 
 - **Suavizado**: Taubin solo en la dirección de la normal (en los huesos largos, el normal arrastraba vértices
@@ -165,7 +165,7 @@ Los usa `cuerpo.py`; van dentro de `anatomy.bin`.
 
 ```
 python -I rig.py <anatomy.bin>                                       tabla de articulaciones y pruebas de dirección
-python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqueleto y pesos sin tocar la malla (unos 10 minutos con `-X cpu_count=4`)
+python -I cuerpo.py --pesos <v1.bin> <v2.bin> <salida.bin>           rehace esqueleto y pesos sin tocar la malla (unos 22 minutos con `-X cpu_count=4`)
 ```
 
 `--pesos` da el mismo archivo que la conversión entera: es la forma rápida de ajustar pesos.
