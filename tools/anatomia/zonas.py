@@ -6,7 +6,7 @@ Sin argumentos usa los archivos de `android/app/src/main/assets/`. Solo mira las
 derecho (`R`) y del centro (`C`); la app refleja las zonas al lado izquierdo (x del centro con signo
 cambiado y `_R` -> `_L` en el id; `_C` se queda).
 
-Para cada zona de la tabla `ORIGEN_INSERCION` (escrita a mano, con la etiqueta en español) toma los
+Para cada zona de la tabla `ORIGEN_INSERCION` (escrita a mano, con hueso, parte y porción en español) toma los
 vértices del músculo que están a 8 mm o menos de la superficie del hueso, opcionalmente solo un tramo
 de ellos (`tramo`), y calcula:
 
@@ -17,7 +17,7 @@ de ellos (`tramo`), y calcula:
 
 Lo que no esté en la tabla se descarta. Cuando la unión es ancha (aponeurosis, línea de inserción
 larga, varias costillas o vértebras) la zona es una **muestra representativa** en el hueso con más
-contacto y la etiqueta nombra toda la unión. El tendón de Aquiles no está modelado: para esas
+contacto y los textos nombran toda la unión. El tendón de Aquiles no está modelado: para esas
 inserciones (`tendon`) el centro se coloca sobre el hueso (calcáneo) y queda lejos del músculo.
 El dorsal ancho y el recto abdominal salen de `generated_zones.json` (los escribe `convertir.py`).
 
@@ -45,20 +45,33 @@ MAX_PUNTOS_TRIANGULO = 2000
 EJES = {"x": 0, "y": 1, "z": 2}
 
 
-def _zona(tipo, etiqueta, huesos, opciones):
-    return {"kind": tipo, "etiqueta": etiqueta, "huesos": tuple(huesos), **opciones}
+def textos(hueso, parte, porcion=None):
+    """Los textos de una zona en el JSON; `headEs` solo si la zona es de una porción concreta."""
+    return {"boneEs": hueso, "partEs": parte, **({"headEs": porcion} if porcion else {})}
 
 
-def origen(etiqueta, *huesos, **opciones):
-    """Zona de origen. `opciones`: tramo=(eje, desde, hasta) = fracciones del recorrido de los
+def etiqueta(z):
+    """Texto de una línea para los mensajes y el resumen."""
+    porcion = f" ({z['headEs']})" if "headEs" in z else ""
+    return f"{z['boneEs']}: {z['partEs']}{porcion}"
+
+
+def _zona(tipo, hueso, parte, huesos, opciones):
+    porcion = opciones.pop("porcion", None)
+    return {"kind": tipo, **textos(hueso, parte, porcion), "huesos": tuple(huesos), **opciones}
+
+
+def origen(hueso, parte, *huesos, **opciones):
+    """Zona de origen. `hueso` y `parte` son los textos en español y `porcion=` la porción del
+    músculo, si la zona es solo de una. `opciones`: tramo=(eje, desde, hasta) = fracciones del recorrido de los
     vértices de contacto a lo largo de ese eje; tendon=(eje, ±1) = poner el centro en el extremo del
     hueso en ese sentido (tendón no modelado)."""
-    return _zona("ORIGIN", etiqueta, huesos, opciones)
+    return _zona("ORIGIN", hueso, parte, huesos, opciones)
 
 
-def insercion(etiqueta, *huesos, **opciones):
+def insercion(hueso, parte, *huesos, **opciones):
     """Zona de inserción (mismas opciones que `origen`)."""
-    return _zona("INSERTION", etiqueta, huesos, opciones)
+    return _zona("INSERTION", hueso, parte, huesos, opciones)
 
 
 COSTILLAS = tuple(f"rib_{i}_R" for i in range(1, 13))
@@ -70,119 +83,119 @@ TUBEROSIDAD_DELTOIDEA = ("z", 0.0, 0.35)  # el húmero está de pie: la parte ba
 # Origen e inserción de cada músculo, del lado derecho. Anatomía de manual (Gray, Netter, Kapandji).
 ORIGEN_INSERCION = {
     "CHEST_UPPER": [
-        origen("Clavícula: mitad medial", "clavicle_R"),
-        insercion("Húmero: labio lateral del surco intertubercular", "humerus_R"),
+        origen("Clavícula", "Mitad medial", "clavicle_R"),
+        insercion("Húmero", "Labio lateral del surco intertubercular", "humerus_R"),
     ],
     "CHEST_MID": [
-        origen("Esternón: manubrio y cuerpo", "sternum_C"),
-        origen("Cartílagos costales: 2.º a 6.º", "costal_cartilages_R"),
-        insercion("Húmero: labio lateral del surco intertubercular", "humerus_R"),
+        origen("Esternón", "Manubrio y cuerpo", "sternum_C"),
+        origen("Cartílagos costales", "2.º a 6.º", "costal_cartilages_R"),
+        insercion("Húmero", "Labio lateral del surco intertubercular", "humerus_R"),
     ],
     "SERRATUS": [
-        origen("Costillas 1.ª a 9.ª: cara externa", *COSTILLAS[:9]),
-        insercion("Escápula: borde medial (cara costal)", "scapula_R"),
+        origen("Costillas", "1.ª a 9.ª: cara externa", *COSTILLAS[:9]),
+        insercion("Escápula", "Borde medial (cara costal)", "scapula_R"),
     ],
     "TERES_MAJOR": [
-        origen("Escápula: ángulo inferior (cara posterior)", "scapula_R", tramo=("z", 0.0, 0.4)),
-        insercion("Húmero: labio medial del surco intertubercular", "humerus_R"),
+        origen("Escápula", "Ángulo inferior (cara posterior)", "scapula_R", tramo=("z", 0.0, 0.4)),
+        insercion("Húmero", "Labio medial del surco intertubercular", "humerus_R"),
     ],
     "TRAPS_UPPER": [
-        origen("Occipital: línea nucal superior", "skull_C"),
-        origen("Vértebras cervicales: ligamento nucal y apófisis espinosas", *CERVICALES),
-        insercion("Clavícula: tercio lateral", "clavicle_R", tramo=("x", 0.0, 0.5)),
+        origen("Occipital", "Línea nucal superior", "skull_C"),
+        origen("Vértebras cervicales", "Ligamento nucal y apófisis espinosas", *CERVICALES),
+        insercion("Clavícula", "Tercio lateral", "clavicle_R", tramo=("x", 0.0, 0.5)),
     ],
     "TRAPS_MID": [
-        origen("Apófisis espinosas de C7 a D3 (fibras medias)", "c7_C", *D(1, 3)),
-        origen("Apófisis espinosas de D4 a D12 (fibras inferiores)", *D(4, 12)),
-        insercion("Escápula: acromion y espina", "scapula_R"),
+        origen("Vértebras", "Apófisis espinosas de C7 a D3", "c7_C", *D(1, 3), porcion="Fibras medias"),
+        origen("Vértebras", "Apófisis espinosas de D4 a D12", *D(4, 12), porcion="Fibras inferiores"),
+        insercion("Escápula", "Acromion y espina", "scapula_R"),
     ],
     "RHOMBOIDS": [
-        origen("Apófisis espinosas de C7 a D5", "c7_C", *D(1, 5)),
-        insercion("Escápula: borde medial", "scapula_R"),
+        origen("Vértebras", "Apófisis espinosas de C7 a D5", "c7_C", *D(1, 5)),
+        insercion("Escápula", "Borde medial", "scapula_R"),
     ],
     "ERECTORS": [
-        origen("Sacro: cara posterior y cresta sacra", "sacrum_C"),
-        origen("Cresta ilíaca: parte posterior", "hip_bone_R"),
-        origen("Vértebras lumbares: apófisis espinosas", *LUMBARES),
-        insercion("Costillas (ángulos) y vértebras, hasta el cráneo", *COSTILLAS),
+        origen("Sacro", "Cara posterior y cresta sacra", "sacrum_C"),
+        origen("Ilion", "Cresta ilíaca: parte posterior", "hip_bone_R"),
+        origen("Vértebras lumbares", "Apófisis espinosas", *LUMBARES),
+        insercion("Costillas y vértebras", "Ángulos de las costillas, hasta el cráneo", *COSTILLAS),
     ],
     "DELT_FRONT": [
-        origen("Clavícula: tercio lateral", "clavicle_R", tramo=("x", 0.0, 0.5)),
-        insercion("Húmero: tuberosidad deltoidea", "humerus_R", tramo=TUBEROSIDAD_DELTOIDEA),
+        origen("Clavícula", "Tercio lateral", "clavicle_R", tramo=("x", 0.0, 0.5)),
+        insercion("Húmero", "Tuberosidad deltoidea", "humerus_R", tramo=TUBEROSIDAD_DELTOIDEA),
     ],
     "DELT_SIDE": [
-        origen("Escápula: acromion", "scapula_R"),
-        insercion("Húmero: tuberosidad deltoidea", "humerus_R", tramo=TUBEROSIDAD_DELTOIDEA),
+        origen("Escápula", "Acromion", "scapula_R"),
+        insercion("Húmero", "Tuberosidad deltoidea", "humerus_R", tramo=TUBEROSIDAD_DELTOIDEA),
     ],
     "DELT_REAR": [
-        origen("Escápula: espina (borde inferior)", "scapula_R"),
-        insercion("Húmero: tuberosidad deltoidea", "humerus_R", tramo=TUBEROSIDAD_DELTOIDEA),
+        origen("Escápula", "Espina (borde inferior)", "scapula_R"),
+        insercion("Húmero", "Tuberosidad deltoidea", "humerus_R", tramo=TUBEROSIDAD_DELTOIDEA),
     ],
     "ROTATOR_CUFF": [
-        origen("Escápula: fosas supraespinosa, infraespinosa y subescapular", "scapula_R"),
-        insercion("Húmero: tubérculos mayor y menor", "humerus_R"),
+        origen("Escápula", "Fosas supraespinosa, infraespinosa y subescapular", "scapula_R"),
+        insercion("Húmero", "Tubérculos mayor y menor", "humerus_R"),
     ],
     "BICEPS_BRACHII": [
-        origen("Escápula: apófisis coracoides y tubérculo supraglenoideo", "scapula_R"),
-        insercion("Radio: tuberosidad bicipital", "radius_R"),
+        origen("Escápula", "Apófisis coracoides y tubérculo supraglenoideo", "scapula_R"),
+        insercion("Radio", "Tuberosidad bicipital", "radius_R"),
     ],
     "BRACHIALIS": [
-        origen("Húmero: mitad distal de la cara anterior", "humerus_R"),
-        insercion("Cúbito: apófisis coronoides y tuberosidad cubital", "ulna_R"),
+        origen("Húmero", "Mitad distal de la cara anterior", "humerus_R"),
+        insercion("Cúbito", "Apófisis coronoides y tuberosidad cubital", "ulna_R"),
     ],
     "TRICEPS_BRACHII": [
-        origen("Escápula: tubérculo infraglenoideo (cabeza larga)", "scapula_R"),
-        origen("Húmero: cara posterior (cabezas lateral y medial)", "humerus_R"),
-        insercion("Cúbito: olécranon", "ulna_R"),
+        origen("Escápula", "Tubérculo infraglenoideo", "scapula_R", porcion="Cabeza larga"),
+        origen("Húmero", "Cara posterior", "humerus_R", porcion="Cabezas lateral y medial"),
+        insercion("Cúbito", "Olécranon", "ulna_R"),
     ],
     "FOREARM_FLEXORS": [
-        origen("Húmero: epicóndilo medial (tendón flexor común)", "humerus_R"),
-        origen("Cúbito: cara anterior (flexores profundos)", "ulna_R"),
-        insercion("Mano: carpo, metacarpianos y falanges (por tendones)", "hand_bones_R"),
+        origen("Húmero", "Epicóndilo medial (tendón flexor común)", "humerus_R"),
+        origen("Cúbito", "Cara anterior", "ulna_R", porcion="Flexores profundos"),
+        insercion("Mano", "Carpo, metacarpianos y falanges (por tendones)", "hand_bones_R"),
     ],
     "FOREARM_EXTENSORS": [
-        origen("Húmero: epicóndilo lateral (tendón extensor común)", "humerus_R", tramo=("z", 0.0, 0.45)),
-        origen("Cúbito: cara posterior (extensores profundos)", "ulna_R"),
-        insercion("Mano: metacarpianos y falanges, cara dorsal (por tendones)", "hand_bones_R"),
+        origen("Húmero", "Epicóndilo lateral (tendón extensor común)", "humerus_R", tramo=("z", 0.0, 0.45)),
+        origen("Cúbito", "Cara posterior", "ulna_R", porcion="Extensores profundos"),
+        insercion("Mano", "Metacarpianos y falanges, cara dorsal (por tendones)", "hand_bones_R"),
     ],
     "OBLIQUES": [
-        origen("Costillas 5.ª a 12.ª: cara externa", *COSTILLAS[4:]),
-        insercion("Cresta ilíaca: labio externo (mitad anterior)", "hip_bone_R", tramo=("z", 0.5, 1.0)),
+        origen("Costillas", "5.ª a 12.ª: cara externa", *COSTILLAS[4:]),
+        insercion("Ilion", "Cresta ilíaca: labio externo (mitad anterior)", "hip_bone_R", tramo=("z", 0.5, 1.0)),
     ],
     "GLUTE_MAX": [
-        origen("Sacro y cóccix: cara posterior", "sacrum_C"),
-        origen("Ilion: cara glútea posterior a la línea glútea posterior", "hip_bone_R"),
-        insercion("Fémur: tuberosidad glútea y tracto iliotibial", "femur_R"),
+        origen("Sacro y cóccix", "Cara posterior", "sacrum_C"),
+        origen("Ilion", "Cara glútea posterior a la línea glútea posterior", "hip_bone_R"),
+        insercion("Fémur", "Tuberosidad glútea y tracto iliotibial", "femur_R"),
     ],
     "GLUTE_MED": [
-        origen("Ilion: cara glútea entre las líneas glúteas anterior y posterior", "hip_bone_R"),
-        insercion("Fémur: trocánter mayor (cara lateral)", "femur_R"),
+        origen("Ilion", "Cara glútea entre las líneas glúteas anterior y posterior", "hip_bone_R"),
+        insercion("Fémur", "Trocánter mayor (cara lateral)", "femur_R"),
     ],
     "QUADRICEPS": [
-        origen("Ilion: espina ilíaca anteroinferior (recto femoral)", "hip_bone_R"),
-        origen("Fémur: cara anterior y laterales de la diáfisis (vastos)", "femur_R"),
-        insercion("Rótula: base y bordes (tendón del cuádriceps)", "patella_R"),
-        insercion("Tibia: tuberosidad tibial (por el tendón rotuliano)", "tibia_R"),
+        origen("Ilion", "Espina ilíaca anteroinferior", "hip_bone_R", porcion="Recto femoral"),
+        origen("Fémur", "Cara anterior y laterales de la diáfisis", "femur_R", porcion="Vastos"),
+        insercion("Rótula", "Base y bordes (tendón del cuádriceps)", "patella_R"),
+        insercion("Tibia", "Tuberosidad tibial (por el tendón rotuliano)", "tibia_R"),
     ],
     "ADDUCTORS": [
-        origen("Pubis e isquion: cuerpo y rama inferior del pubis, rama del isquion y tuberosidad isquiática", "hip_bone_R"),
-        insercion("Fémur: línea áspera (labio medial)", "femur_R"),
-        insercion("Tibia: cara medial proximal (grácil, pata de ganso)", "tibia_R"),
+        origen("Pubis e isquion", "Cuerpo y rama inferior del pubis, rama del isquion y tuberosidad isquiática", "hip_bone_R"),
+        insercion("Fémur", "Línea áspera (labio medial)", "femur_R"),
+        insercion("Tibia", "Cara medial proximal (pata de ganso)", "tibia_R", porcion="Grácil"),
     ],
     "HAMSTRING_MUSCLES": [
-        origen("Isquion: tuberosidad isquiática", "hip_bone_R"),
-        origen("Fémur: línea áspera (cabeza corta del bíceps femoral)", "femur_R"),
-        insercion("Tibia: cóndilo medial y cara medial (semitendinoso y semimembranoso)", "tibia_R"),
-        insercion("Peroné: cabeza (bíceps femoral)", "fibula_R"),
+        origen("Isquion", "Tuberosidad isquiática", "hip_bone_R"),
+        origen("Fémur", "Línea áspera", "femur_R", porcion="Cabeza corta del bíceps femoral"),
+        insercion("Tibia", "Cóndilo medial y cara medial", "tibia_R", porcion="Semitendinoso y semimembranoso"),
+        insercion("Peroné", "Cabeza", "fibula_R", porcion="Bíceps femoral"),
     ],
     "GASTROCNEMIUS": [
-        origen("Fémur: cóndilos medial y lateral (cara posterior)", "femur_R"),
-        insercion("Calcáneo: tuberosidad posterior (tendón de Aquiles)", "foot_bones_R", tendon=("y", 1)),
+        origen("Fémur", "Cóndilos medial y lateral (cara posterior)", "femur_R"),
+        insercion("Calcáneo", "Tuberosidad posterior (tendón de Aquiles)", "foot_bones_R", tendon=("y", 1)),
     ],
     "SOLEUS": [
-        origen("Tibia: línea del sóleo y tercio medio del borde medial", "tibia_R", tramo=("z", 0.5, 1.0)),
-        origen("Peroné: cabeza y cuarto superior de la diáfisis", "fibula_R", tramo=("z", 0.5, 1.0)),
-        insercion("Calcáneo: tuberosidad posterior (tendón de Aquiles)", "foot_bones_R", tendon=("y", 1)),
+        origen("Tibia", "Línea del sóleo y tercio medio del borde medial", "tibia_R", tramo=("z", 0.5, 1.0)),
+        origen("Peroné", "Cabeza y cuarto superior de la diáfisis", "fibula_R", tramo=("z", 0.5, 1.0)),
+        insercion("Calcáneo", "Tuberosidad posterior (tendón de Aquiles)", "foot_bones_R", tendon=("y", 1)),
     ],
     # LATS y RECTUS_ABDOMINIS: no están aquí, salen de generated_zones.json.
 }
@@ -233,11 +246,11 @@ def redondear(x):
 
 
 def calcular_zona(muscle, zona, pos, superficies):
-    """Devuelve el diccionario de la zona (kind, pieceId, center, radius, labelEs)."""
+    """Devuelve el diccionario de la zona (kind, pieceId, center, radius, boneEs, partEs[, headEs])."""
     opc_tendon, tramo = zona.get("tendon"), zona.get("tramo")
     for hueso in zona["huesos"]:
         if hueso not in superficies:
-            raise ErrorZonas(f"{muscle} «{zona['etiqueta']}»: el hueso {hueso} no existe en el modelo (solo R y C)")
+            raise ErrorZonas(f"{muscle} «{etiqueta(zona)}»: el hueso {hueso} no existe en el modelo (solo R y C)")
     if opc_tendon:
         return zona_en_hueso(muscle, zona, superficies[zona["huesos"][0]], opc_tendon)
 
@@ -255,7 +268,7 @@ def calcular_zona(muscle, zona, pos, superficies):
         todos = np.vstack([g for _, g in grupos])
     if len(todos) < 3:
         raise ErrorZonas(
-            f"{muscle} «{zona['etiqueta']}»: solo {len(todos)} vértices del músculo a ≤ {UMBRAL:g} mm de "
+            f"{muscle} «{etiqueta(zona)}»: solo {len(todos)} vértices del músculo a ≤ {UMBRAL:g} mm de "
             f"{', '.join(zona['huesos'][:3])}; el hueso de la tabla no toca al músculo"
         )
     # el hueso con más contacto (a igualdad, el primero de la tabla) da el pieceId
@@ -265,7 +278,7 @@ def calcular_zona(muscle, zona, pos, superficies):
     centro = propios[np.argmin(((propios - media) ** 2).sum(1))]
     radio = float(np.clip(np.percentile(np.linalg.norm(todos - centro, axis=1), 90), RADIO_MIN, RADIO_MAX))
     return {"kind": zona["kind"], "pieceId": hueso, "center": redondear(centro), "radius": round(radio, 1),
-            "labelEs": zona["etiqueta"]}
+            **textos(zona["boneEs"], zona["partEs"], zona.get("headEs"))}
 
 
 def zona_en_hueso(muscle, zona, superficie, tendon):
@@ -277,7 +290,7 @@ def zona_en_hueso(muscle, zona, superficie, tendon):
     media = extremos.mean(0)
     centro = superficie[np.argmin(((superficie - media) ** 2).sum(1))]
     return {"kind": zona["kind"], "pieceId": zona["huesos"][0], "center": redondear(centro),
-            "radius": RADIO_TENDON, "labelEs": zona["etiqueta"]}
+            "radius": RADIO_TENDON, **textos(zona["boneEs"], zona["partEs"], zona.get("headEs"))}
 
 
 def zonas_generadas(ruta, muscle, huesos_validos):
@@ -291,7 +304,8 @@ def zonas_generadas(ruta, muscle, huesos_validos):
         if z["pieceId"] not in huesos_validos:
             raise ErrorZonas(f"{ruta}: {muscle}: {z['pieceId']} no es un hueso R o C del modelo")
         salida.append({"kind": z["kind"].upper(), "pieceId": z["pieceId"], "center": redondear(z["center"]),
-                       "radius": round(float(z["radius"]), 1), "labelEs": z["labelEs"]})
+                       "radius": round(float(z["radius"]), 1),
+                       **textos(z["boneEs"], z["partEs"], z.get("headEs"))})
     return salida
 
 
@@ -342,11 +356,11 @@ def escribir(zonas, ruta):
 
 
 def resumen(zonas):
-    print(f"{'músculo':20s} {'tipo':10s} {'hueso':22s} {'radio':>6s}  etiqueta")
+    print(f"{'músculo':20s} {'tipo':10s} {'hueso':22s} {'radio':>6s}  hueso: parte (porción)")
     for muscle, lista in zonas.items():
         for z in lista:
             tipo = "origen" if z["kind"] == "ORIGIN" else "inserción"
-            print(f"{muscle:20s} {tipo:10s} {z['pieceId']:22s} {z['radius']:6.1f}  {z['labelEs']}")
+            print(f"{muscle:20s} {tipo:10s} {z['pieceId']:22s} {z['radius']:6.1f}  {etiqueta(z)}")
 
 
 def main(argv):

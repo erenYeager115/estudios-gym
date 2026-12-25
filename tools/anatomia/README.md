@@ -124,7 +124,7 @@ resultado, así cada lado se apoya sobre sus propios huesos.
   baja hasta el pubis.
 - `generated_zones.json`: por músculo (`LATS`, `RECTUS_ABDOMINIS`), sus zonas de origen e inserción
   del lado derecho, `{"kind": "origin"|"insertion", "pieceId": hueso, "center": [x, y, z],
-  "radius": mm, "labelEs": "..."}`, calculadas sobre los mismos puntos de referencia que las mallas.
+  "radius": mm, "boneEs": "...", "partEs": "..."}`, calculadas sobre los mismos puntos de referencia que las mallas.
   Lo lee la tarea de zonas (`zonas.py`).
 
 ## Orígenes e inserciones (`zonas.py`)
@@ -135,7 +135,8 @@ python -I zonas.py [anatomy.bin] [anatomy_zones.json] [--muscles Muscles.kt]
 
 Sin argumentos lee y escribe en `android/app/src/main/assets/`. Solo mira las piezas del lado derecho
 (`R`) y del centro (`C`). La tabla `ORIGEN_INSERCION` (escrita a mano, anatomía de manual) dice, por
-músculo, qué huesos son origen o inserción y la etiqueta en español («Escápula: apófisis coracoides…»).
+músculo, qué huesos son origen o inserción y sus textos en español: hueso («Escápula»), parte («Apófisis
+coracoides…») y, si la zona es de una sola porción del músculo, `porcion=` («Cabeza larga»).
 Para cada zona toma los vértices del músculo a **≤ 8 mm** de la superficie del hueso (superficie muestreada
 cada 2 mm; opcionalmente solo un `tramo` de ellos) y calcula `center` (el vértice de contacto del hueso
 principal más cercano al centro de todos), `radius` (percentil 90 de la distancia al centro, entre 8 y
@@ -145,11 +146,11 @@ inserción, si un hueso de la tabla no toca al músculo o si falta alguno de los
 
 - **Dorsal ancho y recto abdominal**: sus zonas son las de `generated_zones.json` (radio hasta 60 mm).
 - **Zonas anchas** (aponeurosis, costillas, vértebras, trapecio, glúteos, vastos): la zona es una **muestra
-  representativa** del hueso con más contacto y la etiqueta nombra toda la unión.
+  representativa** del hueso con más contacto y los textos nombran toda la unión.
 - **Tendón no modelado** (Aquiles: gemelo y sóleo): la inserción se coloca sobre el calcáneo (radio 12 mm) y
   queda a más de `radius` del músculo; quien pinte debe saber que no tocará ningún vértice del músculo.
 - **Formato** de `anatomy_zones.json`: `{"MUSCLE": [{"kind": "ORIGIN"|"INSERTION", "pieceId": "...", "center":
-  [x, y, z], "radius": mm, "labelEs": "..."}]}`, claves en el orden del enum `Muscle`. Va todo del **lado
+  [x, y, z], "radius": mm, "boneEs": "...", "partEs": "...", "headEs": "..."}]}` (`headEs` solo si hay porción), claves en el orden del enum `Muscle`. Va todo del **lado
   derecho**; para el izquierdo se refleja: `center.x` con signo cambiado, `pieceId` con `_R` -> `_L` (los `_C`
   se quedan) y la pieza del músculo `<muscle>_L`. (No hay lugar para comentarios en el JSON: esto es lo único
   que lo documenta.)

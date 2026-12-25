@@ -9,7 +9,8 @@
         1124.1
       ],
       "radius": 60.0,
-      "labelEs": "Apófisis espinosas de D7 a D12"
+      "boneEs": "Vértebras",
+      "partEs": "Apófisis espinosas de D7 a D12"
     },
     {
       "kind": "origin",
@@ -20,7 +21,8 @@
         961.6
       ],
       "radius": 60.0,
-      "labelEs": "Apófisis espinosas lumbares y sacro (fascia toracolumbar)"
+      "boneEs": "Vértebras lumbares y sacro",
+      "partEs": "Apófisis espinosas (fascia toracolumbar)"
     },
     {
       "kind": "origin",
@@ -31,7 +33,8 @@
         945.2
       ],
       "radius": 52.5,
-      "labelEs": "Cresta ilíaca: tercio posterior"
+      "boneEs": "Ilion",
+      "partEs": "Cresta ilíaca: tercio posterior"
     },
     {
       "kind": "origin",
@@ -42,7 +45,8 @@
         1034.7
       ],
       "radius": 20.2,
-      "labelEs": "Costillas 10.ª a 12.ª"
+      "boneEs": "Costillas",
+      "partEs": "10.ª a 12.ª"
     },
     {
       "kind": "insertion",
@@ -53,7 +57,8 @@
         1277.8
       ],
       "radius": 25.5,
-      "labelEs": "Húmero: surco intertubercular"
+      "boneEs": "Húmero",
+      "partEs": "Surco intertubercular"
     }
   ],
   "RECTUS_ABDOMINIS": [
@@ -66,7 +71,8 @@
         812.1
       ],
       "radius": 30.0,
-      "labelEs": "Pubis: cresta del pubis y sínfisis"
+      "boneEs": "Pubis",
+      "partEs": "Cresta del pubis y sínfisis"
     },
     {
       "kind": "insertion",
@@ -77,7 +83,8 @@
         1172.4
       ],
       "radius": 35.5,
-      "labelEs": "Cartílagos costales 5.º a 7.º"
+      "boneEs": "Cartílagos costales",
+      "partEs": "5.º a 7.º"
     },
     {
       "kind": "insertion",
@@ -88,7 +95,8 @@
         1172.4
       ],
       "radius": 12.9,
-      "labelEs": "Esternón: apófisis xifoides"
+      "boneEs": "Esternón",
+      "partEs": "Apófisis xifoides"
     }
   ]
 }

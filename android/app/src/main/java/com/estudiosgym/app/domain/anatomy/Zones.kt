@@ -13,8 +13,18 @@ enum class ZoneKind { ORIGIN, INSERTION }
  * refleja: x del centro con signo cambiado y `_R` por `_L` en el id (`_C` se queda igual).
  * Si el tendón no está modelado la zona puede quedar a más de `radius` del músculo; entonces solo
  * sirve para la lista, no para pintar.
+ * Para la lista: el hueso (`boneEs`), la parte del hueso (`partEs`) y, si la zona es solo de una porción
+ * del músculo, cuál (`headEs`).
  */
-data class MuscleZone(val kind: ZoneKind, val pieceId: String, val center: Vec3, val radius: Float, val labelEs: String) {
+data class MuscleZone(
+    val kind: ZoneKind,
+    val pieceId: String,
+    val center: Vec3,
+    val radius: Float,
+    val boneEs: String,
+    val partEs: String,
+    val headEs: String? = null,
+) {
 
     /** La misma zona en el lado izquierdo: `x` con signo cambiado y `_R` por `_L` (`_C` se queda). */
     fun mirrored(): MuscleZone = copy(
@@ -26,6 +36,16 @@ data class MuscleZone(val kind: ZoneKind, val pieceId: String, val center: Vec3,
         },
     )
 }
+
+/** Las zonas de una porción del músculo (`headEs`; `null` = sin porción), cada una con su índice en la lista original. */
+data class ZoneGroup(val headEs: String?, val zones: List<IndexedValue<MuscleZone>>)
+
+/** Las zonas de un tipo agrupadas por porción: primero las que no tienen y luego cada porción en orden de aparición. */
+fun zoneGroups(zones: List<MuscleZone>, kind: ZoneKind): List<ZoneGroup> = zones.withIndex()
+    .filter { it.value.kind == kind }
+    .groupBy { it.value.headEs }
+    .map { (head, list) -> ZoneGroup(head, list) }
+    .sortedBy { it.headEs != null } // estable: entre porciones se queda el orden de aparición
 
 /** Cuántas zonas como mucho pinta el dibujador a la vez (tamaño de la matriz de uniformes). */
 const val MAX_PAINTED_ZONES = 6
@@ -52,7 +72,9 @@ private class ZoneDto(
     val pieceId: String,
     val center: List<Float>,
     val radius: Float,
-    val labelEs: String,
+    val boneEs: String,
+    val partEs: String,
+    val headEs: String? = null,
 )
 
 private val zonesJson = Json { ignoreUnknownKeys = false }
@@ -61,9 +83,9 @@ private fun fail(message: String): Nothing = throw AnatomyFormatException(messag
 
 /**
  * Lee `anatomy_zones.json` (clave = nombre de [Muscle]; lista de zonas con `kind` ORIGIN o
- * INSERTION, `pieceId`, `center` [x, y, z], `radius` > 0 y `labelEs`). Cualquier fallo (JSON roto,
- * músculo o tipo desconocido, radio no positivo, centro que no son tres números, textos vacíos)
- * es una [AnatomyFormatException].
+ * INSERTION, `pieceId`, `center` [x, y, z], `radius` > 0, `boneEs`, `partEs` y, opcional, `headEs`).
+ * Cualquier fallo (JSON roto, músculo o tipo desconocido, radio no positivo, centro que no son tres
+ * números, textos vacíos) es una [AnatomyFormatException].
  */
 fun parseZones(json: String): Map<Muscle, List<MuscleZone>> {
     val raw = try {
@@ -79,8 +101,11 @@ fun parseZones(json: String): Map<Muscle, List<MuscleZone>> {
             if (!(dto.radius > 0f) || !dto.radius.isFinite()) fail("$key: radio no positivo (${dto.radius})")
             if (dto.center.size != 3 || dto.center.any { !it.isFinite() }) fail("$key: el centro debe tener tres números")
             if (dto.pieceId.isBlank()) fail("$key: zona sin pieza")
-            if (dto.labelEs.isBlank()) fail("$key: zona sin etiqueta")
-            MuscleZone(kind, dto.pieceId, Vec3(dto.center[0], dto.center[1], dto.center[2]), dto.radius, dto.labelEs)
+            if (dto.boneEs.isBlank()) fail("$key: zona sin hueso")
+            if (dto.partEs.isBlank()) fail("$key: zona sin parte del hueso")
+            if (dto.headEs?.isBlank() == true) fail("$key: porción en blanco")
+            val center = Vec3(dto.center[0], dto.center[1], dto.center[2])
+            MuscleZone(kind, dto.pieceId, center, dto.radius, dto.boneEs, dto.partEs, dto.headEs)
         }
     }
     return result

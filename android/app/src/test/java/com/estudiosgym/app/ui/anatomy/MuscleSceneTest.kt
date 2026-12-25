@@ -145,7 +145,7 @@ class MuscleSceneTest {
     }
 
     @Test fun frameBoxGrowsToIncludeZonesFarFromTheMuscle() {
-        val far = MuscleZone(ZoneKind.INSERTION, "humerus_R", Vec3(-5f, 2f, -40f), 12f, "Lejos")
+        val far = MuscleZone(ZoneKind.INSERTION, "humerus_R", Vec3(-5f, 2f, -40f), 12f, "Lejos", "p")
         val (min, max) = sheetFrameBox(tiny, Muscle.BICEPS_BRACHII, listOf(far))!!
         assertEquals(-52f, min.z, 0.001f)
         assertEquals(20f, max.z, 0.001f)
@@ -210,8 +210,8 @@ class MuscleSceneTest {
                 assertTrue("$muscle ${p.id}", p.max.x <= max.x && p.max.y <= max.y && p.max.z <= max.z)
             }
             for (z in list) {
-                assertTrue("$muscle ${z.labelEs}", z.center.x - z.radius >= min.x - 0.01f && z.center.x + z.radius <= max.x + 0.01f)
-                assertTrue("$muscle ${z.labelEs}", z.center.z - z.radius >= min.z - 0.01f && z.center.z + z.radius <= max.z + 0.01f)
+                assertTrue("$muscle ${z.boneEs}", z.center.x - z.radius >= min.x - 0.01f && z.center.x + z.radius <= max.x + 0.01f)
+                assertTrue("$muscle ${z.boneEs}", z.center.z - z.radius >= min.z - 0.01f && z.center.z + z.radius <= max.z + 0.01f)
             }
             assertTrue("$muscle caja sin volumen", max.x > min.x && max.y > min.y && max.z > min.z)
         }

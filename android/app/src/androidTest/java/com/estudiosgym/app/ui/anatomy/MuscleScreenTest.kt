@@ -25,6 +25,9 @@ class MuscleScreenTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+    private val ORIGIN_HINT = "El extremo que suele quedarse quieto"
+    private val INSERTION_HINT = "El extremo que suele moverse"
+
     /** Textos (y descripciones) de todos los nodos de la ventana activa. */
     private fun visibleTexts(): List<String> {
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: return emptyList()
@@ -57,6 +60,26 @@ class MuscleScreenTest {
         return instrumentation.uiAutomation.rootInActiveWindow?.let(::walk)
     }
 
+    private fun findScrollable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isScrollable) return node
+        for (i in 0 until node.childCount) node.getChild(i)?.let { child -> findScrollable(child)?.let { return it } }
+        return null
+    }
+
+    /** Lo visto en la pestaña al ir bajando, hasta que salga todo lo de `wanted` o no se pueda bajar más. */
+    private fun textsScrollingDown(wanted: List<String>): Set<String> {
+        waitFor("el primer bloque") { wanted.first() in it }
+        val seen = LinkedHashSet(visibleTexts())
+        var steps = 0
+        while (!seen.containsAll(wanted) && steps++ < 10) {
+            val scrollable = instrumentation.uiAutomation.rootInActiveWindow?.let(::findScrollable) ?: break
+            if (!scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) break
+            Thread.sleep(400)
+            seen += visibleTexts()
+        }
+        return seen
+    }
+
     private fun clickTab(label: String) {
         var target = findNode(label)
         assertTrue("no hay pestaña «$label»", target != null)
@@ -81,7 +104,11 @@ class MuscleScreenTest {
                 waitFor("pie educativo (${muscle.label})") { EDUCATIONAL_NOTE in it }
 
                 // «Músculo»: la leyenda de zonas (origen e inserción) sale del JSON de zonas.
-                waitFor("leyenda de ${muscle.label}") { texts -> "Origen" in texts && "Inserción" in texts }
+                // Con los bloques, la inserción puede quedar fuera de la pantalla: se baja hasta verla.
+                val seen = textsScrollingDown(listOf("Origen", ORIGIN_HINT, "Inserción", INSERTION_HINT))
+                for (text in listOf("Origen", ORIGIN_HINT, "Inserción", INSERTION_HINT)) {
+                    assertTrue("no se vio «$text» (${muscle.label}). Visto: $seen", text in seen)
+                }
 
                 clickTab(MuscleTab.DOES.label)
                 waitFor("aviso de animación sin 3D (${muscle.label})") { ANIMATION_UNAVAILABLE in it }

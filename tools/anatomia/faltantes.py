@@ -459,12 +459,12 @@ def piezas(bones, muscles, etiquetas):
     return out
 
 
-def _zona(kind, pieza, puntos, etiqueta, minimo=8.0, maximo=60.0):
+def _zona(kind, pieza, puntos, hueso, parte, minimo=8.0, maximo=60.0):
     puntos = np.atleast_2d(puntos)
     c = puntos.mean(0)
     r = float(np.clip(np.linalg.norm(puntos - c, axis=1).max() + 6, minimo, maximo))
     return {"kind": kind, "pieceId": pieza, "center": [round(float(x), 1) for x in c],
-            "radius": round(r, 1), "labelEs": etiqueta}
+            "radius": round(r, 1), "boneEs": hueso, "partEs": parte}
 
 
 def zonas(bones, muscles):
@@ -475,11 +475,11 @@ def zonas(bones, muscles):
     ref = referencias_dorsal(hu, mu)
     org = ref["origen"]
     dorsal = [
-        _zona("origin", "t9_C", org[:6], "Apófisis espinosas de D7 a D12"),
-        _zona("origin", "l3_C", org[6:12], "Apófisis espinosas lumbares y sacro (fascia toracolumbar)"),
-        _zona("origin", "hip_bone_R", ref["cresta"], "Cresta ilíaca: tercio posterior"),
-        _zona("origin", "rib_11_R", ref["costillas"], "Costillas 10.ª a 12.ª"),
-        _zona("insertion", "humerus_R", ref["insercion"], "Húmero: surco intertubercular"),
+        _zona("origin", "t9_C", org[:6], "Vértebras", "Apófisis espinosas de D7 a D12"),
+        _zona("origin", "l3_C", org[6:12], "Vértebras lumbares y sacro", "Apófisis espinosas (fascia toracolumbar)"),
+        _zona("origin", "hip_bone_R", ref["cresta"], "Ilion", "Cresta ilíaca: tercio posterior"),
+        _zona("origin", "rib_11_R", ref["costillas"], "Costillas", "10.ª a 12.ª"),
+        _zona("insertion", "humerus_R", ref["insercion"], "Húmero", "Surco intertubercular"),
     ]
     # recto: borde de abajo (cara profunda) y borde de arriba, partido en xifoides y cartílagos
     v, _, _ = make_rectus_abdominis(bones, muscles, "R")
@@ -488,8 +488,8 @@ def zonas(bones, muscles):
     abajo, arriba = profunda[:, 0], profunda[:, -1]
     medial = arriba[:, 0] > -15
     recto = [
-        _zona("origin", "hip_bone_R", abajo, "Pubis: cresta del pubis y sínfisis", 8, 30),
-        _zona("insertion", "costal_cartilages_R", arriba[~medial], "Cartílagos costales 5.º a 7.º", 10, 45),
-        _zona("insertion", "sternum_C", arriba[medial], "Esternón: apófisis xifoides", 8, 20),
+        _zona("origin", "hip_bone_R", abajo, "Pubis", "Cresta del pubis y sínfisis", 8, 30),
+        _zona("insertion", "costal_cartilages_R", arriba[~medial], "Cartílagos costales", "5.º a 7.º", 10, 45),
+        _zona("insertion", "sternum_C", arriba[medial], "Esternón", "Apófisis xifoides", 8, 20),
     ]
     return {"LATS": dorsal, "RECTUS_ABDOMINIS": recto}

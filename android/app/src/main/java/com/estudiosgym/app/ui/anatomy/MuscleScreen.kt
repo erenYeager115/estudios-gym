@@ -64,6 +64,7 @@ import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.ZoneKind
+import com.estudiosgym.app.domain.anatomy.zoneGroups
 import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.components.BackTopBar
 import java.util.WeakHashMap
@@ -76,7 +77,7 @@ private const val MUSCLE_DESCRIPTION = "Músculo en 3D sobre los huesos. Gira co
 
 private val EMPTY_INFO = MuscleInfo("", emptyList(), emptyList(), emptyList(), null)
 
-private fun FloatArray.toColor() = Color(this[0], this[1], this[2])
+internal fun FloatArray.toColor() = Color(this[0], this[1], this[2])
 
 /**
  * Ficha de un músculo con cuatro pestañas (Músculo, Qué hace, Trabaja con, Ejercicios) y, encima de ellas,
@@ -346,7 +347,7 @@ private fun Unavailable3D(reason: String, onRetry: (() -> Unit)?) {
 }
 
 @Composable
-private fun Dot(color: Color) {
+internal fun Dot(color: Color) {
     Box(Modifier.size(12.dp).background(color, CircleShape))
 }
 
@@ -395,16 +396,8 @@ private fun MuscleTabContent(
         zones.isEmpty() -> Text("Este músculo no tiene zonas de unión en el catálogo.", style = MaterialTheme.typography.bodyMedium)
         else -> {
             for (kind in ZoneKind.entries) {
-                val ofKind = zones.filter { it.kind == kind }
-                if (ofKind.isEmpty()) continue
-                val color = ZoneColors.of(kind).toColor()
-                Subtitle(if (kind == ZoneKind.ORIGIN) "Origen" else "Inserción")
-                ofKind.forEach { zone ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Dot(color)
-                        Text(zone.labelEs, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+                val groups = zoneGroups(zones, kind)
+                if (groups.isNotEmpty()) ZoneBlock(kind, groups, selected = null, onZone = null)
             }
         }
     }
