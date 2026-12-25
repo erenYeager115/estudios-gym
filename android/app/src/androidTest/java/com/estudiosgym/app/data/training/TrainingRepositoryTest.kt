@@ -470,6 +470,16 @@ class TrainingRepositoryTest {
     }
 
     @Test
+    fun olderBackupsKeepTheChosenBodyLook() = runBlocking {
+        val backup = (decodeBackup(repo.export()) as BackupResult.Ok).backup
+        settings.update { it.copy(bodyLook = BodyLook.SKIN) }
+        repo.import(backup.copy(format = 4, trainingSettings = backup.trainingSettings?.copy(bodyLook = BodyLook.MUSCLES)))
+        assertEquals(BodyLook.SKIN, settings.current.bodyLook)
+        repo.import(backup.copy(trainingSettings = backup.trainingSettings?.copy(bodyLook = BodyLook.MUSCLES)))
+        assertEquals(BodyLook.MUSCLES, settings.current.bodyLook)
+    }
+
+    @Test
     fun ratingsTravelInTheBackupAndOlderOnesKeepTheCurrentOnes() = runBlocking {
         repo.setRating("press-banca-barra", 4)
         val text = repo.export()

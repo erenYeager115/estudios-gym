@@ -26,6 +26,9 @@ private const val FORMAT = 5
 /** Las notas de los ejercicios van desde este formato. */
 private const val FIRST_FORMAT_WITH_RATINGS = 5
 
+/** El aspecto del cuerpo («Animación» o «Anatomía») va en los ajustes desde este formato. */
+internal const val FIRST_FORMAT_WITH_BODY_LOOK = 5
+
 /** Hasta el formato 2 la rutina no tenía ids y los entrenos solo `dayIndex`. */
 private const val LAST_FORMAT_WITHOUT_ROUTINE_IDS = 2
 

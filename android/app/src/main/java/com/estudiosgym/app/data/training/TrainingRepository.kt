@@ -595,7 +595,10 @@ class TrainingRepository(
         }
     }.also {
         // Los ajustes solo se pisan si la copia los trae (las anteriores al formato 4 no); ya vienen corregidos.
-        backup.trainingSettings?.let { saved -> settings.update { saved } }
+        // Lo mismo dentro de ellos con el aspecto del cuerpo: una copia que no lo conocía no cambia el elegido.
+        backup.trainingSettings?.let { saved ->
+            settings.update { if (backup.format < FIRST_FORMAT_WITH_BODY_LOOK) saved.copy(bodyLook = it.bodyLook) else saved }
+        }
     }
 
     /** Borra los datos de entreno y las notas. Los estudios guardados y los análisis de técnica no se tocan. */
