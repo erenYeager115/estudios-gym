@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,9 +54,7 @@ import com.estudiosgym.app.domain.anatomy.BodyLook
 import com.estudiosgym.app.domain.anatomy.Clip
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.PieceStyle
-import com.estudiosgym.app.domain.anatomy.sceneAt
 import java.util.Locale
-import kotlin.math.PI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -66,7 +66,10 @@ private const val MIN_STEP_SECONDS = 0.033f
 private const val MAX_STEP_SECONDS = 0.1f
 
 /** Lo que lee TalkBack al llegar al 3D de un clip. */
-internal fun clipDescription(clip: Clip, name: String = clip.nameEs) = "Animación en 3D: $name. Gira con un dedo, acerca con dos, doble toque para volver a la vista inicial."
+internal fun clipDescription(clip: Clip, name: String = clip.nameEs) = motionDescription(name)
+
+/** Lo que lee TalkBack al llegar al 3D de una animación. */
+internal fun motionDescription(name: String) = "Animación en 3D: $name. Gira con un dedo, acerca con dos, doble toque para volver a la vista inicial."
 
 /** El segundo del clip que toca después de `elapsed` segundos de reloj. */
 internal fun advanceClip(seconds: Float, elapsed: Float, speed: Float, period: Float): Float =
@@ -90,7 +93,7 @@ internal fun controlsBeside(width: Dp, height: Dp) = width > height && width >= 
  * se desplaza hay que darle un alto y `embedded = true`, para que los arrastres verticales muevan la página ([AnatomyView]). `styles`
  * permite resaltar músculos. `name` es como lo anuncia TalkBack: el del ejercicio, si el clip lo comparten varios. Los mandos van debajo del cuerpo o, si sobra ancho, al lado ([controlsBeside]).
  *
- * El momento, la pausa, la velocidad y la cámara se conservan al girar la pantalla. Con las animaciones del sistema desactivadas
+ * El momento, la pausa, la velocidad y la cámara se conservan al girar la pantalla (o quien llama los guarda, en `playback`). Con las animaciones del sistema desactivadas
  * empieza en pausa. Fuera de la vista (desplazado o en segundo plano) no calcula ni dibuja, y desplazado tampoco tiene vista de OpenGL:
  * una página con muchos solo gasta en los que se ven. Si no hay 3D, en su sitio sale un aviso.
  */
@@ -103,26 +106,47 @@ fun ClipPlayer(
     styles: Array<PieceStyle> = remember(model) { sceneStyles(model, null, null, 0) },
     onUnavailable: (String) -> Unit = {},
     name: String = clip.nameEs,
+    playback: PlaybackState? = null,
 ) {
-    key(clip.id) { Player(model, clip, name, modifier, embedded, styles, onUnavailable) } // otro clip empieza de cero
+    key(clip.id) { // otro clip empieza de cero
+        val source = remember(model, clip, name, styles) { ClipSource(model, clip, name, styles) }
+        val context = LocalContext.current
+        val state = playback ?: rememberSaveable(saver = PlaybackState.Saver) {
+            PlaybackState(source.newCamera(), mutableFloatStateOf(0f), playing = !systemAnimationsOff(context))
+        }
+        MotionPlayer(source, state, modifier, embedded, onUnavailable)
+    }
 }
 
+/** Mientras `running`, mueve el momento de `playback` dentro de la vuelta, unas 30 veces por segundo. */
+@Composable
+internal fun PlaybackClock(playback: PlaybackState, period: Float, running: Boolean, speed: Float) {
+    LaunchedEffect(playback, period, running, speed) {
+        if (!running) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) withFrameNanos { now ->
+            val elapsed = (now - last) / 1e9f
+            if (elapsed >= MIN_STEP_SECONDS) {
+                last = now
+                playback.seconds.floatValue = advanceClip(playback.seconds.floatValue, elapsed, speed, period)
+            }
+        }
+    }
+}
+
+/** El cuerpo de `source` con sus mandos (ver [ClipPlayer], que es esto para un clip). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Player(
-    model: AnatomyModel, clip: Clip, name: String, modifier: Modifier, embedded: Boolean, styles: Array<PieceStyle>, onUnavailable: (String) -> Unit,
+internal fun MotionPlayer(
+    source: MotionSource, playback: PlaybackState, modifier: Modifier, embedded: Boolean, onUnavailable: (String) -> Unit,
 ) {
-    val context = LocalContext.current
     var unavailable by rememberSaveable { mutableStateOf<String?>(null) }
-    var playing by rememberSaveable { mutableStateOf(!systemAnimationsOff(context)) }
-    var slow by rememberSaveable { mutableStateOf(false) }
-    // Cambia 30 veces por segundo: aquí no se lee, solo se pasa, para que no se rehaga el reproductor entero cada vez.
-    val seconds = rememberSaveable { mutableFloatStateOf(0f) }
+    // El momento cambia 30 veces por segundo: aquí no se lee, solo se pasa, para que no se rehaga el reproductor entero cada vez.
+    val seconds = playback.seconds
+    val playing = playback.playing
     var visible by remember { mutableStateOf(false) } // hasta que se sepa dónde ha quedado
-    // Aquí y no en el cuerpo: al pasar los mandos de abajo al lado el cuerpo cambia de sitio en el árbol y perdería lo guardado.
-    val camera = rememberSaveable(saver = CameraSaver) { OrbitCamera(yaw = radians(clip.view.yawDeg), pitch = radians(clip.view.pitchDeg)) }
-    val skin = rememberSkin()
-    val (look, setLook) = rememberBodyLook()
+    val skin = if (source.showLook) rememberSkin() else null
+    val look = if (source.showLook) rememberBodyLook() else null
 
     val reason = unavailable
     if (reason != null) {
@@ -130,41 +154,33 @@ private fun Player(
         return
     }
 
-    LaunchedEffect(clip, playing && visible, slow) {
-        if (!playing || !visible) return@LaunchedEffect
-        val speed = if (slow) SLOW_SPEED else 1f
-        var last = withFrameNanos { it }
-        while (true) withFrameNanos { now ->
-            val elapsed = (now - last) / 1e9f
-            if (elapsed >= MIN_STEP_SECONDS) {
-                last = now
-                seconds.floatValue = advanceClip(seconds.floatValue, elapsed, speed, clip.periodS)
-            }
-        }
-    }
+    PlaybackClock(playback, source.periodS, playing && visible, if (playback.slow) SLOW_SPEED else 1f)
 
     BoxWithConstraints(modifier.onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }) {
         val controls = @Composable { area: Modifier ->
             Column(area) {
-                TimeBar(seconds, clip.periodS, playing) { playing = false }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { playing = !playing }) { Text(if (playing) "Pausar" else "Reproducir") }
-                    FilterChip(selected = slow, onClick = { slow = !slow }, label = { Text("Cámara lenta") })
+                TimeBar(seconds, source.periodS, playing) { playback.playing = false }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(onClick = { playback.playing = !playback.playing }) { Text(if (playing) "Pausar" else "Reproducir") }
+                    FilterChip(selected = playback.slow, onClick = { playback.slow = !playback.slow }, label = { Text("Cámara lenta") })
                 }
                 // En una línea si caben; en la columna estrecha del lado, o con letra grande, el botón baja.
                 FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                    TimeText(seconds, clip.periodS, playing)
-                    BodyLookButtons(skin, look, setLook, Modifier.width(LOOK_BUTTONS_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)))
+                    TimeText(seconds, source.periodS, playing)
+                    if (skin != null && look != null) {
+                        BodyLookButtons(skin, look.first, look.second, Modifier.width(LOOK_BUTTONS_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)))
+                    }
                 }
             }
         }
         val body = @Composable { area: Modifier ->
-            ClipBody(model, clip, name, camera, seconds, visible, embedded, styles, look, skin.model, area) { unavailable = it; onUnavailable(it) }
+            MotionBody(source, playback.camera, seconds, visible, embedded, look?.first, skin?.model, area) { unavailable = it; onUnavailable(it) }
         }
         if (controlsBeside(maxWidth, maxHeight)) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 body(Modifier.weight(1f).fillMaxSize())
-                controls(Modifier.width(CONTROLS_WIDTH))
+                // Con letra grande en una pantalla baja no caben a lo alto: se desplazan.
+                controls(Modifier.width(CONTROLS_WIDTH).verticalScroll(rememberScrollState()))
             }
         } else {
             Column(Modifier.fillMaxSize()) {
@@ -200,32 +216,32 @@ private fun TimeText(seconds: FloatState, period: Float, playing: Boolean) {
 
 /** El cuerpo; con `visible` falso guarda el sitio y la cámara, pero no hay vista de OpenGL. */
 @Composable
-private fun ClipBody(
-    model: AnatomyModel, clip: Clip, name: String, camera: OrbitCamera, seconds: FloatState, visible: Boolean, embedded: Boolean, styles: Array<PieceStyle>,
-    look: BodyLook, skin: AnatomyModel?, modifier: Modifier,
+private fun MotionBody(
+    source: MotionSource, camera: OrbitCamera, seconds: FloatState, visible: Boolean, embedded: Boolean,
+    look: BodyLook?, skin: AnatomyModel?, modifier: Modifier,
     onUnavailable: (String) -> Unit,
 ) {
-    // El recorrido entero tarda unos milisegundos: se mide en otro hilo y con otro material, porque medir también lo mueve.
-    val frame by produceState<FloatArray?>(null, model, clip) {
-        value = withContext(Dispatchers.Default) { clip.framePoints(model.skeleton, clip.scene()) }
+    // El recorrido entero tarda unos milisegundos: se mide en otro hilo.
+    val frame by produceState<Framing?>(null, source.frameKey) {
+        value = withContext(Dispatchers.Default) { Framing(source.framePoints()) }
     }
-    val gear = remember(clip) { clip.scene() }
     Box(modifier, Alignment.Center) {
-        val points = frame
+        val ready = frame
         when {
-            points == null -> CircularProgressIndicator()
+            ready == null -> CircularProgressIndicator()
             visible -> {
                 val now = seconds.floatValue
                 AnatomyView(
-                    model = model,
-                    scene = remember(model, gear, styles, now) { clip.sceneAt(now, model.skeleton, gear, styles) },
+                    model = source.model,
+                    scene = remember(source, now) { source.sceneAt(now) },
                     camera = camera,
                     modifier = Modifier.fillMaxSize(),
-                    framePoints = points,
-                    description = clipDescription(clip, name),
+                    framePoints = ready.points,
+                    description = motionDescription(source.name),
                     embedded = embedded,
-                    look = look,
+                    look = look ?: BodyLook.MUSCLES,
                     skin = skin,
+                    head = if (source.showHead) rememberHead() else null,
                     onUnavailable = onUnavailable,
                 )
             }
@@ -260,5 +276,3 @@ internal fun ClipUnavailable(reason: String, modifier: Modifier = Modifier, onRe
         }
     }
 }
-
-private fun radians(degrees: Float) = (degrees * PI / 180).toFloat()

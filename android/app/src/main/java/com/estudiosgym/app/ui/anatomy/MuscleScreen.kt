@@ -3,6 +3,7 @@ package com.estudiosgym.app.ui.anatomy
 import android.content.res.Configuration
 import android.view.Window
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -62,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyFormatException
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.MOVEMENTS
+import com.estudiosgym.app.domain.anatomy.MOVEMENT_CYCLE_SECONDS
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
@@ -145,6 +149,9 @@ fun MuscleScreen(
     val typing = tab == MuscleTab.EXERCISES && WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val short = typing && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     ResizeForKeyboard()
+    // «Qué hace»: la posición de su lista y el movimiento abierto a pantalla completa (`null` = ninguno).
+    val doesList = rememberLazyListState()
+    var openMovement by rememberSaveable(muscle) { mutableStateOf<String?>(null) }
     val info: MuscleInfo? = infoResult?.getOrNull()?.get(muscle)
     val zones: List<MuscleZone> = zonesResult?.getOrNull()?.get(muscle).orEmpty()
 
@@ -212,6 +219,41 @@ fun MuscleScreen(
     }
     val showTop3d = tab != MuscleTab.DOES
 
+    // La cámara, el momento y la pausa de cada movimiento viven aquí: los comparten su tarjeta y la pantalla completa.
+    val playbacks = HashMap<String, PlaybackState>()
+    if (body != null && info != null) for (function in info.functions) {
+        val movement = MOVEMENTS[function.movement] ?: continue
+        key(movement.id) {
+            playbacks[movement.id] = rememberSaveable(muscle, saver = PlaybackState.Saver) {
+                val off = systemAnimationsOff(context) // entonces empieza en pausa, en la postura final
+                PlaybackState(movementCamera(body, muscle, movement), mutableFloatStateOf(if (off) MOVEMENT_CYCLE_SECONDS / 2 else 0f), playing = !off)
+            }
+        }
+    }
+    LaunchedEffect(no3d) { if (no3d != null) openMovement = null }
+
+    // A pantalla completa **en lugar** de la ficha: así solo hay un 3D vivo.
+    val open = openMovement
+    if (open != null && no3d == null) {
+        val function = info?.functions?.firstOrNull { it.movement == open }
+        val movement = MOVEMENTS[open]
+        val playback = playbacks[open]
+        if (body != null && info != null && function != null && movement != null && playback != null) {
+            val source = remember(body, muscle, info, movement, zones) { MovementSource(body, muscle, info, movement, function.title, zones) }
+            MovementFullScreen(source, playback, onBack = { openMovement = null }) {
+                unavailable = it
+                openMovement = null
+            }
+        } else {
+            // Tras girar la pantalla los archivos se vuelven a leer.
+            BackHandler { openMovement = null }
+            Scaffold(topBar = { BackTopBar(muscle.label, onBack = { openMovement = null }) }) { padding ->
+                Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            }
+        }
+        return
+    }
+
     // En horizontal y escribiendo tampoco caben la barra de arriba ni las pestañas.
     Scaffold(topBar = { if (!short) BackTopBar(muscle.label, onBack) }) { padding ->
         // Apaisado o no se decide con el alto sin teclado: si cambiara al abrirlo, el buscador perdería el foco.
@@ -260,7 +302,10 @@ fun MuscleScreen(
             val content = @Composable { modifier: Modifier ->
                 Column(modifier) {
                     if (tab == MuscleTab.DOES && info != null) {
-                        DoesTab(muscle, info, doesState, wide, { unavailable = it }, Modifier.weight(1f).fillMaxWidth())
+                        DoesTab(
+                            muscle, info, doesState, wide, doesList, playbacks, { openMovement = it }, { unavailable = it },
+                            Modifier.weight(1f).fillMaxWidth(),
+                        )
                     } else if (tab == MuscleTab.EXERCISES) {
                         MuscleExercisesTab(
                             muscle, app.exercises, exerciseQuery, { exerciseQuery = it }, exerciseList, onExercise,
