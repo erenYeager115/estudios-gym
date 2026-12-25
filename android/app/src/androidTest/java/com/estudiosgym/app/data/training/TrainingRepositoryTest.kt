@@ -1,8 +1,10 @@
 package com.estudiosgym.app.data.training
 
+import android.content.Context
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.estudiosgym.app.domain.anatomy.BodyLook
 import com.estudiosgym.app.data.db.AppDatabase
 import com.estudiosgym.app.data.db.SavedEntity
 import com.estudiosgym.app.data.db.SessionEntity
@@ -882,11 +884,16 @@ class TrainingRepositoryTest {
         context.deleteSharedPreferences(name)
         try {
             val first = SharedPrefsSettingsStore(context, name)
-            runBlocking { first.update { it.copy(restFollowsGoal = false, defaultRestSeconds = 90, showSuggestions = false) } }
+            assertEquals(BodyLook.MUSCLES, first.current.bodyLook)
+            runBlocking { first.update { it.copy(restFollowsGoal = false, defaultRestSeconds = 90, showSuggestions = false, bodyLook = BodyLook.SKIN) } }
             val second = SharedPrefsSettingsStore(context, name)
             assertFalse(second.current.restFollowsGoal)
             assertEquals(90, second.current.defaultRestSeconds)
             assertFalse(second.current.showSuggestions)
+            assertEquals(BodyLook.SKIN, second.current.bodyLook)
+            // Un valor que no se entiende no rompe nada: vuelve al aspecto Anatomía.
+            context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().putString("bodyLook", "HOLOGRAMA").commit()
+            assertEquals(BodyLook.MUSCLES, SharedPrefsSettingsStore(context, name).current.bodyLook)
         } finally {
             context.deleteSharedPreferences(name)
         }
