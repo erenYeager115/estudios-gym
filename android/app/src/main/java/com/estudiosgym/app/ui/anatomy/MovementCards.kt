@@ -261,6 +261,7 @@ private fun AnimatedMovementView(
         modifier = Modifier.fillMaxSize(),
         framePoints = ready.points,
         description = description,
+        head = null, // el cráneo real, como en la pestaña «Músculo»
         interactive = false, // las tarjetas solo animan: el arrastre desplaza la lista
         onUnavailable = onUnavailable,
     )

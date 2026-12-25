@@ -13,7 +13,7 @@
 
 1. **Piel:** una malla lisa de cuerpo entero, naranja `#F3712B`, pantalón corto oscuro, cabeza lisa con dos ojos ovalados blancos sin pupila. Se mueve con el mismo esqueleto y las mismas animaciones.
 2. **Un botón «Animación / Anatomía»** en las animaciones de los ejercicios y en la pantalla Anatomía. La app recuerda la última elección.
-3. **La misma cabeza en el aspecto Anatomía,** en tono hueso, en lugar del cráneo y la mandíbula realistas.
+3. **La misma cabeza en el aspecto Anatomía,** en tono hueso, en lugar del cráneo y la mandíbula realistas, en la pantalla Anatomía y en las animaciones de los ejercicios (la ficha de un músculo y «Qué hace» conservan el cráneo real).
 4. **Las comprobaciones de las animaciones miran también la piel:** contacto con el material, brazos que se meten en el cuerpo y estiramiento.
 
 **Fuera:** elegir color, otros cuerpos u otras proporciones, ropa, caras con gestos.
@@ -25,7 +25,7 @@
 | Archivo aparte, `skin.bin`, con el mismo envase que `anatomy.bin` y una sola pieza | No toca el orden de piezas, los colores ni los identificadores de los músculos, y solo se carga si se usa | Unirlos: una mañana |
 | Al abrir por primera vez, el aspecto Anatomía | En la biblioteca se resaltan los músculos que trabajan, y con la piel no se ven | Una constante |
 | En el aspecto Animación, tocar el cuerpo en la pantalla Anatomía elige el músculo que hay debajo y pasa al aspecto Anatomía | Sin esto el toque no haría nada | Un `if` |
-| La ficha de un músculo y «Qué hace» se quedan siempre en el aspecto Anatomía | Tratan de un músculo concreto | Añadir el botón |
+| La ficha de un músculo y «Qué hace» se quedan siempre en el aspecto Anatomía, con el cráneo real | Tratan de un músculo concreto, y la cabeza de dibujo tapa dónde se agarra | Añadir el botón; quitar `head = null` |
 | Sin resaltado de músculos sobre la piel | Pide otra malla de zonas; se puede añadir más adelante | Tarea aparte |
 | La piel lleva la línea de contorno exterior, sin líneas interiores | Mismo estilo de dibujo que el aspecto Anatomía | Una constante |
 | Colores por la posición en reposo (ojos y pantalón), sin textura | Bordes nítidos a cualquier distancia y sin archivos nuevos | Pasar a textura |

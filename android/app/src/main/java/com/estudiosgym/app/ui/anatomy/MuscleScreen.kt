@@ -305,6 +305,7 @@ private fun Muscle3D(
             frameMin = box?.first ?: model.min,
             frameMax = box?.second ?: model.max,
             description = MUSCLE_DESCRIPTION,
+            head = null, // el cráneo real: la cabeza de dibujo tapa dónde se agarran los músculos
             onUnavailable = onUnavailable,
         )
         if (approximate) {

@@ -60,7 +60,7 @@ import javax.microedition.khronos.opengles.GL10
  * siendo sobre los músculos de debajo.
  *
  * Cabeza: en el aspecto Anatomía, con [head] puesta se dibuja en lugar del cráneo y la mandíbula, en tono hueso y con los
- * ojos de la piel; para el estilo, las líneas y el toque es el cráneo. Salvo que haya zonas teñidas en esos huesos.
+ * ojos de la piel; para el estilo, las líneas y el toque es el cráneo. En las fichas de músculo y «Qué hace» no se pone.
  *
  * Material: con `scene.equipment`, [EquipmentRenderer] lo pinta después del cuerpo, en las mismas pasadas y con la misma profundidad.
  *
@@ -361,12 +361,10 @@ internal class AnatomyRenderer(
         return mesh.takeIf { it.upload() }
     }
 
-    /** La cabeza lista para dibujar, o `null` si toca el cráneo (no la hay, o la ficha tiñe una zona en esos huesos). */
+    /** La cabeza lista para dibujar, o `null` si toca el cráneo (no la hay, o está oculto). */
     private fun headToDraw(current: SceneState): GpuMesh? {
         val wanted = head
         if (wanted == null || skull == null || !isDrawn(skull, current)) return null
-        val zones = current.zones
-        for (i in 0 until zones.size) if (zones[i].pieceId in HEAD_BONES) return null
         val mesh = headMesh?.takeIf { it.model === wanted } ?: GpuMesh(wanted).also { headMesh?.delete(); headMesh = it }
         return mesh.takeIf { it.upload() }
     }

@@ -241,7 +241,8 @@ private fun Body(
             onDismiss = { sheetOpen = false },
             onSelect = { muscle ->
                 viewModel.selectFromList(muscle, model)
-                if (look != BodyLook.MUSCLES) setLook(BodyLook.MUSCLES)
+                // Como al tocar: con la piel dañada o cargando ya se ven los músculos y la preferencia se queda como está.
+                if (shown != BodyLook.MUSCLES) setLook(BodyLook.MUSCLES)
                 sheetOpen = false
                 turnTo(facingYaw(model, muscle))
             },

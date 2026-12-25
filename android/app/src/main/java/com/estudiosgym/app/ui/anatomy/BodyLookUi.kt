@@ -35,7 +35,7 @@ internal fun rememberSkin(): LoadedSkin {
     val forcedBad = remember(context) { AnatomyDebug.forcedBadSkin(context) }
     val result by produceState(anatomy.skinNow(), anatomy) { value = anatomy.skin() }
     val error = result?.exceptionOrNull()
-    LaunchedEffect(error) { if (error != null) Log.w("AnatomyGL", "sin piel: ${error.message}") }
+    LaunchedEffect(error) { if (error != null) Log.w("AnatomyGL", "sin piel: ${error.message}", error) }
     if (forcedBad) return LoadedSkin(null, failed = true)
     return LoadedSkin(result?.getOrNull(), failed = error != null)
 }
@@ -48,7 +48,7 @@ internal fun rememberHead(): AnatomyModel? {
     val forcedBad = remember(context) { AnatomyDebug.forcedBadSkin(context) }
     val result by produceState(anatomy.headNow(), anatomy) { value = anatomy.head() }
     val error = result?.exceptionOrNull()
-    LaunchedEffect(error) { if (error != null) Log.w("AnatomyGL", "sin cabeza: ${error.message}") }
+    LaunchedEffect(error) { if (error != null) Log.w("AnatomyGL", "sin cabeza: ${error.message}", error) }
     return if (forcedBad) null else result?.getOrNull()
 }
 

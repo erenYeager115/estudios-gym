@@ -27,13 +27,14 @@ import com.estudiosgym.app.MainActivity
 import com.estudiosgym.app.domain.anatomy.BodyLook
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import com.estudiosgym.app.domain.anatomy.parseClips
+import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.theme.EstudiosTheme
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -178,6 +179,28 @@ class BodyLookScreenTest {
         r > 150 && g in 50..150 && b < 80 && r - b > 135 // el coral de los músculos no llega a tanta distancia entre rojo y azul
     }.toFloat() / p.size
 
+    /** El coral de los músculos sin resaltar, a la luz o en sombra. Ni el naranja de la piel ni el hueso. */
+    private fun coral(p: IntArray): Float = p.count {
+        val r = (it shr 16) and 0xFF; val g = (it shr 8) and 0xFF; val b = it and 0xFF
+        r > 120 && r - g in 50..135 && r - b in 55..135 && abs(g - b) < 40
+    }.toFloat() / p.size
+
+    /** Cuántos píxeles de la parte de arriba del cuerpo tienen el blanco de los ojos, que no lleva luz. */
+    private fun eyeWhite(p: IntArray, r: Rect): Int {
+        val eye = runBlocking { app.anatomy.skin() }.getOrThrow().paint!!.eye
+        return p.take(r.width() * (r.height() * 0.14f).toInt()).count { c ->
+            (0..2).all { abs(((c shr (16 - 8 * it)) and 0xFF) - (eye[it] * 255).roundToInt()) <= 1 }
+        }
+    }
+
+    /** Si la capa se puede tocar, mirando su botón y lo que lo envuelve. */
+    private fun layerEnabled(label: String): Boolean {
+        waitFor(label) { node(label) != null }
+        return generateSequence(node(label)) { it.parent }.take(2).all { it.isEnabled }
+    }
+
+    private val layers = listOf("Superficial", "Intermedia", "Profunda")
+
     private fun time() = labels().first { Regex("""\d+,\d s de \d+,\d s""").matches(it) }
 
     @Test
@@ -232,9 +255,12 @@ class BodyLookScreenTest {
             waitFor("el botón") { node("Animación") != null }
             val skin = pixels(r)
             assertTrue("no se ve la piel: ${orange(skin)}", orange(skin) > 0.02f)
-            // En el pecho, a un lado del centro.
+            for (layer in layers) assertTrue("«$layer» no debería poder tocarse", !layerEnabled(layer))
+            // En el pecho, a un lado del centro: debajo de la piel está el pectoral.
             tap(r.exactCenterX() + r.width() * 0.06f, r.top + r.height() * 0.27f)
             waitFor("el músculo elegido") { viewModel.state.value.selectedMuscle != null }
+            assertEquals(Muscle.CHEST_MID, viewModel.state.value.selectedMuscle)
+            waitFor("las capas activadas") { layers.all(::layerEnabled) }
             assertEquals(BodyLook.MUSCLES, app.settings.current.bodyLook)
             waitFor("su ficha") { node("Ver ficha") != null }
         }
@@ -247,6 +273,8 @@ class BodyLookScreenTest {
         val viewModel = AnatomyViewModel()
         show({ AnatomyScreen(viewModel, onOpenMuscle = {}, onExercises = {}) }) { scenario ->
             val (_, r) = body(scenario)
+            val seen = pixels(r)
+            assertTrue("no se ve la cabeza de dibujo: ${eyeWhite(seen, r)} px de ojo", eyeWhite(seen, r) > 40)
             tap(r.exactCenterX(), r.top + r.height() * 0.07f)
             waitFor("«Cráneo»") { node("Cráneo") != null }
         }
@@ -261,9 +289,41 @@ class BodyLookScreenTest {
             waitFor("los mandos") { node("Pausar") != null }
             assertTrue("salió el botón: ${labels()}", node("Animación") == null && node("Anatomía") == null)
             val seen = pixels(r)
-            assertNotNull(seen)
+            assertTrue("no se ven los músculos: ${coral(seen)}", coral(seen) > 0.01f)
             assertTrue("se ve la piel: ${orange(seen)}", orange(seen) < 0.005f)
         }
         assertEquals("la preferencia no se pierde", BodyLook.SKIN, app.settings.current.bodyLook)
+    }
+
+    /** Elige un músculo en «Lista». */
+    private fun chooseFromList(viewModel: AnatomyViewModel) {
+        tap("Lista")
+        tap("Pectoral superior")
+        waitFor("el músculo elegido") { viewModel.state.value.selectedMuscle == Muscle.CHEST_UPPER }
+        Thread.sleep(600)
+    }
+
+    @Test
+    fun choosingFromTheListInAnimationShowsTheMuscle() {
+        choose(BodyLook.SKIN)
+        val viewModel = AnatomyViewModel()
+        show({ AnatomyScreen(viewModel, onOpenMuscle = {}, onExercises = {}) }) { scenario ->
+            body(scenario)
+            waitFor("el botón") { node("Animación") != null }
+            chooseFromList(viewModel)
+            assertEquals(BodyLook.MUSCLES, app.settings.current.bodyLook)
+        }
+    }
+
+    @Test
+    fun choosingFromTheListWithADamagedSkinKeepsThePreference() {
+        choose(BodyLook.SKIN)
+        badSkin.createNewFile()
+        val viewModel = AnatomyViewModel()
+        show({ AnatomyScreen(viewModel, onOpenMuscle = {}, onExercises = {}) }) { scenario ->
+            body(scenario)
+            chooseFromList(viewModel)
+            assertEquals("la preferencia no se pierde", BodyLook.SKIN, app.settings.current.bodyLook)
+        }
     }
 }

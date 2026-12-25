@@ -60,7 +60,7 @@ private const val RADIANS_PER_PIXEL = 0.005f
  *
  * `look = SKIN` (el aspecto «Animación») dibuja la piel `skin` en lugar de los músculos; sin ella se ven los músculos. Cambiar
  * de aspecto no rehace la vista: ni la cámara ni la postura se mueven. El toque elige siempre sobre los músculos.
- * `head` es la cabeza de dibujo animado, que en el aspecto Anatomía sustituye al cráneo y la mandíbula (`null` = los de siempre).
+ * `head` es la cabeza de dibujo animado, que en el aspecto Anatomía sustituye al cráneo y la mandíbula (`null` = los de siempre, como en las fichas de músculo y «Qué hace»).
  */
 @Composable
 fun AnatomyView(
