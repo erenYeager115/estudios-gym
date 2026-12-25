@@ -264,7 +264,6 @@ fun AppNav(
                     entry.arguments?.getString("id").orEmpty(),
                     app,
                     onBack = { nav.popBackStack() },
-                    // Sin launchSingleTop: de una ficha se pasa a otra (misma ruta, otro argumento) y atrás vuelve.
                     onMuscle = { nav.navigate("anatomy/${it.name}") { launchSingleTop = true } },
                     // De ficha a ficha no vale launchSingleTop (sustituiría la actual): solo navega la que está delante.
                     onExercise = {
@@ -395,6 +394,9 @@ fun AppNav(
                     onExercises = { nav.navigate("library") { launchSingleTop = true } },
                 )
             }
+            // Puente para quien actualiza desde la 2.6 con «Animaciones de prueba» abierta: la pila guardada nombra esta ruta y,
+            // sin ella, la app se cierra al restaurarla. Tiene que ir antes de «anatomy/{muscle}». Se puede quitar en un par de versiones.
+            composable("anatomy/clips") { LaunchedEffect(Unit) { nav.popBackStack() } }
             composable("anatomy/{muscle}") { entry ->
                 val muscle = Muscle.entries.firstOrNull { it.name == entry.arguments?.getString("muscle") }
                 if (muscle == null) {
