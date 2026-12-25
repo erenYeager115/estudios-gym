@@ -80,20 +80,41 @@ class OrbitCamera(
     fun zoomAt(factor: Float, ndcX: Float, ndcY: Float) {
         if (!factor.isFinite() || factor <= 0f || !ndcX.isFinite() || !ndcY.isFinite()) return
         val from = effectiveDistance()
-        // Pegado al cuerpo ya no se acerca más: si no, el centro resbalaría sin que la vista avanzara.
-        val nearest = max(CLOSE_DISTANCE, outsideBody()).coerceAtMost(from)
-        distance = (from / factor).coerceIn(nearest, maxDistance)
+        val wanted = (from / factor).coerceIn(CLOSE_DISTANCE.coerceAtMost(from), maxDistance)
         val tanY = tan(FOV_Y / 2)
-        moveTarget(ndcX * tanY * aspect * (from - distance), ndcY * tanY * (from - distance))
+        val across = ndcX * tanY * aspect
+        val up = ndcY * tanY
+        // El centro depende de la distancia nueva, y lo más cerca que deja llegar el cuerpo depende del centro: se
+        // resuelven a la vez, para no tener que empujar el ojo (dejaría de estar en el rayo del dedo).
+        fun centerAt(d: Float) = shifted(across * (from - d), up * (from - d))
+        var reached = wanted
+        if (outsideBody(centerAt(wanted)) > wanted) {
+            // Bisección: en `near` el cuerpo aún no deja, en `reached` sí. Al acercar nunca se pasa de `from`.
+            var near = wanted
+            reached = if (factor > 1f) from else maxDistance
+            repeat(SOLVE_STEPS) {
+                val mid = (near + reached) / 2
+                if (outsideBody(centerAt(mid)) > mid) near = mid else reached = mid
+            }
+        }
+        target = centerAt(reached)
+        distance = reached
     }
 
-    /** Arrastra el contenido con los dedos: `ndcDx` y `ndcDy` en las mismas unidades que [zoomAt]. */
+    /**
+     * Arrastra el contenido con los dedos: `ndcDx` y `ndcDy` en las mismas unidades que [zoomAt]. No cambia
+     * [distance], y deshacer el arrastre devuelve el mismo centro.
+     */
     @Synchronized
     fun pan(ndcDx: Float, ndcDy: Float) {
         if (!ndcDx.isFinite() || !ndcDy.isFinite()) return
-        distance = effectiveDistance()
+        val from = effectiveDistance()
         val tanY = tan(FOV_Y / 2)
-        moveTarget(-ndcDx * tanY * aspect * distance, -ndcDy * tanY * distance)
+        fun centerAt(scale: Float) = shifted(-ndcDx * tanY * aspect * scale, -ndcDy * tanY * scale)
+        // La escala es la media de la distancia efectiva al salir y al llegar: así la vuelta recorre lo mismo.
+        var scale = from
+        repeat(SOLVE_STEPS) { scale = (from + max(distance, outsideBody(centerAt(scale)))) / 2 }
+        target = centerAt(scale)
     }
 
     /** La vista actual. */
@@ -345,14 +366,14 @@ class OrbitCamera(
      * La distancia a la que el ojo queda 60 mm fuera de la caja: lo que recorre el rayo del centro hacia la cámara
      * hasta salir de ella, más el margen; 0 sin caja. Usa la base ya calculada y no crea objetos.
      */
-    private fun outsideBody(): Float {
+    private fun outsideBody(center: Vec3 = target): Float {
         val low = boundsMin ?: return 0f
         val high = boundsMax ?: return 0f
         var enter = 0f
         var exit = Float.MAX_VALUE
         for (axis in 0..2) {
             val step = -basisScratch[6 + axis] // hacia la cámara
-            val from = target[axis]
+            val from = center[axis]
             if (step == 0f) {
                 if (from < low[axis] || from > high[axis]) return BODY_MARGIN
                 continue
@@ -365,15 +386,18 @@ class OrbitCamera(
         return if (exit >= enter) exit + BODY_MARGIN else BODY_MARGIN
     }
 
-    /** Mueve el centro `across` mm a la derecha de la cámara y `up` mm hacia arriba, sin sacarlo de la caja. */
-    private fun moveTarget(across: Float, up: Float) {
+    /**
+     * El centro movido `across` mm a la derecha de la cámara y `up` mm hacia arriba, sin salir de la caja. Usa la base
+     * ya calculada.
+     */
+    private fun shifted(across: Float, up: Float): Vec3 {
         val b = basisScratch
         val moved = Vec3(
             target.x + across * b[0] + up * b[3],
             target.y + across * b[1] + up * b[4],
             target.z + across * b[2] + up * b[5],
         )
-        if (isFinite(moved)) target = insideBody(moved)
+        return if (isFinite(moved)) insideBody(moved) else target
     }
 
     private fun insideBody(p: Vec3): Vec3 {
@@ -440,5 +464,7 @@ class OrbitCamera(
         private const val FAR_MARGIN = 4000f
         private const val CLOSE_DISTANCE = 150f
         private const val BODY_MARGIN = 60f
+        /** Vueltas para resolver [zoomAt] y [pan]: de sobra para la precisión de un Float. */
+        private const val SOLVE_STEPS = 24
     }
 }

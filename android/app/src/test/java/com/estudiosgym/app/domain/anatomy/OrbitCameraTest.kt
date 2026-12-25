@@ -522,6 +522,63 @@ class OrbitCameraTest {
         assertArrayEquals(before, camera.snapshot(), 0f)
     }
 
+    /** El punto que se ve en (`x`, `y`) a la misma profundidad que el centro. */
+    private fun atTargetDepth(camera: OrbitCamera, x: Float, y: Float): Vec3 {
+        val ray = camera.ray(x, y)
+        val toTarget = minus(camera.target, ray.origin)
+        val s = dot(toTarget, toTarget) / dot(ray.direction, toTarget)
+        return Vec3(ray.origin.x + s * ray.direction.x, ray.origin.y + s * ray.direction.y, ray.origin.z + s * ray.direction.z)
+    }
+
+    @Test fun panThereAndBackAgainstTheBodyDoesNotRatchet() {
+        val quarter = (PI / 4).toFloat()
+        // Pasos pequeños, como al arrastrar, y un solo salto grande.
+        for (pitch in listOf(0f, 0.6f)) for ((steps, dx, dy) in listOf(Triple(20, -0.05f, 0f), Triple(20, -0.03f, -0.02f), Triple(1, -0.8f, 0f))) {
+            val camera = framed()
+            camera.moveTo(CameraView(quarter, pitch, 200f, Vec3(0f, 0f, 900f)))
+            val target = camera.target
+            val distance = effective(camera)
+            assertTrue("pegado al cuerpo: $distance", distance > 210f)
+            repeat(steps) { camera.pan(dx, dy) }
+            val what = "pitch $pitch, $steps × ($dx, $dy)"
+            assertTrue(what, length(minus(camera.target, target)) > 20f)
+            repeat(steps) { camera.pan(-dx, -dy) }
+            assertEquals(what, 0f, length(minus(camera.target, target)), 0.5f)
+            assertEquals(what, distance, effective(camera), 0.5f)
+            assertEquals(what, 200f, camera.distance, 0f)
+        }
+    }
+
+    @Test fun pinchAtAnAngleAgainstTheBodyKeepsThePointUnderTheFingers() {
+        val quarter = (PI / 4).toFloat()
+        for (yaw in listOf(quarter, -quarter)) for (pitch in listOf(0f, 0.4f)) for (factor in listOf(3f, 10f)) {
+            for ((x, y) in listOf(0.5f to 0.3f, -0.5f to -0.3f)) {
+                val camera = framed()
+                camera.moveTo(CameraView(yaw, pitch, 600f, Vec3(0f, 0f, 900f)))
+                val point = atTargetDepth(camera, x, y)
+                camera.zoomAt(factor, x, y)
+                val what = "giro $yaw pitch $pitch factor $factor en ($x, $y)"
+                val after = onScreen(camera, point)
+                assertEquals(what, x, after.first, 0.02f)
+                assertEquals(what, y, after.second, 0.02f)
+                assertTrue("el centro no llega al borde de la caja: ${camera.target}", abs(camera.target.x) < 299f && abs(camera.target.y) < 149f)
+                assertTrue(what, camera.distance < 350f)
+                assertEquals("el ojo no se empuja: $what", camera.distance, effective(camera), 0.5f)
+            }
+        }
+    }
+
+    /** Con el centro en el borde de la caja el punto ya no puede seguir al dedo, pero la distancia sigue siendo coherente. */
+    @Test fun pinchAtTheEdgeOfTheBoxNeitherPushesTheEyeNorMovesAway() {
+        val camera = framed()
+        camera.moveTo(CameraView((PI / 4).toFloat(), 0f, 600f, Vec3(295f, 0f, 900f)))
+        val before = effective(camera)
+        camera.zoomAt(3f, 0.8f, 0f)
+        assertEquals(300f, camera.target.x, 1e-3f)
+        assertTrue(camera.distance < before)
+        assertEquals(camera.distance, effective(camera), 0.5f)
+    }
+
     @Test fun matricesDoesNotAllocateWithBounds() {
         val camera = framed()
         camera.moveTo(CameraView(0.4f, 0.3f, 150f, Vec3(220f, 0f, 1250f)))
