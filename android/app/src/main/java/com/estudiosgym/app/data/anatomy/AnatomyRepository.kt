@@ -42,6 +42,9 @@ class AnatomyRepository(private val assets: AssetManager) {
     /** La piel de cuerpo entero, que sigue las mismas posturas que [model]. Solo se lee si alguien la pide; sin modelo tampoco la hay. */
     suspend fun skin(): Result<AnatomyModel> = skin.get()
 
+    /** La piel si ya se leyó (o ya se sabe que no se puede), sin esperar; así la segunda vista no empieza sin ella. */
+    fun skinNow(): Result<AnatomyModel>? = skin.peek()
+
     /** Si el ejercicio tiene animación (sin cargar el modelo); falla si no se puede leer el archivo de clips. */
     suspend fun hasClip(exerciseId: String): Result<Boolean> = clipIds.get().map { exerciseId in it }
 
@@ -67,7 +70,10 @@ class AnatomyRepository(private val assets: AssetManager) {
  */
 internal class AnatomyCached<T>(private val read: suspend () -> T) {
     private val lock = Mutex()
-    private var loaded: Result<T>? = null
+    @Volatile private var loaded: Result<T>? = null
+
+    /** Lo ya guardado, o `null` si aún no se ha leído. */
+    fun peek(): Result<T>? = loaded
 
     suspend fun get(): Result<T> = lock.withLock {
         loaded ?: withContext(Dispatchers.IO) {

@@ -2,6 +2,7 @@ package com.estudiosgym.app.data.training
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.estudiosgym.app.domain.anatomy.bodyLookNamed
 import com.estudiosgym.app.domain.training.TrainingSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +65,7 @@ class SharedPrefsSettingsStore(context: Context, name: String = "training_settin
             availablePlates = readPlates(d.availablePlates),
             staleHours = int("staleHours", d.staleHours),
             weekStartsMonday = bool("weekStartsMonday", d.weekStartsMonday),
+            bodyLook = bodyLookNamed(runCatching { prefs.getString("bodyLook", null) }.getOrNull()),
         ).sanitized()
     }
 
@@ -86,6 +88,7 @@ class SharedPrefsSettingsStore(context: Context, name: String = "training_settin
             .putString("availablePlates", s.availablePlates.joinToString(","))
             .putInt("staleHours", s.staleHours)
             .putBoolean("weekStartsMonday", s.weekStartsMonday)
+            .putString("bodyLook", s.bodyLook.name)
             .apply()
     }
 }

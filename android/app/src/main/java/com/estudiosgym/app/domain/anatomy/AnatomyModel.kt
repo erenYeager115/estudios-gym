@@ -60,6 +60,8 @@ class AnatomyModel(
     val indexData: ByteBuffer,
     val vertexStride: Int,
     val skeleton: Skeleton,
+    /** Los colores de la piel; solo los trae `skin.bin`. */
+    val paint: SkinPaint? = null,
 ) {
     private val byMuscle: Map<Muscle, List<Piece>> = pieces.filter { it.muscle != null }.groupBy { it.muscle!! }
     private val byId: Map<String, Piece> = pieces.associateBy { it.id }
@@ -135,6 +137,28 @@ class AnatomyModel(
         IntArray(piece.indexCount) { indexData.getShort(piece.indexOffset + 2 * it).toInt() and 0xFFFF }
 }
 
+/**
+ * Colores de la piel (RGB de 0 a 1), decididos por la posición EN REPOSO de cada punto, en mm y con |x|:
+ * - ojo ([eye]): `y < eyeMaxY` y `((|x| − cx)/rx)² + ((z − cz)/rz)² < 1`, con [eyeCenterXZ] y [eyeRadiiXZ];
+ * - pantalón ([shorts]): `(p − hemOrigin) · hemAxis < hemMm` y `z < waistZ + waistSlopeY · (y − waistY0)` (además, el
+ *   dibujador deja fuera lo que no es tronco ni muslo);
+ * - lo demás, [skin].
+ */
+class SkinPaint(
+    val skin: FloatArray,
+    val shorts: FloatArray,
+    val eye: FloatArray,
+    val eyeCenterXZ: FloatArray,
+    val eyeRadiiXZ: FloatArray,
+    val eyeMaxY: Float,
+    val hemOrigin: FloatArray,
+    val hemAxis: FloatArray,
+    val hemMm: Float,
+    val waistZ: Float,
+    val waistSlopeY: Float,
+    val waistY0: Float,
+)
+
 // --- Lectura del archivo ---
 
 private const val SUPPORTED_VERSION = 2
@@ -159,6 +183,23 @@ private class HeaderDto(
     val indexBytes: Int,
     val pieces: List<PieceDto>,
     val skeleton: SkeletonDto? = null,
+    val paint: PaintDto? = null,
+)
+
+@Serializable
+private class PaintDto(
+    val skin: List<Float>,
+    val shorts: List<Float>,
+    val eye: List<Float>,
+    val eyeCenterXZ: List<Float>,
+    val eyeRadiiXZ: List<Float>,
+    val eyeMaxY: Float,
+    val hemOrigin: List<Float>,
+    val hemAxis: List<Float>,
+    val hemMm: Float,
+    val waistZ: Float,
+    val waistSlopeY: Float,
+    val waistY0: Float,
 )
 
 @Serializable
@@ -226,6 +267,7 @@ fun parseSkin(bytes: ByteArray, skeleton: Skeleton): AnatomyModel {
     val skin = parseAnatomy(bytes)
     if (skin.pieces.singleOrNull()?.kind != PieceKind.SKIN) fail("la piel no es una sola pieza de tipo piel")
     if (skin.skeleton.joints != skeleton.joints) fail("el esqueleto de la piel no es el del cuerpo")
+    if (skin.paint == null) fail("la piel no trae sus colores (paint)")
     return skin
 }
 
@@ -261,6 +303,24 @@ private fun parse(bytes: ByteArray): AnatomyModel {
     for (piece in pieces) checkWeights(piece, vertexData, header.vertexStride, skeleton.joints.size)
     return AnatomyModel(
         pieces, vec(header.min, "min"), vec(header.max, "max"), vertexData, indexData, header.vertexStride, skeleton,
+        header.paint?.let(::paint),
+    )
+}
+
+private fun paint(dto: PaintDto): SkinPaint {
+    fun numbers(values: List<Float>, size: Int, what: String): FloatArray {
+        if (values.size != size || values.any { !it.isFinite() }) fail("paint.$what: se esperaban $size números")
+        return values.toFloatArray()
+    }
+    fun color(values: List<Float>, what: String) = numbers(values, 3, what).also { c ->
+        if (c.any { it !in 0f..1f }) fail("paint.$what: color fuera de 0 a 1")
+    }
+    val radii = numbers(dto.eyeRadiiXZ, 2, "eyeRadiiXZ")
+    if (radii.any { it <= 0f }) fail("paint.eyeRadiiXZ: los radios tienen que ser mayores que 0")
+    val scalars = numbers(listOf(dto.eyeMaxY, dto.hemMm, dto.waistZ, dto.waistSlopeY, dto.waistY0), 5, "medidas")
+    return SkinPaint(
+        color(dto.skin, "skin"), color(dto.shorts, "shorts"), color(dto.eye, "eye"), numbers(dto.eyeCenterXZ, 2, "eyeCenterXZ"), radii,
+        scalars[0], numbers(dto.hemOrigin, 3, "hemOrigin"), numbers(dto.hemAxis, 3, "hemAxis"), scalars[1], scalars[2], scalars[3], scalars[4],
     )
 }
 

@@ -62,6 +62,30 @@ class SkinModelTest {
         assertRejected("dos segmentos cambiados", withHeader(swapped))
     }
 
+    /** Los colores de la piel (`paint`) salen de la cabecera. */
+    @Test fun thePaintIsReadFromTheHeader() {
+        val paint = checkNotNull(skin.paint)
+        assertEquals(0.95294f, paint.skin[0], 1e-5f)
+        assertEquals(0.44314f, paint.skin[1], 1e-5f)
+        assertEquals(0.16863f, paint.skin[2], 1e-5f)
+        assertEquals(0.25098f, paint.shorts[2], 1e-5f)
+        assertEquals(listOf(29.5f, 1523f), paint.eyeCenterXZ.toList())
+        assertEquals(listOf(17f, 21.5f), paint.eyeRadiiXZ.toList())
+        assertEquals(-90f, paint.eyeMaxY, 0f)
+        assertEquals(206.9f, paint.hemMm, 1e-4f)
+        assertEquals(937.9f, paint.waistZ, 1e-4f)
+        assertNull("el cuerpo de músculos no lleva colores", body.paint)
+    }
+
+    @Test fun aSkinWithoutPaintOrWithABadOneIsRejected() {
+        assertRejected("sin paint", replaced("\"paint\":", "\"otra\":"))
+        assertRejected("sin un color", replaced("\"shorts\":", "\"otra\":"))
+        assertRejected("color de dos números", replaced("\"eyeRadiiXZ\":[17.0,21.5]", "\"eyeRadiiXZ\":[17.0]"))
+        assertRejected("radio cero", replaced("\"eyeRadiiXZ\":[17.0,21.5]", "\"eyeRadiiXZ\":[0.0,21.5]"))
+        assertRejected("color fuera de 0 a 1", replaced("\"eye\":[1.0,", "\"eye\":[3.0,"))
+        assertRejected("texto por número", replaced("\"waistZ\":937.9", "\"waistZ\":\"alta\""))
+    }
+
     private fun key(a: Int, b: Int) = a.toLong() shl 32 or b.toLong()
 
     private fun headerLength() = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt(4)

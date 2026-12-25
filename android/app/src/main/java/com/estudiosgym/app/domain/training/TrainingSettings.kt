@@ -1,5 +1,6 @@
 package com.estudiosgym.app.domain.training
 
+import com.estudiosgym.app.domain.anatomy.BodyLook
 import java.time.DayOfWeek
 import kotlinx.serialization.Serializable
 
@@ -42,6 +43,8 @@ data class TrainingSettings(
     /** Horas sin actividad a partir de las cuales se pregunta por un entreno olvidado. */
     val staleHours: Int = 3,
     val weekStartsMonday: Boolean = true,
+    /** El aspecto del cuerpo 3D, uno para toda la app (no es de entreno, pero se guarda y se copia con los demás ajustes). */
+    val bodyLook: BodyLook = BodyLook.MUSCLES,
 ) {
     /** El primer día de la semana en las estadísticas. */
     val firstDayOfWeek: DayOfWeek get() = if (weekStartsMonday) DayOfWeek.MONDAY else DayOfWeek.SUNDAY

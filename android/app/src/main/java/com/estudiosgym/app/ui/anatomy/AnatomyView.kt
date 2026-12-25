@@ -267,6 +267,11 @@ internal object AnatomyDebug {
 
     const val NO_LINES_FLAG = "debug_anatomy_no_lines"
 
+    /** `true` si hay que tratar `skin.bin` como dañado (`debug_anatomy_bad_skin`): sin botón ni cabeza de dibujo. */
+    fun forcedBadSkin(context: Context): Boolean = flag(context, BAD_SKIN_FLAG)
+
+    const val BAD_SKIN_FLAG = "debug_anatomy_bad_skin"
+
     /**
      * Postura fija para ver la piel sin la interfaz de animaciones. Un archivo de texto `debug_anatomy_pose` en la carpeta
      * privada con dónde se aplica (el nombre de un `Muscle`, para su ficha, o `CUERPO`, para la pantalla de Anatomía) y,
