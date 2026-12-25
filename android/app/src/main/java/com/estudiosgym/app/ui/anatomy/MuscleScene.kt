@@ -113,6 +113,20 @@ fun aimAtZone(model: AnatomyModel, muscle: Muscle, zone: MuscleZone): ZoneAim {
     return ZoneAim(sight.yaw, hide, sight.visible, Vec3(c.x - half, c.y - half, c.z - half), Vec3(c.x + half, c.y + half, c.z + half))
 }
 
+/** Lo que hace tocar la fila de una zona. */
+enum class RowTouch { CHOOSE, APPROACH, DROP }
+
+/**
+ * Tocar la fila `index` con `chosen` marcada. `aimed` es la zona con la que ya se decidió qué hacer con la cámara (si no es
+ * la marcada, el acercamiento está en camino) y `flownTo`, a la que fue. Una fila marcada sin que la cámara fuera a ella
+ * (desde el 3D, o un toque anuló el acercamiento) la acerca; si no, se suelta.
+ */
+fun rowTouch(index: Int, chosen: Int?, aimed: Int?, flownTo: Int?): RowTouch = when {
+    index != chosen -> RowTouch.CHOOSE
+    aimed == index && flownTo != index -> RowTouch.APPROACH
+    else -> RowTouch.DROP
+}
+
 /** La caja ampliada por cada lado una fracción `margin` de su tamaño (para que quepa el músculo en movimiento). */
 fun widenBox(box: Pair<Vec3, Vec3>, margin: Float): Pair<Vec3, Vec3> {
     val (min, max) = box

@@ -133,6 +133,11 @@ fun MuscleScreen(
     var zoneIndex by rememberSaveable(muscle) { mutableStateOf<Int?>(null) }
     var aimedZone by rememberSaveable(muscle) { mutableStateOf<Int?>(null) }
     var cameraMoved by rememberSaveable(muscle) { mutableStateOf(false) }
+    // A qué zona fue la cámara sin que un toque la parara (ver `rowTouch`). `aimRequests` pide ir otra vez a la marcada y
+    // `rowReveals`, volver a traer su fila a la vista.
+    var flownTo by rememberSaveable(muscle) { mutableStateOf<Int?>(null) }
+    var aimRequests by remember { mutableIntStateOf(0) }
+    var rowReveals by remember { mutableIntStateOf(0) }
     var hideMuscle by rememberSaveable(muscle) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val motion = remember(camera) { CameraMotion(scope, camera) { systemAnimationsOff(context) } }
@@ -142,6 +147,7 @@ fun MuscleScreen(
         if (goHome && cameraMoved) motion.go(camera.homeView()) else motion.stop()
         zoneIndex = null
         aimedZone = null
+        flownTo = null
         cameraMoved = false
         hideMuscle = false
     }
@@ -181,7 +187,7 @@ fun MuscleScreen(
     // Al elegir una fila la cámara va a su zona. Lo que se tarda en mirar desde dónde se ve va fuera del hilo principal; si
     // mientras tanto se elige otra, este cálculo se cancela y gana la última.
     val body = if (no3d == null && !loading3d) model?.getOrNull() else null
-    LaunchedEffect(zoneIndex, body) {
+    LaunchedEffect(zoneIndex, body, aimRequests) {
         val index = zoneIndex ?: return@LaunchedEffect
         if (body == null || index == aimedZone) return@LaunchedEffect
         val zone = zones.getOrNull(index) ?: return@LaunchedEffect
@@ -191,12 +197,14 @@ fun MuscleScreen(
         hideMuscle = aim.hideMuscle
         cameraMoved = true
         aimedZone = index
+        flownTo = index
         motion.go(camera.viewOf(aim.min, aim.max, aim.yaw, ZONE_SIGHT_PITCH))
     }
     // La zona elegida sin mover la cámara (tocada en el 3D, o un toque que anula el acercamiento): el músculo solo sigue
     // oculto si ya lo estaba y la zona nueva también lo necesita.
     fun keepViewOn(index: Int) {
         aimedZone = index
+        if (flownTo != index) flownTo = null
         val zone = zones.getOrNull(index) ?: return
         if (!hideMuscle || body == null) return
         scope.launch {
@@ -206,11 +214,16 @@ fun MuscleScreen(
     }
     // Sin 3D las filas son de solo lectura y no hay ninguna marcada.
     val onZoneRow: ((Int) -> Unit)? = if (body == null) null else ({ index ->
-        if (index == zoneIndex) {
-            dropZone(goHome = true)
-        } else {
-            zoneIndex = index
-            aimedZone = null
+        when (rowTouch(index, zoneIndex, aimedZone, flownTo)) {
+            RowTouch.CHOOSE -> {
+                zoneIndex = index
+                aimedZone = null
+            }
+            RowTouch.APPROACH -> {
+                aimedZone = null
+                aimRequests++
+            }
+            RowTouch.DROP -> dropZone(goHome = true)
         }
     })
     val chosenZone = zoneIndex.takeIf { body != null && tab == MuscleTab.MUSCLE }
@@ -284,11 +297,13 @@ fun MuscleScreen(
                                 if (it != zoneIndex) {
                                     zoneIndex = it
                                     keepViewOn(it)
+                                } else {
+                                    rowReveals++
                                 }
                             },
                             onTouch = {
                                 zoneIndex?.let { if (it != aimedZone) keepViewOn(it) }
-                                motion.stop()
+                                motion.stop().also { if (it) flownTo = null } // parada a medias: la fila la vuelve a acercar
                             },
                             onReset = { dropZone(goHome = false) }, // el doble toque ya puso la vista inicial
                             onUnavailable = { unavailable = it },
@@ -318,7 +333,7 @@ fun MuscleScreen(
                     } else {
                         Column(Modifier.weight(1f).verticalScroll(key(tab) { rememberScrollState() }).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             when (tab) {
-                                MuscleTab.MUSCLE -> MuscleTabContent(info, infoResult, zones, zonesResult, chosenZone, onZoneRow)
+                                MuscleTab.MUSCLE -> MuscleTabContent(info, infoResult, zones, zonesResult, chosenZone, rowReveals, onZoneRow)
                                 MuscleTab.DOES -> InfoProblem(infoResult)
                                 MuscleTab.WORKS_WITH -> WorksWithTabContent(info, infoResult, no3d == null, onMuscle)
                                 MuscleTab.EXERCISES -> Unit
@@ -540,6 +555,7 @@ private fun MuscleTabContent(
     zones: List<MuscleZone>,
     zonesResult: Result<Map<Muscle, List<MuscleZone>>>?,
     chosenZone: Int?,
+    reveals: Int,
     onZone: ((Int) -> Unit)?,
 ) {
     if (info == null) InfoProblem(infoResult)
@@ -565,7 +581,7 @@ private fun MuscleTabContent(
             )
             for (kind in ZoneKind.entries) {
                 val groups = zoneGroups(zones, kind)
-                if (groups.isNotEmpty()) ZoneBlock(kind, groups, chosenZone, onZone)
+                if (groups.isNotEmpty()) ZoneBlock(kind, groups, chosenZone, onZone, reveals)
             }
         }
     }

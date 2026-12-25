@@ -365,6 +365,16 @@ class MuscleSceneTest {
         }
     }
 
+    @Test fun touchingAChosenRowDropsItOnlyIfTheCameraWentToIt() {
+        assertEquals(RowTouch.CHOOSE, rowTouch(1, chosen = null, aimed = null, flownTo = null))
+        assertEquals(RowTouch.CHOOSE, rowTouch(1, chosen = 0, aimed = 0, flownTo = 0))
+        assertEquals(RowTouch.DROP, rowTouch(1, chosen = 1, aimed = 1, flownTo = 1))
+        // Todavía calculando desde dónde mirarla: la cámara va a ir.
+        assertEquals(RowTouch.DROP, rowTouch(1, chosen = 1, aimed = null, flownTo = null))
+        // Marcada tocando el 3D, o un toque que anuló el acercamiento.
+        assertEquals(RowTouch.APPROACH, rowTouch(1, chosen = 1, aimed = 1, flownTo = null))
+    }
+
     @Test fun hidingTheMuscleLeavesTheRestOfTheSheetAlone() {
         val normal = styles(Muscle.BICEPS_BRACHII, MuscleTab.MUSCLE).toTypedArray()
         val bare = withoutMuscle(tiny, Muscle.BICEPS_BRACHII, normal).toList()

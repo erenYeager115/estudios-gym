@@ -1,9 +1,11 @@
 package com.estudiosgym.app.ui.anatomy
 
+import android.app.UiAutomation
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -100,6 +102,123 @@ class ZoneRowsTest {
             waitUntil("otra pestaña") { node("Sinergistas") != null }
             click(MuscleTab.MUSCLE.label)
             waitUntil("de vuelta sin marca") { clickable(origin) != null && !chosen(origin) }
+        }
+    }
+
+    private fun tap(x: Int, y: Int) {
+        val down = SystemClock.uptimeMillis()
+        for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue("no se pudo tocar", instrumentation.uiAutomation.injectInputEvent(event, true))
+            event.recycle()
+        }
+    }
+
+    private fun onScreen(label: String) = node(label)?.isVisibleToUser == true
+
+    /** Los píxeles de la pantalla donde está el 3D. */
+    private fun bodyPixels(): IntArray {
+        val view = nodes().first { it.contentDescription?.toString()?.startsWith("Músculo en 3D") == true }
+        val bounds = Rect().also { view.getBoundsInScreen(it) }
+        val shot = instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        assertTrue("el 3D no está en pantalla: $bounds", bounds.intersect(0, 0, shot.width, shot.height))
+        return IntArray(bounds.width() * bounds.height()).also {
+            shot.getPixels(it, 0, bounds.width(), bounds.left, bounds.top, bounds.width(), bounds.height())
+        }
+    }
+
+    /** Marcada desde el 3D la cámara no se ha movido: el primer toque en su fila la acerca y el segundo la suelta. */
+    @Test fun aRowMarkedFromThe3dIsApproachedBeforeItIsDropped() {
+        sheet(render3d = true) {
+            waitUntil("la fila se puede tocar") { clickable(origin) != null }
+            var spot: Pair<Int, Int>? = null
+            waitUntil("la zona verde en el 3D") { spot = greenSpot(); spot != null }
+            tap(spot!!.first, spot!!.second)
+            waitUntil("la fila del origen marcada") { chosen(origin) }
+            Thread.sleep(1000)
+            val before = bodyPixels()
+            click(origin)
+            Thread.sleep(1500) // que termine el acercamiento
+            assertTrue("la fila se ha soltado", chosen(origin))
+            val after = bodyPixels()
+            val changed = before.indices.count { before[it] != after[it] }
+            assertTrue("la cámara no se ha acercado: $changed de ${before.size} píxeles", changed > before.size / 20)
+            click(origin)
+            waitUntil("soltada") { !chosen(origin) }
+        }
+    }
+
+    /** Tocar otra vez en el 3D la zona ya elegida vuelve a traer su fila a la vista. */
+    @Test fun touchingTheChosenZoneAgainBringsItsRowBack() {
+        sheet(render3d = true) {
+            waitUntil("la fila se puede tocar") { clickable(origin) != null }
+            var spot: Pair<Int, Int>? = null
+            waitUntil("la zona verde en el 3D") { spot = greenSpot(); spot != null }
+            tap(spot!!.first, spot!!.second)
+            waitUntil("la fila del origen marcada") { chosen(origin) && onScreen(origin) }
+            var steps = 0
+            while (onScreen(origin) && steps++ < 8) {
+                nodes().first { it.isScrollable && it.actionList.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN) }
+                    .performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                Thread.sleep(500)
+            }
+            assertFalse("la fila sigue a la vista", onScreen(origin))
+            tap(spot!!.first, spot!!.second)
+            waitUntil("la fila otra vez a la vista") { onScreen(origin) && chosen(origin) }
+        }
+    }
+
+    /** De la app de verdad (no `setContent`), que al girar el móvil vuelve sola a la ficha. */
+    private fun openSheet() {
+        waitUntil("pestaña Anatomía") { node("Anatomía") != null }
+        click("Anatomía")
+        waitUntil("botón Lista") { node("Lista") != null }
+        click("Lista")
+        waitUntil("campo de búsqueda") { nodes().any { it.isEditable } }
+        val text = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Bíceps") }
+        assertTrue(nodes().first { it.isEditable }.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text))
+        waitUntil("el bíceps en la lista") { node("Bíceps braquial") != null }
+        click("Bíceps braquial")
+        waitUntil("«Ver ficha»") { node("Ver ficha") != null }
+        click("Ver ficha")
+        waitUntil("la fila se puede tocar") { clickable(origin) != null }
+    }
+
+    private fun turn(rotation: Int, landscape: Boolean) {
+        assertTrue(instrumentation.uiAutomation.setRotation(rotation))
+        waitUntil("girada (horizontal: $landscape)") {
+            val window = Rect().also { instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(it) }
+            !window.isEmpty && (window.width() > window.height()) == landscape
+        }
+    }
+
+    /** Girar el móvil justo al elegir una fila: sigue marcada y la cámara acaba donde iba. */
+    @Test fun turningThePhoneWithAChosenRowKeepsItAndTheCameraOnIt() {
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                openSheet()
+                click(origin)
+                turn(UiAutomation.ROTATION_FREEZE_90, landscape = true)
+                waitUntil("marcada en horizontal") { chosen(origin) }
+                turn(UiAutomation.ROTATION_FREEZE_0, landscape = false)
+                waitUntil("marcada de vuelta") { chosen(origin) }
+                Thread.sleep(2000)
+                val turned = bodyPixels()
+                click(origin)
+                waitUntil("soltada: la cámara había ido a ella") { !chosen(origin) }
+                Thread.sleep(1500)
+                click(origin)
+                waitUntil("marcada otra vez") { chosen(origin) }
+                Thread.sleep(2000)
+                val aimed = bodyPixels()
+                assertTrue("el 3D ha cambiado de tamaño", turned.size == aimed.size)
+                val changed = turned.indices.count { turned[it] != aimed[it] }
+                assertTrue("tras girar no se miraba la zona: $changed de ${turned.size} píxeles", changed < turned.size / 20)
+            }
+        } finally {
+            instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+            instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
         }
     }
 

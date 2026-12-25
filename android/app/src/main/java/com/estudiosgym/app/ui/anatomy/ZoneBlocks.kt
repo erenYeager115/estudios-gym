@@ -32,10 +32,10 @@ import com.estudiosgym.app.domain.anatomy.ZoneKind
  * Bloque de origen o de inserción: título con el color de sus zonas en el 3D, qué quiere decir la palabra
  * y una fila por zona (hueso y parte del hueso), agrupadas por porción del músculo. Las filas solo se
  * pueden tocar si hay `onZone`, que recibe el índice de la zona en la lista del músculo; `selected` es el
- * de la que se destaca.
+ * de la que se destaca, que se trae a la vista al elegirla y cada vez que cambia `reveals`.
  */
 @Composable
-fun ZoneBlock(kind: ZoneKind, groups: List<ZoneGroup>, selected: Int?, onZone: ((Int) -> Unit)?) {
+fun ZoneBlock(kind: ZoneKind, groups: List<ZoneGroup>, selected: Int?, onZone: ((Int) -> Unit)?, reveals: Int = 0) {
     val (title, hint) = when (kind) {
         ZoneKind.ORIGIN -> "Origen" to "El extremo que suele quedarse quieto"
         ZoneKind.INSERTION -> "Inserción" to "El extremo que suele moverse"
@@ -68,7 +68,7 @@ fun ZoneBlock(kind: ZoneKind, groups: List<ZoneGroup>, selected: Int?, onZone: (
                     val highlight = if (chosen) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier
                     // La elegida tocando el 3D puede estar fuera de la vista: se desplaza hasta ella.
                     val reveal = remember { BringIntoViewRequester() }
-                    if (chosen) LaunchedEffect(Unit) { reveal.bringIntoView() }
+                    if (chosen) LaunchedEffect(reveals) { reveal.bringIntoView() }
                     // El lector de pantalla lee hueso y parte de una vez.
                     Column(
                         Modifier.fillMaxWidth().bringIntoViewRequester(reveal).then(highlight).then(touch).semantics(mergeDescendants = true) {}
