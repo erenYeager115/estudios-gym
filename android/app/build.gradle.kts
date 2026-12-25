@@ -13,8 +13,8 @@ android {
         applicationId = "com.estudiosgym.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
-        versionName = "2.7"
+        versionCode = 11
+        versionName = "2.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CATALOG_URL", "\"https://erenyeager115.github.io/estudios-gym/\"")
     }
