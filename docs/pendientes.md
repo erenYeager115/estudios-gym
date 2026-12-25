@@ -6,7 +6,9 @@ El detalle de cada medida está en `.superpowers/sdd/2026-12-22-biblioteca/` (no
 
 ## 1. Comprobar en un móvil real
 
-- [ ] **Fluidez de las animaciones**, calor y batería tras unos 5 minutos. Nunca se ha medido: el emulador va a 2–8 cuadros por segundo.
+- [x] **Fluidez de las animaciones** (2026-12-25, móvil del usuario: 2312DRAABG, Android 15, pantalla a 120 Hz, APK de release 2.7). Un solo ejercicio, `buenos-dias`, 10 s por aspecto: 25 fotogramas por segundo en «Anatomía» y 27 en «Animación»; el peor hueco, 83 ms; sin cierres. La app los limita a unos 30 a propósito (`MIN_STEP_SECONDS` en `ClipPlayer.kt`).
+- [ ] El ritmo no es del todo regular (huecos de 33 a 58 ms). Mirar si con la pantalla a 120 Hz se pueden repartir mejor o subir el tope en móviles que puedan.
+- [ ] **Calor y batería** tras unos 5 minutos seguidos, y la fluidez en un móvil más modesto.
 - [ ] **Analizar un vídeo en Técnica con el APK de release.** En el emulador, el de la 2.6 se cierra (SIGSEGV en `libmediapipe_tasks_jni.so`); la versión de depuración no. Se cree que es por traducir las bibliotecas ARM, sin confirmar. En el de la 2.7 no se ha probado.
 - [ ] **Tirones al repetir**, a velocidad real. Vistas las 145 en 5 instantes cada una, y solo seis en vídeo.
 - [ ] **Teclado en la biblioteca con Android 8–10:** arreglado sin poder probarlo en esas versiones.
@@ -19,6 +21,7 @@ El detalle de cada medida está en `.superpowers/sdd/2026-12-22-biblioteca/` (no
 - [ ] Créditos de Anatomía en vertical: el tope de 80 dp va justo; subirlo a unos 112 dp. Previsto para la 2.8.
 - [ ] «Capas» encoge la letra pero no el espaciado: a 200 % y 320 dp podría cortarse «Superficial» (calculado, no visto). Previsto para la 2.8.
 - [ ] Sin mirar con letra al 200 %: la ficha de músculo y la ficha de ejercicio.
+- [ ] En tema oscuro, el suelo de las animaciones sale casi blanco y resalta mucho (visto en el móvil del usuario). Para la ronda estética.
 - [ ] En horizontal, de los créditos de la ficha solo se ve la primera línea; el resto se lee desplazando.
 
 ## 3. Piel y cabeza (aspecto «Animación»)

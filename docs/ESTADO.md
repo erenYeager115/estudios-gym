@@ -178,7 +178,7 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseños `specs/2026-12-22-
 **Comprobado:** 1246 unitarias (0 fallos, 1 saltada); 135 instrumentadas en el emulador arrancado en frío (0 fallos, 1 saltada); actualizar encima de la 2.6 con sus datos (43 entrenos, rutinas, ajustes, notas, estudio guardado, análisis y entreno en curso): la copia exportada antes y después es igual salvo lo nuevo de la 2.7. APK de release **80 898 638 B** en `.superpowers/sdd/2026-12-22-biblioteca/apk/EstudiosGym-2.7.apk` (no versionado), misma firma que la 2.6. Las pruebas de Python de `tools/anatomia` no se repitieron: desde ce8c788 (última pasada) allí solo cambiaron comentarios y `anatomy.bin` es el mismo. Revisión final con opus y tanda de arreglos hechas.
 
 **Pendiente del usuario:**
-1. Probar la 2.7 en su móvil (exportar antes una copia): fluidez (**nunca medida en un móvil real**), calor, el análisis de un vídeo en Técnica, y que siguen sus datos.
+1. Probar la 2.7 en su móvil (instalada el 2026-12-25 encima de la 2.6-prueba, a petición suya y solo esa vez; una animación medida: 25–27 fotogramas por segundo, con tope de 30): calor, el análisis de un vídeo en Técnica, y que siguen sus datos.
 2. Leer los 14 textos dudosos (`.superpowers/sdd/2026-12-22-biblioteca/review.md`).
 3. Decidir si el botón «Animación / Anatomía» de la pantalla Anatomía se queda en fila propia, y qué hacer con el corte recto bajo la cabeza.
 4. Decidir la fusión y subida de las ramas (sin hacer: no se hace sin preguntar).
