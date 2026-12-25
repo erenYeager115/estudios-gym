@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -82,9 +83,6 @@ private val LAYER_LABELS = listOf("Superficial", "Intermedia", "Profunda")
 
 /** Altura fija de la tarjeta de selección: así elegir o quitar un músculo no cambia el tamaño del 3D. */
 private val CARD_HEIGHT = 76.dp
-
-/** En vertical, lo más que ocupan los créditos; a letra normal caben enteros. */
-private val CREDITS_MAX_HEIGHT = 112.dp
 
 /**
  * Pantalla de Anatomía: el cuerpo en 3D con Frente/Espalda, Capas, Lista y los aspectos «Animación» y «Anatomía». En el
@@ -204,7 +202,7 @@ private fun Body(
     val card = @Composable {
         SelectionCard(model, state, onOpenMuscle)
     }
-    val body = @Composable { modifier: Modifier ->
+    val body = @Composable { modifier: Modifier, embedded: Boolean ->
         Box(modifier) {
             AnatomyView(
                 model = model,
@@ -212,6 +210,7 @@ private fun Body(
                 camera = camera,
                 modifier = Modifier.fillMaxSize(),
                 redraw = redraw,
+                embedded = embedded,
                 look = look,
                 skin = skin.model,
                 onPick = { piece ->
@@ -229,7 +228,7 @@ private fun Body(
             // Horizontal: el cuerpo ocupa el alto entero (con la atribución debajo) y los controles van en una columna al lado.
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxSize().padding(start = 12.dp)) {
-                    body(Modifier.weight(1f).fillMaxWidth())
+                    body(Modifier.weight(1f).fillMaxWidth(), false)
                     BodyCredits(Modifier.padding(vertical = 4.dp))
                 }
                 Column(
@@ -241,13 +240,29 @@ private fun Body(
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Con letra muy grande o pantalla baja no cabe todo: la página entera se desplaza y el cuerpo tiene un alto fijo.
+            var controlsHeight by remember { mutableIntStateOf(0) }
+            var creditsHeight by remember { mutableIntStateOf(0) }
+            val type = MaterialTheme.typography
+            val scrolls = with(LocalDensity.current) {
+                // La tarjeta se calcula con su texto más largo, no con la selección: elegir un músculo no cambia de modo.
+                val cardHeight = maxOf(CARD_HEIGHT, type.titleMedium.lineHeight.toDp() + type.bodySmall.lineHeight.toDp() * 2)
+                pageMustScroll(maxHeight.value, controlsHeight.toDp().value, cardHeight.value, creditsHeight.toDp().value)
+            }
+            val page = rememberScrollState()
+            Column(
+                Modifier.fillMaxSize().then(if (scrolls) Modifier.verticalScroll(page) else Modifier).padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Spacer(Modifier.height(4.dp))
-                controls()
-                body(Modifier.weight(1f).fillMaxWidth())
+                Box(Modifier.onSizeChanged { controlsHeight = it.height }) { controls() }
+                val bodySize = if (scrolls) Modifier.height(SCROLLING_BODY_HEIGHT) else Modifier.weight(1f)
+                // Hasta saber lo que ocupa el resto no se crea la vista 3D: así no se crea en un modo para rehacerla en el otro.
+                if (controlsHeight > 0 && creditsHeight > 0) body(bodySize.fillMaxWidth(), scrolls) else Spacer(bodySize)
                 card()
-                // Con letra muy grande los créditos se comían la pantalla y el cuerpo desaparecía: se limitan y se leen desplazando.
-                BodyCredits(Modifier.padding(bottom = 8.dp).heightIn(max = CREDITS_MAX_HEIGHT).verticalScroll(rememberScrollState()))
+                // Sin desplazar la página, los créditos se limitan y se leen desplazando: si no, se comerían el cuerpo.
+                val creditsBox = if (scrolls) Modifier else Modifier.heightIn(max = CREDITS_MAX_HEIGHT).verticalScroll(rememberScrollState())
+                BodyCredits(Modifier.padding(bottom = 8.dp).then(creditsBox).onSizeChanged { creditsHeight = it.height })
             }
         }
     }
