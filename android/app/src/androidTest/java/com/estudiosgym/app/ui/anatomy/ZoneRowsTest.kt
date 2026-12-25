@@ -11,6 +11,10 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -73,12 +77,12 @@ class ZoneRowsTest {
     /** Si la fila está marcada para el lector de pantalla. */
     private fun chosen(label: String) = clickable(label)?.let { it.isChecked || it.isSelected } == true
 
-    private fun sheet(render3d: Boolean, test: () -> Unit) {
+    private fun sheet(render3d: Boolean, size: Modifier = Modifier, test: () -> Unit) {
         val app = ApplicationProvider.getApplicationContext<App>()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContent {
-                    EstudiosTheme { MuscleScreen(Muscle.BICEPS_BRACHII, app, render3d = render3d, onBack = {}, onMuscle = {}, onExercise = {}) }
+                    EstudiosTheme { Box(size) { MuscleScreen(Muscle.BICEPS_BRACHII, app, render3d = render3d, onBack = {}, onMuscle = {}, onExercise = {}) } }
                 }
             }
             test()
@@ -149,18 +153,24 @@ class ZoneRowsTest {
         }
     }
 
-    /** Tocar otra vez en el 3D la zona ya elegida vuelve a traer su fila a la vista. */
+    /** Tan baja que la fila del origen no se ve sin desplazar: con el alto entero caben todas y no hay forma de sacarla. */
+    private val SHORT_SHEET = 470.dp
+
+    /** Tocar en el 3D la zona, aunque ya sea la elegida, trae su fila a la vista. */
     @Test fun touchingTheChosenZoneAgainBringsItsRowBack() {
-        sheet(render3d = true) {
-            waitUntil("la fila se puede tocar") { clickable(origin) != null }
+        sheet(render3d = true, size = Modifier.height(SHORT_SHEET)) {
             var spot: Pair<Int, Int>? = null
             waitUntil("la zona verde en el 3D") { spot = greenSpot(); spot != null }
+            assertFalse("la fila ya estaba a la vista", onScreen(origin))
             tap(spot!!.first, spot!!.second)
-            waitUntil("la fila del origen marcada") { chosen(origin) && onScreen(origin) }
+            waitUntil("la fila marcada y a la vista") { onScreen(origin) && chosen(origin) }
+            // La lista que se desplaza es la que contiene la fila.
+            var list = node(origin)
+            while (list != null && !list.isScrollable) list = list.parent
+            assertTrue("la fila no está en una lista que se desplace", list != null)
             var steps = 0
             while (onScreen(origin) && steps++ < 8) {
-                nodes().first { it.isScrollable && it.actionList.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN) }
-                    .performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                list!!.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
                 Thread.sleep(500)
             }
             assertFalse("la fila sigue a la vista", onScreen(origin))
