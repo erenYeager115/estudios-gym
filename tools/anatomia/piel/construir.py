@@ -488,7 +488,7 @@ RETOQUES = (
     ((146.0, -30.0, 1195.0), 30.0, (3.0, 0.0, 0.0), True),    # cara interior junto a la axila: entraba 7 mm en el banco (press cerrado)
     ((158.0, -17.0, 1155.0), 30.0, (0.0, -1.5, 0.0), True),   # cara de atrás: 10,3 mm en el banco inclinado (curl), con 10 de tope
     ((72.0, -140.0, 681.0), 40.0, (0.0, 3.0, 0.0), False),    # delante del muslo: los dedos, 65 mm al final del sumo, con 60 de tope
-    ((146.0, -48.0, 1358.0), 35.0, (0.0, 0.0, -4.0), False),  # encima del hombro: los dedos, 45 mm en la frontal, con 40 de tope
+    ((146.0, -48.0, 1358.0), 75.0, (0.0, 0.0, -4.0), False),  # encima del hombro: los dedos, 45 mm en la frontal, con 40 de tope; ancho, para que no haga muesca
 )
 
 
