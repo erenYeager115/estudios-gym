@@ -60,6 +60,8 @@ private const val RADIANS_PER_PIXEL = 0.005f
  *
  * `look = SKIN` (el aspecto «Animación») dibuja la piel `skin` en lugar de los músculos; sin ella se ven los músculos. Cambiar
  * de aspecto no rehace la vista: ni la cámara ni la postura se mueven. El toque elige siempre sobre los músculos.
+ * `onTouch` se llama al apoyar el dedo; si devuelve `true`, ese toque solo ha parado un movimiento y no elige ni reinicia.
+ * `onReset` avisa del doble toque. Con dos dedos se acerca hacia donde están y se arrastra la vista.
  * `head` es la cabeza de dibujo animado, que en el aspecto Anatomía sustituye al cráneo y la mandíbula (`null` = los de siempre, como en las fichas de músculo y «Qué hace»).
  */
 @Composable
@@ -79,12 +81,16 @@ fun AnatomyView(
     skin: AnatomyModel? = null,
     head: AnatomyModel? = rememberHead(),
     onPick: ((Piece?) -> Unit)? = null,
+    onTouch: () -> Boolean = { false },
+    onReset: () -> Unit = {},
     onUnavailable: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val probe = remember { Gles3Probe.check(context) }
     val currentOnPick by rememberUpdatedState(onPick)
     val currentOnUnavailable by rememberUpdatedState(onUnavailable)
+    val currentOnTouch by rememberUpdatedState(onTouch)
+    val currentOnReset by rememberUpdatedState(onReset)
     val unavailableReason = remember(probe) { probe.reason ?: AnatomyDebug.forcedNoGles(context) ?: AnatomyDebug.forcedUnavailable(context) }
     if (unavailableReason != null) {
         LaunchedEffect(unavailableReason) { currentOnUnavailable(unavailableReason) }
@@ -94,10 +100,16 @@ fun AnatomyView(
     val surface = MaterialTheme.colorScheme.surface
     val pickable = onPick != null
     val glView = remember(model, camera, frameMin, frameMax, framePoints, pickable, description, interactive, embedded) {
+        // El centro no sale del cuerpo ni el ojo entra en él; con `framePoints`, contando todo lo que recorre el movimiento.
+        val (low, high) = boundsWith(model, framePoints)
+        camera.setBounds(low, high)
         // Encuadra una sola vez: al girar la pantalla la cámara guardada conserva la vista del usuario.
         if (!camera.isFramed) if (framePoints != null) camera.frame(framePoints) else camera.frame(frameMin, frameMax)
         val pick: ((Piece?) -> Unit)? = if (pickable) { piece -> currentOnPick?.invoke(piece) } else null
-        createGlView(context, model, camera, frameMin, frameMax, framePoints, description, probe.depthBits, interactive, embedded, pick, { currentOnUnavailable(it) })
+        createGlView(
+            context, model, camera, frameMin, frameMax, framePoints, description, probe.depthBits, interactive, embedded, pick,
+            { currentOnTouch() }, { currentOnReset() }, { currentOnUnavailable(it) },
+        )
     }
 
     // Al pasar a segundo plano el contexto de OpenGL se pierde; al volver el dibujador lo rehace desde el modelo.
@@ -136,6 +148,18 @@ fun AnatomyView(
     }
 }
 
+/** La caja del modelo ampliada con los puntos (x, y, z seguidos) que se vayan a encuadrar. */
+private fun boundsWith(model: AnatomyModel, points: FloatArray?): Pair<Vec3, Vec3> {
+    if (points == null) return model.min to model.max
+    val low = floatArrayOf(model.min.x, model.min.y, model.min.z)
+    val high = floatArrayOf(model.max.x, model.max.y, model.max.z)
+    for (i in points.indices) {
+        low[i % 3] = minOf(low[i % 3], points[i])
+        high[i % 3] = maxOf(high[i % 3], points[i])
+    }
+    return Vec3(low[0], low[1], low[2]) to Vec3(high[0], high[1], high[2])
+}
+
 private fun Color.toRgb() = floatArrayOf(red, green, blue)
 
 private class GlView(val view: GLSurfaceView, val renderer: AnatomyRenderer)
@@ -153,6 +177,8 @@ private fun createGlView(
     interactive: Boolean,
     embedded: Boolean,
     onPick: ((Piece?) -> Unit)?,
+    onTouch: () -> Boolean,
+    onReset: () -> Unit,
     onUnavailable: (String) -> Unit,
 ): GlView {
     val view = GLSurfaceView(context)
@@ -204,19 +230,29 @@ private fun createGlView(
     if (!interactive) return GlView(view, renderer) // sin listener, la vista no se queda con los toques
 
     val claim = GestureClaim(embedded, ViewConfiguration.get(context).scaledTouchSlop)
+    // Si el toque de ahora, o el anterior, solo paró un movimiento de la cámara: no elige ni cuenta para el doble toque.
+    var stopped = false
+    var stoppedBefore = false
     val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
 
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
-            if (e2.pointerCount > 1 || !claim.isBody) return false // dos dedos es pellizco, no giro
-            // Arrastrar a la derecha lleva la cámara a la izquierda; arrastrar hacia abajo la sube.
-            camera.rotate(distanceX * RADIANS_PER_PIXEL, -distanceY * RADIANS_PER_PIXEL)
+            if (!claim.isBody) return false
+            if (e2.pointerCount > 1) {
+                // Dos dedos arrastran la vista (y con la escala, abajo, acercan); en NDC la y va hacia arriba.
+                camera.pan(-2f * distanceX / view.width, 2f * distanceY / view.height)
+            } else {
+                // Arrastrar a la derecha lleva la cámara a la izquierda; arrastrar hacia abajo la sube.
+                camera.rotate(distanceX * RADIANS_PER_PIXEL, -distanceY * RADIANS_PER_PIXEL)
+            }
             view.requestRender()
             return true
         }
 
         override fun onDoubleTap(e: MotionEvent): Boolean {
+            if (stopped || stoppedBefore) return true
             camera.reset()
+            onReset()
             view.requestRender()
             return true
         }
@@ -224,7 +260,7 @@ private fun createGlView(
         // Se espera a que no llegue un segundo toque: así el doble toque (reiniciar la vista) no cambia la selección.
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
             // Sin pulsación larga (abajo), un dedo que se queda quieto mucho rato llega aquí al levantarse: no es un toque.
-            if (onPick == null || e.eventTime - e.downTime > ViewConfiguration.getLongPressTimeout()) return true
+            if (onPick == null || stopped || e.eventTime - e.downTime > ViewConfiguration.getLongPressTimeout()) return true
             val x = e.x.toInt()
             val y = e.y.toInt()
             // El pase de identificadores corre en el hilo de OpenGL; el resultado vuelve al principal.
@@ -239,14 +275,20 @@ private fun createGlView(
     gestures.setIsLongpressEnabled(false)
     val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
-            camera.zoom(detector.scaleFactor)
+            camera.zoomAt(detector.scaleFactor, 2f * detector.focusX / view.width - 1f, 1f - 2f * detector.focusY / view.height)
             view.requestRender()
             return true
         }
     })
     scale.isQuickScaleEnabled = false // el doble toque es de reiniciar la vista
     view.setOnTouchListener { v, event ->
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) claim.down(event.x, event.y) else claim.move(event.x, event.y, event.pointerCount)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            claim.down(event.x, event.y)
+            stoppedBefore = stopped
+            stopped = onTouch()
+        } else {
+            claim.move(event.x, event.y, event.pointerCount)
+        }
         // Sin esto, lo que contiene la vista se queda el gesto en cuanto le parece un desplazamiento. Dura hasta levantar los dedos.
         if (claim.isBody) v.parent?.requestDisallowInterceptTouchEvent(true)
         scale.onTouchEvent(event)

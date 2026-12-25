@@ -5,6 +5,7 @@ import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
+import com.estudiosgym.app.domain.anatomy.Side
 import com.estudiosgym.app.domain.anatomy.isVisible
 import com.estudiosgym.app.domain.normalize
 import com.estudiosgym.app.domain.training.Muscle
@@ -55,8 +56,12 @@ fun searchMuscles(query: String): List<Muscle> {
  * Hacia qué lado hay que girar la cámara para ver un músculo: 0 (de frente) o π (de espalda).
  * Compara el centro del músculo con la mediana de los centros de todas las piezas (+y es la espalda).
  */
-fun facingYaw(model: AnatomyModel, muscle: Muscle): Float {
-    val own = model.piecesOf(muscle)
+fun facingYaw(model: AnatomyModel, muscle: Muscle): Float = facingYaw(model, model.piecesOf(muscle))
+
+/** Lo mismo para una pieza sin ficha (hueso o músculo que la app no lista). */
+fun facingYaw(model: AnatomyModel, piece: Piece): Float = facingYaw(model, listOf(piece))
+
+private fun facingYaw(model: AnatomyModel, own: List<Piece>): Float {
     if (own.isEmpty() || model.pieces.isEmpty()) return 0f
     // El cuerpo base no cuenta: es relleno y no una parte más del cuerpo.
     val reference = model.pieces.filter { it.kind != PieceKind.BASE }.map { centerY(it) }.sorted().let { it[it.size / 2] }
@@ -74,7 +79,16 @@ data class AnatomyUiState(
     val selectedMuscle: Muscle? = null,
     /** Una pieza sin ficha (músculo que la app no lista, o hueso): solo muestra su nombre. */
     val selectedPieceIndex: Int? = null,
+    /** El lado de lo que se tocó; `null` si se eligió en la lista o no hay nada. */
+    val selectedSide: Side? = null,
 )
+
+/**
+ * Qué es lo elegido, para saber si ya está acercado: el músculo y su lado (sin lado, el derecho, que es el que se encuadra)
+ * o la pieza suelta; `null` sin selección.
+ */
+internal fun focusKey(state: AnatomyUiState, piece: Piece?): String? =
+    state.selectedMuscle?.let { "${it.name}:${state.selectedSide ?: Side.RIGHT}" } ?: piece?.id
 
 class AnatomyViewModel : ViewModel() {
 
@@ -84,9 +98,9 @@ class AnatomyViewModel : ViewModel() {
     /** Un toque en el cuerpo: `null` (el fondo) quita la selección. */
     fun pick(piece: Piece?) = _state.update {
         when {
-            piece == null -> it.copy(selectedMuscle = null, selectedPieceIndex = null)
-            piece.muscle != null -> it.copy(selectedMuscle = piece.muscle, selectedPieceIndex = null)
-            else -> it.copy(selectedMuscle = null, selectedPieceIndex = piece.index)
+            piece == null -> it.copy(selectedMuscle = null, selectedPieceIndex = null, selectedSide = null)
+            piece.muscle != null -> it.copy(selectedMuscle = piece.muscle, selectedPieceIndex = null, selectedSide = piece.side)
+            else -> it.copy(selectedMuscle = null, selectedPieceIndex = piece.index, selectedSide = piece.side)
         }
     }
 
@@ -96,10 +110,10 @@ class AnatomyViewModel : ViewModel() {
      */
     fun selectFromList(muscle: Muscle, model: AnatomyModel?) = _state.update {
         val layer = model?.piecesOf(muscle)?.minOfOrNull { piece -> piece.layer } ?: it.visibleFromLayer
-        it.copy(selectedMuscle = muscle, selectedPieceIndex = null, visibleFromLayer = layer)
+        it.copy(selectedMuscle = muscle, selectedPieceIndex = null, selectedSide = null, visibleFromLayer = layer)
     }
 
-    fun clearSelection() = _state.update { it.copy(selectedMuscle = null, selectedPieceIndex = null) }
+    fun clearSelection() = _state.update { it.copy(selectedMuscle = null, selectedPieceIndex = null, selectedSide = null) }
 
     fun setLayer(layer: Int) = _state.update { it.copy(visibleFromLayer = layer.coerceIn(0, 2)) }
 }

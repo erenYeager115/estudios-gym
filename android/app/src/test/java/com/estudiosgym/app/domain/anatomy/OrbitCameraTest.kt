@@ -68,7 +68,7 @@ class OrbitCameraTest {
         val camera = OrbitCamera()
         camera.frame(points, 0.5f)
         camera.rotate(1f, 0.2f)
-        camera.zoom(2f)
+        camera.zoomAt(2f, 0f, 0f)
         val yaw = camera.yaw
         camera.refit(points, 2f)
         val reference = OrbitCamera().also { it.frame(points, 2f) }
@@ -98,7 +98,7 @@ class OrbitCameraTest {
         camera.frame(boxMin, boxMax, 0.5f)
         val portraitDistance = camera.distance
         camera.rotate(1f, 0.3f)   // el usuario gira y acerca
-        camera.zoom(2f)
+        camera.zoomAt(2f, 0f, 0f)
         val yaw = camera.yaw
         val pitch = camera.pitch
         val zoomRatio = camera.distance / portraitDistance
@@ -149,30 +149,6 @@ class OrbitCameraTest {
         assertEquals(Math.sin(7.25), Math.sin(camera.yaw.toDouble()), 1e-4)
     }
 
-    @Test fun zoomRespectsLimits() {
-        val camera = OrbitCamera()
-        camera.zoom(1000f)
-        assertEquals(camera.minDistance, camera.distance, 1e-3f)
-        camera.zoom(0.0001f)
-        assertEquals(camera.maxDistance, camera.distance, 1e-3f)
-    }
-
-    @Test fun zoomFactorAboveOneGetsCloser() {
-        val camera = OrbitCamera(distance = 3000f)
-        camera.zoom(2f)
-        assertEquals(1500f, camera.distance, 1e-3f)
-        camera.zoom(0.5f)
-        assertEquals(3000f, camera.distance, 1e-3f)
-    }
-
-    @Test fun invalidZoomFactorIsIgnored() {
-        val camera = OrbitCamera(distance = 3000f)
-        camera.zoom(0f)
-        camera.zoom(Float.NaN)
-        camera.zoom(-2f)
-        assertEquals(3000f, camera.distance, 1e-3f)
-    }
-
     @Test fun yawZeroSeesTheChestAndYawPiTheBack() {
         // Pecho: y menor (el cuerpo mira hacia −y). Con yaw 0 la cámara está en −y y el pecho queda delante.
         val chest = Vec3(0f, -100f, 1300f)
@@ -215,7 +191,7 @@ class OrbitCameraTest {
         camera.frame(boxMin, boxMax, 0.5f)
         val distance = camera.distance
         camera.rotate(2f, 0.5f)
-        camera.zoom(3f)
+        camera.zoomAt(3f, 0f, 0f)
         camera.reset()
         assertEquals(0f, camera.yaw, 1e-6f)
         assertEquals(0.1f, camera.pitch, 1e-6f)
@@ -226,7 +202,7 @@ class OrbitCameraTest {
     @Test fun resetWithoutFramingGoesBackToTheConstructorValues() {
         val camera = OrbitCamera(yaw = 0f, pitch = 0.1f, distance = 3000f, target = Vec3(0f, 0f, 800f))
         camera.rotate(1f, 1f)
-        camera.zoom(2f)
+        camera.zoomAt(2f, 0f, 0f)
         camera.reset()
         assertEquals(3000f, camera.distance, 1e-3f)
         assertEquals(800f, camera.target.z, 1e-3f)
@@ -237,7 +213,7 @@ class OrbitCameraTest {
         val a = OrbitCamera()
         a.frame(boxMin, boxMax, 0.5f)
         a.rotate(1.2f, -0.3f)
-        a.zoom(1.5f)
+        a.zoomAt(1.5f, 0f, 0f)
         val b = OrbitCamera()
         b.restore(a.snapshot())
         assertEquals(a.yaw, b.yaw, 0f)
@@ -428,7 +404,7 @@ class OrbitCameraTest {
 
     @Test fun refitWithoutMovingStillRecentres() {
         val camera = framed()
-        camera.zoom(2f)
+        camera.zoomAt(2f, 0f, 0f)
         val max = Vec3(300f, 150f, 1400f)
         camera.refit(bodyMin, max, 1.6f)
         assertEquals(700f, camera.target.z, 1e-3f)
@@ -465,11 +441,6 @@ class OrbitCameraTest {
         camera.moveTo(CameraView(0f, 0f, 250f, Vec3(0f, 0f, 900f)))
         val restored = OrbitCamera().also { it.restore(camera.snapshot()) }
         assertEquals(250f, restored.distance, 0f)
-        // `zoom` no aleja al pedir acercar desde una vista más cercana que su mínimo.
-        restored.zoom(1.2f)
-        assertEquals(250f, restored.distance, 0f)
-        restored.zoom(0.5f)
-        assertEquals(500f, restored.distance, 1e-3f)
     }
 
     @Test fun moveToDoesNotChangeTheResetView() {

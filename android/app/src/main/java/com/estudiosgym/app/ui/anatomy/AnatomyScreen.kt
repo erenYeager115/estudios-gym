@@ -1,8 +1,5 @@
 package com.estudiosgym.app.ui.anatomy
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,6 +52,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.ui.components.fitScale
@@ -63,6 +61,9 @@ import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyFormatException
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.BodyLook
+import com.estudiosgym.app.domain.anatomy.CameraView
+import com.estudiosgym.app.domain.anatomy.focusBox
+import com.estudiosgym.app.domain.anatomy.focusYaw
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.SceneState
@@ -70,8 +71,6 @@ import com.estudiosgym.app.domain.anatomy.lookAfterPick
 import com.estudiosgym.app.domain.anatomy.shownLook
 import com.estudiosgym.app.domain.training.Muscle
 import kotlin.math.PI
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 /** Guarda la cámara al girar la pantalla para que el cuerpo siga como el usuario lo dejó. */
 internal val CameraSaver = Saver<OrbitCamera, FloatArray>(
@@ -79,10 +78,10 @@ internal val CameraSaver = Saver<OrbitCamera, FloatArray>(
     restore = { OrbitCamera().also { camera -> camera.restore(it) } },
 )
 
-private val LAYER_LABELS = listOf("Superficial", "Intermedia", "Profunda")
+/** El ancho de la columna de controles en horizontal. */
+private val LANDSCAPE_COLUMN = 360.dp
 
-/** Altura fija de la tarjeta de selección: así elegir o quitar un músculo no cambia el tamaño del 3D. */
-private val CARD_HEIGHT = 76.dp
+private val LAYER_LABELS = listOf("Superficial", "Intermedia", "Profunda")
 
 /**
  * Pantalla de Anatomía: el cuerpo en 3D con Frente/Espalda, Capas, Lista y los aspectos «Animación» y «Anatomía». En el
@@ -154,25 +153,19 @@ private fun Body(
 ) {
     val camera = rememberSaveable(saver = CameraSaver) { OrbitCamera() }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
-    var redraw by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val turning = remember { arrayOfNulls<Job>(1) }
+    val context = LocalContext.current
+    val motion = remember(camera) { CameraMotion(scope, camera) { systemAnimationsOff(context) } }
+    // Qué se acercó con «Acercar» (ver `focusKey`); el doble toque lo borra.
+    var focusedOn by rememberSaveable { mutableStateOf<String?>(null) }
 
-    /** Gira la cámara hasta `yaw` por el lado corto, animado. */
+    /** La vista a la que va la cámara: la de ahora, o el destino si está en movimiento. */
+    fun heading() = motion.destination ?: camera.view()
+
+    /** Gira la cámara hasta `yaw` por el lado corto, alrededor de lo que se esté mirando. */
     fun turnTo(yaw: Float) {
-        turning[0]?.cancel()
-        turning[0] = scope.launch {
-            val twoPi = (2 * PI).toFloat()
-            var delta = (yaw - camera.yaw) % twoPi
-            if (delta > PI) delta -= twoPi
-            if (delta < -PI) delta += twoPi
-            var done = 0f
-            Animatable(0f).animateTo(1f, tween(450, easing = FastOutSlowInEasing)) {
-                camera.rotate(delta * value - done, 0f)
-                done = delta * value
-                redraw++
-            }
-        }
+        val now = heading()
+        motion.go(CameraView(yaw, now.pitch, now.distance, now.target))
     }
 
     val skin = rememberSkin()
@@ -180,7 +173,6 @@ private fun Body(
     val shown = shownLook(look, skin.model)
 
     val selectedPiece = state.selectedPieceIndex?.let { model.pieces.getOrNull(it) }
-    val context = LocalContext.current
     // Solo en depuración: una postura fija desde un archivo (ver `AnatomyDebug.pose`). En release es siempre `null`.
     val pose = remember(model) { AnatomyDebug.pose(context, null) }
     val scene = remember(model, state, pose) {
@@ -199,8 +191,32 @@ private fun Body(
             lookButtons = { BodyLookButtons(skin, look, setLook, Modifier.fillMaxWidth()) },
         )
     }
-    val card = @Composable {
-        SelectionCard(model, state, onOpenMuscle)
+    val selectedKey = focusKey(state, selectedPiece)
+    val focused = focusedOn != null && (selectedKey == null || selectedKey == focusedOn)
+
+    /** Encuadra lo elegido desde su lado visible. */
+    fun zoomIn() {
+        val (min, max) = focusBox(model, state.selectedMuscle, state.selectedSide, selectedPiece) ?: return
+        val facing = state.selectedMuscle?.let { facingYaw(model, it) } ?: facingYaw(model, selectedPiece ?: return)
+        motion.go(camera.viewOf(min, max, focusYaw(facing, camera.yaw), camera.homeView().pitch))
+        focusedOn = selectedKey
+    }
+
+    /** Vuelve a la distancia y al centro de la vista inicial sin deshacer el giro. */
+    fun zoomOut() {
+        val home = camera.homeView()
+        val now = heading()
+        motion.go(CameraView(now.yaw, now.pitch, home.distance, home.target))
+        focusedOn = null
+    }
+
+    val zoom: Pair<String, () -> Unit>? = when {
+        focused -> "Ver entero" to ::zoomOut
+        selectedKey != null -> "Acercar" to ::zoomIn
+        else -> null
+    }
+    val card = @Composable { size: CardSize ->
+        SelectionCard(model, state, size, zoom, onOpenMuscle)
     }
     val body = @Composable { modifier: Modifier, embedded: Boolean ->
         Box(modifier) {
@@ -209,7 +225,7 @@ private fun Body(
                 scene = scene,
                 camera = camera,
                 modifier = Modifier.fillMaxSize(),
-                redraw = redraw,
+                redraw = motion.frames,
                 embedded = embedded,
                 look = look,
                 skin = skin.model,
@@ -217,6 +233,11 @@ private fun Body(
                     viewModel.pick(piece)
                     val next = lookAfterPick(shown, piece)
                     if (next != shown) setLook(next)
+                },
+                onTouch = motion::stop,
+                onReset = {
+                    motion.stop()
+                    focusedOn = null
                 },
                 onUnavailable = onUnavailable,
             )
@@ -232,22 +253,21 @@ private fun Body(
                     BodyCredits(Modifier.padding(vertical = 4.dp))
                 }
                 Column(
-                    Modifier.width(360.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+                    Modifier.width(LANDSCAPE_COLUMN).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     controls()
-                    card()
+                    card(cardSize(LANDSCAPE_COLUMN - 24.dp))
                 }
             }
         } else {
             // Con letra muy grande o pantalla baja no cabe todo: la página entera se desplaza y el cuerpo tiene un alto fijo.
             var controlsHeight by remember { mutableIntStateOf(0) }
             var creditsHeight by remember { mutableIntStateOf(0) }
-            val type = MaterialTheme.typography
+            // El alto de la tarjeta sale de su texto más largo, no de la selección: elegir un músculo no cambia de modo.
+            val size = cardSize(maxWidth - 24.dp)
             val scrolls = with(LocalDensity.current) {
-                // La tarjeta se calcula con su texto más largo, no con la selección: elegir un músculo no cambia de modo.
-                val cardHeight = maxOf(CARD_HEIGHT, type.titleMedium.lineHeight.toDp() + type.bodySmall.lineHeight.toDp() * 2)
-                pageMustScroll(maxHeight.value, controlsHeight.toDp().value, cardHeight.value, creditsHeight.toDp().value)
+                pageMustScroll(maxHeight.value, controlsHeight.toDp().value, size.height.value, creditsHeight.toDp().value)
             }
             val page = rememberScrollState()
             Column(
@@ -259,7 +279,7 @@ private fun Body(
                 val bodySize = if (scrolls) Modifier.height(SCROLLING_BODY_HEIGHT) else Modifier.weight(1f)
                 // Hasta saber lo que ocupa el resto no se crea la vista 3D: así no se crea en un modo para rehacerla en el otro.
                 if (controlsHeight > 0 && creditsHeight > 0) body(bodySize.fillMaxWidth(), scrolls) else Spacer(bodySize)
-                card()
+                card(size)
                 // Sin desplazar la página, los créditos se limitan y se leen desplazando: si no, se comerían el cuerpo.
                 val creditsBox = if (scrolls) Modifier else Modifier.heightIn(max = CREDITS_MAX_HEIGHT).verticalScroll(rememberScrollState())
                 BodyCredits(Modifier.padding(bottom = 8.dp).then(creditsBox).onSizeChanged { creditsHeight = it.height })
@@ -359,9 +379,47 @@ private fun LayerSelector(layer: Int, onLayer: (Int) -> Unit, enabled: Boolean) 
     }
 }
 
-/** Nombre del músculo o pieza elegida y «Ver ficha» si es de los 27; sin selección, una pista. */
+/** Cómo se dibuja la tarjeta de selección: su alto y si los botones van en línea propia. */
+private class CardSize(val height: Dp, val buttonsBelow: Boolean)
+
+/** El relleno a los lados de los botones de la tarjeta. */
+private val CARD_BUTTON_PADDING = 10.dp
+
+/** Lo que ocupa la tarjeta de un ancho dado con la letra de ahora. */
 @Composable
-private fun SelectionCard(model: AnatomyModel, state: AnatomyUiState, onOpenMuscle: (Muscle) -> Unit) {
+private fun cardSize(width: Dp): CardSize {
+    val type = MaterialTheme.typography
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return with(density) {
+        val below = cardButtonsBelow(width.value, density.fontScale)
+        val buttons = if (below) {
+            // Los dos botones más anchos que pueden salir juntos; si no caben en una línea, van en dos.
+            val widths = listOf("Ver entero", "Ver ficha").sumOf {
+                maxOf(58f, measurer.measure(it, type.labelLarge).size.width.toDp().value + 2 * CARD_BUTTON_PADDING.value).toDouble()
+            }
+            val rows = if (widths + 8 <= width.value - 32) 1 else 2
+            rows * maxOf(48f, type.labelLarge.lineHeight.toDp().value + 16f)
+        } else {
+            0f
+        }
+        CardSize(selectionCardHeight(type.titleMedium.lineHeight.toDp().value, type.bodySmall.lineHeight.toDp().value, buttons).dp, below)
+    }
+}
+
+/**
+ * Nombre del músculo o pieza elegida, «Acercar» o «Ver entero» (`zoom`) y «Ver ficha» si es de los 27; sin selección, una
+ * pista.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SelectionCard(
+    model: AnatomyModel,
+    state: AnatomyUiState,
+    size: CardSize,
+    zoom: Pair<String, () -> Unit>?,
+    onOpenMuscle: (Muscle) -> Unit,
+) {
     val muscle = state.selectedMuscle
     val piece = state.selectedPieceIndex?.let { model.pieces.getOrNull(it) }
     val title: String
@@ -380,26 +438,34 @@ private fun SelectionCard(model: AnatomyModel, state: AnatomyUiState, onOpenMusc
             detail = "Gira con un dedo, acerca con dos. Doble toque: vista inicial."
         }
     }
-    Card(Modifier.fillMaxWidth().heightIn(min = CARD_HEIGHT)) {
+    val hasButtons = zoom != null || muscle != null
+    val buttons = @Composable {
+        val padding = PaddingValues(horizontal = CARD_BUTTON_PADDING)
+        if (zoom != null) FilledTonalButton(onClick = zoom.second, contentPadding = padding) { Text(zoom.first) }
+        if (muscle != null) Button(onClick = { onOpenMuscle(muscle) }, contentPadding = padding) { Text("Ver ficha") }
+    }
+    Card(Modifier.fillMaxWidth().heightIn(min = size.height)) {
         // Ancho completo y alto mínimo, no fillMaxSize: en vertical la tarjeta se mide antes que el cuerpo (que lleva
         // weight) y con fillMaxSize se quedaría todo el alto libre. El mínimo va aquí porque la Card no lo pasa a su contenido.
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = CARD_HEIGHT).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = size.height).padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
-            Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (hasButtons) 2 else 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!size.buttonsBelow) buttons()
             }
-            if (muscle != null) {
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = { onOpenMuscle(muscle) }) { Text("Ver ficha") }
+            if (size.buttonsBelow && hasButtons) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { buttons() }
             }
         }
     }

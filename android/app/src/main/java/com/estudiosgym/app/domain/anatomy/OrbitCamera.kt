@@ -23,7 +23,7 @@ class OrbitCamera(
     var distance: Float = 3000f,
     var target: Vec3 = Vec3(0f, 0f, 800f),
 ) {
-    /** Lo más cerca que llegan [frame], [refit] y [zoom]; [zoomAt], [viewOf] y [moveTo] bajan hasta 150 mm. */
+    /** Lo más cerca que llegan [frame] y [refit]; [zoomAt], [viewOf] y [moveTo] bajan hasta 150 mm. */
     val minDistance = 400f
     val maxDistance = 8000f
 
@@ -51,14 +51,6 @@ class OrbitCamera(
         if (!dxRad.isFinite() || !dyRad.isFinite()) return
         yaw = wrapAngle(yaw + dxRad)
         pitch = (pitch + dyRad).coerceIn(-MAX_PITCH, MAX_PITCH)
-    }
-
-    /** `factor` > 1 acerca (la distancia se divide), < 1 aleja; se queda entre [minDistance] y [maxDistance]. */
-    @Synchronized
-    fun zoom(factor: Float) {
-        if (!factor.isFinite() || factor <= 0f) return
-        // Desde una vista ya más cercana que el mínimo, pedir acercar no la aleja.
-        distance = (distance / factor).coerceIn(min(minDistance, distance), maxDistance)
     }
 
     /**

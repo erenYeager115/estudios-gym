@@ -14,6 +14,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.PI
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -209,6 +210,45 @@ class AnatomyViewModelTest {
         vm.pick(pieces[4])
         vm.selectFromList(Muscle.SERRATUS, tiny)
         assertNull(vm.state.value.selectedPieceIndex)
+    }
+
+    // --- El lado elegido y lo acercado ---
+
+    @Test fun pickingKeepsTheSideTouched() {
+        val vm = AnatomyViewModel()
+        vm.pick(pieces[0])
+        assertEquals(Side.LEFT, vm.state.value.selectedSide)
+        vm.pick(pieces[1])
+        assertEquals(Side.RIGHT, vm.state.value.selectedSide)
+        vm.pick(pieces[7]) // también una pieza sin ficha
+        assertEquals(Side.LEFT, vm.state.value.selectedSide)
+    }
+
+    @Test fun selectingFromTheListHasNoSide() {
+        val vm = AnatomyViewModel()
+        vm.pick(pieces[0])
+        vm.selectFromList(Muscle.SERRATUS, tiny)
+        assertNull(vm.state.value.selectedSide)
+    }
+
+    @Test fun theBackgroundAndClearingForgetTheSide() {
+        val vm = AnatomyViewModel()
+        vm.pick(pieces[0])
+        vm.pick(null)
+        assertNull(vm.state.value.selectedSide)
+        vm.pick(pieces[0])
+        vm.clearSelection()
+        assertNull(vm.state.value.selectedSide)
+    }
+
+    @Test fun focusKeyTellsSidesAndPiecesApart() {
+        fun key(muscle: Muscle?, side: Side?, piece: Piece?) = focusKey(AnatomyUiState(selectedMuscle = muscle, selectedSide = side), piece)
+        val biceps = Muscle.BICEPS_BRACHII
+        // Sin lado se acerca el derecho: tocarlo después no es elegir otra cosa.
+        assertEquals(key(biceps, null, null), key(biceps, Side.RIGHT, null))
+        assertNotEquals(key(biceps, Side.LEFT, null), key(biceps, Side.RIGHT, null))
+        assertNotEquals(key(null, Side.LEFT, pieces[7]), key(null, Side.RIGHT, pieces[8]))
+        assertNull(key(null, null, null))
     }
 
     // --- Con el modelo real ---
