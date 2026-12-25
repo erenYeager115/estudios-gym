@@ -6,6 +6,7 @@ import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
 import com.estudiosgym.app.domain.anatomy.Side
+import com.estudiosgym.app.domain.anatomy.framedSide
 import com.estudiosgym.app.domain.anatomy.isVisible
 import com.estudiosgym.app.domain.normalize
 import com.estudiosgym.app.domain.training.Muscle
@@ -84,11 +85,11 @@ data class AnatomyUiState(
 )
 
 /**
- * Qué es lo elegido, para saber si ya está acercado: el músculo y su lado (sin lado, el derecho, que es el que se encuadra)
- * o la pieza suelta; `null` sin selección.
+ * Qué es lo elegido, para saber si ya está acercado: el músculo y el lado que se encuadra (ver `framedSide`) o la pieza
+ * suelta; `null` sin selección.
  */
-internal fun focusKey(state: AnatomyUiState, piece: Piece?): String? =
-    state.selectedMuscle?.let { "${it.name}:${state.selectedSide ?: Side.RIGHT}" } ?: piece?.id
+internal fun focusKey(model: AnatomyModel, state: AnatomyUiState, piece: Piece?): String? =
+    state.selectedMuscle?.let { "${it.name}:${framedSide(model, it, state.selectedSide) ?: "BOTH"}" } ?: piece?.id
 
 class AnatomyViewModel : ViewModel() {
 

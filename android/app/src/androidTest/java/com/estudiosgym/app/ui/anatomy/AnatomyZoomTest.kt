@@ -1,6 +1,7 @@
 package com.estudiosgym.app.ui.anatomy
 
 import android.app.UiAutomation
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -68,18 +69,44 @@ class AnatomyZoomTest {
         return Rect().also { node!!.getBoundsInScreen(it) }
     }
 
+    /** Espera a que la ventana esté en horizontal (más ancha que alta) o en vertical. */
+    private fun waitForWindow(landscape: Boolean) {
+        fun window() = Rect().also { instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(it) }
+        val limit = SystemClock.uptimeMillis() + 15_000
+        var seen = window()
+        while ((seen.isEmpty || (seen.width() > seen.height()) != landscape) && SystemClock.uptimeMillis() < limit) {
+            Thread.sleep(100)
+            seen = window()
+        }
+        assertTrue("la ventana no giró (horizontal: $landscape): $seen", !seen.isEmpty && (seen.width() > seen.height()) == landscape)
+    }
+
+    /** Los píxeles de la pantalla donde está el cuerpo en 3D. */
+    private fun bodyPixels(): IntArray {
+        val bounds = body()
+        val shot = instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        assertTrue("el cuerpo no está en pantalla: $bounds", bounds.intersect(0, 0, shot.width, shot.height))
+        return IntArray(bounds.width() * bounds.height()).also {
+            shot.getPixels(it, 0, bounds.width(), bounds.left, bounds.top, bounds.width(), bounds.height())
+        }
+    }
+
     private fun chooseBiceps() {
         waitFor("pestaña Anatomía") { "Anatomía" in it }
         click("Anatomía")
         waitFor("botón Lista") { "Lista" in it }
+        chooseFromList("Bíceps", "Bíceps braquial")
+        waitFor("la tarjeta con «Acercar»") { "Acercar" in it && "Ver ficha" in it }
+    }
+
+    private fun chooseFromList(search: String, muscle: String) {
         click("Lista")
         waitFor("campo de búsqueda") { "Buscar músculo" in it }
         val field = nodes().first { it.isEditable }
-        val text = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Bíceps") }
+        val text = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, search) }
         assertTrue("no se pudo escribir en la búsqueda", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text))
-        waitFor("«Bíceps braquial» en la lista") { "Bíceps braquial" in it }
-        click("Bíceps braquial")
-        waitFor("la tarjeta con «Acercar»") { "Acercar" in it && "Ver ficha" in it }
+        waitFor("«$muscle» en la lista") { muscle in it }
+        click(muscle)
     }
 
     private fun tap(x: Float, y: Float) {
@@ -122,8 +149,10 @@ class AnatomyZoomTest {
             waitFor("«Ver entero»") { "Ver entero" in it && "Acercar" !in it }
             rotated = true
             assertTrue(instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90))
-            waitFor("en horizontal sigue «Ver entero»") { "Ver entero" in it && "Bíceps braquial" in it && body().width() > body().height() / 2 }
+            waitForWindow(landscape = true)
+            waitFor("en horizontal sigue «Ver entero»") { "Ver entero" in it && "Bíceps braquial" in it }
             assertTrue(instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0))
+            waitForWindow(landscape = false)
             waitFor("de vuelta en vertical") { "Ver entero" in it && "Capas" in it }
             click("Ver entero")
             waitFor("otra vez «Acercar»") { "Acercar" in it && "Ver entero" !in it }
@@ -135,9 +164,23 @@ class AnatomyZoomTest {
             chooseBiceps()
             Thread.sleep(1500) // que termine el giro
             val bounds = body()
+            val before = bodyPixels()
             pinchOut(bounds.exactCenterX(), bounds.exactCenterY())
             Thread.sleep(1000) // más que la espera de un toque suelto
+            val after = bodyPixels()
+            val changed = before.indices.count { before[it] != after[it] }
+            assertTrue("el pellizco no movió la cámara: $changed de ${before.size} píxeles", changed > before.size / 20)
             waitFor("la misma selección") { "Bíceps braquial" in it && "Ver ficha" in it && "Acercar" in it }
+        }
+    }
+
+    @Test fun choosingAnotherMuscleWhileZoomedGoesStraightToIt() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            chooseBiceps()
+            click("Acercar")
+            waitFor("«Ver entero»") { "Ver entero" in it }
+            chooseFromList("Rombo", "Romboides") // lo escrito no debe ser igual al nombre
+            waitFor("el romboides ya acercado") { "Romboides" in it && "Ver entero" in it && "Acercar" !in it }
         }
     }
 

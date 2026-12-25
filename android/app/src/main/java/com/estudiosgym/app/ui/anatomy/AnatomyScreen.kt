@@ -65,8 +65,10 @@ import com.estudiosgym.app.domain.anatomy.CameraView
 import com.estudiosgym.app.domain.anatomy.focusBox
 import com.estudiosgym.app.domain.anatomy.focusYaw
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
+import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.SceneState
+import com.estudiosgym.app.domain.anatomy.Side
 import com.estudiosgym.app.domain.anatomy.lookAfterPick
 import com.estudiosgym.app.domain.anatomy.shownLook
 import com.estudiosgym.app.domain.training.Muscle
@@ -191,16 +193,18 @@ private fun Body(
             lookButtons = { BodyLookButtons(skin, look, setLook, Modifier.fillMaxWidth()) },
         )
     }
-    val selectedKey = focusKey(state, selectedPiece)
+    val selectedKey = focusKey(model, state, selectedPiece)
     val focused = focusedOn != null && (selectedKey == null || selectedKey == focusedOn)
 
-    /** Encuadra lo elegido desde su lado visible. */
-    fun zoomIn() {
-        val (min, max) = focusBox(model, state.selectedMuscle, state.selectedSide, selectedPiece) ?: return
-        val facing = state.selectedMuscle?.let { facingYaw(model, it) } ?: facingYaw(model, selectedPiece ?: return)
-        motion.go(camera.viewOf(min, max, focusYaw(facing, camera.yaw), camera.homeView().pitch))
-        focusedOn = selectedKey
+    /** Encuadra un músculo o una pieza suelta desde su lado visible y apunta qué quedó acercado (`key`). */
+    fun focusOn(muscle: Muscle?, side: Side?, piece: Piece?, key: String?) {
+        val (min, max) = focusBox(model, muscle, side, piece) ?: return
+        val facing = muscle?.let { facingYaw(model, it) } ?: facingYaw(model, piece ?: return)
+        motion.go(camera.viewOf(min, max, focusYaw(facing, heading().yaw), camera.homeView().pitch))
+        focusedOn = key
     }
+
+    fun zoomIn() = focusOn(state.selectedMuscle, state.selectedSide, selectedPiece, selectedKey)
 
     /** Vuelve a la distancia y al centro de la vista inicial sin deshacer el giro. */
     fun zoomOut() {
@@ -245,6 +249,7 @@ private fun Body(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
+        val screenWidth = maxWidth
         if (maxWidth > maxHeight) {
             // Horizontal: el cuerpo ocupa el alto entero (con la atribución debajo) y los controles van en una columna al lado.
             Row(Modifier.fillMaxSize()) {
@@ -257,7 +262,7 @@ private fun Body(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     controls()
-                    card(cardSize(LANDSCAPE_COLUMN - 24.dp))
+                    card(cardSize(screenWidth, LANDSCAPE_COLUMN - 24.dp))
                 }
             }
         } else {
@@ -265,7 +270,7 @@ private fun Body(
             var controlsHeight by remember { mutableIntStateOf(0) }
             var creditsHeight by remember { mutableIntStateOf(0) }
             // El alto de la tarjeta sale de su texto más largo, no de la selección: elegir un músculo no cambia de modo.
-            val size = cardSize(maxWidth - 24.dp)
+            val size = cardSize(screenWidth, screenWidth - 24.dp)
             val scrolls = with(LocalDensity.current) {
                 pageMustScroll(maxHeight.value, controlsHeight.toDp().value, size.height.value, creditsHeight.toDp().value)
             }
@@ -295,7 +300,12 @@ private fun Body(
                 // Como al tocar: con la piel dañada o cargando ya se ven los músculos y la preferencia se queda como está.
                 if (shown != BodyLook.MUSCLES) setLook(BodyLook.MUSCLES)
                 sheetOpen = false
-                turnTo(facingYaw(model, muscle))
+                // Estando acercado se va directo al nuevo; si no, solo se gira hacia él.
+                if (focusedOn != null) {
+                    focusOn(muscle, null, null, focusKey(model, AnatomyUiState(selectedMuscle = muscle), null))
+                } else {
+                    turnTo(facingYaw(model, muscle))
+                }
             },
         )
     }
@@ -385,14 +395,14 @@ private class CardSize(val height: Dp, val buttonsBelow: Boolean)
 /** El relleno a los lados de los botones de la tarjeta. */
 private val CARD_BUTTON_PADDING = 10.dp
 
-/** Lo que ocupa la tarjeta de un ancho dado con la letra de ahora. */
+/** Lo que ocupa la tarjeta de un ancho dado, en una pantalla de `screenWidth`, con la letra de ahora. */
 @Composable
-private fun cardSize(width: Dp): CardSize {
+private fun cardSize(screenWidth: Dp, width: Dp): CardSize {
     val type = MaterialTheme.typography
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     return with(density) {
-        val below = cardButtonsBelow(width.value, density.fontScale)
+        val below = cardButtonsBelow(screenWidth.value, density.fontScale)
         val buttons = if (below) {
             // Los dos botones más anchos que pueden salir juntos; si no caben en una línea, van en dos.
             val widths = listOf("Ver entero", "Ver ficha").sumOf {

@@ -20,12 +20,12 @@ private const val MIN_CARD_HEIGHT = 76f
 /** El relleno de arriba y abajo de la tarjeta, sumados. */
 private const val CARD_PADDING = 8f
 
-/** Por debajo de este ancho de tarjeta, o por encima de esta escala de letra, los botones van en línea propia. */
-private const val NARROW_CARD = 340f
+/** Por debajo de este ancho de pantalla, o por encima de esta escala de letra, los botones de la tarjeta van en línea propia. */
+private const val NARROW_SCREEN = 340f
 private const val BIG_TEXT = 1.3f
 
 /** Si los botones de la tarjeta de selección van debajo del texto en vez de a su derecha. */
-internal fun cardButtonsBelow(cardWidth: Float, fontScale: Float): Boolean = fontScale > BIG_TEXT || cardWidth < NARROW_CARD
+internal fun cardButtonsBelow(screenWidth: Float, fontScale: Float): Boolean = fontScale > BIG_TEXT || screenWidth < NARROW_SCREEN
 
 /**
  * El alto de la tarjeta de selección, en dp: el de su texto más largo (título y detalle de dos líneas) más lo que ocupen

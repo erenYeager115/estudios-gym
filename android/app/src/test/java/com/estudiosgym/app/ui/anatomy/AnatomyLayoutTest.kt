@@ -31,8 +31,8 @@ class AnatomyLayoutTest {
     }
 
     @Test fun buttonsGoBelowWithBigTextOrANarrowCard() {
-        assertFalse(cardButtonsBelow(cardWidth = 340f, fontScale = 1.3f))
-        assertTrue(cardButtonsBelow(cardWidth = 339f, fontScale = 1f))
-        assertTrue(cardButtonsBelow(cardWidth = 400f, fontScale = 1.31f))
+        assertFalse(cardButtonsBelow(screenWidth = 340f, fontScale = 1.3f))
+        assertTrue(cardButtonsBelow(screenWidth = 339f, fontScale = 1f))
+        assertTrue(cardButtonsBelow(screenWidth = 400f, fontScale = 1.31f))
     }
 }

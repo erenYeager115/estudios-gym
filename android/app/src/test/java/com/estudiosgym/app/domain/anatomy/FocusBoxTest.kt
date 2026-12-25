@@ -22,14 +22,30 @@ class FocusBoxTest {
         assertTrue("derecho en x < 0: $rightMin $rightMax", rightMin.x < 0f && rightMax.x < 0f)
     }
 
-    @Test fun withoutSideTheRightOneIsFramed() =
-        assertEquals(box(Muscle.BICEPS_BRACHII, Side.RIGHT), box(Muscle.BICEPS_BRACHII, null))
+    @Test fun withoutSideTheRightOneIsFramed() {
+        for (m in listOf(Muscle.BICEPS_BRACHII, Muscle.SOLEUS, Muscle.ROTATOR_CUFF)) assertEquals("$m", box(m, Side.RIGHT), box(m, null))
+    }
 
-    /** El recto abdominal se divide en la línea media: el lado derecho llega hasta el centro. */
-    @Test fun rectusAbdominisReachesTheCentre() {
-        val (min, max) = box(Muscle.RECTUS_ABDOMINIS)!!
-        assertEquals(0f, max.x, 1f)
-        assertTrue(min.x < 0f)
+    /** Los que llegan a la línea media por los dos lados se encuadran enteros cuando no hay lado tocado. */
+    @Test fun withoutSideMidlineMusclesAreFramedWhole() {
+        val whole = Muscle.entries.filter { m ->
+            val (min, max) = box(m)!!
+            min.x < -1f && max.x > 10f
+        }
+        assertEquals(
+            listOf(
+                Muscle.LATS, Muscle.TRAPS_UPPER, Muscle.TRAPS_MID, Muscle.RHOMBOIDS, Muscle.ERECTORS, Muscle.RECTUS_ABDOMINIS,
+                Muscle.GLUTE_MAX,
+            ),
+            whole,
+        )
+    }
+
+    @Test fun aTouchedSideOfAMidlineMuscleIsStillFramedAlone() {
+        val (leftMin, leftMax) = box(Muscle.RHOMBOIDS, Side.LEFT)!!
+        val (rightMin, rightMax) = box(Muscle.RHOMBOIDS, Side.RIGHT)!!
+        assertTrue("$leftMin $leftMax", leftMin.x >= -1f && leftMax.x > 50f)
+        assertTrue("$rightMin $rightMax", rightMax.x <= 1f && rightMin.x < -50f)
     }
 
     /** Las piezas del centro entran con las del lado que sea. */
@@ -42,6 +58,7 @@ class FocusBoxTest {
             Vec3(-9f, 0f, 0f), Vec3(9f, 1f, 1f), ByteBuffer.allocate(0), ByteBuffer.allocate(0), 18,
             Skeleton(listOf(Joint2("root", null, Vec3(0f, 0f, 0f), emptyMap(), emptyMap()))),
         )
+        // Sin lado: este no llega a la línea media con sus lados, así que el derecho y el centro.
         assertEquals(Vec3(-9f, 0f, 0f) to Vec3(2f, 1f, 1f), focusBox(model, Muscle.ERECTORS, null, null))
         assertEquals(Vec3(-1f, 0f, 0f) to Vec3(9f, 1f, 1f), focusBox(model, Muscle.ERECTORS, Side.LEFT, null))
     }
@@ -81,17 +98,17 @@ class FocusBoxTest {
 
     private fun rad(degrees: Float) = (degrees * PI / 180).toFloat()
 
-    @Test fun upTo75DegreesTheCurrentTurnIsKept() {
-        assertEquals(rad(74f), focusYaw(0f, rad(74f)), 0f)
-        assertEquals(rad(-74f), focusYaw(0f, rad(-74f)), 0f)
-        assertEquals(0f, focusYaw(0f, rad(76f)), 0f)
-        assertEquals(0f, focusYaw(0f, rad(-76f)), 0f)
+    @Test fun upTo45DegreesTheCurrentTurnIsKept() {
+        assertEquals(rad(44f), focusYaw(0f, rad(44f)), 0f)
+        assertEquals(rad(-44f), focusYaw(0f, rad(-44f)), 0f)
+        assertEquals(0f, focusYaw(0f, rad(46f)), 0f)
+        assertEquals(0f, focusYaw(0f, rad(-46f)), 0f)
     }
 
     @Test fun theAngleGoesAroundTheBack() {
-        // De espalda (π) a −120° hay 60°; a −100° hay 80°.
-        assertEquals(rad(-120f), focusYaw(rad(180f), rad(-120f)), 0f)
-        assertEquals(rad(180f), focusYaw(rad(180f), rad(-100f)), 0f)
+        // De espalda (π) a −140° hay 40°; a −130° hay 50°.
+        assertEquals(rad(-140f), focusYaw(rad(180f), rad(-140f)), 0f)
+        assertEquals(rad(180f), focusYaw(rad(180f), rad(-130f)), 0f)
         assertEquals(rad(170f), focusYaw(rad(-170f), rad(170f)), 0f)
     }
 }

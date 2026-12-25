@@ -242,12 +242,14 @@ class AnatomyViewModelTest {
     }
 
     @Test fun focusKeyTellsSidesAndPiecesApart() {
-        fun key(muscle: Muscle?, side: Side?, piece: Piece?) = focusKey(AnatomyUiState(selectedMuscle = muscle, selectedSide = side), piece)
+        fun key(muscle: Muscle?, side: Side?, piece: Piece?) = focusKey(real, AnatomyUiState(selectedMuscle = muscle, selectedSide = side), piece)
         val biceps = Muscle.BICEPS_BRACHII
         // Sin lado se acerca el derecho: tocarlo después no es elegir otra cosa.
         assertEquals(key(biceps, null, null), key(biceps, Side.RIGHT, null))
         assertNotEquals(key(biceps, Side.LEFT, null), key(biceps, Side.RIGHT, null))
         assertNotEquals(key(null, Side.LEFT, pieces[7]), key(null, Side.RIGHT, pieces[8]))
+        // En los de la línea media, sin lado se encuadran los dos: tocar después un lado sí es otra cosa.
+        assertNotEquals(key(Muscle.RHOMBOIDS, null, null), key(Muscle.RHOMBOIDS, Side.RIGHT, null))
         assertNull(key(null, null, null))
     }
 
