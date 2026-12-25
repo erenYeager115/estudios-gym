@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -152,7 +153,7 @@ private fun Player(
                 // En una línea si caben; en la columna estrecha del lado, o con letra grande, el botón baja.
                 FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                     TimeText(seconds, clip.periodS, playing)
-                    BodyLookButtons(skin, look, setLook, Modifier.width(LOOK_BUTTONS_WIDTH))
+                    BodyLookButtons(skin, look, setLook, Modifier.width(LOOK_BUTTONS_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)))
                 }
             }
         }
