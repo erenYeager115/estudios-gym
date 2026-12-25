@@ -173,8 +173,7 @@ fun MuscleScreen(
         val index = zoneIndex ?: return@LaunchedEffect
         if (body == null || index == aimedZone) return@LaunchedEffect
         val zone = zones.getOrNull(index) ?: return@LaunchedEffect
-        val prefer = (motion.destination ?: camera.view()).yaw
-        val aim = withContext(Dispatchers.Default) { aimAtZone(body, muscle, zone, prefer) }
+        val aim = withContext(Dispatchers.Default) { aimAtZone(body, muscle, zone) }
         hideMuscle = aim.hideMuscle
         cameraMoved = true
         aimedZone = index

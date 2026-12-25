@@ -17,6 +17,10 @@ import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import com.estudiosgym.app.domain.anatomy.parseMuscleInfo
 import com.estudiosgym.app.domain.anatomy.parseZones
 import com.estudiosgym.app.domain.training.Muscle
+import com.estudiosgym.app.domain.anatomy.wrapAngle
+import kotlin.math.PI
+import kotlin.math.abs
+import com.estudiosgym.app.domain.anatomy.MIN_ZONE_SIGHT
 import java.io.File
 import java.nio.ByteBuffer
 import org.junit.Assert.assertArrayEquals
@@ -307,13 +311,54 @@ class MuscleSceneTest {
 
     @Test fun aimingAtAZoneFramesACubeAroundItAndNeverShrinksBelow160Mm() {
         for ((muscle, list) in realZones) for (zone in list) {
-            val aim = aimAtZone(realModel, muscle, zone, 0f)
+            val aim = aimAtZone(realModel, muscle, zone)
             val side = maxOf(4 * zone.radius, 160f)
             assertEquals(side, aim.max.x - aim.min.x, 0.01f)
             assertEquals(side, aim.max.y - aim.min.y, 0.01f)
             assertEquals(side, aim.max.z - aim.min.z, 0.01f)
             assertEquals(zone.center.x, (aim.max.x + aim.min.x) / 2, 0.01f)
             assertEquals(zone.center.z, (aim.max.z + aim.min.z) / 2, 0.01f)
+        }
+    }
+
+    /** Las zonas con las que hay que quitar el músculo para verlas desde su lado. */
+    private val hidingTheMuscle = listOf(
+        "CHEST_MID 0", "CHEST_MID 1", "CHEST_MID 2", "SERRATUS 0", "SERRATUS 1", "TERES_MAJOR 0",
+        "TRAPS_UPPER 0", "TRAPS_UPPER 1", "TRAPS_UPPER 2", "TRAPS_MID 1", "TRAPS_MID 2", "ERECTORS 0",
+        "ERECTORS 2", "ERECTORS 3", "DELT_FRONT 0", "DELT_SIDE 0", "DELT_REAR 0", "ROTATOR_CUFF 0",
+        "ROTATOR_CUFF 1", "BRACHIALIS 0", "BRACHIALIS 1", "TRICEPS_BRACHII 1", "FOREARM_FLEXORS 0", "FOREARM_FLEXORS 1",
+        "FOREARM_EXTENSORS 0", "FOREARM_EXTENSORS 1", "RECTUS_ABDOMINIS 1", "RECTUS_ABDOMINIS 2", "OBLIQUES 0", "OBLIQUES 1",
+        "GLUTE_MAX 0", "GLUTE_MAX 1", "GLUTE_MAX 2", "GLUTE_MED 0", "GLUTE_MED 1", "QUADRICEPS 1",
+        "QUADRICEPS 2", "ADDUCTORS 0", "ADDUCTORS 1", "HAMSTRING_MUSCLES 0", "HAMSTRING_MUSCLES 1", "GASTROCNEMIUS 0",
+        "SOLEUS 1",
+    )
+
+    /** Cuánto se aparta un giro del lado hacia el que mira el músculo. */
+    private fun turnFrom(muscle: Muscle, yaw: Float) = abs(wrapAngle(yaw - facingYaw(realModel, muscle)))
+
+    @Test fun everyZoneIsSeenFromTheSideOfItsMuscleWhenThatIsPossible() {
+        val started = System.currentTimeMillis()
+        val aims = realZones.flatMap { (muscle, list) -> list.mapIndexed { i, zone -> Triple(muscle, i, aimAtZone(realModel, muscle, zone)) } }
+        val elapsed = System.currentTimeMillis() - started
+        println(aims.joinToString("\n") { (muscle, i, aim) ->
+            "$muscle $i ${realZones.getValue(muscle)[i].pieceId} giro=${(turnFrom(muscle, aim.yaw) * 180 / PI).toInt()} visible=${aim.visible} oculto=${aim.hideMuscle}"
+        })
+        println("73 consultas en $elapsed ms")
+        assertEquals(73, aims.size)
+        assertEquals(hidingTheMuscle, aims.filter { it.third.hideMuscle }.map { "${it.first} ${it.second}" })
+        // Las que no llegan al umbral ni así se quedan con la mejor vista sin el músculo, desde su lado.
+        for ((muscle, i, aim) in aims.filter { it.third.visible < MIN_ZONE_SIGHT }) {
+            assertTrue("$muscle $i", aim.hideMuscle && turnFrom(muscle, aim.yaw) <= PI / 2 + 0.001)
+        }
+        assertTrue("tardan $elapsed ms", elapsed < 10_000)
+    }
+
+    /** El esternón se mira desde delante, el sacro desde detrás y el ilion por fuera, aunque haya que quitar el músculo. */
+    @Test fun aZoneOnTheNearSideIsNotSeenThroughTheBodyFromBehind() {
+        // Los cartílagos costales del pectoral (CHEST_MID 1) se quedan fuera: de cada tubo, desde delante no se ve un 45 %.
+        for ((muscle, i) in listOf(Muscle.CHEST_MID to 0, Muscle.CHEST_MID to 2, Muscle.GLUTE_MAX to 0, Muscle.GLUTE_MED to 0, Muscle.DELT_FRONT to 0)) {
+            val aim = aimAtZone(realModel, muscle, realZones.getValue(muscle)[i])
+            assertTrue("$muscle $i: ${turnFrom(muscle, aim.yaw)}", turnFrom(muscle, aim.yaw) <= PI / 2 + 0.001)
         }
     }
 

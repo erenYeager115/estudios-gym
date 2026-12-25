@@ -12,8 +12,8 @@ import kotlin.math.sqrt
 /** La inclinación de la cámara con la que [zoneSight] mira una zona (y con la que se acerca a ella). */
 const val ZONE_SIGHT_PITCH = 0.1f
 
-/** Si ni el mejor giro deja ver al menos esta parte de una zona, el músculo se oculta mientras está elegida. */
-const val MIN_ZONE_SIGHT = 0.15f
+/** La parte de una zona que tiene que verse para dar un giro por bueno. */
+const val MIN_ZONE_SIGHT = 0.45f
 
 /** Giros que prueba [zoneSight], repartidos por toda la vuelta. */
 private const val SIGHT_TURNS = 16
@@ -69,15 +69,24 @@ class ZoneSight(val yaw: Float, val visible: Float)
 /**
  * De [SIGHT_TURNS] giros (con [ZONE_SIGHT_PITCH]), aquel desde el que más se ve la zona con las piezas que dejan a la vista
  * `styles`: se cuentan unos [SIGHT_SAMPLES] vértices de la zona que miran hacia la cámara y a los que nada tapa. Con `muscle`,
- * los vértices son de la cara donde se une (no la de detrás del hueso, que se ve entre las costillas). A igualdad
- * (±10 %), el más cercano a `prefer`. Tarda unos milisegundos: no se llama desde el hilo principal.
+ * los vértices son de la cara donde se une (no la de detrás del hueso, que se ve entre las costillas). Con `maxTurn`, solo
+ * cuentan los giros que se apartan de `prefer` como mucho eso. A igualdad (±10 %, sin bajar de [MIN_ZONE_SIGHT] si algún
+ * giro llega), el más cercano a `prefer`. Tarda unos milisegundos: no se llama desde el hilo principal.
  */
-fun zoneSight(model: AnatomyModel, styles: Array<PieceStyle>, zone: MuscleZone, prefer: Float, muscle: Muscle? = null): ZoneSight {
+fun zoneSight(
+    model: AnatomyModel,
+    styles: Array<PieceStyle>,
+    zone: MuscleZone,
+    prefer: Float,
+    muscle: Muscle? = null,
+    maxTurn: Float = PI.toFloat(),
+): ZoneSight {
     val samples = zoneSamples(model, zone, muscle)
     val drawn = model.pieces.filter { it.indexCount != 0 && styles.getOrNull(it.index) != PieceStyle.HIDDEN }
     val triangles = HashMap<Int, Triangles>() // solo de las piezas cuya caja cruza algún rayo
-    val yaws = FloatArray(SIGHT_TURNS) { wrapAngle((it * 2 * PI / SIGHT_TURNS).toFloat()) }
-    val seen = FloatArray(SIGHT_TURNS) { turn ->
+    val yaws = (0 until SIGHT_TURNS).map { wrapAngle((it * 2 * PI / SIGHT_TURNS).toFloat()) }
+        .filter { abs(wrapAngle(it - prefer)) <= maxTurn + 0.001f }
+    val seen = FloatArray(yaws.size) { turn ->
         // Hacia la cámara. Rayos paralelos: el ojo queda siempre fuera del cuerpo, así que todo lo que cruzan está delante.
         val toEye = Vec3(sin(yaws[turn]) * cos(ZONE_SIGHT_PITCH), -cos(yaws[turn]) * cos(ZONE_SIGHT_PITCH), sin(ZONE_SIGHT_PITCH))
         val count = samples.count { (from, normal) ->
@@ -89,7 +98,8 @@ fun zoneSight(model: AnatomyModel, styles: Array<PieceStyle>, zone: MuscleZone, 
         if (samples.isEmpty()) 0f else count.toFloat() / samples.size
     }
     val best = seen.max()
-    val turn = seen.indices.filter { seen[it] >= best * 0.9f }.minBy { abs(wrapAngle(yaws[it] - prefer)) }
+    val floor = max(best * 0.9f, min(best, MIN_ZONE_SIGHT))
+    val turn = seen.indices.filter { seen[it] >= floor }.minBy { abs(wrapAngle(yaws[it] - prefer)) }
     return ZoneSight(yaws[turn], seen[turn])
 }
 

@@ -1,5 +1,7 @@
 package com.estudiosgym.app.ui.anatomy
 
+import kotlin.math.PI
+import com.estudiosgym.app.domain.anatomy.ZoneSight
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.BodyPose
 import com.estudiosgym.app.domain.anatomy.INFLUENCES
@@ -79,21 +81,31 @@ fun withoutMuscle(model: AnatomyModel, muscle: Muscle, styles: Array<PieceStyle>
 /** Lado mínimo del cubo que se encuadra alrededor de una zona, en mm: más cerca no se sabe qué hueso es. */
 private const val MIN_ZONE_CUBE_MM = 160f
 
-/** Cómo mirar una zona elegida: desde qué giro, con qué cubo encuadrado y si hay que ocultar el músculo. */
-class ZoneAim(val yaw: Float, val hideMuscle: Boolean, val min: Vec3, val max: Vec3)
+/** Cómo mirar una zona elegida: desde qué giro, con qué cubo encuadrado, si hay que ocultar el músculo y cuánto se verá. */
+class ZoneAim(val yaw: Float, val hideMuscle: Boolean, val visible: Float, val min: Vec3, val max: Vec3)
+
+/** Lo que se puede apartar un giro del lado del músculo sin dejar de mirar la zona desde él. */
+private const val NEAR_SIDE_TURN = (PI / 2).toFloat()
 
 /**
- * Para acercarse a `zone` de [muscle]: el cubo alrededor de ella (lado `max(4 · radius, 160 mm)`) y el giro de [zoneSight],
- * preferido `prefer`; si el músculo la tapa desde todos, sin él. Tarda unos milisegundos: no se llama desde el hilo principal.
+ * Para acercarse a `zone` de [muscle]: el cubo alrededor de ella (lado `max(4 · radius, 160 mm)`) y el giro. Se prefiere
+ * mirarla desde el lado del músculo ([facingYaw]), aunque haya que ocultarlo: primero con él y sin apartarse más de 90°,
+ * luego sin él, y solo después desde cualquier giro, con y sin él; vale lo primero que deje ver [MIN_ZONE_SIGHT]. Si nada
+ * llega, la mejor vista sin el músculo desde su lado. Tarda unos milisegundos: no se llama desde el hilo principal.
  */
-fun aimAtZone(model: AnatomyModel, muscle: Muscle, zone: MuscleZone, prefer: Float): ZoneAim {
+fun aimAtZone(model: AnatomyModel, muscle: Muscle, zone: MuscleZone): ZoneAim {
     val styles = muscleSheetStyles(model, muscle, MuscleTab.MUSCLE, MuscleInfo("", emptyList(), emptyList(), emptyList(), null))
-    var sight = zoneSight(model, styles, zone, prefer, muscle)
-    val hide = sight.visible < MIN_ZONE_SIGHT
-    if (hide) sight = zoneSight(model, withoutMuscle(model, muscle, styles), zone, prefer, muscle)
+    val bare = withoutMuscle(model, muscle, styles)
+    val prefer = facingYaw(model, muscle)
+    fun look(hide: Boolean, maxTurn: Float) =
+        zoneSight(model, if (hide) bare else styles, zone, prefer, muscle, maxTurn) to hide
+    fun Pair<ZoneSight, Boolean>.enough() = takeIf { first.visible >= MIN_ZONE_SIGHT }
+    val (sight, hide) = look(false, NEAR_SIDE_TURN).enough() ?: look(true, NEAR_SIDE_TURN).let { nearBare ->
+        nearBare.enough() ?: look(false, PI.toFloat()).enough() ?: look(true, PI.toFloat()).enough() ?: nearBare
+    }
     val half = maxOf(4f * zone.radius, MIN_ZONE_CUBE_MM) / 2
     val c = zone.center
-    return ZoneAim(sight.yaw, hide, Vec3(c.x - half, c.y - half, c.z - half), Vec3(c.x + half, c.y + half, c.z + half))
+    return ZoneAim(sight.yaw, hide, sight.visible, Vec3(c.x - half, c.y - half, c.z - half), Vec3(c.x + half, c.y + half, c.z + half))
 }
 
 /** La caja ampliada por cada lado una fracción `margin` de su tamaño (para que quepa el músculo en movimiento). */

@@ -119,6 +119,26 @@ class AnatomyZoomTest {
         }
     }
 
+    /**
+     * Dos toques seguidos, entregados a la ventana de la actividad con sus propios tiempos. Con `injectInputEvent` no vale: antes
+     * de cada ACTION_DOWN y después de cada ACTION_UP espera a que se sincronicen las ventanas (unos 170 ms cada vez en un
+     * emulador lento), así que el segundo toque llega más de 300 ms después del primero y ya no es un doble toque.
+     */
+    private fun doubleTap(scenario: ActivityScenario<MainActivity>, x: Float, y: Float) {
+        fun once() = scenario.onActivity { activity ->
+            val down = SystemClock.uptimeMillis()
+            for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                assertTrue("no se pudo tocar", activity.dispatchTouchEvent(event))
+                event.recycle()
+            }
+        }
+        once()
+        Thread.sleep(80) // entre 40 y 300 ms desde el primero
+        once()
+    }
+
     /** Dos dedos que se separan en vertical alrededor de (`x`, `y`). */
     private fun pinchOut(x: Float, y: Float) {
         val down = SystemClock.uptimeMillis()
@@ -185,7 +205,7 @@ class AnatomyZoomTest {
     }
 
     @Test fun withNothingSelectedTheCardStillOffersSeeingItAllAndADoubleTapForgetsIt() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             chooseBiceps()
             click("Acercar")
             waitFor("«Ver entero»") { "Ver entero" in it }
@@ -194,9 +214,7 @@ class AnatomyZoomTest {
             tap(bounds.left + 20f, bounds.top + 20f) // el fondo
             waitFor("sin selección pero acercado") { "Toca un músculo" in it && "Ver entero" in it && "Ver ficha" !in it }
             Thread.sleep(600)
-            tap(bounds.left + 20f, bounds.top + 20f)
-            Thread.sleep(80)
-            tap(bounds.left + 20f, bounds.top + 20f)
+            doubleTap(scenario, bounds.left + 20f, bounds.top + 20f)
             waitFor("el doble toque lo olvida") { "Ver entero" !in it && "Acercar" !in it }
         }
     }

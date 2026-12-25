@@ -4,6 +4,7 @@ import com.estudiosgym.app.domain.training.Muscle
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
@@ -119,31 +120,6 @@ class RayCastTest {
         }
     }
 
-    /** Las zonas que ni el mejor giro deja ver al menos un 15 %: con ellas elegidas se oculta el músculo. */
-    private val hidingTheMuscle = listOf("SERRATUS 0", "SERRATUS 1", "DELT_SIDE 0")
-
-    @Test fun everyZoneCanBeSeenOrAsksToHideItsMuscle() {
-        val started = System.currentTimeMillis()
-        val hidden = ArrayList<String>()
-        val lines = ArrayList<String>()
-        for ((muscle, list) in zones) for ((index, zone) in list.withIndex()) {
-            val sight = zoneSight(model, sheet(muscle), zone, 0f, muscle)
-            lines += "$muscle $index ${zone.pieceId} yaw=${sight.yaw} visible=${sight.visible}"
-            if (sight.visible < MIN_ZONE_SIGHT) {
-                hidden += "$muscle $index"
-                val bare = zoneSight(model, sheet(muscle, withMuscle = false), zone, 0f, muscle)
-                lines += "  sin músculo: yaw=${bare.yaw} visible=${bare.visible}"
-                assertTrue("$muscle $index no se ve ni sin músculo: ${bare.visible}", bare.visible >= MIN_ZONE_SIGHT)
-            }
-        }
-        val elapsed = System.currentTimeMillis() - started
-        println(lines.joinToString("\n"))
-        println("73 consultas en $elapsed ms")
-        assertEquals(73, zones.values.sumOf { it.size })
-        assertEquals(hidingTheMuscle, hidden)
-        assertTrue("tardan $elapsed ms", elapsed < 10_000)
-    }
-
     @Test fun betweenEquallyGoodTurnsZoneSightTakesTheOneNearestToThePreferred() {
         val cube = cube()
         // La cara delantera del cubo: se ve igual de bien (ella y un costado) desde ±π/8, ±π/4 y ±3π/8.
@@ -155,6 +131,17 @@ class RayCastTest {
             assertEquals("preferido $prefer", expected, sight.yaw, 0.01f)
             assertEquals(0.5f, sight.visible, 0f)
         }
+    }
+
+    @Test fun zoneSightOnlyLooksAtTurnsNearThePreferredWhenAsked() {
+        val cube = cube()
+        val zone = MuscleZone(ZoneKind.ORIGIN, "cubo_C", Vec3(0f, -10f, 0f), 20f, "Hueso", "Parte")
+        val back = Math.PI.toFloat()
+        val near = zoneSight(cube, arrayOf(PieceStyle.DIMMED), zone, back, maxTurn = back / 2)
+        assertTrue("giro ${near.yaw}", abs(wrapAngle(near.yaw - back)) <= back / 2 + 0.001f)
+        // Sin límite se va a donde mejor se ve, aunque sea por delante.
+        val any = zoneSight(cube, arrayOf(PieceStyle.DIMMED), zone, back)
+        assertTrue("giro ${any.yaw}", abs(wrapAngle(any.yaw)) < back / 2)
     }
 
     /** El serrato tapa su origen en las costillas; sin él se ve. */
