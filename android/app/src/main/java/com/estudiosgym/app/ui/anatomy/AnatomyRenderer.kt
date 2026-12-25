@@ -59,13 +59,16 @@ import javax.microedition.khronos.opengles.GL10
  * única malla, que sigue las mismas posturas y se pinta por la posición en reposo ([SkinPaint]). La elección al tocar sigue
  * siendo sobre los músculos de debajo.
  *
+ * Cabeza: en el aspecto Anatomía, con [head] puesta se dibuja en lugar del cráneo y la mandíbula, en tono hueso y con los
+ * ojos de la piel; para el estilo, las líneas y el toque es el cráneo. Salvo que haya zonas teñidas en esos huesos.
+ *
  * Material: con `scene.equipment`, [EquipmentRenderer] lo pinta después del cuerpo, en las mismas pasadas y con la misma profundidad.
  *
  * Estilo: la primera pasada pinta el cuerpo en el FBO de [OutlinePass] (color e identificadores) y la segunda lo lleva
  * a la ventana con las líneas. Si ese FBO no está disponible (o `linesEnabled` es falso, solo en depuración) se pinta
  * directamente en la ventana, sin líneas. `density` son los píxeles por dp: el grosor de las líneas va en dp.
  *
- * Todo lo público salvo [scene], [look], [skin] y [background] se llama desde el hilo de OpenGL.
+ * Todo lo público salvo [scene], [look], [skin], [head] y [background] se llama desde el hilo de OpenGL.
  */
 internal class AnatomyRenderer(
     private val model: AnatomyModel,
@@ -88,6 +91,12 @@ internal class AnatomyRenderer(
     @Volatile var skin: AnatomyModel? = null
 
     private var skinMesh: GpuMesh? = null
+
+    /** La cabeza de dibujo animado (`cartoonHead`), o `null` para el cráneo y la mandíbula del modelo. */
+    @Volatile var head: AnatomyModel? = null
+
+    private var headMesh: GpuMesh? = null
+    private val skull = model.byId("skull_C")
 
     private val colors = PieceColorCache(model.pieces)
     private val outlineKeys = OutlineIds.lineKeys(model.pieces)
@@ -163,6 +172,7 @@ internal class AnatomyRenderer(
         // El contexto anterior (si lo hubo) ya no existe: todos los identificadores valen de nuevo desde cero.
         program = 0; vbo = 0; ibo = 0; pickFbo = 0; pickColor = 0; pickDepth = 0
         skinMesh = null
+        headMesh = null
         ready = false
         Log.i(TAG, "contexto nuevo: se sube el modelo (${model.pieces.size} piezas)")
         try {
@@ -224,10 +234,11 @@ internal class AnatomyRenderer(
         val lines = linesEnabled && outline.begin(width, height, bg)
         GLES30.glUseProgram(program)
         val dressed = skinToDraw()
-        if (dressed != null) drawSkin(dressed, viewProjection, posed) else drawPieces(current, viewProjection, flat = false, posed)
+        val cartoon = if (dressed == null) headToDraw(current) else null
+        if (dressed != null) drawSkin(dressed, viewProjection, posed) else drawPieces(current, viewProjection, flat = false, posed, cartoon)
         current.equipment?.let { equipment.draw(it, view, viewProjection, flat = false) }
         if (lines) {
-            measureArea(current, posed, dressed)
+            measureArea(current, posed, dressed, cartoon)
             outline.finish(view, viewProjection, area)
         }
 
@@ -255,8 +266,10 @@ internal class AnatomyRenderer(
             if (pickFbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(pickFbo), 0)
             if (pickColor != 0 || pickDepth != 0) GLES30.glDeleteRenderbuffers(2, intArrayOf(pickColor, pickDepth), 0)
             skinMesh?.delete()
+            headMesh?.delete()
         }
         skinMesh = null
+        headMesh = null
         program = 0; vbo = 0; ibo = 0; pickFbo = 0; pickColor = 0; pickDepth = 0
         ready = false
     }
@@ -289,7 +302,7 @@ internal class AnatomyRenderer(
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         GLES30.glUseProgram(program)
-        drawPieces(current, mvp, flat = true, posed)
+        drawPieces(current, mvp, flat = true, posed, headToDraw(current))
         current.equipment?.let { equipment.draw(it, view, mvp, flat = true) }
         val pixel = pickPixel
         GLES30.glReadPixels(0, 0, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixel)
@@ -305,15 +318,16 @@ internal class AnatomyRenderer(
         piece.indexCount != 0 && current.styles.getOrNull(piece.index) != PieceStyle.HIDDEN
 
     /** Deja en [area] el trozo de ventana que ocupa lo que se acaba de dibujar, con el margen de las líneas. */
-    private fun measureArea(current: SceneState, posed: Boolean, dressed: GpuMesh?) {
+    private fun measureArea(current: SceneState, posed: Boolean, dressed: GpuMesh?, cartoon: GpuMesh?) {
         area.reset()
         if (dressed != null) {
             addBounds(dressed.model, 0, posed, extraPad = 0f)
         } else {
             val pieces = model.pieces
             for (i in 0 until pieces.size) {
-                if (isDrawn(pieces[i], current)) addBounds(model, i, posed, if (weldSides[i] != 0f) PieceShaping.WELD_REACH_MM else 0f)
+                if (isDrawn(pieces[i], current) && !(cartoon != null && isUnderHead(pieces[i]))) addBounds(model, i, posed, if (weldSides[i] != 0f) PieceShaping.WELD_REACH_MM else 0f)
             }
+            if (cartoon != null) addBounds(cartoon.model, 0, posed, extraPad = 0f)
         }
         current.equipment?.let { equipment.addBounds(it, area, view, viewProjection) }
         area.finish(width, height, outlineMargin)
@@ -345,6 +359,47 @@ internal class AnatomyRenderer(
         if (shownLook(look, wanted) != BodyLook.SKIN || wanted == null) return null
         val mesh = skinMesh?.takeIf { it.model === wanted } ?: GpuMesh(wanted).also { skinMesh?.delete(); skinMesh = it }
         return mesh.takeIf { it.upload() }
+    }
+
+    /** La cabeza lista para dibujar, o `null` si toca el cráneo (no la hay, o la ficha tiñe una zona en esos huesos). */
+    private fun headToDraw(current: SceneState): GpuMesh? {
+        val wanted = head
+        if (wanted == null || skull == null || !isDrawn(skull, current)) return null
+        val zones = current.zones
+        for (i in 0 until zones.size) if (zones[i].pieceId in HEAD_BONES) return null
+        val mesh = headMesh?.takeIf { it.model === wanted } ?: GpuMesh(wanted).also { headMesh?.delete(); headMesh = it }
+        return mesh.takeIf { it.upload() }
+    }
+
+    private fun isUnderHead(piece: Piece) = piece.id in HEAD_BONES
+
+    /** La cabeza de dibujo, con el estilo, el color, el identificador y las líneas del cráneo. */
+    private fun drawHead(mesh: GpuMesh, current: SceneState, flat: Boolean) {
+        val bone = skull ?: return
+        val paint = mesh.model.paint ?: return
+        val style = current.styles.getOrNull(bone.index) ?: PieceStyle.NORMAL
+        if (!flat) setPaint(PAINT_HEAD, paint)
+        setPieceColor(bone, style, flat)
+        GLES30.glUniform1i(uZoneMask, 0)
+        GLES30.glUniform2f(uWeld, 0f, 0f)
+        GLES30.glUniform1f(uSink, 0f)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, mesh.vbo)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, mesh.ibo)
+        drawMesh(mesh.model.pieces[0], mesh.model.vertexStride)
+        GLES30.glUniform1i(uPaint, PAINT_PLAIN)
+    }
+
+    /** El color y los `OutlineIds` de una pieza; en el pase de elección, solo su identificador como color. */
+    private fun setPieceColor(piece: Piece, style: PieceStyle, flat: Boolean) {
+        if (flat) {
+            val id = pickId(piece) // 0 en el cuerpo base: tapa, pero no se elige
+            GLES30.glUniform3f(uColor, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f)
+        } else {
+            val c = colors.color(piece, style)
+            GLES30.glUniform3f(uColor, c[0], c[1], c[2])
+            val id = OutlineIds.encode(outlineKeys[piece.index], piece.side, piece.group, piece.kind, style == PieceStyle.SELECTED)
+            GLES30.glUniform4f(uId, (id ushr 24) / 255f, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f)
+        }
     }
 
     /** La piel: una sola pieza, sin zonas ni resaltados, pintada por la posición en reposo. */
@@ -420,7 +475,7 @@ internal class AnatomyRenderer(
     }
 
     /** Pinta todas las piezas no ocultas; `flat` usa el color de identificador en vez de color y luz, y `posed`, los [bones]. */
-    private fun drawPieces(current: SceneState, mvp: FloatArray, flat: Boolean, posed: Boolean) {
+    private fun drawPieces(current: SceneState, mvp: FloatArray, flat: Boolean, posed: Boolean, cartoon: GpuMesh?) {
         val styles = current.styles
         prepareZones(current.zones)
         val paint = paintsZones && !flat
@@ -437,27 +492,16 @@ internal class AnatomyRenderer(
         val pieces = model.pieces
         for (i in 0 until pieces.size) { // por índice: un iterador asignaría memoria en cada cuadro
             val piece = pieces[i]
-            if (!isDrawn(piece, current)) continue
+            if (!isDrawn(piece, current) || (cartoon != null && isUnderHead(piece))) continue
             val style = styles.getOrNull(piece.index) ?: PieceStyle.NORMAL
             GLES30.glUniform2f(uWeld, weldSides[piece.index], weldNormals[piece.index])
             val sink = PieceShaping.drawnSinkMm(sinks[piece.index], style, paintsZones, pieceZoneMasks[piece.index] != 0)
             GLES30.glUniform1f(uSink, sink)
             GLES30.glUniform1i(uZoneMask, if (paint) pieceZoneMasks[piece.index] else 0)
-            if (flat) {
-                val id = pickId(piece) // 0 en el cuerpo base: tapa, pero no se elige
-                GLES30.glUniform3f(
-                    uColor, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f,
-                )
-            } else {
-                val c = colors.color(piece, style)
-                GLES30.glUniform3f(uColor, c[0], c[1], c[2])
-                val id = OutlineIds.encode(outlineKeys[piece.index], piece.side, piece.group, piece.kind, style == PieceStyle.SELECTED)
-                GLES30.glUniform4f(
-                    uId, (id ushr 24) / 255f, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f,
-                )
-            }
+            setPieceColor(piece, style, flat)
             drawMesh(piece, stride)
         }
+        if (cartoon != null) drawHead(cartoon, current, flat)
     }
 
     /** Deja listas las matrices de zonas y la máscara de cada pieza; no hace nada si la lista es la misma de antes. */
@@ -567,6 +611,10 @@ internal class AnatomyRenderer(
         /** Qué pinta el sombreador de fragmentos (`uPaint`): el color de la pieza o la piel. */
         const val PAINT_PLAIN = 0
         const val PAINT_SKIN = 1
+        const val PAINT_HEAD = 2
+
+        /** Los huesos que tapa la cabeza de dibujo animado. */
+        val HEAD_BONES = setOf("skull_C", "mandible_C")
 
         /** La unión de mitades saca algún vértice unas décimas fuera de la caja de su pieza. */
         const val BOX_PAD_MM = 0.5f
@@ -719,7 +767,16 @@ void main() {
     float soft = max(fwidth(d), 0.12); // paso suave: con un corte duro, cualquier bulto pequeño salía como una mancha
     float tone = 0.66 + 0.16 * smoothstep(0.18 - soft, 0.18 + soft, d) + 0.18 * smoothstep(0.55 - soft, 0.55 + soft, d);
     float rim = pow(1.0 - clamp(dot(n, toEye), 0.0, 1.0), 3.0) * 0.25;
-    outColor = vec4(base * tone + rim, 1.0);
+    vec3 color = base * tone + rim;
+    if (uPaint == $PAINT_HEAD) {
+        // Los ojos de la piel, con un borde de tinta: el blanco sobre el hueso casi no se distingue.
+        vec3 p = vec3(abs(vPos.x), vPos.yz);
+        float d = length((p.xz - uEyeShape.xy) / uEyeShape.zw) - 1.0;
+        float front = step(p.y, uEyeMaxY);
+        color = mix(color, vec3(0.23, 0.17, 0.17), within(d - 0.14) * front);
+        color = mix(color, uEye, within(d) * front);
+    }
+    outColor = vec4(color, 1.0);
 }
 """
     }

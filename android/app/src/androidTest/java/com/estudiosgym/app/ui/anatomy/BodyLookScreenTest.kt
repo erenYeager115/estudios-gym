@@ -240,6 +240,18 @@ class BodyLookScreenTest {
         }
     }
 
+    /** La cabeza de dibujo animado se toca como el cráneo de siempre. */
+    @Test
+    fun tappingTheCartoonHeadSaysSkull() {
+        choose(BodyLook.MUSCLES)
+        val viewModel = AnatomyViewModel()
+        show({ AnatomyScreen(viewModel, onOpenMuscle = {}, onExercises = {}) }) { scenario ->
+            val (_, r) = body(scenario)
+            tap(r.exactCenterX(), r.top + r.height() * 0.07f)
+            waitFor("«Cráneo»") { node("Cráneo") != null }
+        }
+    }
+
     @Test
     fun withADamagedSkinThereIsNoButtonAndTheMusclesShow() {
         choose(BodyLook.SKIN)

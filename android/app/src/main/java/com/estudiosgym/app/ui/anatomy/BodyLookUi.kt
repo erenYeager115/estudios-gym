@@ -40,6 +40,18 @@ internal fun rememberSkin(): LoadedSkin {
     return LoadedSkin(result?.getOrNull(), failed = error != null)
 }
 
+/** La cabeza del aspecto Anatomía, o `null` mientras carga y si no se puede sacar (entonces se dibuja el cráneo). */
+@Composable
+internal fun rememberHead(): AnatomyModel? {
+    val context = LocalContext.current
+    val anatomy = (context.applicationContext as App).anatomy
+    val forcedBad = remember(context) { AnatomyDebug.forcedBadSkin(context) }
+    val result by produceState(anatomy.headNow(), anatomy) { value = anatomy.head() }
+    val error = result?.exceptionOrNull()
+    LaunchedEffect(error) { if (error != null) Log.w("AnatomyGL", "sin cabeza: ${error.message}") }
+    return if (forcedBad) null else result?.getOrNull()
+}
+
 /**
  * Los dos aspectos, «Animación» y «Anatomía». Con la piel dañada no sale. Mientras carga ocupa ya su sitio, sin verse ni
  * anunciarse, para que los mandos no salten.

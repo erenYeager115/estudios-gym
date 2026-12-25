@@ -6,6 +6,7 @@ import com.estudiosgym.app.domain.anatomy.Clip
 import com.estudiosgym.app.domain.anatomy.ClipLibrary
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
+import com.estudiosgym.app.domain.anatomy.cartoonHead
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import com.estudiosgym.app.domain.anatomy.parseClipIds
 import com.estudiosgym.app.domain.anatomy.parseClipLibrary
@@ -31,6 +32,7 @@ class AnatomyRepository(private val assets: AssetManager) {
 
     private val model = AnatomyCached { parseAnatomy(assets.open("anatomy.bin").use { it.readBytes() }) }
     private val skin = AnatomyCached { parseSkin(assets.open("skin.bin").use { it.readBytes() }, model().getOrThrow().skeleton) }
+    private val head = AnatomyCached { cartoonHead(skin().getOrThrow(), model().getOrThrow()) }
     private val info = AnatomyCached { parseMuscleInfo(text("anatomy_es.json")) }
     private val zones = AnatomyCached { parseZones(text("anatomy_zones.json")) }
     private val library = AnatomyCached { parseClipLibrary(text("exercise_clips.json"), model().getOrThrow().skeleton) }
@@ -44,6 +46,11 @@ class AnatomyRepository(private val assets: AssetManager) {
 
     /** La piel si ya se leyó (o ya se sabe que no se puede), sin esperar; así la segunda vista no empieza sin ella. */
     fun skinNow(): Result<AnatomyModel>? = skin.peek()
+
+    /** La cabeza de dibujo animado, sacada de la piel; sin piel no la hay. */
+    suspend fun head(): Result<AnatomyModel> = head.get()
+
+    fun headNow(): Result<AnatomyModel>? = head.peek()
 
     /** Si el ejercicio tiene animación (sin cargar el modelo); falla si no se puede leer el archivo de clips. */
     suspend fun hasClip(exerciseId: String): Result<Boolean> = clipIds.get().map { exerciseId in it }
