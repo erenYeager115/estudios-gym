@@ -103,6 +103,18 @@ class GeneratorTest {
         assertEquals(TARGET_GROUPS.map { RoutineWarning.NoExercise(it) }, routineWarnings(routine, p, onlyKnees))
     }
 
+    /** La variante suave sigue proponiéndose: sin ella, con molestia de hombro no quedaba nada de pecho. */
+    @Test
+    fun shoulderPainStillGetsAChestExercise() {
+        for (gear in Gear.entries) {
+            val p = profile(gear = gear, pains = setOf(PainZone.SHOULDER))
+            val chest = generateRoutine(p, catalog).days.flatMap { it.exercises }
+                .filter { e -> catalog.find(e.exerciseId)!!.primary.any { it.group == MuscleGroup.CHEST } }
+            assertTrue("$gear", chest.isNotEmpty())
+            assertTrue("$gear", eligible(catalog.find("flexiones-inclinadas")!!, p))
+        }
+    }
+
     // Calidad: que la rutina se parezca a la que pondría un entrenador.
     private fun patterns(day: RoutineDay) = day.exercises.map { catalog.find(it.exerciseId)!!.pattern }
 

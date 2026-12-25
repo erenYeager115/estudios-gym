@@ -51,7 +51,7 @@ class ExerciseCatalogTest {
         val reviewed = mapOf(
             PainZone.LOWER_BACK to listOf("sentadilla-frontal", "hip-thrust-mancuerna"),
             PainZone.SHOULDER to listOf(
-                "dominada-negativa", "dominada-supinacion", "contractora-pecho", "flexiones-rodillas", "flexiones-inclinadas",
+                "dominada-negativa", "dominada-supinacion", "contractora-pecho", "flexiones-rodillas",
             ),
             PainZone.ELBOW to listOf("press-cerrado", "fondos-asistidos", "extension-polea-cuerda"),
             PainZone.HIP to listOf(
