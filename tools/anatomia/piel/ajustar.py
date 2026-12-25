@@ -109,19 +109,18 @@ def soportes(v, W0, tri):
     return s
 
 
-# Anchos (grados a cada lado) de la transición en los pliegues de codo y rodilla, por el lado de la flexión y por el de fuera. Más
-# anchos que los de los músculos: con la piel doblada del todo el borde salía mellado y con un hoyo al lado
-CODO_GRADOS, RODILLA_GRADOS = (100.0, 80.0), (90.0, 70.0)
+# Ancho (grados a cada lado) de la transición en los pliegues, más que el de los músculos: con la piel doblada del todo quedaba un
+# hoyo al lado. En el codo, por el lado de la flexión y por el de fuera (sin ella, además, el brazo se hunde en los apoyos de los
+# curls). En la rodilla solo detrás: por delante hacía joroba y valle en el muslo
+CODO_GRADOS, RODILLA_GRADOS = (100.0, 80.0), 90.0
 ALISAR_HOMBRO = 120  # pasadas que alisan los pesos del hombro y la axila al final: menos aristas estiradas y sin pellizcos
 APOYO_BRAZO = 0.65   # lo que se le quita a la escápula por detrás del brazo (ver apoyos())
 
 
-def _pliegue(v, W, c, segmentos, grados, centro, radio):
-    """Vuelve a repartir entre el primer segmento de `segmentos` y los demás, cerca de la articulación `c`, con una rampa de `grados`."""
+def _pliegue(v, W, segmentos, angulo, ancho, cerca):
+    """Vuelve a repartir entre el primer segmento de `segmentos` y los demás, donde `cerca` es 1, con una rampa de `ancho` grados."""
     antes, despues, resto = NUM[segmentos[0]], NUM[segmentos[1]], [NUM[n] for n in segmentos[2:]]
-    ancho = grados[0] * (1 - centro) + grados[1] * centro
-    nuevo = pesos.rampa((pesos._angulo(v, *c[0]) + ancho) / (2 * ancho), 0.25)
-    cerca = 1 - suave(np.linalg.norm(v - c[0][2], axis=1), *radio)
+    nuevo = pesos.rampa((angulo + ancho) / (2 * ancho), 0.25)
     mas = W[:, despues] + W[:, resto].sum(1)
     total = W[:, antes] + mas
     parte = mas / np.maximum(total, 1e-9) * (1 - cerca) + nuevo * cerca
@@ -135,10 +134,14 @@ def _pliegue(v, W, c, segmentos, grados, centro, radio):
 def acabado(v, tri, W):
     """Lo que se corrige al final: los pliegues de codo y rodilla y la suavidad del hombro."""
     C = pesar.C
-    _pliegue(v, W, ((C["shoulder"], C["wrist"], C["elbow"], 40.0),), [n + "_L" for n in ("shoulder", "elbow", "forearm", "wrist", "fingers", "fingertips", "thumb")],
-             CODO_GRADOS, suave(v[:, 1] - C["elbow"][1], -5.0, 25.0), (90, 130))
-    _pliegue(v, W, ((C["hip"], C["ankle"], C["knee"], 65.0),), ["hip_L", "knee_L", "ankle_L", "toes_L"],
-             RODILLA_GRADOS, suave(-(v[:, 1] - C["knee"][1]), -10.0, 35.0), (100, 160))
+    codo, rodilla = C["elbow"], C["knee"]
+    fuera = suave(v[:, 1] - codo[1], -5.0, 25.0)
+    _pliegue(v, W, [n + "_L" for n in ("shoulder", "elbow", "forearm", "wrist", "fingers", "fingertips", "thumb")],
+             pesos._angulo(v, C["shoulder"], C["wrist"], codo, 40.0), CODO_GRADOS[0] * (1 - fuera) + CODO_GRADOS[1] * fuera,
+             1 - suave(np.linalg.norm(v - codo, axis=1), 90, 130))
+    detras = 1 - suave(-(v[:, 1] - rodilla[1]), -25.0, 15.0)
+    _pliegue(v, W, ["hip_L", "knee_L", "ankle_L", "toes_L"], pesos._angulo(v, C["hip"], C["ankle"], rodilla, 65.0), RODILLA_GRADOS,
+             (1 - suave(np.linalg.norm(v - rodilla, axis=1), 100, 160)) * detras)
     x, z = v[:, 0], v[:, 2]
     hombro = suave(x, 60, 90) * (1 - suave(x, 210, 240)) * suave(z, 1100, 1150) * (1 - suave(z, 1370, 1400))
     return pesar.suavizar(W, tri, ALISAR_HOMBRO, hombro)

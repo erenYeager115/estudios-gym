@@ -306,8 +306,8 @@ repetirlo si cambia `anatomy.bin`**, y después `./gradlew testDebugUnitTest`. O
   zonas que se pliegan (con el brazo o la pierna doblados salían como dientes). La tabla `RETOQUES` mete o corre unos mm la piel en
   los puntos donde se hundía en el material o los dedos en ella.
 - `pesar.py`: los pesos, copiados de los músculos de debajo y suavizados. `ajustar.py` los retoca para que la piel estire lo mínimo en unas
-  cuantas posturas sencillas y en las de `posturas.json` (la más exigente de 8 ejercicios), y al final (`acabado()`) ensancha la transición
-  del codo y la rodilla y suaviza los pesos del hombro, que es donde más se notan los pellizcos.
+  cuantas posturas sencillas y en las de `posturas.json` (la más exigente de 8 ejercicios), y al final (`acabado()`) ensancha la transición del codo y la de detrás
+  de la rodilla y suaviza los pesos del hombro, que es donde más se notan los pellizcos.
 - **Formato:** el de `anatomy.bin` v2, con una pieza `skin_C` de `kind` `skin` y un bloque más en la cabecera, `paint`, con los colores (RGB de 0 a
   1). Se decide por la posición **en reposo**, en mm y con |x|:
   - ojo (`eye`): `y < eyeMaxY` y `((|x| − cx)/rx)² + ((z − cz)/rz)² < 1`, con `eyeCenterXZ` y `eyeRadiiXZ`;

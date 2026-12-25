@@ -13,7 +13,7 @@ package com.estudiosgym.app.domain.anatomy
  */
 internal const val SKIN_PRESSED_MM = 10f
 
-/** Aristas de la piel que se admiten a la vez fuera de margen (tiene 84 000): más, y se ve un pliegue o un pico. */
+/** Aristas de la piel que se admiten a la vez fuera de margen (tiene unas 90 000): más, y se ve un pliegue o un pico. */
 internal const val SKIN_EDGES = 100
 
 /** Lo más que puede sobrar a un permiso de aristas sin que falle por holgado. */

@@ -358,7 +358,7 @@ Suele venir de un punto que casi no pesa a la vista: `ritmo.py` frena todo el cu
 **Piel exterior.** El cuerpo se puede ver con músculos o con piel (`skin.bin`), y la piel abulta unos milímetros más. `ClipCatalogTest` repite con ella lo que depende de la forma (`skinProblems`; los fallos empiezan por «piel exterior:»):
 - **Material y suelo:** los mismos topes que los músculos, sin permisos aparte. Si falla en varios clips, lo que se arregla es la piel (`tools/anatomia/piel/`), no los clips.
 - **Brazos contra el cuerpo:** 10 mm más que los músculos (`SKIN_PRESSED_MM`), porque ahí se aprietan dos pieles. Si un clip correcto necesita más, se apunta en `SKIN_ALLOWED` (`SkinChecks.kt`) con su articulación y sus mm.
-- **Piel estirada:** hasta 100 aristas a la vez de las 84 000 (`SKIN_EDGES`); los clips que pasan tienen su número en `SKIN_ALLOWED`. Son casi todas del techo de la axila, con los brazos arriba o al frente. Falla también el permiso que ya no hace falta y el holgado (lo medido, más de 30 aristas por debajo; en los brazos, más de 10 mm).
+- **Piel estirada:** hasta 100 aristas a la vez de las casi 90 000 (`SKIN_EDGES`); los clips que pasan tienen su número en `SKIN_ALLOWED`. Son casi todas del techo de la axila, con los brazos arriba o al frente. Falla también el permiso que ya no hace falta y el holgado (lo medido, más de 30 aristas por debajo; en los brazos, más de 10 mm).
 - El húmero contra el costado no lo mide ninguna prueba, ni con músculos ni con piel: se mira en la hoja de contactos.
 
 **Comprobar.** Todo se hace desde `android/`; un clip no está acabado hasta que pasa y se ha mirado.
@@ -420,7 +420,7 @@ CLIPS="C:/ruta/borrador.json" python -I ../tools/anatomia/clips/hoja.py   # hoja
 - **Banco romano:** cuerpo a 45° (`root` x 45 y `hip.flex` = x − 45), brazos cruzados con `contact: wrist` a puntos calculados en cada fotograma.
 
 **Recetas de la familia de empujes verticales** (copia esos clips)
-- **Brazos arriba:** `scapula.uprot` 60 y `elev` 15 arriba. Con el brazo recto, el agarre queda ≈ 560–580 mm sobre el hombro, que sube unos 100 mm (de pie, mancuernas a z ≈ 2060; sentado, ≈ 1750). La piel de la axila se estira entre 210 y 290 aristas según el clip: va en `SKIN_ALLOWED` y el reparto de la escápula no lo cambia.
+- **Brazos arriba:** `scapula.uprot` 60 y `elev` 15 arriba. Con el brazo recto, el agarre queda ≈ 560–580 mm sobre el hombro, que sube unos 100 mm (de pie, mancuernas a z ≈ 2060; sentado, ≈ 1750). La piel de la axila se estira entre 178 y 290 aristas según el clip: va en `SKIN_ALLOWED` y el reparto de la escápula no lo cambia.
 - **Press militar:** agarre `gripMm` 260 y barra abajo en (y −92, z 1435): el antebrazo queda a 11° de frente y el codo 4 cm por detrás de la barra (más baja, los codos se meten hacia dentro o el brazo en el tórax). La barra va casi recta (y −92 → −108 → −18) y la cabeza se aparta con `neck.flex` −18. El codo cambia de plano por el camino: el polo va fotograma a fotograma, de (−0,9, −0,9, −0,9) abajo a (−0,6, −0,97, −0,65) a media subida.
 - **Fondos con el tronco recto:** el hombro solo se extiende 60°, así que bajando de más los codos se abren. Abajo, raíz (y 28, z 1162) y tronco 10°; el polo (`[0.135,1,0]` en la mano derecha) es muy sensible.
 - **Fondos en banco:** con la palma plana la muñeca no da. Mano girada sobre el canto (`dir` [0,−0.78,0.626], dedos hacia delante y abajo) y el tronco de −20° (arriba) a −10° (abajo).
