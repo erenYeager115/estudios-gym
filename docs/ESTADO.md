@@ -183,7 +183,7 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseños `specs/2026-12-22-
 3. Decidir si el botón «Animación / Anatomía» de la pantalla Anatomía se queda en fila propia, y qué hacer con el corte recto bajo la cabeza.
 4. Decidir la fusión y subida de las ramas (sin hacer: no se hace sin preguntar).
 
-**Menores pendientes:** créditos de Anatomía con tope justo de 80 dp; espaciado de letra en «Capas» a 320 dp y 200 %; etiquetas de la barra inferior cortadas a 200 %. En horizontal, la ficha solo deja ver la primera línea de los créditos; el resto se lee desplazando la página. En el emulador (x86_64), el APK de release se cierra al analizar un vídeo de Técnica (fallo nativo de MediaPipe con las bibliotecas ARM traducidas; pasa igual en la 2.6 y la depurable no falla): **comprobar en el móvil que el análisis funciona**. La lista completa, en el historial. El posible cierre al actualizar con «Animaciones de prueba» abierta no se reprodujo en API 37; queda una ruta puente.
+**Lista completa de fallos y detalles por corregir: [`docs/pendientes.md`](pendientes.md)** (petición del usuario; marca allí lo que se corrija). Resumen: créditos de Anatomía con tope justo de 80 dp; espaciado de letra en «Capas» a 320 dp y 200 %; etiquetas de la barra inferior cortadas a 200 %. En horizontal, la ficha solo deja ver la primera línea de los créditos; el resto se lee desplazando la página. En el emulador (x86_64), el APK de release se cierra al analizar un vídeo de Técnica (fallo nativo de MediaPipe con las bibliotecas ARM traducidas; pasa igual en la 2.6 y la depurable no falla): **comprobar en el móvil que el análisis funciona**. La lista completa, en el historial. El posible cierre al actualizar con «Animaciones de prueba» abierta no se reprodujo en API 37; queda una ruta puente.
 
 **Cómo seguir:** la **2.8** es el resto de Anatomía (zoom localizado, origen e inserción, girar dentro de las animaciones). El diseño (`specs/2026-12-22-anatomia2-design.md`) está aprobado; falta escribir el plan y ejecutarlo. Antes de tocar nada, lee los menores del historial. Carpeta de registro `.superpowers/sdd/2026-12-22-biblioteca/`: no versionada, **no borrarla**.
 
@@ -197,6 +197,7 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseños `specs/2026-12-22-
 
 ## 6. Cosas pendientes que conviene recordarle al usuario
 
+- Los fallos y textos por decidir de la 2.7 están en [`docs/pendientes.md`](pendientes.md).
 - **Decidió** suavizar sentadilla y peso muerto en los rangos (multiplicadores 0,84 y 0,85 en `tools/rangos/generar.py`); hecho y guardado en `feat/progreso`.
 - Tiene que **leer los textos de anatomía** (`android/app/src/main/assets/anatomy_es.json`, escritos por Claude) antes de publicar, y **probar en su móvil** que el 3D va fluido (el emulador solo comprueba que no se cuelga).
 - Quiere **cambios estéticos** que aún no ha descrito.
