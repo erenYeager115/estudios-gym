@@ -2,7 +2,10 @@ package com.estudiosgym.app.domain.anatomy
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -577,6 +580,67 @@ class OrbitCameraTest {
         assertEquals(300f, camera.target.x, 1e-3f)
         assertTrue(camera.distance < before)
         assertEquals(camera.distance, effective(camera), 0.5f)
+    }
+
+    @Test fun zoomingOutALittleNeverJumpsFar() {
+        val camera = framed()
+        camera.moveTo(CameraView(-1.691f, 0f, 200f, Vec3(130f, 130f, 505f)))
+        val target = camera.target
+        val distance = effective(camera)
+        camera.zoomAt(0.99f, -0.57f, -0.41f)
+        assertEquals(distance, effective(camera), distance * 0.05f)
+        assertTrue("el centro salta ${length(minus(camera.target, target))} mm", length(minus(camera.target, target)) < 10f)
+    }
+
+    /**
+     * Al alejar, la distancia efectiva es la pedida (con un 10 % de margen) o la que impone la caja en el centro que
+     * corresponde a la distancia pedida; nunca una raíz lejana.
+     */
+    @Test fun zoomingOutStaysNearTheRequestedDistance() {
+        val camera = framed()
+        val probe = framed()
+        val tanY = tan(OrbitCamera.FOV_Y / 2)
+        val centers = listOf(
+            Vec3(0f, 0f, 900f), Vec3(130f, 130f, 505f), Vec3(-290f, 0f, 900f), Vec3(0f, -145f, 900f),
+            Vec3(290f, 140f, 1780f), Vec3(0f, 0f, 20f),
+        )
+        val ndc = listOf(-0.9f, -0.57f, -0.41f, 0f, 0.5f, 0.9f)
+        for (yaw in listOf(-3f, -2.4f, -1.691f, -1.5f, -0.8f, -0.1f, 0f, 0.8f, 1.6f, 2.4f, 3f))
+            for (pitch in listOf(-1f, 0f, 0.6f, 1.3f)) for (center in centers) for (start in listOf(150f, 200f, 600f))
+                for (x in ndc) for (y in ndc) for (factor in listOf(0.99f, 0.9f)) {
+                    camera.moveTo(CameraView(yaw, pitch, start, center))
+                    val from = effective(camera)
+                    val requested = from / factor
+                    // El centro que deja el rayo del dedo a la distancia pedida, y lo que la caja impone allí.
+                    val across = x * tanY * camera.aspect * (from - requested)
+                    val up = y * tanY * (from - requested)
+                    val rx = cos(yaw)
+                    val ry = sin(yaw)
+                    val fx = -sin(yaw) * cos(pitch)
+                    val fy = cos(yaw) * cos(pitch)
+                    val fz = -sin(pitch)
+                    val asked = Vec3(
+                        center.x + across * rx + up * ry * fz,
+                        center.y + across * ry - up * rx * fz,
+                        center.z + up * (rx * fy - ry * fx),
+                    )
+                    probe.moveTo(CameraView(yaw, pitch, 150f, asked))
+                    val allowed = maxOf(requested * 1.1f, effective(probe) + 1f)
+                    camera.zoomAt(factor, x, y)
+                    val got = effective(camera)
+                    assertTrue(
+                        "giro $yaw pitch $pitch centro $center desde $start factor $factor en ($x, $y): pedía $requested, sale $got",
+                        got <= allowed,
+                    )
+                }
+    }
+
+    @Test fun zoomFactorOneMovesNothing() {
+        val camera = framed()
+        camera.moveTo(CameraView(-1.691f, 0f, 200f, Vec3(130f, 130f, 505f)))
+        val before = camera.snapshot()
+        camera.zoomAt(1f, -0.57f, -0.41f)
+        assertArrayEquals(before, camera.snapshot(), 0f)
     }
 
     @Test fun matricesDoesNotAllocateWithBounds() {

@@ -78,7 +78,7 @@ class OrbitCamera(
      */
     @Synchronized
     fun zoomAt(factor: Float, ndcX: Float, ndcY: Float) {
-        if (!factor.isFinite() || factor <= 0f || !ndcX.isFinite() || !ndcY.isFinite()) return
+        if (!factor.isFinite() || factor <= 0f || !ndcX.isFinite() || !ndcY.isFinite() || factor == 1f) return
         val from = effectiveDistance()
         val wanted = (from / factor).coerceIn(CLOSE_DISTANCE.coerceAtMost(from), maxDistance)
         val tanY = tan(FOV_Y / 2)
@@ -88,10 +88,12 @@ class OrbitCamera(
         // resuelven a la vez, para no tener que empujar el ojo (dejaría de estar en el rayo del dedo).
         fun centerAt(d: Float) = shifted(across * (from - d), up * (from - d))
         var reached = wanted
-        if (outsideBody(centerAt(wanted)) > wanted) {
-            // Bisección: en `near` el cuerpo aún no deja, en `reached` sí. Al acercar nunca se pasa de `from`.
+        // Solo al acercar: al alejar, la única solución puede quedar muy lejos, y empujar el ojo lo poco que falte se
+        // nota menos que ese salto.
+        if (factor > 1f && outsideBody(centerAt(wanted)) > wanted) {
+            // Bisección: en `near` el cuerpo aún no deja, en `reached` sí. Nunca se pasa de `from`.
             var near = wanted
-            reached = if (factor > 1f) from else maxDistance
+            reached = from
             repeat(SOLVE_STEPS) {
                 val mid = (near + reached) / 2
                 if (outsideBody(centerAt(mid)) > mid) near = mid else reached = mid
