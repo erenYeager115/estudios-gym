@@ -51,6 +51,14 @@ class CameraMotion(
         }
     }
 
+    /** Para el movimiento y deja la cámara en su destino (al pausar la pantalla, antes de que se guarde su estado). */
+    fun finish() {
+        val to = destination ?: return
+        stop()
+        camera.moveTo(to)
+        frames++
+    }
+
     /** Deja la cámara donde está; `true` si había algo en marcha. */
     fun stop(): Boolean {
         val was = moving

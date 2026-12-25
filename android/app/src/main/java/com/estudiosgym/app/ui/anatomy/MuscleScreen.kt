@@ -61,6 +61,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyFormatException
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
@@ -134,6 +136,8 @@ fun MuscleScreen(
     var hideMuscle by rememberSaveable(muscle) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val motion = remember(camera) { CameraMotion(scope, camera) { systemAnimationsOff(context) } }
+    // Al girar el móvil a mitad de un movimiento la cámara se guarda ya en su destino.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { motion.finish() }
     fun dropZone(goHome: Boolean) {
         if (goHome && cameraMoved) motion.go(camera.homeView()) else motion.stop()
         zoneIndex = null

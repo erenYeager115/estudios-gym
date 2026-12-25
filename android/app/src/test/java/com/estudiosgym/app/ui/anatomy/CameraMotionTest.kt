@@ -81,6 +81,22 @@ class CameraMotionTest {
         assertFalse(motion.moving)
     }
 
+    @Test fun finishHalfwayLeavesTheCameraAtTheDestination() = runTest {
+        val motion = motion()
+        motion.go(far)
+        advanceTimeBy(200)
+        val frames = motion.frames
+        motion.finish()
+        assertAt(far)
+        assertFalse(motion.moving)
+        assertEquals(frames + 1, motion.frames)
+        advanceTimeBy(2_000)
+        assertAt(far)
+        camera.moveTo(other)
+        motion.finish() // quieta: no vuelve al destino de antes
+        assertAt(other)
+    }
+
     @Test fun withoutSystemAnimationsItJumps() = runTest {
         off = true
         val motion = motion()

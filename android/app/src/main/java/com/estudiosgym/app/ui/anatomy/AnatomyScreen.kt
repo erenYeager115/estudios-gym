@@ -54,6 +54,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.ui.components.fitScale
 import com.estudiosgym.app.ui.components.scaled
@@ -158,6 +160,8 @@ private fun Body(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val motion = remember(camera) { CameraMotion(scope, camera) { systemAnimationsOff(context) } }
+    // Al girar el móvil a mitad de un movimiento la cámara se guarda ya en su destino.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { motion.finish() }
     // Qué se acercó con «Acercar» (ver `focusKey`); el doble toque lo borra.
     var focusedOn by rememberSaveable { mutableStateOf<String?>(null) }
 
