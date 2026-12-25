@@ -2,6 +2,10 @@ package com.estudiosgym.app.ui.anatomy
 
 import androidx.lifecycle.ViewModel
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.CameraView
+import com.estudiosgym.app.domain.anatomy.OrbitCamera
+import com.estudiosgym.app.domain.anatomy.focusBox
+import com.estudiosgym.app.domain.anatomy.focusYaw
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
@@ -71,6 +75,26 @@ private fun facingYaw(model: AnatomyModel, own: List<Piece>): Float {
 }
 
 private fun centerY(piece: Piece) = (piece.min.y + piece.max.y) / 2f
+
+/** Adónde va la cámara al elegir en la lista; `focuses` dice si queda acercada a lo elegido. */
+class ListChoice(val view: CameraView, val focuses: Boolean)
+
+/** Con la cámara a menos de esta parte de la distancia inicial se está acercado, se haya llegado como se haya llegado. */
+private const val CLOSE_UP = 0.8f
+
+/**
+ * Elegir `muscle` en la lista: estando acercado (con «Acercar» o con los dedos) se va a encuadrarlo; si no, solo se gira
+ * hacia él, volviendo al centro del cuerpo. `now` es la vista a la que va la cámara y `focused`, si se acercó con «Acercar».
+ */
+fun listChoice(model: AnatomyModel, camera: OrbitCamera, muscle: Muscle, now: CameraView, focused: Boolean): ListChoice {
+    val home = camera.homeView()
+    val box = focusBox(model, muscle, null, null)
+    if ((focused || now.distance < CLOSE_UP * home.distance) && box != null) {
+        val yaw = focusYaw(facingYaw(model, muscle), now.yaw)
+        return ListChoice(camera.viewOf(box.first, box.second, yaw, home.pitch), true)
+    }
+    return ListChoice(CameraView(facingYaw(model, muscle), now.pitch, now.distance, home.target), false)
+}
 
 /** Lo que la pantalla de Anatomía recuerda mientras no se cierre (también al girar el móvil o cambiar de pestaña). */
 data class AnatomyUiState(

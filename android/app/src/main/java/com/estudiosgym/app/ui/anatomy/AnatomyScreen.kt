@@ -301,11 +301,9 @@ private fun Body(
                 if (shown != BodyLook.MUSCLES) setLook(BodyLook.MUSCLES)
                 sheetOpen = false
                 // Estando acercado se va directo al nuevo; si no, solo se gira hacia él.
-                if (focusedOn != null) {
-                    focusOn(muscle, null, null, focusKey(model, AnatomyUiState(selectedMuscle = muscle), null))
-                } else {
-                    turnTo(facingYaw(model, muscle))
-                }
+                val choice = listChoice(model, camera, muscle, heading(), focused = focusedOn != null)
+                motion.go(choice.view)
+                if (choice.focuses) focusedOn = focusKey(model, AnatomyUiState(selectedMuscle = muscle), null)
             },
         )
     }
