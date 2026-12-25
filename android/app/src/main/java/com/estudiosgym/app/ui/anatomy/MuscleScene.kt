@@ -3,6 +3,7 @@ package com.estudiosgym.app.ui.anatomy
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.BodyPose
 import com.estudiosgym.app.domain.anatomy.INFLUENCES
+import com.estudiosgym.app.domain.anatomy.MIN_ZONE_SIGHT
 import com.estudiosgym.app.domain.anatomy.Movement
 import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
@@ -15,6 +16,7 @@ import com.estudiosgym.app.domain.anatomy.Vec3
 import com.estudiosgym.app.domain.anatomy.poseAt
 import com.estudiosgym.app.domain.anatomy.skinVertex
 import com.estudiosgym.app.domain.anatomy.solve
+import com.estudiosgym.app.domain.anatomy.zoneSight
 import com.estudiosgym.app.domain.training.Muscle
 
 /** Las cuatro pestañas de la ficha de un músculo. */
@@ -68,6 +70,30 @@ fun sheetFrameBox(model: AnatomyModel, muscle: Muscle, zones: List<MuscleZone>):
         maxX = maxOf(maxX, c.x + r); maxY = maxOf(maxY, c.y + r); maxZ = maxOf(maxZ, c.z + r)
     }
     return Vec3(minX, minY, minZ) to Vec3(maxX, maxY, maxZ)
+}
+
+/** La ficha sin su músculo: para ver una zona que él mismo tapa desde todos los lados. */
+fun withoutMuscle(model: AnatomyModel, muscle: Muscle, styles: Array<PieceStyle>): Array<PieceStyle> =
+    Array(styles.size) { if (model.pieces[it].muscle == muscle) PieceStyle.HIDDEN else styles[it] }
+
+/** Lado mínimo del cubo que se encuadra alrededor de una zona, en mm: más cerca no se sabe qué hueso es. */
+private const val MIN_ZONE_CUBE_MM = 160f
+
+/** Cómo mirar una zona elegida: desde qué giro, con qué cubo encuadrado y si hay que ocultar el músculo. */
+class ZoneAim(val yaw: Float, val hideMuscle: Boolean, val min: Vec3, val max: Vec3)
+
+/**
+ * Para acercarse a `zone` de [muscle]: el cubo alrededor de ella (lado `max(4 · radius, 160 mm)`) y el giro de [zoneSight],
+ * preferido `prefer`; si el músculo la tapa desde todos, sin él. Tarda unos milisegundos: no se llama desde el hilo principal.
+ */
+fun aimAtZone(model: AnatomyModel, muscle: Muscle, zone: MuscleZone, prefer: Float): ZoneAim {
+    val styles = muscleSheetStyles(model, muscle, MuscleTab.MUSCLE, MuscleInfo("", emptyList(), emptyList(), emptyList(), null))
+    var sight = zoneSight(model, styles, zone, prefer, muscle)
+    val hide = sight.visible < MIN_ZONE_SIGHT
+    if (hide) sight = zoneSight(model, withoutMuscle(model, muscle, styles), zone, prefer, muscle)
+    val half = maxOf(4f * zone.radius, MIN_ZONE_CUBE_MM) / 2
+    val c = zone.center
+    return ZoneAim(sight.yaw, hide, Vec3(c.x - half, c.y - half, c.z - half), Vec3(c.x + half, c.y + half, c.z + half))
 }
 
 /** La caja ampliada por cada lado una fracción `margin` de su tamaño (para que quepa el músculo en movimiento). */

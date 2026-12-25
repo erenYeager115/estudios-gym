@@ -1,6 +1,8 @@
 package com.estudiosgym.app.ui.anatomy
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,8 +14,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,21 +58,26 @@ fun ZoneBlock(kind: ZoneKind, groups: List<ZoneGroup>, selected: Int?, onZone: (
                         modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp).semantics { heading() },
                     )
                 }
-                for ((index, zone) in group.zones) {
+                for ((index, zone) in group.zones) key(index) {
+                    val chosen = index == selected
                     val touch = if (onZone == null) {
                         Modifier
                     } else {
-                        Modifier.selectable(selected = index == selected, onClick = { onZone(index) })
+                        Modifier.selectable(selected = chosen, role = Role.Button, onClick = { onZone(index) })
                     }
-                    val highlight = if (index == selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier
+                    val highlight = if (chosen) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier
+                    // La elegida tocando el 3D puede estar fuera de la vista: se desplaza hasta ella.
+                    val reveal = remember { BringIntoViewRequester() }
+                    if (chosen) LaunchedEffect(Unit) { reveal.bringIntoView() }
                     // El lector de pantalla lee hueso y parte de una vez.
                     Column(
-                        Modifier.fillMaxWidth().then(highlight).then(touch).semantics(mergeDescendants = true) {}
+                        Modifier.fillMaxWidth().bringIntoViewRequester(reveal).then(highlight).then(touch).semantics(mergeDescendants = true) {}
                             .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(zone.boneEs, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                        Text(zone.partEs, style = MaterialTheme.typography.bodyMedium)
+                        val on = if (chosen) MaterialTheme.colorScheme.onSecondaryContainer else Color.Unspecified
+                        Text(zone.boneEs, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = on)
+                        Text(zone.partEs, style = MaterialTheme.typography.bodyMedium, color = on)
                     }
                 }
             }

@@ -30,6 +30,7 @@ import com.estudiosgym.app.domain.anatomy.BodyLook
 import com.estudiosgym.app.domain.anatomy.BodyPose
 import com.estudiosgym.app.domain.anatomy.JointAngle
 import com.estudiosgym.app.domain.anatomy.Piece
+import com.estudiosgym.app.domain.anatomy.Ray
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.Vec3
 import com.estudiosgym.app.domain.anatomy.bothSides
@@ -45,7 +46,7 @@ private const val RADIANS_PER_PIXEL = 0.005f
 /**
  * El cuerpo en 3D: un `GLSurfaceView` (ES 3.0, solo dibuja cuando algo cambia) con arrastre para girar,
  * pellizco para acercar, doble toque para volver a la vista inicial y un toque para elegir una pieza
- * (`onPick(null)` si se toca el fondo; con `onPick = null` los toques sueltos no hacen nada, como en la ficha de
+ * (`onPick` recibe la pieza, `null` si se toca el fondo, y el rayo del toque; con `onPick = null` los toques sueltos no hacen nada, como en la ficha de
  * un músculo). Si el móvil no admite OpenGL ES 3.0 o falla, avisa con
  * `onUnavailable(motivo)` y no dibuja nada.
  *
@@ -80,7 +81,7 @@ fun AnatomyView(
     look: BodyLook = BodyLook.MUSCLES,
     skin: AnatomyModel? = null,
     head: AnatomyModel? = rememberHead(),
-    onPick: ((Piece?) -> Unit)? = null,
+    onPick: ((Piece?, Ray) -> Unit)? = null,
     onTouch: () -> Boolean = { false },
     onReset: () -> Unit = {},
     onUnavailable: (String) -> Unit,
@@ -105,7 +106,7 @@ fun AnatomyView(
         camera.setBounds(low, high)
         // Encuadra una sola vez: al girar la pantalla la cámara guardada conserva la vista del usuario.
         if (!camera.isFramed) if (framePoints != null) camera.frame(framePoints) else camera.frame(frameMin, frameMax)
-        val pick: ((Piece?) -> Unit)? = if (pickable) { piece -> currentOnPick?.invoke(piece) } else null
+        val pick: ((Piece?, Ray) -> Unit)? = if (pickable) { piece, ray -> currentOnPick?.invoke(piece, ray) } else null
         createGlView(
             context, model, camera, frameMin, frameMax, framePoints, description, probe.depthBits, interactive, embedded, pick,
             { currentOnTouch() }, { currentOnReset() }, { currentOnUnavailable(it) },
@@ -176,7 +177,7 @@ private fun createGlView(
     depthBits: Int,
     interactive: Boolean,
     embedded: Boolean,
-    onPick: ((Piece?) -> Unit)?,
+    onPick: ((Piece?, Ray) -> Unit)?,
     onTouch: () -> Boolean,
     onReset: () -> Unit,
     onUnavailable: (String) -> Unit,
@@ -263,10 +264,12 @@ private fun createGlView(
             if (onPick == null || stopped || e.eventTime - e.downTime > ViewConfiguration.getLongPressTimeout()) return true
             val x = e.x.toInt()
             val y = e.y.toInt()
+            // El rayo por el centro de ese píxel, con la cámara de ahora (la que se está viendo).
+            val ray = camera.ray(2f * (x + 0.5f) / view.width - 1f, 1f - 2f * (y + 0.5f) / view.height)
             // El pase de identificadores corre en el hilo de OpenGL; el resultado vuelve al principal.
             view.queueEvent {
                 val piece = renderer.pick(x, y)
-                view.post { onPick(piece) }
+                view.post { onPick(piece, ray) }
             }
             return true
         }

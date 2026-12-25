@@ -1,6 +1,8 @@
 package com.estudiosgym.app.ui.anatomy
 
 import com.estudiosgym.app.domain.anatomy.EquipmentKind
+import com.estudiosgym.app.domain.anatomy.MAX_PAINTED_ZONES
+import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.Piece
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.PieceStyle
@@ -19,6 +21,9 @@ internal object PieceColors {
     val SELECTED = floatArrayOf(1.00f, 0.60f, 0.00f)
     val SYNERGIST = floatArrayOf(0.26f, 0.52f, 0.96f)
     val ANTAGONIST = floatArrayOf(0.62f, 0.36f, 0.84f)
+
+    /** El hueso tal como sale en la ficha de un músculo (apagado). No se debe modificar. */
+    val SHEET_BONE: FloatArray get() = dimmed(BONE)
 
     /** Color de la pieza sin estilo: depende del tipo y, en los músculos, de la capa. */
     fun base(piece: Piece): FloatArray = when (piece.kind) {
@@ -65,6 +70,38 @@ internal object ZoneColors {
 
     /** No se debe modificar el arreglo devuelto. */
     fun of(kind: ZoneKind): FloatArray = if (kind == ZoneKind.ORIGIN) ORIGIN else INSERTION
+}
+
+/** Cuánto se acercan al color del hueso las zonas que no son la destacada. */
+private const val FADED_ZONE = 0.65f
+
+/**
+ * Lo que sube a la GPU para teñir las zonas: en qué orden (`zones`), el centro y el radio de cada una (`centers`, de cuatro
+ * en cuatro) y su color (`colors`, de tres en tres). Solo las primeras [MAX_PAINTED_ZONES].
+ */
+internal class ZoneTints(val zones: List<MuscleZone>, val centers: FloatArray, val colors: FloatArray)
+
+/**
+ * Los colores de las zonas: con `highlighted` (índice en `zones`) esa conserva su color y va la última, para que ninguna
+ * que la solape la tape, y las demás se apagan hacia el hueso. Con `null` o un índice que no existe, todas como siempre.
+ */
+internal fun zoneTints(zones: List<MuscleZone>, highlighted: Int?): ZoneTints {
+    val painted = zones.take(MAX_PAINTED_ZONES)
+    val chosen = highlighted?.let { painted.getOrNull(it) }
+    val ordered = if (chosen == null) painted else painted.filterIndexed { i, _ -> i != highlighted } + chosen
+    val centers = FloatArray(MAX_PAINTED_ZONES * 4)
+    val colors = FloatArray(MAX_PAINTED_ZONES * 3)
+    val bone = PieceColors.SHEET_BONE
+    for ((i, zone) in ordered.withIndex()) {
+        centers[i * 4] = zone.center.x
+        centers[i * 4 + 1] = zone.center.y
+        centers[i * 4 + 2] = zone.center.z
+        centers[i * 4 + 3] = zone.radius
+        val color = ZoneColors.of(zone.kind)
+        val faded = if (chosen != null && i != ordered.lastIndex) FADED_ZONE else 0f
+        for (k in 0..2) colors[i * 3 + k] = color[k] + (bone[k] - color[k]) * faded
+    }
+    return ZoneTints(ordered, centers, colors)
 }
 
 /**

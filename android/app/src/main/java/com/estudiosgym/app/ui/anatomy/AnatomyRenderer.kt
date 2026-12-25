@@ -153,8 +153,9 @@ internal class AnatomyRenderer(
     private val pickMvp = FloatArray(16)
     private val pickPixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
 
-    // Zonas preparadas para la GPU: se recalculan solo cuando la lista de la escena es otra (por identidad).
+    // Zonas preparadas para la GPU: se recalculan solo cuando la lista de la escena es otra (por identidad) o cambia la destacada.
     private var preparedZones: List<MuscleZone>? = null
+    private var preparedHighlight: Int? = null
     private var pieceZoneMasks = IntArray(0)
     private val zoneCenters = FloatArray(MAX_PAINTED_ZONES * 4) // xyz del centro en mm y radio
     private val zoneColors = FloatArray(MAX_PAINTED_ZONES * 3)
@@ -475,7 +476,7 @@ internal class AnatomyRenderer(
     /** Pinta todas las piezas no ocultas; `flat` usa el color de identificador en vez de color y luz, y `posed`, los [bones]. */
     private fun drawPieces(current: SceneState, mvp: FloatArray, flat: Boolean, posed: Boolean, cartoon: GpuMesh?) {
         val styles = current.styles
-        prepareZones(current.zones)
+        prepareZones(current.zones, current.highlightedZone)
         val paint = paintsZones && !flat
         setFrame(mvp, flat, posed)
         GLES30.glUniform1i(uPaint, PAINT_PLAIN)
@@ -502,26 +503,16 @@ internal class AnatomyRenderer(
         if (cartoon != null) drawHead(cartoon, current, flat)
     }
 
-    /** Deja listas las matrices de zonas y la máscara de cada pieza; no hace nada si la lista es la misma de antes. */
-    private fun prepareZones(zones: List<MuscleZone>) {
-        if (zones === preparedZones) return
+    /** Deja listas las matrices de zonas y la máscara de cada pieza; no hace nada si la lista y la destacada son las de antes. */
+    private fun prepareZones(zones: List<MuscleZone>, highlighted: Int?) {
+        if (zones === preparedZones && highlighted == preparedHighlight) return
         preparedZones = zones
-        pieceZoneMasks = zoneMasks(model.pieces, zones)
-        zoneCenters.fill(0f)
-        zoneColors.fill(0f)
-        val count = minOf(zones.size, MAX_PAINTED_ZONES)
-        for (i in 0 until count) {
-            val zone = zones[i]
-            zoneCenters[i * 4] = zone.center.x
-            zoneCenters[i * 4 + 1] = zone.center.y
-            zoneCenters[i * 4 + 2] = zone.center.z
-            zoneCenters[i * 4 + 3] = zone.radius
-            val color = ZoneColors.of(zone.kind)
-            zoneColors[i * 3] = color[0]
-            zoneColors[i * 3 + 1] = color[1]
-            zoneColors[i * 3 + 2] = color[2]
-        }
-        paintsZones = count > 0
+        preparedHighlight = highlighted
+        val tints = zoneTints(zones, highlighted)
+        pieceZoneMasks = zoneMasks(model.pieces, tints.zones)
+        tints.centers.copyInto(zoneCenters)
+        tints.colors.copyInto(zoneColors)
+        paintsZones = tints.zones.isNotEmpty()
     }
 
     private fun upload() {

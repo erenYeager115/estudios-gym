@@ -10,6 +10,8 @@ enum class PieceStyle { NORMAL, SELECTED, SYNERGIST, ANTAGONIST, DIMMED, HIDDEN,
  * Con `animation` todas las piezas que se ven se dibujan en esa postura (piel y huesos; qué se ve lo dicen `styles`); sin
  * ella (lo normal), en reposo. La postura no se debe modificar: para cambiarla hay que poner otra escena.
  *
+ * `highlightedZone` (índice en `zones`) es la zona elegida: las demás se apagan hacia el color del hueso.
+ *
  * `equipment` es el material de gimnasio de ese mismo instante (`null` = ninguno): tapa lo que tiene detrás y no se puede
  * tocar. Las dos cosas a la vez salen de [Clip.sceneAt].
  */
@@ -18,4 +20,5 @@ class SceneState(
     val zones: List<MuscleZone> = emptyList(),
     val animation: BodyPose? = null,
     val equipment: EquipmentFrame? = null,
+    val highlightedZone: Int? = null,
 )

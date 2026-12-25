@@ -233,7 +233,7 @@ private fun Body(
                 embedded = embedded,
                 look = look,
                 skin = skin.model,
-                onPick = { piece ->
+                onPick = { piece, _ ->
                     viewModel.pick(piece)
                     val next = lookAfterPick(shown, piece)
                     if (next != shown) setLook(next)

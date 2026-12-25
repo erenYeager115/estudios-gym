@@ -25,6 +25,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.estudiosgym.app.MainActivity
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.Piece
+import com.estudiosgym.app.domain.anatomy.Ray
 import com.estudiosgym.app.domain.anatomy.SceneState
 import com.estudiosgym.app.domain.anatomy.parseAnatomy
 import com.estudiosgym.app.domain.anatomy.parseClips
@@ -122,7 +123,7 @@ class EmbeddedAnatomyTest {
         }
     }
 
-    private fun body(embedded: Boolean, onPick: ((Piece?) -> Unit)? = null, test: (Rect, OrbitCamera) -> Unit) {
+    private fun body(embedded: Boolean, onPick: ((Piece?, Ray) -> Unit)? = null, test: (Rect, OrbitCamera) -> Unit) {
         val camera = OrbitCamera()
         page({
             val scene = remember { SceneState(sceneStyles(model, null, null, 0), emptyList(), null) }
@@ -175,7 +176,7 @@ class EmbeddedAnatomyTest {
     /** Un toque elige un músculo; el dedo quieto más de lo que dura una pulsación larga, no. */
     @Test fun aLongStillPressDoesNotSelect() {
         val picks = AtomicInteger()
-        body(embedded = false, onPick = { picks.incrementAndGet() }) { r, _ ->
+        body(embedded = false, onPick = { _, _ -> picks.incrementAndGet() }) { r, _ ->
             press(r.exactCenterX(), r.exactCenterY(), 1200)
             Thread.sleep(2500)
             assertEquals("la pulsación larga eligió", 0, picks.get())

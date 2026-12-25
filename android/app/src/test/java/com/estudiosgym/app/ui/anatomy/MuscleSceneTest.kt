@@ -19,6 +19,7 @@ import com.estudiosgym.app.domain.anatomy.parseZones
 import com.estudiosgym.app.domain.training.Muscle
 import java.io.File
 import java.nio.ByteBuffer
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -276,6 +277,52 @@ class MuscleSceneTest {
     @Test fun framePointsAreNullForAMuscleWithoutPieces() {
         val m = com.estudiosgym.app.domain.anatomy.MOVEMENTS.getValue("elbow-flexion")
         assertEquals(null, movementFramePoints(tiny, Muscle.QUADRICEPS, m, emptyList()))
+    }
+
+    // --- Zonas tocables ---
+
+    @Test fun withoutAHighlightedZoneEveryZoneKeepsItsColour() {
+        val zones = realZones.getValue(Muscle.BICEPS_BRACHII)
+        val tints = zoneTints(zones, null)
+        assertEquals(zones, tints.zones)
+        for ((i, zone) in zones.withIndex()) {
+            assertArrayEquals(ZoneColors.of(zone.kind), tints.colors.copyOfRange(3 * i, 3 * i + 3), 0f)
+            assertArrayEquals(floatArrayOf(zone.center.x, zone.center.y, zone.center.z, zone.radius), tints.centers.copyOfRange(4 * i, 4 * i + 4), 0f)
+        }
+    }
+
+    /** Las demás se mezclan al 65 % con el hueso, y la destacada se pinta la última para que ninguna la tape. */
+    @Test fun theHighlightedZoneKeepsItsColourAndGoesLast() {
+        val zones = realZones.getValue(Muscle.TRICEPS_BRACHII)
+        val tints = zoneTints(zones, 0)
+        assertEquals(listOf(zones[1], zones[2], zones[0]), tints.zones)
+        assertArrayEquals(ZoneColors.of(zones[0].kind), tints.colors.copyOfRange(6, 9), 0f)
+        val faded = ZoneColors.of(zones[1].kind)
+        for (k in 0..2) assertEquals(faded[k] + (PieceColors.SHEET_BONE[k] - faded[k]) * 0.65f, tints.colors[k], 1e-6f)
+        assertEquals(zones[0].radius, tints.centers[4 * 2 + 3], 0f)
+        // Un índice que no existe no destaca ni apaga nada.
+        assertEquals(zones, zoneTints(zones, 9).zones)
+        assertArrayEquals(zoneTints(zones, null).colors, zoneTints(zones, 9).colors, 0f)
+    }
+
+    @Test fun aimingAtAZoneFramesACubeAroundItAndNeverShrinksBelow160Mm() {
+        for ((muscle, list) in realZones) for (zone in list) {
+            val aim = aimAtZone(realModel, muscle, zone, 0f)
+            val side = maxOf(4 * zone.radius, 160f)
+            assertEquals(side, aim.max.x - aim.min.x, 0.01f)
+            assertEquals(side, aim.max.y - aim.min.y, 0.01f)
+            assertEquals(side, aim.max.z - aim.min.z, 0.01f)
+            assertEquals(zone.center.x, (aim.max.x + aim.min.x) / 2, 0.01f)
+            assertEquals(zone.center.z, (aim.max.z + aim.min.z) / 2, 0.01f)
+        }
+    }
+
+    @Test fun hidingTheMuscleLeavesTheRestOfTheSheetAlone() {
+        val normal = styles(Muscle.BICEPS_BRACHII, MuscleTab.MUSCLE).toTypedArray()
+        val bare = withoutMuscle(tiny, Muscle.BICEPS_BRACHII, normal).toList()
+        assertEquals(PieceStyle.HIDDEN, bare[1])
+        assertEquals(normal.toList().filterIndexed { i, _ -> i != 1 }, bare.filterIndexed { i, _ -> i != 1 })
+        assertEquals(PieceStyle.SELECTED, normal[1]) // no cambia el original
     }
 
     @Test fun liveCardsAreTheOnesMostlyInView() {

@@ -37,12 +37,14 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +57,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyFormatException
@@ -63,11 +66,17 @@ import com.estudiosgym.app.domain.anatomy.MuscleInfo
 import com.estudiosgym.app.domain.anatomy.MuscleZone
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.SceneState
+import com.estudiosgym.app.domain.anatomy.ZONE_SIGHT_PITCH
 import com.estudiosgym.app.domain.anatomy.ZoneKind
+import com.estudiosgym.app.domain.anatomy.zoneAt
 import com.estudiosgym.app.domain.anatomy.zoneGroups
 import com.estudiosgym.app.domain.training.Muscle
 import com.estudiosgym.app.ui.components.BackTopBar
+import com.estudiosgym.app.ui.components.fitScale
+import com.estudiosgym.app.ui.components.scaled
 import java.util.WeakHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Texto al pie de todas las fichas. */
 const val EDUCATIONAL_NOTE = "Información educativa, no es consejo médico"
@@ -112,6 +121,22 @@ fun MuscleScreen(
     // La cámara vive aquí (no en `Muscle3D`) para que girar el músculo se conserve al visitar «Qué hace», donde el 3D de arriba no está.
     val camera = rememberSaveable(muscle, saver = CameraSaver) { OrbitCamera() }
 
+    // La zona elegida (su índice en `zones`), de tocar su fila o su color en el 3D. `aimedZone`: a cuál ya se llevó la cámara
+    // (así girar el móvil no la vuelve a mover). `cameraMoved`: si hay que devolverla a la vista inicial al soltar la zona.
+    var zoneIndex by rememberSaveable(muscle) { mutableStateOf<Int?>(null) }
+    var aimedZone by rememberSaveable(muscle) { mutableStateOf<Int?>(null) }
+    var cameraMoved by rememberSaveable(muscle) { mutableStateOf(false) }
+    var hideMuscle by rememberSaveable(muscle) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val motion = remember(camera) { CameraMotion(scope, camera) { systemAnimationsOff(context) } }
+    fun dropZone(goHome: Boolean) {
+        if (goHome && cameraMoved) motion.go(camera.homeView()) else motion.stop()
+        zoneIndex = null
+        aimedZone = null
+        cameraMoved = false
+        hideMuscle = false
+    }
+
     // Aquí arriba para que lo escrito y la posición se conserven al cambiar de pestaña, girar o volver de una ficha.
     var exerciseQuery by rememberSaveable(muscle) { mutableStateOf("") }
     val exerciseList = rememberLazyListState()
@@ -141,6 +166,31 @@ fun MuscleScreen(
         if (model?.isFailure == true) attempt++ // con el modelo ya cargado solo hay que volver a dibujar
     })
 
+    // Al elegir una fila la cámara va a su zona. Lo que se tarda en mirar desde dónde se ve va fuera del hilo principal; si
+    // mientras tanto se elige otra, este cálculo se cancela y gana la última.
+    val body = if (no3d == null && !loading3d) model?.getOrNull() else null
+    LaunchedEffect(zoneIndex, body) {
+        val index = zoneIndex ?: return@LaunchedEffect
+        if (body == null || index == aimedZone) return@LaunchedEffect
+        val zone = zones.getOrNull(index) ?: return@LaunchedEffect
+        val prefer = (motion.destination ?: camera.view()).yaw
+        val aim = withContext(Dispatchers.Default) { aimAtZone(body, muscle, zone, prefer) }
+        hideMuscle = aim.hideMuscle
+        cameraMoved = true
+        aimedZone = index
+        motion.go(camera.viewOf(aim.min, aim.max, aim.yaw, ZONE_SIGHT_PITCH))
+    }
+    // Sin 3D las filas son de solo lectura y no hay ninguna marcada.
+    val onZoneRow: ((Int) -> Unit)? = if (body == null) null else ({ index ->
+        if (index == zoneIndex) {
+            dropZone(goHome = true)
+        } else {
+            zoneIndex = index
+            aimedZone = null
+        }
+    })
+    val chosenZone = zoneIndex.takeIf { body != null && tab == MuscleTab.MUSCLE }
+
     // «Qué hace» tiene un 3D por tarjeta: el de arriba se quita en esa pestaña (así no hay dos vistas de OpenGL a la vez).
     val doesState: DoesState = when {
         no3d != null -> DoesState.Unavailable(no3d, retry)
@@ -167,13 +217,26 @@ fun MuscleScreen(
                             info = info ?: EMPTY_INFO,
                             zones = zones,
                             approximate = info?.approximateNote != null,
+                            chosenZone = chosenZone,
+                            hideMuscle = hideMuscle && chosenZone != null,
+                            redraw = motion.frames,
+                            // Tocar el color de una zona marca su fila sin mover la cámara.
+                            onZoneTouched = {
+                                zoneIndex = it
+                                aimedZone = it
+                            },
+                            onTouch = motion::stop,
+                            onReset = { dropZone(goHome = false) }, // el doble toque ya puso la vista inicial
                             onUnavailable = { unavailable = it },
                         )
                     }
                 }
             }
             val tabs = @Composable {
-                PaneTabs(tab) { tabIndex = it.ordinal }
+                PaneTabs(tab) {
+                    if (it != tab && zoneIndex != null) dropZone(goHome = true)
+                    tabIndex = it.ordinal
+                }
             }
             val wide = maxWidth > maxHeight
             val content = @Composable { modifier: Modifier ->
@@ -188,7 +251,7 @@ fun MuscleScreen(
                     } else {
                         Column(Modifier.weight(1f).verticalScroll(key(tab) { rememberScrollState() }).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             when (tab) {
-                                MuscleTab.MUSCLE -> MuscleTabContent(info, infoResult, zones, zonesResult)
+                                MuscleTab.MUSCLE -> MuscleTabContent(info, infoResult, zones, zonesResult, chosenZone, onZoneRow)
                                 MuscleTab.DOES -> InfoProblem(infoResult)
                                 MuscleTab.WORKS_WITH -> WorksWithTabContent(info, infoResult, no3d == null, onMuscle)
                                 MuscleTab.EXERCISES -> Unit
@@ -259,20 +322,37 @@ private fun Header(muscle: Muscle, info: MuscleInfo?) {
     }
 }
 
+/** Las cuatro pestañas comparten tamaño de letra: el que necesita la más ancha para caber entera (a letra normal, el de siempre). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PaneTabs(selected: MuscleTab, onSelect: (MuscleTab) -> Unit) {
-    PrimaryTabRow(selectedTabIndex = selected.ordinal) {
-        MuscleTab.entries.forEach { tab ->
-            // Contenido propio en vez de `text`: sin el margen de 16 dp por lado «Trabaja con» cabe en una pantalla estrecha.
-            Tab(selected = tab == selected, onClick = { onSelect(tab) }) {
-                Text(
-                    tab.label,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (tab == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 14.dp),
-                )
+    val style = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val side = 4.dp
+    BoxWithConstraints {
+        val available = constraints.maxWidth.toFloat() / MuscleTab.entries.size - with(LocalDensity.current) { (side * 2).toPx() }
+        // Con la letra grande de Android 14 el ancho no baja en proporción al tamaño pedido (las letras pequeñas se agrandan
+        // más): se vuelve a medir con la letra ya encogida hasta que quepa.
+        var labelStyle = style
+        for (attempt in 1..8) {
+            val widest = MuscleTab.entries.maxOf { measurer.measure(it.label, labelStyle, softWrap = false).size.width }
+            val scale = fitScale(widest.toFloat(), available)
+            if (scale >= 1f) break
+            labelStyle = labelStyle.scaled(scale * 0.99f)
+        }
+        PrimaryTabRow(selectedTabIndex = selected.ordinal) {
+            MuscleTab.entries.forEach { tab ->
+                // Contenido propio en vez de `text`: sin el margen de 16 dp por lado «Trabaja con» cabe en una pantalla estrecha.
+                Tab(selected = tab == selected, onClick = { onSelect(tab) }) {
+                    Text(
+                        tab.label,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = labelStyle,
+                        color = if (tab == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = side, vertical = 14.dp),
+                    )
+                }
             }
         }
     }
@@ -288,6 +368,12 @@ private fun Muscle3D(
     info: MuscleInfo,
     zones: List<MuscleZone>,
     approximate: Boolean,
+    chosenZone: Int?,
+    hideMuscle: Boolean,
+    redraw: Int,
+    onZoneTouched: (Int) -> Unit,
+    onTouch: () -> Boolean,
+    onReset: () -> Unit,
     onUnavailable: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -302,8 +388,10 @@ private fun Muscle3D(
     }
     // Las zonas solo se ven en la pestaña «Músculo», donde está la leyenda. La lista es siempre la misma instancia.
     val shownZones = if (tab == MuscleTab.MUSCLE) zones else emptyList()
-    val scene = remember(model, muscle, tab, info, shownZones, animation) {
-        SceneState(muscleSheetStyles(model, muscle, tab, info), shownZones, animation)
+    val scene = remember(model, muscle, tab, info, shownZones, animation, chosenZone, hideMuscle) {
+        val styles = muscleSheetStyles(model, muscle, tab, info)
+        val shown = if (hideMuscle) withoutMuscle(model, muscle, styles) else styles
+        SceneState(shown, shownZones, animation, highlightedZone = chosenZone)
     }
     Box(Modifier.fillMaxSize()) {
         AnatomyView(
@@ -311,10 +399,16 @@ private fun Muscle3D(
             scene = scene,
             camera = camera,
             modifier = Modifier.fillMaxSize(),
+            redraw = redraw,
             frameMin = box?.first ?: model.min,
             frameMax = box?.second ?: model.max,
             description = MUSCLE_DESCRIPTION,
             head = null, // el cráneo real: la cabeza de dibujo tapa dónde se agarran los músculos
+            onPick = { piece, ray ->
+                if (piece != null) zoneAt(model, shownZones, piece, ray)?.let(onZoneTouched)
+            },
+            onTouch = onTouch,
+            onReset = onReset,
             onUnavailable = onUnavailable,
         )
         if (approximate) {
@@ -378,6 +472,8 @@ private fun MuscleTabContent(
     infoResult: Result<Map<Muscle, MuscleInfo>>?,
     zones: List<MuscleZone>,
     zonesResult: Result<Map<Muscle, List<MuscleZone>>>?,
+    chosenZone: Int?,
+    onZone: ((Int) -> Unit)?,
 ) {
     if (info == null) InfoProblem(infoResult)
     info?.approximateNote?.let { note ->
@@ -395,9 +491,14 @@ private fun MuscleTabContent(
         )
         zones.isEmpty() -> Text("Este músculo no tiene zonas de unión en el catálogo.", style = MaterialTheme.typography.bodyMedium)
         else -> {
+            if (onZone != null) Text(
+                "Toca una fila para verla de cerca en el 3D.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             for (kind in ZoneKind.entries) {
                 val groups = zoneGroups(zones, kind)
-                if (groups.isNotEmpty()) ZoneBlock(kind, groups, selected = null, onZone = null)
+                if (groups.isNotEmpty()) ZoneBlock(kind, groups, chosenZone, onZone)
             }
         }
     }
