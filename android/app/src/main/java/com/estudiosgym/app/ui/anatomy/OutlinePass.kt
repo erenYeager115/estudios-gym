@@ -358,6 +358,7 @@ const float MEDIUM_DP = 1.2;
 const float THIN_DP = 0.6;
 const float SOFT = $SOFT_PX;        // medio ancho del borde suavizado, en píxeles
 const int EQUIPMENT = ${OutlineIds.EQUIPMENT};
+const int SKIN = ${OutlineIds.SKIN};     // la piel solo lleva el contorno de fuera: sin líneas en sus pliegues
 const float FOLD_MM = 12.0;     // salto de profundidad que se dibuja como pliegue
 const float LIMB_MM = 60.0;     // salto entre las dos mitades: una pierna delante de la otra, no el centro del cuerpo
 const vec3 INK = vec3(0.23, 0.17, 0.17);
@@ -424,7 +425,7 @@ void main() {
             if (abs(jump) <= LIMB_MM) seam = true;
             else if (jump > 0.0) thin = max(thin, cover(b, 2.0 * wThin));
         }
-        if (within && jump > FOLD_MM) fold = max(fold, cover(b, 2.0 * wThin));
+        if (within && jump > FOLD_MM && me.b != SKIN) fold = max(fold, cover(b, 2.0 * wThin));
     }
     if (!seam) thin = max(thin, fold);
     vec3 color = texelFetch(uColorTex, at, 0).rgb;

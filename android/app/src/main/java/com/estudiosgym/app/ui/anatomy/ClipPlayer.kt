@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.BodyLook
 import com.estudiosgym.app.domain.anatomy.Clip
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.PieceStyle
@@ -70,6 +73,9 @@ internal fun advanceClip(seconds: Float, elapsed: Float, speed: Float, period: F
 /** «0,8 s de 3,2 s». */
 internal fun clipTimeLabel(seconds: Float, period: Float): String = "%.1f s de %.1f s".format(Locale.forLanguageTag("es"), seconds, period)
 
+/** Ancho del botón «Animación / Anatomía» junto a los mandos. */
+private val LOOK_BUTTONS_WIDTH = 220.dp
+
 /** Ancho de los mandos cuando van al lado del cuerpo. */
 private val CONTROLS_WIDTH = 280.dp
 
@@ -78,7 +84,7 @@ internal fun controlsBeside(width: Dp, height: Dp) = width > height && width >= 
 
 /**
  * Reproductor de un clip: el cuerpo y el material en 3D (se gira y se acerca con los dedos), pausa, cámara lenta y una barra de
- * tiempo que abarca la repetición entera (ida y vuelta). Sirve en cualquier pantalla con **alto limitado** (`modifier`): en una lista que
+ * tiempo que abarca la repetición entera (ida y vuelta), y el botón «Animación / Anatomía» ([BodyLookButtons]). Sirve en cualquier pantalla con **alto limitado** (`modifier`): en una lista que
  * se desplaza hay que darle un alto y `embedded = true`, para que los arrastres verticales muevan la página ([AnatomyView]). `styles`
  * permite resaltar músculos. `name` es como lo anuncia TalkBack: el del ejercicio, si el clip lo comparten varios. Los mandos van debajo del cuerpo o, si sobra ancho, al lado ([controlsBeside]).
  *
@@ -99,6 +105,7 @@ fun ClipPlayer(
     key(clip.id) { Player(model, clip, name, modifier, embedded, styles, onUnavailable) } // otro clip empieza de cero
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Player(
     model: AnatomyModel, clip: Clip, name: String, modifier: Modifier, embedded: Boolean, styles: Array<PieceStyle>, onUnavailable: (String) -> Unit,
@@ -112,6 +119,8 @@ private fun Player(
     var visible by remember { mutableStateOf(false) } // hasta que se sepa dónde ha quedado
     // Aquí y no en el cuerpo: al pasar los mandos de abajo al lado el cuerpo cambia de sitio en el árbol y perdería lo guardado.
     val camera = rememberSaveable(saver = CameraSaver) { OrbitCamera(yaw = radians(clip.view.yawDeg), pitch = radians(clip.view.pitchDeg)) }
+    val skin = rememberSkin()
+    val (look, setLook) = rememberBodyLook()
 
     val reason = unavailable
     if (reason != null) {
@@ -140,10 +149,16 @@ private fun Player(
                     FilledTonalButton(onClick = { playing = !playing }) { Text(if (playing) "Pausar" else "Reproducir") }
                     FilterChip(selected = slow, onClick = { slow = !slow }, label = { Text("Cámara lenta") })
                 }
-                TimeText(seconds, clip.periodS, playing)
+                // En una línea si caben; en la columna estrecha del lado, o con letra grande, el botón baja.
+                FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                    TimeText(seconds, clip.periodS, playing)
+                    BodyLookButtons(skin, look, setLook, Modifier.width(LOOK_BUTTONS_WIDTH))
+                }
             }
         }
-        val body = @Composable { area: Modifier -> ClipBody(model, clip, name, camera, seconds, visible, embedded, styles, area) { unavailable = it; onUnavailable(it) } }
+        val body = @Composable { area: Modifier ->
+            ClipBody(model, clip, name, camera, seconds, visible, embedded, styles, look, skin.model, area) { unavailable = it; onUnavailable(it) }
+        }
         if (controlsBeside(maxWidth, maxHeight)) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 body(Modifier.weight(1f).fillMaxSize())
@@ -184,7 +199,8 @@ private fun TimeText(seconds: FloatState, period: Float, playing: Boolean) {
 /** El cuerpo; con `visible` falso guarda el sitio y la cámara, pero no hay vista de OpenGL. */
 @Composable
 private fun ClipBody(
-    model: AnatomyModel, clip: Clip, name: String, camera: OrbitCamera, seconds: FloatState, visible: Boolean, embedded: Boolean, styles: Array<PieceStyle>, modifier: Modifier,
+    model: AnatomyModel, clip: Clip, name: String, camera: OrbitCamera, seconds: FloatState, visible: Boolean, embedded: Boolean, styles: Array<PieceStyle>,
+    look: BodyLook, skin: AnatomyModel?, modifier: Modifier,
     onUnavailable: (String) -> Unit,
 ) {
     // El recorrido entero tarda unos milisegundos: se mide en otro hilo y con otro material, porque medir también lo mueve.
@@ -206,6 +222,8 @@ private fun ClipBody(
                     framePoints = points,
                     description = clipDescription(clip, name),
                     embedded = embedded,
+                    look = look,
+                    skin = skin,
                     onUnavailable = onUnavailable,
                 )
             }

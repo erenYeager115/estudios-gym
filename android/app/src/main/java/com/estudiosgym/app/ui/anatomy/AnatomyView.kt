@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.estudiosgym.app.BuildConfig
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
+import com.estudiosgym.app.domain.anatomy.BodyLook
 import com.estudiosgym.app.domain.anatomy.BodyPose
 import com.estudiosgym.app.domain.anatomy.JointAngle
 import com.estudiosgym.app.domain.anatomy.Piece
@@ -56,6 +57,9 @@ private const val RADIANS_PER_PIXEL = 0.005f
  * `interactive = false` (las tarjetas de «Qué hace», dentro de una lista que se desplaza) no instala ningún gesto: los
  * toques y arrastres pasan a la lista en vez de girar o acercar el cuerpo. `embedded = true`: está dentro de una página que se
  * desplaza y los arrastres verticales de un dedo son de la página (ver [GestureClaim]); si no, todos los gestos son del cuerpo.
+ *
+ * `look = SKIN` (el aspecto «Animación») dibuja la piel `skin` en lugar de los músculos; sin ella se ven los músculos. Cambiar
+ * de aspecto no rehace la vista: ni la cámara ni la postura se mueven. El toque elige siempre sobre los músculos.
  */
 @Composable
 fun AnatomyView(
@@ -70,6 +74,8 @@ fun AnatomyView(
     description: String = BODY_DESCRIPTION,
     interactive: Boolean = true,
     embedded: Boolean = false,
+    look: BodyLook = BodyLook.MUSCLES,
+    skin: AnatomyModel? = null,
     onPick: ((Piece?) -> Unit)? = null,
     onUnavailable: (String) -> Unit,
 ) {
@@ -118,6 +124,8 @@ fun AnatomyView(
             update = {
                 @Suppress("UNUSED_EXPRESSION") redraw
                 glView.renderer.scene = scene
+                glView.renderer.look = look
+                glView.renderer.skin = skin
                 glView.renderer.background = surface.toRgb()
                 glView.view.requestRender()
             },

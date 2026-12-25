@@ -57,9 +57,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyFormatException
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.BodyLook
 import com.estudiosgym.app.domain.anatomy.OrbitCamera
 import com.estudiosgym.app.domain.anatomy.PieceKind
 import com.estudiosgym.app.domain.anatomy.SceneState
+import com.estudiosgym.app.domain.anatomy.lookAfterPick
+import com.estudiosgym.app.domain.anatomy.shownLook
 import com.estudiosgym.app.domain.training.Muscle
 import kotlin.math.PI
 import kotlinx.coroutines.Job
@@ -77,7 +80,8 @@ private val LAYER_LABELS = listOf("Superficial", "Intermedia", "Profunda")
 private val CARD_HEIGHT = 76.dp
 
 /**
- * Pantalla de Anatomía: el cuerpo en 3D con Frente/Espalda, Capas y Lista. Si no hay 3D
+ * Pantalla de Anatomía: el cuerpo en 3D con Frente/Espalda, Capas, Lista y los aspectos «Animación» y «Anatomía». En el
+ * aspecto Animación las capas se desactivan, y tocar el cuerpo o elegir en la lista pasa al aspecto Anatomía. Si no hay 3D
  * (móvil sin OpenGL ES 3.0, fallo al dibujar o modelo dañado) avisa y deja solo la lista, que abre las fichas.
  */
 @Composable
@@ -158,6 +162,10 @@ private fun Body(
         }
     }
 
+    val skin = rememberSkin()
+    val (look, setLook) = rememberBodyLook()
+    val shown = shownLook(look, skin.model)
+
     val selectedPiece = state.selectedPieceIndex?.let { model.pieces.getOrNull(it) }
     val context = LocalContext.current
     // Solo en depuración: una postura fija desde un archivo (ver `AnatomyDebug.pose`). En release es siempre `null`.
@@ -174,6 +182,8 @@ private fun Body(
             onList = { sheetOpen = true },
             onExercises = onExercises,
             onLayer = viewModel::setLayer,
+            layersEnabled = shown != BodyLook.SKIN,
+            lookButtons = { BodyLookButtons(skin, look, setLook, Modifier.fillMaxWidth()) },
         )
     }
     val card = @Composable {
@@ -187,7 +197,13 @@ private fun Body(
                 camera = camera,
                 modifier = Modifier.fillMaxSize(),
                 redraw = redraw,
-                onPick = viewModel::pick,
+                look = look,
+                skin = skin.model,
+                onPick = { piece ->
+                    viewModel.pick(piece)
+                    val next = lookAfterPick(shown, piece)
+                    if (next != shown) setLook(next)
+                },
                 onUnavailable = onUnavailable,
             )
         }
@@ -225,6 +241,7 @@ private fun Body(
             onDismiss = { sheetOpen = false },
             onSelect = { muscle ->
                 viewModel.selectFromList(muscle, model)
+                if (look != BodyLook.MUSCLES) setLook(BodyLook.MUSCLES)
                 sheetOpen = false
                 turnTo(facingYaw(model, muscle))
             },
@@ -241,6 +258,8 @@ private fun Controls(
     onList: () -> Unit,
     onExercises: () -> Unit,
     onLayer: (Int) -> Unit,
+    layersEnabled: Boolean,
+    lookButtons: @Composable () -> Unit,
 ) {
     val tight = PaddingValues(horizontal = 10.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -256,6 +275,7 @@ private fun Controls(
                 FilledTonalButton(onClick = onList, contentPadding = tight) { Text("Lista") }
             }
         }
+        lookButtons()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Capas", style = MaterialTheme.typography.labelLarge)
             SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
@@ -263,6 +283,7 @@ private fun Controls(
                     SegmentedButton(
                         selected = layer == i,
                         onClick = { onLayer(i) },
+                        enabled = layersEnabled,
                         shape = SegmentedButtonDefaults.itemShape(i, LAYER_LABELS.size),
                         icon = {}, // sin la marca: en pantallas estrechas no cabe junto al texto
                         label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium) },

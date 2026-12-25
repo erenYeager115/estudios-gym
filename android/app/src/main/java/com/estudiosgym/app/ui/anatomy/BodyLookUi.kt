@@ -1,6 +1,12 @@
 package com.estudiosgym.app.ui.anatomy
 
 import android.util.Log
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -8,7 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.estudiosgym.app.App
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
 import com.estudiosgym.app.domain.anatomy.BodyLook
@@ -29,6 +38,29 @@ internal fun rememberSkin(): LoadedSkin {
     LaunchedEffect(error) { if (error != null) Log.w("AnatomyGL", "sin piel: ${error.message}") }
     if (forcedBad) return LoadedSkin(null, failed = true)
     return LoadedSkin(result?.getOrNull(), failed = error != null)
+}
+
+/**
+ * Los dos aspectos, «Animación» y «Anatomía». Con la piel dañada no sale. Mientras carga ocupa ya su sitio, sin verse ni
+ * anunciarse, para que los mandos no salten.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BodyLookButtons(skin: LoadedSkin, look: BodyLook, onLook: (BodyLook) -> Unit, modifier: Modifier = Modifier) {
+    if (skin.failed) return
+    val ready = skin.model != null
+    SingleChoiceSegmentedButtonRow(if (ready) modifier else modifier.alpha(0f).clearAndSetSemantics {}) {
+        BodyLook.entries.forEachIndexed { i, option ->
+            SegmentedButton(
+                selected = option == look,
+                onClick = { onLook(option) },
+                enabled = ready,
+                shape = SegmentedButtonDefaults.itemShape(i, BodyLook.entries.size),
+                icon = {}, // sin la marca: en pantallas estrechas no cabe junto al texto
+                label = { Text(option.label, maxLines = 1, style = MaterialTheme.typography.labelMedium) },
+            )
+        }
+    }
 }
 
 /** El aspecto elegido (uno para toda la app) y cómo cambiarlo; se guarda al momento. */

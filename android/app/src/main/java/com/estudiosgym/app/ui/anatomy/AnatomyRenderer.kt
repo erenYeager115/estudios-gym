@@ -7,6 +7,7 @@ import android.opengl.Matrix
 import android.os.SystemClock
 import android.util.Log
 import com.estudiosgym.app.domain.anatomy.AnatomyModel
+import com.estudiosgym.app.domain.anatomy.BodyLook
 import com.estudiosgym.app.domain.anatomy.BodyPose
 import com.estudiosgym.app.domain.anatomy.FLOATS_PER_JOINT
 import com.estudiosgym.app.domain.anatomy.INFLUENCES
@@ -21,8 +22,11 @@ import com.estudiosgym.app.domain.anatomy.PieceStyle
 import com.estudiosgym.app.domain.anatomy.SEGMENT_INDEX_OFFSET
 import com.estudiosgym.app.domain.anatomy.SEGMENT_WEIGHT_OFFSET
 import com.estudiosgym.app.domain.anatomy.SceneState
+import com.estudiosgym.app.domain.anatomy.Side
+import com.estudiosgym.app.domain.anatomy.SkinPaint
 import com.estudiosgym.app.domain.anatomy.boneMatrices
 import com.estudiosgym.app.domain.anatomy.pickId
+import com.estudiosgym.app.domain.anatomy.shownLook
 import com.estudiosgym.app.domain.anatomy.solveInto
 import com.estudiosgym.app.domain.anatomy.zoneMasks
 import java.nio.ByteBuffer
@@ -51,13 +55,17 @@ import javax.microedition.khronos.opengles.GL10
  * unión de las mitades y las zonas se calculan en el reposo, antes de mover, así que siguen al cuerpo. La elección al tocar
  * pinta lo mismo con el mismo sombreador. El bucle de dibujo no reserva memoria.
  *
+ * Piel: con [look] en `SKIN` (el aspecto «Animación») y [skin] puesta, en lugar de los músculos y los huesos se dibuja su
+ * única malla, que sigue las mismas posturas y se pinta por la posición en reposo ([SkinPaint]). La elección al tocar sigue
+ * siendo sobre los músculos de debajo.
+ *
  * Material: con `scene.equipment`, [EquipmentRenderer] lo pinta después del cuerpo, en las mismas pasadas y con la misma profundidad.
  *
  * Estilo: la primera pasada pinta el cuerpo en el FBO de [OutlinePass] (color e identificadores) y la segunda lo lleva
  * a la ventana con las líneas. Si ese FBO no está disponible (o `linesEnabled` es falso, solo en depuración) se pinta
  * directamente en la ventana, sin líneas. `density` son los píxeles por dp: el grosor de las líneas va en dp.
  *
- * Todo lo público salvo [scene] y [background] se llama desde el hilo de OpenGL.
+ * Todo lo público salvo [scene], [look], [skin] y [background] se llama desde el hilo de OpenGL.
  */
 internal class AnatomyRenderer(
     private val model: AnatomyModel,
@@ -72,6 +80,14 @@ internal class AnatomyRenderer(
 
     /** Color de fondo RGB (0 a 1); la vista lo toma del tema para que el cuerpo parezca sobre la pantalla. */
     @Volatile var background: FloatArray = floatArrayOf(1f, 1f, 1f)
+
+    /** El aspecto elegido; sin [skin] se dibuja siempre el de músculos. */
+    @Volatile var look: BodyLook = BodyLook.MUSCLES
+
+    /** La piel de `skin.bin`; se sube a la GPU la primera vez que se dibuja. */
+    @Volatile var skin: AnatomyModel? = null
+
+    private var skinMesh: GpuMesh? = null
 
     private val colors = PieceColorCache(model.pieces)
     private val outlineKeys = OutlineIds.lineKeys(model.pieces)
@@ -104,6 +120,14 @@ internal class AnatomyRenderer(
     private var uSkinned = -1
     private var uWeld = -1
     private var uSink = -1
+    private var uPaint = -1
+    private var uShorts = -1
+    private var uEye = -1
+    private var uEyeShape = -1
+    private var uEyeMaxY = -1
+    private var uHemOrigin = -1
+    private var uHemAxis = -1
+    private var uHemWaist = -1
     private var width = 0
     private var height = 0
     private var ready = false
@@ -138,6 +162,7 @@ internal class AnatomyRenderer(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         // El contexto anterior (si lo hubo) ya no existe: todos los identificadores valen de nuevo desde cero.
         program = 0; vbo = 0; ibo = 0; pickFbo = 0; pickColor = 0; pickDepth = 0
+        skinMesh = null
         ready = false
         Log.i(TAG, "contexto nuevo: se sube el modelo (${model.pieces.size} piezas)")
         try {
@@ -156,6 +181,14 @@ internal class AnatomyRenderer(
             uSkinned = GLES30.glGetUniformLocation(program, "uSkinned")
             uWeld = GLES30.glGetUniformLocation(program, "uWeld")
             uSink = GLES30.glGetUniformLocation(program, "uSink")
+            uPaint = GLES30.glGetUniformLocation(program, "uPaint")
+            uShorts = GLES30.glGetUniformLocation(program, "uShorts")
+            uEye = GLES30.glGetUniformLocation(program, "uEye")
+            uEyeShape = GLES30.glGetUniformLocation(program, "uEyeShape")
+            uEyeMaxY = GLES30.glGetUniformLocation(program, "uEyeMaxY")
+            uHemOrigin = GLES30.glGetUniformLocation(program, "uHemOrigin")
+            uHemAxis = GLES30.glGetUniformLocation(program, "uHemAxis")
+            uHemWaist = GLES30.glGetUniformLocation(program, "uHemWaist")
             upload()
             outline.onContextCreated()
             equipment.onContextCreated()
@@ -190,10 +223,11 @@ internal class AnatomyRenderer(
         val posed = preparePose(current.animation)
         val lines = linesEnabled && outline.begin(width, height, bg)
         GLES30.glUseProgram(program)
-        drawPieces(current, viewProjection, flat = false, posed)
+        val dressed = skinToDraw()
+        if (dressed != null) drawSkin(dressed, viewProjection, posed) else drawPieces(current, viewProjection, flat = false, posed)
         current.equipment?.let { equipment.draw(it, view, viewProjection, flat = false) }
         if (lines) {
-            measureArea(current, posed)
+            measureArea(current, posed, dressed)
             outline.finish(view, viewProjection, area)
         }
 
@@ -220,7 +254,9 @@ internal class AnatomyRenderer(
             if (program != 0) GLES30.glDeleteProgram(program)
             if (pickFbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(pickFbo), 0)
             if (pickColor != 0 || pickDepth != 0) GLES30.glDeleteRenderbuffers(2, intArrayOf(pickColor, pickDepth), 0)
+            skinMesh?.delete()
         }
+        skinMesh = null
         program = 0; vbo = 0; ibo = 0; pickFbo = 0; pickColor = 0; pickDepth = 0
         ready = false
     }
@@ -269,31 +305,98 @@ internal class AnatomyRenderer(
         piece.indexCount != 0 && current.styles.getOrNull(piece.index) != PieceStyle.HIDDEN
 
     /** Deja en [area] el trozo de ventana que ocupa lo que se acaba de dibujar, con el margen de las líneas. */
-    private fun measureArea(current: SceneState, posed: Boolean) {
+    private fun measureArea(current: SceneState, posed: Boolean, dressed: GpuMesh?) {
         area.reset()
-        val pieces = model.pieces
-        for (i in 0 until pieces.size) {
-            val piece = pieces[i]
-            if (!isDrawn(piece, current)) continue
-            if (!posed) {
-                val a = piece.min
-                val b = piece.max
-                area.add(viewProjection, identity, a.x - BOX_PAD_MM, a.y - BOX_PAD_MM, a.z - BOX_PAD_MM, b.x + BOX_PAD_MM, b.y + BOX_PAD_MM, b.z + BOX_PAD_MM)
-                continue
-            }
-            val boxes = model.skinBoxes
-            // La caja de un segmento no tiene por qué llegar al centro: la unión puede sacar un vértice todo lo que alcanza.
-            val pad = BOX_PAD_MM + boxes.bulge(i, bones) + if (weldSides[i] != 0f) PieceShaping.WELD_REACH_MM else 0f
-            for (k in 0 until boxes.count(i)) {
-                area.add(
-                    viewProjection, boneBoxes[boxes.segment(i, k)],
-                    boxes.edge(i, k, 0) - pad, boxes.edge(i, k, 1) - pad, boxes.edge(i, k, 2) - pad,
-                    boxes.edge(i, k, 3) + pad, boxes.edge(i, k, 4) + pad, boxes.edge(i, k, 5) + pad,
-                )
+        if (dressed != null) {
+            addBounds(dressed.model, 0, posed, extraPad = 0f)
+        } else {
+            val pieces = model.pieces
+            for (i in 0 until pieces.size) {
+                if (isDrawn(pieces[i], current)) addBounds(model, i, posed, if (weldSides[i] != 0f) PieceShaping.WELD_REACH_MM else 0f)
             }
         }
         current.equipment?.let { equipment.addBounds(it, area, view, viewProjection) }
         area.finish(width, height, outlineMargin)
+    }
+
+    /** Añade a [area] la pieza `i` de `mesh`, en reposo o movida con los [bones]. */
+    private fun addBounds(mesh: AnatomyModel, i: Int, posed: Boolean, extraPad: Float) {
+        if (!posed) {
+            val a = mesh.pieces[i].min
+            val b = mesh.pieces[i].max
+            area.add(viewProjection, identity, a.x - BOX_PAD_MM, a.y - BOX_PAD_MM, a.z - BOX_PAD_MM, b.x + BOX_PAD_MM, b.y + BOX_PAD_MM, b.z + BOX_PAD_MM)
+            return
+        }
+        val boxes = mesh.skinBoxes
+        // La caja de un segmento no tiene por qué llegar al centro: la unión puede sacar un vértice todo lo que alcanza.
+        val pad = BOX_PAD_MM + boxes.bulge(i, bones) + extraPad
+        for (k in 0 until boxes.count(i)) {
+            area.add(
+                viewProjection, boneBoxes[boxes.segment(i, k)],
+                boxes.edge(i, k, 0) - pad, boxes.edge(i, k, 1) - pad, boxes.edge(i, k, 2) - pad,
+                boxes.edge(i, k, 3) + pad, boxes.edge(i, k, 4) + pad, boxes.edge(i, k, 5) + pad,
+            )
+        }
+    }
+
+    /** La malla de piel lista para dibujar, o `null` si toca dibujar los músculos. */
+    private fun skinToDraw(): GpuMesh? {
+        val wanted = skin
+        if (shownLook(look, wanted) != BodyLook.SKIN || wanted == null) return null
+        val mesh = skinMesh?.takeIf { it.model === wanted } ?: GpuMesh(wanted).also { skinMesh?.delete(); skinMesh = it }
+        return mesh.takeIf { it.upload() }
+    }
+
+    /** La piel: una sola pieza, sin zonas ni resaltados, pintada por la posición en reposo. */
+    private fun drawSkin(mesh: GpuMesh, mvp: FloatArray, posed: Boolean) {
+        val piece = mesh.model.pieces[0]
+        val paint = mesh.model.paint ?: return
+        setFrame(mvp, flat = false, posed)
+        setPaint(PAINT_SKIN, paint)
+        GLES30.glUniform3f(uColor, paint.skin[0], paint.skin[1], paint.skin[2])
+        val id = OutlineIds.encode(1, Side.CENTER, null, piece.kind, selected = false)
+        GLES30.glUniform4f(uId, (id ushr 24) / 255f, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f)
+        GLES30.glUniform1i(uZoneMask, 0)
+        GLES30.glUniform2f(uWeld, 0f, 0f)
+        GLES30.glUniform1f(uSink, 0f)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, mesh.vbo)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, mesh.ibo)
+        drawMesh(piece, mesh.model.vertexStride)
+        GLES30.glUniform1i(uPaint, PAINT_PLAIN)
+    }
+
+    private fun setPaint(mode: Int, paint: SkinPaint) {
+        GLES30.glUniform1i(uPaint, mode)
+        GLES30.glUniform3f(uShorts, paint.shorts[0], paint.shorts[1], paint.shorts[2])
+        GLES30.glUniform3f(uEye, paint.eye[0], paint.eye[1], paint.eye[2])
+        GLES30.glUniform4f(uEyeShape, paint.eyeCenterXZ[0], paint.eyeCenterXZ[1], paint.eyeRadiiXZ[0], paint.eyeRadiiXZ[1])
+        GLES30.glUniform1f(uEyeMaxY, paint.eyeMaxY)
+        GLES30.glUniform3f(uHemOrigin, paint.hemOrigin[0], paint.hemOrigin[1], paint.hemOrigin[2])
+        GLES30.glUniform3f(uHemAxis, paint.hemAxis[0], paint.hemAxis[1], paint.hemAxis[2])
+        GLES30.glUniform4f(uHemWaist, paint.hemMm, paint.waistZ, paint.waistSlopeY, paint.waistY0)
+    }
+
+    /** Lo que vale para todo lo que se dibuja en una pasada: las matrices y la postura. */
+    private fun setFrame(mvp: FloatArray, flat: Boolean, posed: Boolean) {
+        GLES30.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
+        GLES30.glUniformMatrix4fv(uView, 1, false, view, 0)
+        GLES30.glUniform1i(uFlat, if (flat) 1 else 0)
+        GLES30.glUniform1i(uSkinned, if (posed) 1 else 0)
+        if (posed) GLES30.glUniform4fv(uBones, bones.size / 4, bones, 0)
+    }
+
+    /** Los punteros de atributos y los triángulos de una pieza, con sus búferes ya puestos. */
+    private fun drawMesh(piece: Piece, stride: Int) {
+        // Posición: int16 ×3 normalizados al inicio del vértice; normal: int8 ×3 normalizados a los 6 bytes; después, los
+        // segmentos que lo mueven (enteros) y sus pesos (0 a 255 → 0 a 1).
+        val at = piece.vertexOffset
+        GLES30.glUniform3f(uMin, piece.min.x, piece.min.y, piece.min.z)
+        GLES30.glUniform3f(uSize, piece.max.x - piece.min.x, piece.max.y - piece.min.y, piece.max.z - piece.min.z)
+        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_SHORT, true, stride, at)
+        GLES30.glVertexAttribPointer(1, 3, GLES30.GL_BYTE, true, stride, at + 6)
+        GLES30.glVertexAttribIPointer(2, INFLUENCES, GLES30.GL_UNSIGNED_BYTE, stride, at + SEGMENT_INDEX_OFFSET)
+        GLES30.glVertexAttribPointer(3, INFLUENCES, GLES30.GL_UNSIGNED_BYTE, true, stride, at + SEGMENT_WEIGHT_OFFSET)
+        GLES30.glDrawElements(GLES30.GL_TRIANGLES, piece.indexCount, GLES30.GL_UNSIGNED_SHORT, piece.indexOffset)
     }
 
     /**
@@ -321,11 +424,8 @@ internal class AnatomyRenderer(
         val styles = current.styles
         prepareZones(current.zones)
         val paint = paintsZones && !flat
-        GLES30.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
-        GLES30.glUniformMatrix4fv(uView, 1, false, view, 0)
-        GLES30.glUniform1i(uFlat, if (flat) 1 else 0)
-        GLES30.glUniform1i(uSkinned, if (posed) 1 else 0)
-        if (posed) GLES30.glUniform4fv(uBones, bones.size / 4, bones, 0)
+        setFrame(mvp, flat, posed)
+        GLES30.glUniform1i(uPaint, PAINT_PLAIN)
         if (paint) {
             GLES30.glUniform4fv(uZone, MAX_PAINTED_ZONES, zoneCenters, 0)
             GLES30.glUniform3fv(uZoneColor, MAX_PAINTED_ZONES, zoneColors, 0)
@@ -339,8 +439,6 @@ internal class AnatomyRenderer(
             val piece = pieces[i]
             if (!isDrawn(piece, current)) continue
             val style = styles.getOrNull(piece.index) ?: PieceStyle.NORMAL
-            GLES30.glUniform3f(uMin, piece.min.x, piece.min.y, piece.min.z)
-            GLES30.glUniform3f(uSize, piece.max.x - piece.min.x, piece.max.y - piece.min.y, piece.max.z - piece.min.z)
             GLES30.glUniform2f(uWeld, weldSides[piece.index], weldNormals[piece.index])
             val sink = PieceShaping.drawnSinkMm(sinks[piece.index], style, paintsZones, pieceZoneMasks[piece.index] != 0)
             GLES30.glUniform1f(uSink, sink)
@@ -358,14 +456,7 @@ internal class AnatomyRenderer(
                     uId, (id ushr 24) / 255f, ((id shr 16) and 0xFF) / 255f, ((id shr 8) and 0xFF) / 255f, (id and 0xFF) / 255f,
                 )
             }
-            // Posición: int16 ×3 normalizados al inicio del vértice; normal: int8 ×3 normalizados a los 6 bytes; después, los
-            // segmentos que lo mueven (enteros) y sus pesos (0 a 255 → 0 a 1).
-            val at = piece.vertexOffset
-            GLES30.glVertexAttribPointer(0, 3, GLES30.GL_SHORT, true, stride, at)
-            GLES30.glVertexAttribPointer(1, 3, GLES30.GL_BYTE, true, stride, at + 6)
-            GLES30.glVertexAttribIPointer(2, INFLUENCES, GLES30.GL_UNSIGNED_BYTE, stride, at + SEGMENT_INDEX_OFFSET)
-            GLES30.glVertexAttribPointer(3, INFLUENCES, GLES30.GL_UNSIGNED_BYTE, true, stride, at + SEGMENT_WEIGHT_OFFSET)
-            GLES30.glDrawElements(GLES30.GL_TRIANGLES, piece.indexCount, GLES30.GL_UNSIGNED_SHORT, piece.indexOffset)
+            drawMesh(piece, stride)
         }
     }
 
@@ -392,19 +483,49 @@ internal class AnatomyRenderer(
     }
 
     private fun upload() {
-        val buffers = IntArray(2)
-        GLES30.glGenBuffers(2, buffers, 0)
-        vbo = buffers[0]
-        ibo = buffers[1]
-        // `duplicate().clear()`: así la subida no depende de la posición del búfer del modelo.
-        val vertices = model.vertexData.duplicate().apply { clear() }
-        val indices = model.indexData.duplicate().apply { clear() }
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
-        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertices.capacity(), vertices, GLES30.GL_STATIC_DRAW)
-        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
-        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, indices.capacity(), indices, GLES30.GL_STATIC_DRAW)
-        val error = GLES30.glGetError()
-        check(error == GLES30.GL_NO_ERROR) { "la GPU no pudo guardar el modelo (error $error)" }
+        val mesh = GpuMesh(model)
+        val stored = mesh.upload()
+        vbo = mesh.vbo
+        ibo = mesh.ibo
+        check(stored) { "la GPU no pudo guardar el modelo" }
+    }
+
+    /** Los búferes de un modelo en la GPU; valen mientras viva el contexto en el que se subieron. */
+    private class GpuMesh(val model: AnatomyModel) {
+        var vbo = 0
+            private set
+        var ibo = 0
+            private set
+        private var broken = false
+
+        /** Sube los vértices y los índices si aún no están. `false` = no hubo sitio (no se reintenta en este contexto). */
+        fun upload(): Boolean {
+            if (broken) return false
+            if (vbo != 0) return true
+            repeat(8) { GLES30.glGetError() } // errores anteriores, que no son de esta subida
+            val buffers = IntArray(2)
+            GLES30.glGenBuffers(2, buffers, 0)
+            vbo = buffers[0]
+            ibo = buffers[1]
+            // `duplicate().clear()`: así la subida no depende de la posición del búfer del modelo.
+            val vertices = model.vertexData.duplicate().apply { clear() }
+            val indices = model.indexData.duplicate().apply { clear() }
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vertices.capacity(), vertices, GLES30.GL_STATIC_DRAW)
+            GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
+            GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, indices.capacity(), indices, GLES30.GL_STATIC_DRAW)
+            val error = GLES30.glGetError()
+            if (error != GLES30.GL_NO_ERROR) {
+                Log.e(TAG, "la GPU no pudo guardar un modelo (error $error)")
+                broken = true
+            }
+            return !broken
+        }
+
+        fun delete() {
+            if (vbo != 0) GLES30.glDeleteBuffers(2, intArrayOf(vbo, ibo), 0)
+            vbo = 0; ibo = 0
+        }
     }
 
     private fun ensurePickTarget(): Boolean {
@@ -442,6 +563,10 @@ internal class AnatomyRenderer(
 
     private companion object {
         const val TAG = "AnatomyGL"
+
+        /** Qué pinta el sombreador de fragmentos (`uPaint`): el color de la pieza o la piel. */
+        const val PAINT_PLAIN = 0
+        const val PAINT_SKIN = 1
 
         /** La unión de mitades saca algún vértice unas décimas fuera de la caja de su pieza. */
         const val BOX_PAD_MM = 0.5f
@@ -526,15 +651,56 @@ uniform int uFlat;
 uniform vec4 uZone[$MAX_PAINTED_ZONES];
 uniform vec3 uZoneColor[$MAX_PAINTED_ZONES];
 uniform int uZoneMask;
+uniform int uPaint;
+uniform vec3 uShorts;
+uniform vec3 uEye;
+uniform vec4 uEyeShape; // centro |x|, z y radios
+uniform float uEyeMaxY;
+uniform vec3 uHemOrigin;
+uniform vec3 uHemAxis;
+uniform vec4 uHemWaist; // bajo del pantalón (mm a lo largo del muslo), cintura z, su pendiente con y, y de referencia
 in vec3 vNormal;
 in vec3 vPos;
 in vec3 vEye;
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outId;
+
+// 1 dentro (d < 0) y 0 fuera, con el borde de un píxel.
+float within(float d) {
+    float w = max(fwidth(d), 1e-4);
+    return 1.0 - smoothstep(-w, w, d);
+}
+
+// La piel: colores por la posición EN REPOSO (ver SkinPaint) y luz suave, sin tonos planos.
+vec3 skinColor() {
+    vec3 n = normalize(vNormal), v = normalize(-vEye), l = normalize(vec3(-0.45, 0.65, 0.65));
+    vec3 p = vec3(abs(vPos.x), vPos.yz);
+    float eye = within(length((p.xz - uEyeShape.xy) / uEyeShape.zw) - 1.0) * step(p.y, uEyeMaxY);
+    float hem = dot(p - uHemOrigin, uHemAxis) - uHemWaist.x;
+    float waist = p.z - (uHemWaist.y + uHemWaist.z * (p.y - uHemWaist.w));
+    float shorts = within(max(hem, waist));
+    // La mano en reposo cuelga al lado del muslo: el pantalón no llega tan afuera, ni más abajo de la rodilla.
+    if (p.z <= 560.0 || p.x >= 176.0 + 0.15 * (936.0 - p.z)) shorts = 0.0;
+    vec3 base = mix(uColor, uShorts, shorts);
+    float wrapped = clamp((dot(n, l) + 0.45) / 1.45, 0.0, 1.0);
+    float sky = 0.5 + 0.5 * n.y;
+    float t = smoothstep(0.0, 0.95, wrapped);
+    float nv = dot(n, v);
+    float fresnel = (1.0 - max(nv, 0.0)) * (1.0 - smoothstep(0.0, 0.25, -nv));
+    vec3 c = base * mix(vec3(0.56, 0.42, 0.46), vec3(1.04, 1.03, 1.02), t) * (0.90 + 0.14 * sky);
+    c += pow(fresnel, 3.0) * (0.10 + 0.16 * sky) * vec3(1.0, 0.86, 0.76);
+    c += pow(max(dot(n, normalize(l + v)), 0.0), 24.0) * (0.07 - 0.03 * shorts);
+    return mix(c, uEye * (0.90 + 0.10 * t), eye); // los ojos casi no cogen sombra
+}
+
 void main() {
     outId = uId;
     if (uFlat == 1) {
         outColor = vec4(uColor, 1.0);
+        return;
+    }
+    if (uPaint == $PAINT_SKIN) {
+        outColor = vec4(skinColor(), 1.0);
         return;
     }
     vec3 base = uColor;

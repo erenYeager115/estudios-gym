@@ -97,7 +97,7 @@ fun ExerciseInfoScreen(
                 return@BoxWithConstraints
             }
             // Alto del 3D: casi toda la pantalla si es baja (horizontal) y con un tope en vertical.
-            val playerHeight = (maxHeight * 0.85f).coerceIn(240.dp, 440.dp)
+            val playerHeight = (maxHeight * 0.85f).coerceIn(240.dp, 470.dp)
             Column(
                 Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
