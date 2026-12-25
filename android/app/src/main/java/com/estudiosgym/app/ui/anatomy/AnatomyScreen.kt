@@ -35,6 +35,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -88,11 +89,15 @@ private val CARD_HEIGHT = 76.dp
 fun AnatomyScreen(viewModel: AnatomyViewModel, onOpenMuscle: (Muscle) -> Unit, onExercises: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as App
-    val loaded by produceState<Result<AnatomyModel>?>(null) { value = app.anatomy.model() }
+    var attempt by remember { mutableIntStateOf(0) } // cambia con «Reintentar»
+    val loaded by produceState<Result<AnatomyModel>?>(null, attempt) {
+        value = null
+        value = app.anatomy.model()
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var unavailable by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val forcedBadModel = remember(context) { AnatomyDebug.forcedBadModel(context) }
+    val forcedBadModel = remember(context, attempt) { AnatomyDebug.forcedBadModel(context) }
     val result = loaded?.let {
         if (forcedBadModel) Result.failure(AnatomyFormatException("modelo dañado simulado (solo en depuración)")) else it
     }
@@ -106,14 +111,14 @@ fun AnatomyScreen(viewModel: AnatomyViewModel, onOpenMuscle: (Muscle) -> Unit, o
         result == null -> Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
             CircularProgressIndicator()
         }
-        failure != null -> NoBody(failure, onOpenMuscle, onExercises)
+        failure != null -> NoBody(failure, onOpenMuscle, onExercises, onRetry = { unavailable = null; attempt++ })
         else -> Body(result.getOrThrow(), viewModel, state, onOpenMuscle, onExercises, onUnavailable = { unavailable = it })
     }
 }
 
 /** Sin 3D: el aviso y la lista, que sigue abriendo las fichas. */
 @Composable
-private fun NoBody(reason: String, onOpenMuscle: (Muscle) -> Unit, onExercises: () -> Unit) {
+private fun NoBody(reason: String, onOpenMuscle: (Muscle) -> Unit, onExercises: () -> Unit, onRetry: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -123,6 +128,7 @@ private fun NoBody(reason: String, onOpenMuscle: (Muscle) -> Unit, onExercises: 
                 Text("No se puede mostrar el cuerpo en 3D", style = MaterialTheme.typography.titleMedium)
                 Text(reason, style = MaterialTheme.typography.bodyMedium)
                 Text("La lista de músculos y sus fichas siguen funcionando.", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onRetry) { Text(RETRY) }
             }
         }
         OutlinedButton(onClick = onExercises, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Ejercicios") }

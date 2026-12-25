@@ -19,6 +19,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
@@ -125,7 +126,7 @@ private fun Player(
 
     val reason = unavailable
     if (reason != null) {
-        ClipUnavailable(reason, modifier)
+        ClipUnavailable(reason, modifier) { unavailable = null }
         return
     }
 
@@ -232,9 +233,12 @@ private fun ClipBody(
     }
 }
 
+/** El botón que vuelve a intentar dibujar cuando el 3D ha fallado. */
+internal const val RETRY = "Reintentar"
+
 /** En lugar del reproductor cuando no se puede dibujar: lo demás de la pantalla sigue igual. */
 @Composable
-internal fun ClipUnavailable(reason: String, modifier: Modifier = Modifier) {
+internal fun ClipUnavailable(reason: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
     Box(modifier) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -243,6 +247,7 @@ internal fun ClipUnavailable(reason: String, modifier: Modifier = Modifier) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(ANIMATION_UNAVAILABLE, style = MaterialTheme.typography.titleSmall)
                 Text(reason, style = MaterialTheme.typography.bodySmall)
+                onRetry?.let { TextButton(onClick = it) { Text(RETRY) } }
             }
         }
     }

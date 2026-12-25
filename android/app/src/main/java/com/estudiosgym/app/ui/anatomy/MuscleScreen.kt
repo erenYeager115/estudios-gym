@@ -35,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -99,7 +100,9 @@ fun MuscleScreen(
     val infoResult by produceState<Result<Map<Muscle, MuscleInfo>>?>(null, app) { value = app.anatomy.muscleInfo() }
     val zonesResult by produceState<Result<Map<Muscle, List<MuscleZone>>>?>(null, app) { value = app.anatomy.zones() }
     // El modelo (lo más pesado) solo se lee si hay que dibujarlo.
-    val modelResult by produceState<Result<AnatomyModel>?>(null, app, render3d) {
+    var attempt by rememberSaveable { mutableIntStateOf(0) } // cambia con «Reintentar»
+    val modelResult by produceState<Result<AnatomyModel>?>(null, app, render3d, attempt) {
+        value = null
         value = if (render3d) app.anatomy.model() else null
     }
     var unavailable by rememberSaveable { mutableStateOf<String?>(null) }
@@ -120,7 +123,7 @@ fun MuscleScreen(
     val zones: List<MuscleZone> = zonesResult?.getOrNull()?.get(muscle).orEmpty()
 
     // Estado del 3D: qué mostrar en su sitio.
-    val forcedBadModel = remember(context) { AnatomyDebug.forcedBadModel(context) }
+    val forcedBadModel = remember(context, attempt) { AnatomyDebug.forcedBadModel(context) }
     val model = modelResult?.let {
         if (forcedBadModel) Result.failure(AnatomyFormatException("modelo dañado simulado (solo en depuración)")) else it
     }
@@ -132,9 +135,12 @@ fun MuscleScreen(
     // Se espera a tener también zonas y textos: así el encuadre (que cuenta las zonas) no cambia con la vista ya creada.
     val loading3d = no3d == null && (model == null || infoResult == null || zonesResult == null)
 
+    // Con el 3D desactivado en la pantalla no hay nada que reintentar.
+    val retry: (() -> Unit)? = if (!render3d) null else ({ unavailable = null; attempt++ })
+
     // «Qué hace» tiene un 3D por tarjeta: el de arriba se quita en esa pestaña (así no hay dos vistas de OpenGL a la vez).
     val doesState: DoesState = when {
-        no3d != null -> DoesState.Unavailable(no3d)
+        no3d != null -> DoesState.Unavailable(no3d, retry)
         loading3d -> DoesState.Loading
         else -> DoesState.Ready(model!!.getOrThrow(), zones)
     }
@@ -148,7 +154,7 @@ fun MuscleScreen(
             val view3d = @Composable { modifier: Modifier ->
                 Box(modifier) {
                     when {
-                        no3d != null -> Unavailable3D(no3d)
+                        no3d != null -> Unavailable3D(no3d, retry)
                         loading3d -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                         else -> Muscle3D(
                             model = model!!.getOrThrow(),
@@ -323,7 +329,7 @@ private fun Muscle3D(
 
 /** Sustituye al 3D cuando no se puede dibujar: avisa y recuerda que lo demás funciona. */
 @Composable
-private fun Unavailable3D(reason: String) {
+private fun Unavailable3D(reason: String, onRetry: (() -> Unit)?) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -332,6 +338,7 @@ private fun Unavailable3D(reason: String) {
             Text("No se puede mostrar el músculo en 3D", style = MaterialTheme.typography.titleSmall)
             Text(reason, style = MaterialTheme.typography.bodySmall)
             Text("Las pestañas siguen funcionando.", style = MaterialTheme.typography.bodySmall)
+            onRetry?.let { TextButton(onClick = it) { Text(RETRY) } }
         }
     }
 }

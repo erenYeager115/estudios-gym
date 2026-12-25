@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,7 +77,9 @@ fun NoClipLine() {
 @Composable
 fun ExerciseAnimation(anatomy: AnatomyRepository, exercise: Exercise, height: Dp) {
     val context = LocalContext.current
-    val state by produceState<ClipState>(ClipState.Loading, anatomy, exercise.id) {
+    var attempt by remember { mutableIntStateOf(0) } // cambia con «Reintentar»
+    val state by produceState<ClipState>(ClipState.Loading, anatomy, exercise.id, attempt) {
+        value = ClipState.Loading
         val result = anatomy.clipFor(exercise.id).mapCatching { clip ->
             when {
                 clip == null -> ClipState.Missing
@@ -96,7 +99,7 @@ fun ExerciseAnimation(anatomy: AnatomyRepository, exercise: Exercise, height: Dp
             BodyCredits(Modifier.padding(top = 4.dp))
         }
         ClipState.Missing -> NoClipLine()
-        is ClipState.Failed -> ClipUnavailable(shown.reason, Modifier.fillMaxWidth())
+        is ClipState.Failed -> ClipUnavailable(shown.reason, Modifier.fillMaxWidth()) { no3d = null; attempt++ }
         is ClipState.Ready -> {
             ExerciseClipView(shown.model, shown.clip, exercise, { no3d = it }, Modifier.fillMaxWidth().height(height))
             BodyCredits(Modifier.padding(top = 4.dp))

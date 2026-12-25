@@ -92,7 +92,7 @@ internal sealed interface DoesState {
     data object Loading : DoesState
 
     /** No se puede dibujar (sin OpenGL ES 3.0, modelo dañado...): solo texto, con este motivo. */
-    class Unavailable(val reason: String) : DoesState
+    class Unavailable(val reason: String, val onRetry: (() -> Unit)? = null) : DoesState
 
     /** Todo listo. */
     class Ready(val model: AnatomyModel, val zones: List<MuscleZone>) : DoesState
@@ -131,6 +131,7 @@ internal fun DoesTab(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(ANIMATION_UNAVAILABLE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(state.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    state.onRetry?.let { TextButton(onClick = it) { Text(RETRY) } }
                 }
             }
         }
@@ -253,7 +254,11 @@ private fun AnimatedMovementView(
     }
 
     val scene = remember(styles, movement, t) { SceneState(styles, emptyList(), poseAt(movement, t)) }
-    val ready = framing ?: return
+    val ready = framing
+    if (ready == null) {
+        Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
     AnatomyView(
         model = model,
         scene = scene,

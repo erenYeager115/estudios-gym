@@ -146,7 +146,17 @@ class ExerciseInfoFlowTest {
         }
     }
 
-    @Test fun anExerciseWithoutClipSaysSo() = page("curl-barra") {
+    @Test fun retryBringsTheAnimationBack() {
+        assertTrue(no3dFlag.createNewFile() || no3dFlag.exists())
+        page(BENCH) {
+            waitFor("el aviso con su botón") { ANIMATION_UNAVAILABLE in it && "Reintentar" in it }
+            assertTrue(no3dFlag.delete())
+            click("Reintentar")
+            waitFor("la animación") { "Cámara lenta" in it && ANIMATION_UNAVAILABLE !in it }
+        }
+    }
+
+    @Test fun anExerciseWithoutClipSaysSo() = page("contractora-pecho") {
         waitFor("la línea y la nota") { NO_CLIP_TEXT in it && RATING_CAPTION in it && "Cámara lenta" !in it }
     }
 
