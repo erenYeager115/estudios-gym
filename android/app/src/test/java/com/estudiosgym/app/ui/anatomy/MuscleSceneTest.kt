@@ -323,10 +323,10 @@ class MuscleSceneTest {
 
     /** Las zonas con las que hay que quitar el músculo para verlas desde su lado. */
     private val hidingTheMuscle = listOf(
-        "CHEST_MID 0", "CHEST_MID 1", "CHEST_MID 2", "SERRATUS 0", "SERRATUS 1", "LATS 4", "TERES_MAJOR 0",
+        "CHEST_MID 0", "CHEST_MID 1", "CHEST_MID 2", "SERRATUS 0", "SERRATUS 1", "TERES_MAJOR 0",
         "TRAPS_UPPER 0", "TRAPS_UPPER 1", "TRAPS_UPPER 2", "TRAPS_MID 1", "TRAPS_MID 2", "ERECTORS 0",
         "ERECTORS 2", "ERECTORS 3", "DELT_FRONT 0", "DELT_SIDE 0", "DELT_REAR 0", "ROTATOR_CUFF 0",
-        "ROTATOR_CUFF 1", "BRACHIALIS 0", "BRACHIALIS 1", "TRICEPS_BRACHII 0", "TRICEPS_BRACHII 1", "FOREARM_FLEXORS 0", "FOREARM_FLEXORS 1",
+        "ROTATOR_CUFF 1", "BRACHIALIS 0", "BRACHIALIS 1", "TRICEPS_BRACHII 1", "FOREARM_FLEXORS 0", "FOREARM_FLEXORS 1",
         "FOREARM_EXTENSORS 0", "FOREARM_EXTENSORS 1", "RECTUS_ABDOMINIS 1", "RECTUS_ABDOMINIS 2", "OBLIQUES 0", "OBLIQUES 1",
         "GLUTE_MAX 0", "GLUTE_MAX 1", "GLUTE_MAX 2", "GLUTE_MED 0", "GLUTE_MED 1", "QUADRICEPS 1",
         "QUADRICEPS 2", "ADDUCTORS 0", "ADDUCTORS 1", "HAMSTRING_MUSCLES 0", "HAMSTRING_MUSCLES 1", "GASTROCNEMIUS 0",
@@ -373,6 +373,15 @@ class MuscleSceneTest {
         assertEquals(RowTouch.DROP, rowTouch(1, chosen = 1, aimed = null, flownTo = null))
         // Marcada tocando el 3D, o un toque que anuló el acercamiento.
         assertEquals(RowTouch.APPROACH, rowTouch(1, chosen = 1, aimed = 1, flownTo = null))
+    }
+
+    /** Desde su lado y sin el músculo no vale si se ve mucho menos que desde el otro. */
+    @Test fun theNearSideDoesNotWinWhenItShowsMuchLessThanTheOtherOne() {
+        for ((muscle, i) in listOf(Muscle.LATS to 4, Muscle.BRACHIALIS to 1, Muscle.ROTATOR_CUFF to 0, Muscle.TRICEPS_BRACHII to 0)) {
+            val aim = aimAtZone(realModel, muscle, realZones.getValue(muscle)[i])
+            assertTrue("$muscle $i: ${turnFrom(muscle, aim.yaw)}", turnFrom(muscle, aim.yaw) > PI / 2)
+            assertTrue("$muscle $i: ${aim.visible}", aim.visible >= MIN_ZONE_SIGHT)
+        }
     }
 
     @Test fun hidingTheMuscleLeavesTheRestOfTheSheetAlone() {

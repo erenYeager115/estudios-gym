@@ -90,12 +90,15 @@ private const val NEAR_SIDE_TURN = (PI / 2).toFloat()
 /** Con esto basta para quedarse mirándola desde el lado del músculo, ya sin él, antes que verla entre las costillas. */
 private const val NEAR_SIDE_SIGHT = 0.25f
 
+/** Y además hay que ver al menos esta parte de lo que se vería desde el otro lado: si no, gana la vista que enseña más. */
+private const val NEAR_SIDE_SHARE = 0.6f
+
 /**
  * Para acercarse a `zone` de [muscle]: el cubo alrededor de ella (lado `max(4 · radius, 160 mm)`) y el giro. Se prefiere
  * mirarla desde el lado del músculo ([facingYaw]), aunque haya que ocultarlo: primero con él y sin apartarse más de 90°,
- * luego sin él; vale lo primero que deje ver [MIN_ZONE_SIGHT]. Si no, sin él y desde su lado ya basta con [NEAR_SIDE_SIGHT];
- * y solo después desde cualquier giro, con y sin él ([MIN_ZONE_SIGHT]). Si nada llega, la mejor vista sin el músculo desde
- * su lado. Tarda unos milisegundos: no se llama desde el hilo principal.
+ * luego sin él; vale lo primero que deje ver [MIN_ZONE_SIGHT]. Si no, se mira desde cualquier giro, con y sin él; aun así,
+ * sin él y desde su lado basta con [NEAR_SIDE_SIGHT] si además es [NEAR_SIDE_SHARE] de lo que se vería desde ese otro giro.
+ * Si nada llega, la mejor vista sin el músculo desde su lado. Tarda unos milisegundos: no se llama desde el hilo principal.
  */
 fun aimAtZone(model: AnatomyModel, muscle: Muscle, zone: MuscleZone): ZoneAim {
     val styles = muscleSheetStyles(model, muscle, MuscleTab.MUSCLE, MuscleInfo("", emptyList(), emptyList(), emptyList(), null))
@@ -105,8 +108,11 @@ fun aimAtZone(model: AnatomyModel, muscle: Muscle, zone: MuscleZone): ZoneAim {
         zoneSight(model, if (hide) bare else styles, zone, prefer, muscle, maxTurn) to hide
     fun Pair<ZoneSight, Boolean>.enough() = takeIf { first.visible >= MIN_ZONE_SIGHT }
     val (sight, hide) = look(false, NEAR_SIDE_TURN).enough() ?: look(true, NEAR_SIDE_TURN).let { nearBare ->
-        nearBare.enough() ?: nearBare.takeIf { it.first.visible >= NEAR_SIDE_SIGHT }
-            ?: look(false, PI.toFloat()).enough() ?: look(true, PI.toFloat()).enough() ?: nearBare
+        nearBare.enough() ?: run {
+            val far = look(false, PI.toFloat()).enough() ?: look(true, PI.toFloat()).enough() ?: return@run nearBare
+            val visible = nearBare.first.visible
+            if (visible >= NEAR_SIDE_SIGHT && visible >= NEAR_SIDE_SHARE * far.first.visible) nearBare else far
+        }
     }
     val half = maxOf(4f * zone.radius, MIN_ZONE_CUBE_MM) / 2
     val c = zone.center
