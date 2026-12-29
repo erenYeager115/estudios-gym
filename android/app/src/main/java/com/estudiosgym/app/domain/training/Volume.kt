@@ -42,7 +42,8 @@ fun adjustVolume(
     fun canMove(i: Int): Boolean {
         val exercise = exercises[i]
         if (!up) return sets[i] > 1
-        if (sets[i] >= MAX_SETS_PER_EXERCISE) return false
+        // El suave no sube solo; el usuario puede añadirle series a mano.
+        if (routine.exercises[i].adaptedFor.isNotEmpty() || sets[i] >= MAX_SETS_PER_EXERCISE) return false
         return exercise == null || MuscleGroup.entries.none { g ->
             contribution(exercise, g) == 1.0 && direct(g) + 1 > MAX_DIRECT_SETS_PER_GROUP
         }

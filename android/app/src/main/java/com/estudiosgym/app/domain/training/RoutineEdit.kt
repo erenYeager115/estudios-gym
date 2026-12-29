@@ -37,7 +37,7 @@ fun Routine.moveExercise(routineId: Long, from: Int, to: Int): Routine =
 
 /**
  * Conserva las series. El rango y el descanso solo cambian si cambia el tipo de ejercicio. Uno adaptado sigue
- * siéndolo si el nuevo tiene versión suave para todas sus zonas; si no, entra como un ejercicio recién añadido.
+ * siéndolo por las zonas de [keptZones]; si no queda ninguna, entra como un ejercicio recién añadido.
  */
 fun Routine.replaceExercise(
     routineId: Long,
@@ -52,14 +52,16 @@ fun Routine.replaceExercise(
         val previous = catalog.find(old.exerciseId)
         // Las repeticiones previstas se conservan; los pesos no valen para otro ejercicio.
         val planned = old.planned.map { it.copy(weightKg = null) }
+        val kept = keptZones(old.adaptedFor, exercise)
         list[position] = when {
             old.adaptedFor.isNotEmpty() ->
-                if (exercise.gentle.keys.containsAll(old.adaptedFor)) {
+                if (kept.isNotEmpty()) {
                     val scheme = adaptedScheme(exercise.compound, exercise.measure)
                     val sameRange = scheme.repMin == old.repMin && scheme.repMax == old.repMax
                     old.copy(
                         exerciseId = exercise.id, repMin = scheme.repMin, repMax = scheme.repMax,
                         restSeconds = scheme.restSeconds, planned = if (sameRange) planned else emptyList(),
+                        adaptedFor = kept,
                     )
                 } else {
                     entryFor(exercise, goal, ADDED_SETS, defaultRestSeconds)

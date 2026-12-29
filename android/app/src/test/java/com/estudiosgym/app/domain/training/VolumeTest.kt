@@ -58,6 +58,28 @@ class VolumeTest {
         assertEquals(VolumeResult.AtLimit, adjustVolume(chest, VolumeDirection.UP, profile(), catalog))
     }
 
+    @Test fun upNeverTouchesAdaptedExercises() {
+        val shoulder = setOf(PainZone.SHOULDER)
+        val p = profile(3, 60, Level.BEGINNER, Gear.BASIC_GYM, pains = shoulder, mildPains = shoulder)
+        val days = generateRoutine(p, catalog).days
+        assertTrue(days.any { day -> day.exercises.any { it.adaptedFor.isNotEmpty() } })
+        days.forEach { start ->
+            var day = start
+            repeat(10) {
+                val result = adjustVolume(day, VolumeDirection.UP, p, catalog)
+                if (result is VolumeResult.Changed) day = result.routine
+            }
+            day.exercises.filter { it.adaptedFor.isNotEmpty() }.forEach { assertEquals(it.exerciseId, 2, it.sets) }
+        }
+    }
+
+    @Test fun onlyAdaptedExercisesGoDownButNotUp() {
+        val gentle = entry("press-suelo-mancuernas", 2).copy(adaptedFor = setOf(PainZone.SHOULDER))
+        val only = day(gentle, gentle.copy(exerciseId = "elevaciones-laterales"))
+        assertEquals(VolumeResult.AtLimit, adjustVolume(only, VolumeDirection.UP, profile(), catalog))
+        assertEquals(3, total(changed(adjustVolume(only, VolumeDirection.DOWN, profile(), catalog)).routine))
+    }
+
     @Test fun downNeverBelowOneSet() {
         val result = changed(adjustVolume(base, VolumeDirection.DOWN, profile(), catalog))
         assertEquals(20, total(result.routine))

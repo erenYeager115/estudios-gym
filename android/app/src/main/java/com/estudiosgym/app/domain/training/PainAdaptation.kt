@@ -19,6 +19,15 @@ fun adaptedZones(exercise: Exercise, profile: UserProfile): Set<PainZone> =
     else emptySet()
 
 /**
+ * Las zonas por las que sigue adaptado si [replacement] ocupa el sitio de uno adaptado por [zones]: las que
+ * [replacement] carga, siempre que tenga versión suave para todas. Vacío: entra como un ejercicio normal.
+ */
+fun keptZones(zones: Set<PainZone>, replacement: Exercise): Set<PainZone> {
+    val loaded = zones.filter { it in replacement.stresses }.toSet()
+    return if (replacement.gentle.keys.containsAll(loaded)) loaded else emptySet()
+}
+
+/**
  * Las zonas molestas que toca el ejercicio, para la lista: las que aguanta en versión suave y las que carga.
  * Sin perfil (copia importada), ninguna.
  */
