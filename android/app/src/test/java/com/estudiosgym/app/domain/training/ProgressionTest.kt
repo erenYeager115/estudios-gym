@@ -191,4 +191,46 @@ class ProgressionTest {
             }
         }
     }
+
+    private val floorPress = catalog.find("press-suelo-mancuernas")!!
+    private fun adapted(exercise: Exercise, vararg history: Performance) =
+        suggest(exercise, exercise.increment, history.toList(), 12, 15, 2, today, adapted = true)
+
+    @Test fun adaptedKeepsTheWeightAndLetsTheUserDecide() {
+        val s = adapted(floorPress, perf(10.0, 15, 15, min = 12, max = 15, planned = 2))
+        assertEquals(10.0, s.weightKg!!, 0.0)
+        assertEquals(listOf(15, 15), s.reps)
+        assertEquals("Completaste todas las series. Súbelo solo si no te ha molestado, tampoco al día siguiente.", s.reason)
+    }
+
+    @Test fun ifTheUserRaisesTheWeightItCarriesOnFromThere() =
+        assertEquals(12.0, adapted(floorPress, perf(12.0, 12, 12, min = 12, max = 15, planned = 2)).weightKg!!, 0.0)
+
+    @Test fun adaptedFirstTimeProposesNoWeight() {
+        val s = adapted(floorPress, perf(30.0, 10, 10, 10))
+        assertEquals(null, s.weightKg)
+        assertEquals("Elige un peso con el que llegues a 15 repeticiones sin que moleste y pudiendo hacer 3 o 4 más.", s.reason)
+    }
+
+    @Test fun adaptedFirstTimeWithoutWeightOrByTime() {
+        assertEquals("Haz hasta 15 sin que moleste y sin llegar al límite.", adapted(airSquat).reason)
+        assertEquals(
+            "Aguanta hasta 40 segundos mientras no moleste.",
+            suggest(plank, plank.increment, emptyList(), 20, 40, 2, today, adapted = true).reason,
+        )
+    }
+
+    @Test fun adaptedNeverSuggestsAHarderVariant() =
+        assertEquals("Completaste todas las series. Sigue así mientras no moleste.",
+            adapted(airSquat, perf(0.0, 15, 15, min = 12, max = 15, planned = 2)).reason)
+
+    @Test fun adaptedLeavesAssistanceAndBallastToTheUser() {
+        val help = adapted(assisted, perf(20.0, 15, 15, min = 12, max = 15, planned = 2))
+        assertEquals(20.0, help.weightKg!!, 0.0)
+        assertEquals("Completaste todas las series. Reduce la ayuda solo si no te ha molestado, tampoco al día siguiente.", help.reason)
+        val pushUp = catalog.all.first { it.load == LoadType.BODYWEIGHT && it.loadable && it.measure == Measure.REPS }
+        val ballast = adapted(pushUp, perf(0.0, 15, 15, min = 12, max = 15, planned = 2))
+        assertEquals(0.0, ballast.weightKg!!, 0.0)
+        assertEquals("Completaste todas las series. Añade lastre solo si no te ha molestado, tampoco al día siguiente.", ballast.reason)
+    }
 }

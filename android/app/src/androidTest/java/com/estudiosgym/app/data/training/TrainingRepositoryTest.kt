@@ -15,6 +15,7 @@ import com.estudiosgym.app.domain.training.Gear
 import com.estudiosgym.app.domain.training.Goal
 import com.estudiosgym.app.domain.training.Level
 import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.PainZone
 import com.estudiosgym.app.domain.training.PlannedSet
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineDay
@@ -907,5 +908,60 @@ class TrainingRepositoryTest {
         } finally {
             context.deleteSharedPreferences(name)
         }
+    }
+
+    // ── Ejercicios adaptados ─────────────────────────────────────────────────
+
+    private val shoulder = setOf(PainZone.SHOULDER)
+    private val gentle = RoutineExercise("press-suelo-mancuernas", 2, 12, 15, 90, adaptedFor = shoulder)
+
+    private suspend fun addGentleRoutine(): Long {
+        repo.saveProfileAndAppendRoutines(
+            profile.copy(pains = shoulder, mildPains = shoulder), listOf(RoutineDay("Suave", listOf(gentle))),
+        )
+        return repo.routines.first().days.last().id
+    }
+
+    @Test
+    fun adaptedExerciseIsMarkedInTheActiveWorkout() = runBlocking {
+        val routineId = addGentleRoutine()
+        val id = repo.startSession(routineId)
+        val exercise = active().exercises.single()
+        assertEquals(shoulder, exercise.adaptedFor)
+        assertEquals(
+            "Elige un peso con el que llegues a 15 repeticiones sin que moleste y pudiendo hacer 3 o 4 más.",
+            exercise.suggestion!!.reason,
+        )
+        exercise.sets.forEach { repo.updateSet(it.id, 10.0, 15, false, true) }
+        repo.finishSession(id)
+        assertEquals(emptySet<PainZone>(), repo.session(id)!!.exercises.single().adaptedFor)
+
+        clock.pass(Duration.ofDays(3))
+        repo.startSession(routineId)
+        val next = active().exercises.single()
+        assertEquals(10.0, next.suggestion!!.weightKg!!, 0.0)
+        assertEquals(listOf(15, 15), next.sets.map { it.reps })
+        assertEquals(
+            "Completaste todas las series. Súbelo solo si no te ha molestado, tampoco al día siguiente.",
+            next.suggestion!!.reason,
+        )
+    }
+
+    @Test
+    fun deletingTheRoutineKeepsTheAdaptedWorkout() = runBlocking {
+        val routineId = addGentleRoutine()
+        repo.startSession(routineId)
+        repo.editRoutine { stored -> stored.copy(days = stored.days.filter { it.id != routineId }) }
+        repo.updateSet(active().exercises.single().sets.first().id, 10.0, 15, false, true)
+        val exercise = active().exercises.single()
+        assertEquals(2, exercise.sets.size)
+        assertTrue(exercise.sets.first().done)
+        assertEquals(emptySet<PainZone>(), exercise.adaptedFor)
+    }
+
+    @Test
+    fun savedRoutinesAreUntouchedWhenAnAdaptedOneIsAdded() = runBlocking {
+        addGentleRoutine()
+        assertEquals(routine.days, repo.routines.first().days.take(2))
     }
 }

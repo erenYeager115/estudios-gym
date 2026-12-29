@@ -67,6 +67,7 @@ import com.estudiosgym.app.domain.training.plannedSets
 import com.estudiosgym.app.domain.training.removeExercise
 import com.estudiosgym.app.domain.training.replaceExercise
 import com.estudiosgym.app.domain.training.updateExercise
+import com.estudiosgym.app.ui.components.AdaptedNote
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.Stepper
 import com.estudiosgym.app.ui.settings.LocalTrainingSettings
@@ -222,6 +223,7 @@ private fun ExerciseCard(
         Column(Modifier.padding(12.dp)) {
             Column(Modifier.fillMaxWidth().clickable { onExercise(entry.exerciseId) }) {
                 Text(catalog.name(entry.exerciseId), style = MaterialTheme.typography.titleMedium)
+                AdaptedNote(catalog.find(entry.exerciseId), entry.adaptedFor, Modifier.padding(vertical = 4.dp))
                 Text(
                     "${prescription(entry, catalog)} · descanso ${formatClock(entry.restSeconds)}",
                     style = MaterialTheme.typography.bodySmall,

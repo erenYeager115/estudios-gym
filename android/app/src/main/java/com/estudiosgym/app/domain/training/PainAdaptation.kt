@@ -18,6 +18,14 @@ fun adaptedZones(exercise: Exercise, profile: UserProfile): Set<PainZone> =
     if (painFit(exercise, profile) == PainFit.ADAPTED) exercise.stresses.filter { it in profile.mildZones }.toSet()
     else emptySet()
 
+/**
+ * Las zonas molestas que toca el ejercicio, para la lista: las que aguanta en versión suave y las que carga.
+ * Sin perfil (copia importada), ninguna.
+ */
+fun painTags(exercise: Exercise, profile: UserProfile?): Pair<List<PainZone>, List<PainZone>> =
+    exercise.stresses.filter { it in profile?.pains.orEmpty() }.sorted()
+        .partition { it in profile?.mildZones.orEmpty() && it in exercise.gentle }
+
 const val ADAPTED_SETS = 2
 
 /**

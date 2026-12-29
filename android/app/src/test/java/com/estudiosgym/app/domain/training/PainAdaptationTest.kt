@@ -64,4 +64,16 @@ class PainAdaptationTest {
         )
         assertEquals("", adaptedTip(null, setOf(PainZone.WRIST)))
     }
+
+    @Test fun tagsTellGentleFromLoaded() {
+        val shoulder = setOf(PainZone.SHOULDER)
+        val mild = profile(pains = shoulder, mildPains = shoulder)
+        val floor = catalog.find("press-suelo-mancuernas")!!
+        val none = emptyList<PainZone>()
+        val zone = listOf(PainZone.SHOULDER)
+        assertEquals(zone to none, painTags(floor, mild))
+        assertEquals(none to zone, painTags(catalog.find("press-banca-barra")!!, mild))
+        assertEquals(none to zone, painTags(floor, profile(pains = shoulder)))
+        assertEquals(none to none, painTags(floor, null))
+    }
 }

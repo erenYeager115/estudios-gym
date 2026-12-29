@@ -3,6 +3,7 @@ package com.estudiosgym.app.data.training
 import com.estudiosgym.app.domain.progress.LoggedExercise
 import com.estudiosgym.app.domain.training.Effort
 import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.PainZone
 import com.estudiosgym.app.domain.training.Suggestion
 import com.estudiosgym.app.domain.training.UserProfile
 import java.time.Instant
@@ -44,6 +45,8 @@ data class SessionExercise(
     val increment: Double = 0.0,
     /** La nota del usuario sobre este ejercicio en este entreno; null si no hay. */
     val note: String? = null,
+    /** Solo en el entreno en curso: las zonas por las que la rutina lo trae en versión suave. */
+    val adaptedFor: Set<PainZone> = emptySet(),
 )
 
 data class SessionDetail(val header: SessionHeader, val exercises: List<SessionExercise>)

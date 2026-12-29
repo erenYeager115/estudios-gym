@@ -71,6 +71,8 @@ fun suggest(
     sets: Int,
     today: LocalDate,
     harderName: String? = null,
+    /** Ejercicio en versión suave: nunca se sube por su cuenta, lo decide el usuario. */
+    adapted: Boolean = false,
 ): Suggestion {
     val timed = exercise.measure == Measure.SECONDS
     val unit = if (timed) "segundos" else "repeticiones"
@@ -83,6 +85,9 @@ fun suggest(
         if (bodyweight) 0.0 else null,
         fromBottom,
         when {
+            adapted && timed -> "Aguanta hasta $repMax segundos mientras no moleste."
+            adapted && bodyweight -> "Haz hasta $repMax sin que moleste y sin llegar al límite."
+            adapted -> "Elige un peso con el que llegues a $repMax repeticiones sin que moleste y pudiendo hacer 3 o 4 más."
             bodyweight && timed -> "Es la primera vez: aguanta lo que puedas con buena técnica, hasta $repMax segundos."
             bodyweight -> "Es la primera vez: haz las que puedas con buena técnica, hasta $repMax."
             else -> "Es la primera vez: elige un peso con el que llegues a $repMax $unit pudiendo hacer " +
@@ -108,6 +113,20 @@ fun suggest(
     }
 
     if (work.count { it.weightKg == weight && it.reps >= repMax } >= last.plannedSets) {
+        if (adapted) {
+            val done = "Completaste todas las series."
+            val onlyIf = "solo si no te ha molestado, tampoco al día siguiente."
+            return Suggestion(
+                weight,
+                List(sets) { repMax },
+                when {
+                    assisted && weight > 0 -> "$done Reduce la ayuda $onlyIf"
+                    bodyweight && exercise.loadable -> "$done Añade lastre $onlyIf"
+                    bodyweight || assisted -> "$done Sigue así mientras no moleste."
+                    else -> "$done Súbelo $onlyIf"
+                },
+            )
+        }
         val done = "La última vez completaste todas las series"
         return when {
             assisted && weight <= 0 -> Suggestion(0.0, fromBottom, "Ya no necesitas ayuda: prueba sin máquina.")

@@ -29,6 +29,7 @@ import com.estudiosgym.app.domain.training.Exercise
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.alternatives
 import com.estudiosgym.app.domain.training.alternativesAnyEquipment
+import com.estudiosgym.app.domain.training.painTags
 import com.estudiosgym.app.domain.training.searchByName
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
@@ -92,11 +93,16 @@ fun ExercisePickerScreen(
 
 @Composable
 private fun Option(exercise: Exercise, profile: UserProfile?, onPick: (Exercise) -> Unit) {
-    val loaded = exercise.stresses.filter { it in profile?.pains.orEmpty() }
+    val (gentle, loaded) = painTags(exercise, profile)
     Column(Modifier.fillMaxWidth().clickable { onPick(exercise) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(exercise.name, style = MaterialTheme.typography.bodyLarge)
         Text(
             exercise.primary.joinToString { it.label },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (gentle.isNotEmpty()) Text(
+            "Suave para " + gentle.joinToString { it.label.lowercase() },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

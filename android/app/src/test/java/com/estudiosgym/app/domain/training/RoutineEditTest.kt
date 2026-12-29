@@ -84,4 +84,22 @@ class RoutineEditTest {
         val same = routine.replaceExercise(1L, 0, dumbbells, Goal.MUSCLE, catalog, 75).days[0].exercises.single()
         assertEquals(180, same.restSeconds)
     }
+
+    private val gentleEntry =
+        RoutineExercise("press-suelo-mancuernas", 2, 12, 15, 90, adaptedFor = setOf(PainZone.SHOULDER))
+    private val gentleRoutine = Routine(listOf(RoutineDay("A", listOf(gentleEntry), 1)))
+
+    private fun swapped(exercise: Exercise) =
+        gentleRoutine.replaceExercise(1L, 0, exercise, Goal.MUSCLE, catalog).days[0].exercises.single()
+
+    @Test fun swappingBetweenGentleExercisesKeepsTheAdaptation() =
+        assertEquals(gentleEntry.copy(exerciseId = laterals.id, repMin = 15, repMax = 20), swapped(laterals))
+
+    @Test fun swappingOutOfAGentleExerciseGoesBackToNormal() =
+        assertEquals(RoutineExercise(dumbbells.id, 3, 6, 10, 150), swapped(dumbbells))
+
+    @Test fun editingSetsAndRangeKeepsTheLabel() {
+        val edited = gentleRoutine.updateExercise(1L, 0, gentleEntry.copy(sets = 3), catalog).days[0].exercises.single()
+        assertEquals(gentleEntry.copy(sets = 3), edited)
+    }
 }

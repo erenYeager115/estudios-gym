@@ -35,7 +35,10 @@ fun Routine.removeExercise(routineId: Long, position: Int): Routine =
 fun Routine.moveExercise(routineId: Long, from: Int, to: Int): Routine =
     editDay(routineId) { if (from in it.indices && to in it.indices) it.add(to, it.removeAt(from)) }
 
-/** Conserva las series. El rango y el descanso solo cambian si cambia el tipo de ejercicio. */
+/**
+ * Conserva las series. El rango y el descanso solo cambian si cambia el tipo de ejercicio. Uno adaptado sigue
+ * siéndolo si el nuevo tiene versión suave para todas sus zonas; si no, entra como un ejercicio recién añadido.
+ */
 fun Routine.replaceExercise(
     routineId: Long,
     position: Int,
@@ -47,13 +50,24 @@ fun Routine.replaceExercise(
     editDay(routineId) { list ->
         val old = list.getOrNull(position) ?: return@editDay
         val previous = catalog.find(old.exerciseId)
-        list[position] =
-            if (previous != null && previous.compound == exercise.compound && previous.measure == exercise.measure) {
-                // Las repeticiones previstas se conservan; los pesos no valen para otro ejercicio.
-                old.copy(exerciseId = exercise.id, planned = old.planned.map { it.copy(weightKg = null) })
-            } else {
-                entryFor(exercise, goal, old.sets, defaultRestSeconds)
-            }
+        // Las repeticiones previstas se conservan; los pesos no valen para otro ejercicio.
+        val planned = old.planned.map { it.copy(weightKg = null) }
+        list[position] = when {
+            old.adaptedFor.isNotEmpty() ->
+                if (exercise.gentle.keys.containsAll(old.adaptedFor)) {
+                    val scheme = adaptedScheme(exercise.compound, exercise.measure)
+                    val sameRange = scheme.repMin == old.repMin && scheme.repMax == old.repMax
+                    old.copy(
+                        exerciseId = exercise.id, repMin = scheme.repMin, repMax = scheme.repMax,
+                        restSeconds = scheme.restSeconds, planned = if (sameRange) planned else emptyList(),
+                    )
+                } else {
+                    entryFor(exercise, goal, ADDED_SETS, defaultRestSeconds)
+                }
+            previous != null && previous.compound == exercise.compound && previous.measure == exercise.measure ->
+                old.copy(exerciseId = exercise.id, planned = planned)
+            else -> entryFor(exercise, goal, old.sets, defaultRestSeconds)
+        }
     }
 
 /** Guarda series, rango y descanso, siempre dentro de los límites. */

@@ -60,6 +60,7 @@ import com.estudiosgym.app.domain.training.formatClock
 import com.estudiosgym.app.domain.training.formatElapsed
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.domain.training.mistypedWeight
+import com.estudiosgym.app.ui.components.AdaptedNote
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.routine.ExercisePickerScreen
 import java.time.Instant
@@ -303,6 +304,7 @@ private fun ExerciseBlock(
         )
         Text(counter, style = MaterialTheme.typography.labelLarge)
     }
+    AdaptedNote(info, exercise.adaptedFor)
     // Sin descanso automático, un botón pequeño lo arranca a mano con el descanso de este ejercicio.
     if (!LocalTrainingSettings.current.autoStartRest && exercise.restSeconds > 0) {
         TextButton(onClick = { viewModel.startRestFor(exercise) }) {

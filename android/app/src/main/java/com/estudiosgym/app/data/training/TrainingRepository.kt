@@ -24,6 +24,7 @@ import com.estudiosgym.app.domain.training.MAX_REPS
 import com.estudiosgym.app.domain.training.MAX_SECONDS
 import com.estudiosgym.app.domain.training.MAX_WEIGHT_KG
 import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.PainZone
 import com.estudiosgym.app.domain.training.Performance
 import com.estudiosgym.app.domain.training.PlannedSet
 import com.estudiosgym.app.domain.training.RATING_STARS
@@ -97,6 +98,7 @@ private data class FromHistory(val suggestion: Suggestion?, val previousBestKg: 
 // El disco mínimo forma parte de la clave: si se cambia en mitad del entreno, las sugerencias se recalculan.
 private data class HistoryKey(
     val exerciseId: String, val repMin: Int, val repMax: Int, val sets: Int, val plateKg: Double, val barKg: Double,
+    val adapted: Boolean,
 )
 
 /** Punto único de acceso a los datos de entreno del usuario. */
@@ -122,7 +124,8 @@ class TrainingRepository(
     /** Las rutinas del usuario; vacío si aún no hay ninguna. */
     override val routines: Flow<Routine> = routine.map { it ?: Routine(emptyList()) }
     // Las sugerencias dependen de los ajustes: quitarlas o cambiar el disco mínimo se nota al momento, sin tocar las series ya creadas.
-    override val activeSession: Flow<SessionDetail?> = combine(dao.activeSession(), settings.training) { session, prefs ->
+    // Lo adaptado se deduce de la rutina: también se nota si cambia a mitad del entreno.
+    override val activeSession: Flow<SessionDetail?> = combine(dao.activeSession(), dao.routine(), settings.training) { session, _, prefs ->
         session?.let { detail(it, suggestions = true, showSuggestion = prefs.showSuggestions) }
     }.flowOn(io)
     /** Para saber si hay un entreno en curso sin cargarlo entero. */
@@ -346,7 +349,7 @@ class TrainingRepository(
     private suspend fun insertPlannedSets(exerciseRowId: Long, entry: RoutineExercise, count: Int, firstPosition: Int) {
         // Sin sugerencias, la serie sale con lo previsto en la rutina o vacía (el peso lo pone el usuario).
         val suggestion = if (!settings.current.showSuggestions) null
-        else fromHistory(entry.exerciseId, entry.repMin, entry.repMax, entry.sets).suggestion
+        else fromHistory(entry.exerciseId, entry.repMin, entry.repMax, entry.sets, entry.adaptedFor.isNotEmpty()).suggestion
         repeat(count) { i ->
             val planned = entry.planned.getOrNull(i)
             dao.insertSet(
@@ -710,13 +713,13 @@ class TrainingRepository(
     private fun decodeRoutine(text: String?): Routine? =
         text?.let { runCatching { json.decodeFromString<Routine>(it).withIds() }.getOrNull() }
 
-    private suspend fun fromHistory(exerciseId: String, repMin: Int, repMax: Int, sets: Int): FromHistory {
+    private suspend fun fromHistory(exerciseId: String, repMin: Int, repMax: Int, sets: Int, adapted: Boolean): FromHistory {
         val step = increment(exerciseId)
         val exercise = catalog.find(exerciseId) ?: return FromHistory(null, null, step)
         val past = performances(exerciseId, HISTORY_FOR_SUGGESTION)
         var suggestion = suggest(
             exercise, step, past, repMin, repMax, sets,
-            clock.instant().atZone(zone).toLocalDate(), exercise.harder?.let(catalog::find)?.name,
+            clock.instant().atZone(zone).toLocalDate(), exercise.harder?.let(catalog::find)?.name, adapted,
         )
         // Barra: se redondea a lo que se puede cargar con el disco mínimo, salvo que el usuario haya fijado su propio incremento.
         // El remo en barra T se carga de un solo lado: ni la barra ni el paso de dos discos valen.
@@ -756,23 +759,37 @@ class TrainingRepository(
         session.note,
     )
 
-    private suspend fun detail(session: SessionWithExercises, suggestions: Boolean, showSuggestion: Boolean = true) = SessionDetail(
-        header(session.session),
-        session.exercises.sortedBy { it.exercise.position }.map { exercise(it, suggestions, showSuggestion) },
-    )
+    private suspend fun detail(session: SessionWithExercises, suggestions: Boolean, showSuggestion: Boolean = true): SessionDetail {
+        // La rutina del entreno en curso: de ella sale qué ejercicios van adaptados. Un entreno libre no tiene.
+        val entries = session.session.routineId?.takeIf { suggestions }
+            ?.let { decodeRoutine(dao.routineJson())?.find(it) }?.exercises.orEmpty()
+        return SessionDetail(
+            header(session.session),
+            session.exercises.sortedBy { it.exercise.position }.map { row ->
+                val e = row.exercise
+                val adaptedFor = entries
+                    .firstOrNull { it.exerciseId == e.exerciseId && it.repMin == e.repMin && it.repMax == e.repMax }
+                    ?.adaptedFor.orEmpty()
+                exercise(row, suggestions, showSuggestion, adaptedFor)
+            },
+        )
+    }
 
     /** [showSuggestion] false: se calcula igual (el incremento y la mejor marca hacen falta) pero no se enseña la sugerencia. */
-    private suspend fun exercise(row: SessionExerciseWithSets, suggestions: Boolean, showSuggestion: Boolean = true): SessionExercise {
+    private suspend fun exercise(
+        row: SessionExerciseWithSets, suggestions: Boolean, showSuggestion: Boolean, adaptedFor: Set<PainZone>,
+    ): SessionExercise {
         val e = row.exercise
         val past = if (!suggestions) null else {
-            val key = HistoryKey(e.exerciseId, e.repMin, e.repMax, e.plannedSets, settings.current.smallestAvailableKg, settings.current.barKg)
-            computed[key] ?: fromHistory(e.exerciseId, e.repMin, e.repMax, e.plannedSets).also { computed[key] = it }
+            val adapted = adaptedFor.isNotEmpty()
+            val key = HistoryKey(e.exerciseId, e.repMin, e.repMax, e.plannedSets, settings.current.smallestAvailableKg, settings.current.barKg, adapted)
+            computed[key] ?: fromHistory(e.exerciseId, e.repMin, e.repMax, e.plannedSets, adapted).also { computed[key] = it }
         }
         return SessionExercise(
             e.id, e.exerciseId, Measure.valueOf(e.measure), e.repMin, e.repMax, e.plannedSets, e.restSeconds,
             e.effort?.let(Effort::valueOf), e.skipped, past?.suggestion?.takeIf { showSuggestion },
             row.sets.sortedBy { it.position }.map { SessionSet(it.id, it.weightKg, it.reps, it.warmup, it.doneAt != null) },
-            past?.previousBestKg, past?.increment ?: 0.0, e.note,
+            past?.previousBestKg, past?.increment ?: 0.0, e.note, adaptedFor,
         )
     }
 

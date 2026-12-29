@@ -38,6 +38,7 @@ import com.estudiosgym.app.domain.training.parseWeight
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.SectionHeader
 import com.estudiosgym.app.ui.history.ExerciseHistory
+import com.estudiosgym.app.ui.profile.withArticle
 import com.estudiosgym.app.ui.progress.ExerciseChart
 import kotlinx.coroutines.launch
 
@@ -65,6 +66,10 @@ fun ExerciseScreen(
             }
             SectionHeader("Cómo hacerlo")
             exercise.cues.forEach { Text("• $it", style = MaterialTheme.typography.bodyLarge) }
+            // A la vista aunque no haya perfil: alguna indicación normal (subir hasta los hombros) no vale con molestia.
+            exercise.gentle.entries.sortedBy { it.key }.forEach { (zone, tip) ->
+                Text("Si te molesta un poco ${zone.withArticle}: $tip", style = MaterialTheme.typography.bodyLarge)
+            }
             OutlinedButton(onClick = onHowTo) { Text("Ver cómo se hace") }
             SectionHeader("Músculos")
             Text("Principales: " + exercise.primary.joinToString { it.label })
