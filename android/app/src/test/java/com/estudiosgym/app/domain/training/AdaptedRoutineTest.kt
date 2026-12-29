@@ -96,13 +96,8 @@ class AdaptedRoutineTest {
         routineWarnings(routine, p, catalog).filterIsInstance<RoutineWarning.Shortfall>()
 
     @Test fun aStrongPainAlsoExplainsTheShortfall() {
-        val explained = PainZone.entries.filter { zone ->
-            Gear.entries.any { gear ->
-                val p = profile(gear = gear, pains = setOf(zone))
-                shortfalls(generateRoutine(p, catalog), p).any { it.reducedByPain }
-            }
-        }
-        assertTrue("$explained", explained.isNotEmpty())
+        val p = profile(pains = setOf(HIP))
+        assertTrue(shortfalls(generateRoutine(p, catalog), p).single { it.group == MuscleGroup.HAMSTRINGS }.reducedByPain)
     }
 
     @Test fun aStrongKneeLeavesNoQuadsExerciseAndSaysSo() = Gear.entries.forEach { gear ->
