@@ -41,7 +41,15 @@ data class UserProfile(
      * guardados antes de existir: se les pone el día de la primera lectura. Opcional en las copias de seguridad.
      */
     val ageAnsweredAt: Long? = null,
+    /** Las zonas de [pains] que molestan «un poco»; el resto molestan «bastante». */
+    val mildPains: Set<PainZone> = emptySet(),
 )
+
+/** Las zonas que molestan «un poco»: solo cuentan las marcadas en [UserProfile.pains]. */
+val UserProfile.mildZones: Set<PainZone> get() = mildPains intersect pains
+
+/** Las zonas que molestan «bastante»: todas las marcadas que no son «un poco». */
+val UserProfile.strongZones: Set<PainZone> get() = pains - mildPains
 
 /** Pone el día de hoy como el de la respuesta si el perfil no tiene fecha (o siempre con [force], al contestar de nuevo). */
 fun UserProfile.stampedAt(today: LocalDate, force: Boolean = false): UserProfile =

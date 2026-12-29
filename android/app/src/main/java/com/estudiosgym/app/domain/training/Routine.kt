@@ -20,6 +20,8 @@ data class RoutineExercise(
     val repMax: Int,
     val restSeconds: Int,
     val planned: List<PlannedSet> = emptyList(),
+    /** Zonas por las que el cuestionario lo puso en versión suave. */
+    val adaptedFor: Set<PainZone> = emptySet(),
 )
 
 /** Las series previstas, materializadas aunque `planned` esté vacío. */
@@ -48,7 +50,7 @@ fun eligible(exercise: Exercise, profile: UserProfile): Boolean {
     val available = availableEquipment(profile.gear, profile.pullupBar)
     return exercise.equipment.all { it in available } &&
         exercise.level <= profile.level &&
-        exercise.stresses.none { it in profile.pains }
+        painFit(exercise, profile) != PainFit.EXCLUDED
 }
 
 fun weeklyTargets(profile: UserProfile): Map<MuscleGroup, Int> {

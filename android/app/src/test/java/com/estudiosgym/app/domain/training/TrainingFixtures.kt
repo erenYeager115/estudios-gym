@@ -15,4 +15,5 @@ fun profile(
     pains: Set<PainZone> = emptySet(),
     priorities: Set<MuscleGroup> = emptySet(),
     pullupBar: Boolean = false,
-) = UserProfile(Sex.MALE, 30, 175, 75.0, goal, 75.0, level, days, minutes, gear, pullupBar, priorities, pains)
+    mildPains: Set<PainZone> = emptySet(),
+) = UserProfile(Sex.MALE, 30, 175, 75.0, goal, 75.0, level, days, minutes, gear, pullupBar, priorities, pains, mildPains = mildPains)

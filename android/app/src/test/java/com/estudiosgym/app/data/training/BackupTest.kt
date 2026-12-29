@@ -1,12 +1,14 @@
 package com.estudiosgym.app.data.training
 
 import com.estudiosgym.app.domain.training.Measure
+import com.estudiosgym.app.domain.training.PainZone
 import com.estudiosgym.app.domain.training.PlannedSet
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.TrainingSettings
+import com.estudiosgym.app.domain.training.strongZones
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -33,16 +35,38 @@ class BackupTest {
     }
 
     /** El perfil tal como se exportaba antes de poder elegir la tabla de comparación. */
-    @Test fun backupWithoutCompareAsStillReads() {
+    private fun backupWithOldProfile(pains: String = ""): Backup {
         val old = """{"sex":"UNSPECIFIED","age":30,"heightCm":175,"weightKg":75.0,"goal":"MUSCLE","targetWeightKg":75.0,""" +
             """"level":"INTERMEDIATE","daysPerWeek":3,"minutesPerSession":60,"gear":"FULL_GYM","pullupBar":false,""" +
-            """"priorities":[],"pains":[]}"""
+            """"priorities":[],"pains":[$pains]}"""
         val text = encodeBackup(backup()).replace("\"profile\":null", "\"profile\":$old")
-        val read = (decodeBackup(text) as BackupResult.Ok).backup.profile!!
+        return (decodeBackup(text) as BackupResult.Ok).backup
+    }
+
+    @Test fun backupWithoutCompareAsStillReads() {
+        val read = backupWithOldProfile().profile!!
         assertEquals(Sex.UNSPECIFIED, read.sex)
         assertNull(read.compareAs)
         // Las copias anteriores no traen la fecha de la respuesta: queda sin fecha y se pone al importar.
         assertNull(read.ageAnsweredAt)
+    }
+
+    /** Las molestias marcadas antes de poder decir cuánto molestan cuentan como «bastante». */
+    @Test fun oldProfileWithPainsReadsAsStrong() {
+        val read = backupWithOldProfile("\"KNEE\"").profile!!
+        assertEquals(emptySet<PainZone>(), read.mildPains)
+        assertEquals(setOf(PainZone.KNEE), read.strongZones)
+    }
+
+    @Test fun mildPainsAndAdaptedForSurviveABackup() {
+        val knee = setOf(PainZone.KNEE)
+        val original = routineBackup(RoutineDay("A", listOf(ex(2).copy(adaptedFor = knee)), 1))
+            .copy(profile = com.estudiosgym.app.domain.training.profile(pains = knee, mildPains = knee))
+        val text = encodeBackup(original)
+        assertTrue(text.contains("\"format\":5"))
+        val read = (decodeBackup(text) as BackupResult.Ok).backup
+        assertEquals(knee, read.profile!!.mildPains)
+        assertEquals(knee, read.routine!!.days.single().exercises.single().adaptedFor)
     }
 
     @Test fun theDateTheAgeWasAnsweredSurvivesABackup() {
