@@ -30,12 +30,14 @@ fun adaptedScheme(compound: Boolean, measure: Measure): RepScheme = when {
     else -> RepScheme(15, 20, 90)
 }
 
-/** «Adaptado: hombro y muñeca», con las zonas en el orden del enum. */
-fun adaptedLabel(zones: Set<PainZone>): String {
-    val names = zones.sorted().map { it.label }
+/** «a, b y c». */
+fun spanishList(names: List<String>): String {
     val head = names.dropLast(1).joinToString(", ")
-    return "Adaptado: " + if (head.isEmpty()) names.lastOrNull().orEmpty() else "$head y ${names.last()}"
+    return if (head.isEmpty()) names.lastOrNull().orEmpty() else "$head y ${names.last()}"
 }
+
+/** «Adaptado: hombro y muñeca», con las zonas en el orden del enum. */
+fun adaptedLabel(zones: Set<PainZone>): String = "Adaptado: " + spanishList(zones.sorted().map { it.label })
 
 /** Las frases del ejercicio para esas zonas, sin repetir. */
 fun adaptedTip(exercise: Exercise?, zones: Set<PainZone>): String =

@@ -21,6 +21,7 @@ import com.estudiosgym.app.domain.training.RoutineWarning
 import com.estudiosgym.app.domain.training.estimateMinutes
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.domain.training.targetNotice
+import com.estudiosgym.app.ui.components.AdaptedNote
 import com.estudiosgym.app.ui.components.NoticeCard
 import com.estudiosgym.app.ui.routine.prescription
 
@@ -28,7 +29,9 @@ private const val EMPTY_ROUTINE = "Con tu material y tus molestias no hay ejerci
 
 fun warningText(warning: RoutineWarning): String = when (warning) {
     is RoutineWarning.Shortfall ->
-        "${warning.group.label}: ${formatKg(warning.planned)} series por semana de ${warning.target} recomendadas con tu tiempo"
+        "${warning.group.label}: ${formatKg(warning.planned)} series por semana" +
+            if (warning.reducedByPain) ", menos a propósito por tu molestia"
+            else " de ${warning.target} recomendadas con tu tiempo"
     is RoutineWarning.NoExercise -> "${warning.group.label}: ningún ejercicio encaja con tu material y molestias"
 }
 
@@ -47,6 +50,8 @@ fun RoutinePreview(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val notices = painNotices(profile, preview.routine)
+        if (notices.isNotEmpty()) item { NoticeCard(notices.joinToString("\n\n")) }
         if (preview.routine.isEmpty) {
             item { NoticeCard(EMPTY_ROUTINE) }
         } else {
@@ -61,6 +66,10 @@ fun RoutinePreview(
                                 "${catalog.name(entry.exerciseId)} · ${prescription(entry, catalog)}",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
+                            AdaptedNote(
+                                catalog.find(entry.exerciseId), entry.adaptedFor,
+                                Modifier.padding(top = 2.dp, bottom = 6.dp),
+                            )
                         }
                     }
                 }
@@ -69,10 +78,6 @@ fun RoutinePreview(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 targetNotice(profile.goal, profile.weightKg, profile.targetWeightKg)?.let { Text(it) }
-                if (profile.pains.isNotEmpty()) Text(
-                    "Se han quitado los ejercicios que más cargan esas zonas, pero otros también las usan: " +
-                        "si algo duele, para. Con molestias conviene consultar a un profesional.",
-                )
                 preview.warnings.forEach { Text(warningText(it), style = MaterialTheme.typography.bodySmall) }
                 Text("Series, repeticiones y descansos son orientativos.", style = MaterialTheme.typography.bodySmall)
             }

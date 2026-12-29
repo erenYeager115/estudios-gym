@@ -28,6 +28,9 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.estudiosgym.app.data.training.ExerciseCatalog
@@ -40,6 +43,7 @@ import com.estudiosgym.app.domain.training.HEIGHTS_CM
 import com.estudiosgym.app.domain.training.Level
 import com.estudiosgym.app.domain.training.MAX_BODY_KG
 import com.estudiosgym.app.domain.training.MIN_WEIGHT_KG
+import com.estudiosgym.app.domain.training.PainLevel
 import com.estudiosgym.app.domain.training.PainZone
 import com.estudiosgym.app.domain.training.Sex
 import com.estudiosgym.app.domain.training.Step
@@ -47,7 +51,10 @@ import com.estudiosgym.app.domain.training.TARGET_GROUPS
 import com.estudiosgym.app.domain.training.canAdvance
 import com.estudiosgym.app.domain.training.formatKg
 import com.estudiosgym.app.domain.training.unusualBodyRatio
+import com.estudiosgym.app.domain.training.togglePain
 import com.estudiosgym.app.domain.training.togglePriority
+import com.estudiosgym.app.domain.training.withPainLevel
+import com.estudiosgym.app.domain.training.withoutPains
 import com.estudiosgym.app.ui.components.BackTopBar
 import com.estudiosgym.app.ui.components.NumberWheel
 
@@ -192,12 +199,18 @@ private fun Question(step: Step, answers: Answers, answer: ((Answers) -> Answers
             }
         }
         Step.PAINS -> {
-            Check("Ninguna", answers.pains?.isEmpty() == true) { answer { it.copy(pains = emptySet()) } }
+            Check("Ninguna", answers.pains?.isEmpty() == true) { answer { it.withoutPains() } }
             PainZone.entries.forEach { zone ->
-                Check(zone.label.replaceFirstChar(Char::uppercase), answers.pains?.contains(zone) == true) {
-                    answer {
-                        val current = it.pains.orEmpty()
-                        it.copy(pains = if (zone in current) current - zone else current + zone)
+                val name = zone.label.replaceFirstChar(Char::uppercase)
+                val marked = answers.pains?.contains(zone) == true
+                Check(name, marked) { answer { it.togglePain(zone) } }
+                if (marked) {
+                    Column(Modifier.padding(start = 32.dp)) {
+                        Choices(
+                            PainLevel.entries, answers.painLevels[zone], { it.label },
+                            // TalkBack tiene que decir de qué zona es cada opción.
+                            description = { "$name: ${it.label}" },
+                        ) { level -> answer { it.withPainLevel(zone, level) } }
                     }
                 }
             }
@@ -206,16 +219,29 @@ private fun Question(step: Step, answers: Answers, answer: ((Answers) -> Answers
 }
 
 @Composable
-private fun <T> Choices(options: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit) {
+private fun <T> Choices(
+    options: List<T>,
+    selected: T?,
+    label: (T) -> String,
+    description: ((T) -> String)? = null,
+    onSelect: (T) -> Unit,
+) {
     options.forEach { option ->
         Row(
             Modifier.fillMaxWidth()
                 .selectable(selected = option == selected, role = Role.RadioButton) { onSelect(option) }
+                .then(description?.let { Modifier.semantics { contentDescription = it(option) } } ?: Modifier)
                 .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = option == selected, onClick = null)
-            Text(label(option), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                label(option),
+                // Con descripción propia, el texto no se lee otra vez.
+                Modifier.padding(start = 12.dp)
+                    .then(if (description != null) Modifier.clearAndSetSemantics {} else Modifier),
+                style = MaterialTheme.typography.bodyLarge,
+            )
         }
     }
 }

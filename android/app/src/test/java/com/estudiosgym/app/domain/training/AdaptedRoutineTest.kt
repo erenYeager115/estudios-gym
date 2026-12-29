@@ -32,8 +32,8 @@ class AdaptedRoutineTest {
                         assertEquals("$p ${e.exerciseId}", adaptedZones(exercise, p), e.adaptedFor)
                         assertTrue("$p ${e.exerciseId}", painFit(exercise, p) != PainFit.EXCLUDED)
                         if (e.adaptedFor.isNotEmpty()) assertEquals(
-                            RepScheme(e.repMin, e.repMax, e.restSeconds) to e.sets,
                             adaptedScheme(exercise.compound, exercise.measure) to 2,
+                            RepScheme(e.repMin, e.repMax, e.restSeconds) to e.sets,
                         )
                     }
                 }
@@ -50,6 +50,18 @@ class AdaptedRoutineTest {
     @Test fun pairs() {
         val zones = PainZone.entries
         for (i in zones.indices) for (j in i + 1 until zones.size) check(setOf(zones[i], zones[j]))
+    }
+
+    @Test fun mildShoulderAndStrongWrist() = Gear.entries.forEach { gear ->
+        val p = profile(gear = gear, pains = setOf(SHOULDER, WRIST), mildPains = setOf(SHOULDER))
+        val routine = generateRoutine(p, catalog)
+        val normal = generateRoutine(p.copy(pains = emptySet(), mildPains = emptySet()), catalog)
+        assertTrue("$gear", zoneSets(routine, SHOULDER) <= zoneSets(normal, SHOULDER) * 2 / 3)
+        routine.days.flatMap { it.exercises }.forEach { e ->
+            val stresses = catalog.find(e.exerciseId)!!.stresses
+            assertTrue("$gear ${e.exerciseId}", WRIST !in stresses)
+            assertEquals("$gear ${e.exerciseId}", if (SHOULDER in stresses) setOf(SHOULDER) else emptySet<PainZone>(), e.adaptedFor)
+        }
     }
 
     @Test fun theExampleOfTheDesign() {

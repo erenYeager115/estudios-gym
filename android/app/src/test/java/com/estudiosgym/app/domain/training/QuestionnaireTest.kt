@@ -27,6 +27,26 @@ class QuestionnaireTest {
         listOf(Step.AGE, Step.HEIGHT, Step.WEIGHT, Step.TARGET_WEIGHT).forEach { assertTrue(it.name, canAdvance(it, empty)) }
     }
 
+    @Test fun everyMarkedZoneNeedsItsLevel() {
+        val marked = complete.togglePain(PainZone.KNEE)
+        assertFalse(canAdvance(Step.PAINS, marked))
+        assertEquals(null, toProfile(marked))
+        val answered = marked.withPainLevel(PainZone.KNEE, PainLevel.MILD)
+        assertTrue(canAdvance(Step.PAINS, answered))
+        assertEquals(setOf(PainZone.KNEE), toProfile(answered)!!.mildPains)
+        // Volver a marcarla pregunta de nuevo.
+        assertFalse(canAdvance(Step.PAINS, answered.togglePain(PainZone.KNEE).togglePain(PainZone.KNEE)))
+        assertEquals(emptySet<PainZone>(), toProfile(answered.withoutPains())!!.pains)
+    }
+
+    @Test fun anOldProfileOpensAsStrong() {
+        val old = toProfile(complete)!!.copy(pains = setOf(PainZone.SHOULDER))
+        val again = answersFrom(old)
+        assertEquals(mapOf(PainZone.SHOULDER to PainLevel.STRONG), again.painLevels)
+        assertTrue(canAdvance(Step.PAINS, again))
+        assertEquals(old, toProfile(again))
+    }
+
     @Test fun atMostThreePriorities() {
         var set = emptySet<MuscleGroup>()
         listOf(MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.ABS, MuscleGroup.CALVES)

@@ -2,6 +2,7 @@ package com.estudiosgym.app.ui.profile
 
 import com.estudiosgym.app.data.training.BodyWeight
 import com.estudiosgym.app.data.training.QuestionnaireStore
+import com.estudiosgym.app.domain.training.PainZone
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.profile
@@ -64,6 +65,14 @@ class QuestionnaireViewModelTest {
         assertEquals(1, store.appended.size)
         assertTrue(store.appended[0].second.isNotEmpty())
         assertTrue(saved)
+    }
+
+    @Test fun editingKeepsHowMuchEachZoneHurts() = runTest {
+        val saved = profile(pains = setOf(PainZone.SHOULDER, PainZone.KNEE), mildPains = setOf(PainZone.SHOULDER))
+        val store = FakeQuestionnaireStore(saved)
+        viewModel(store, editing = true).saveAnswersOnly {}
+        assertEquals(setOf(PainZone.SHOULDER), store.onlyProfiles.single().mildPains)
+        assertEquals(setOf(PainZone.SHOULDER, PainZone.KNEE), store.onlyProfiles.single().pains)
     }
 
     @Test fun proposeRoutineKeepsAppendingStraightAway() = runTest {

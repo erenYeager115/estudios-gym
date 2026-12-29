@@ -6,6 +6,12 @@ enum class Step {
     NOTICE, SEX, AGE, HEIGHT, WEIGHT, GOAL, TARGET_WEIGHT, LEVEL, DAYS, MINUTES, GEAR, PULLUP_BAR, PRIORITIES, PAINS
 }
 
+/** Cuánto molesta una zona marcada. */
+enum class PainLevel(val label: String) {
+    MILD("Un poco: lo noto, pero lo muevo bien"),
+    STRONG("Bastante, o es una lesión reciente"),
+}
+
 const val MAX_PRIORITIES = 3
 val AGES = 16..90
 val HEIGHTS_CM = 120..230
@@ -28,6 +34,8 @@ data class Answers(
     val pullupBar: Boolean? = null,
     val priorities: Set<MuscleGroup>? = null,
     val pains: Set<PainZone>? = null,
+    /** Cuánto molesta cada zona de [pains]; falta mientras no se conteste. */
+    val painLevels: Map<PainZone, PainLevel> = emptyMap(),
 ) {
     val minTarget: Double get() = minTargetWeight(heightCm, weightKg, age)
 
@@ -91,8 +99,19 @@ fun canAdvance(step: Step, answers: Answers): Boolean = when (step) {
     Step.GEAR -> answers.gear != null
     Step.PULLUP_BAR -> answers.pullupBar != null
     Step.PRIORITIES -> answers.priorities != null
-    Step.PAINS -> answers.pains != null
+    Step.PAINS -> answers.pains != null && answers.pains.all { it in answers.painLevels }
 }
+
+/** Marca o desmarca una zona. Al desmarcarla se olvida cuánto molestaba. */
+fun Answers.togglePain(zone: PainZone): Answers {
+    val current = pains.orEmpty()
+    return if (zone in current) copy(pains = current - zone, painLevels = painLevels - zone)
+    else copy(pains = current + zone)
+}
+
+fun Answers.withoutPains(): Answers = copy(pains = emptySet(), painLevels = emptyMap())
+
+fun Answers.withPainLevel(zone: PainZone, level: PainLevel): Answers = copy(painLevels = painLevels + (zone to level))
 
 fun togglePriority(current: Set<MuscleGroup>, group: MuscleGroup): Set<MuscleGroup> = when {
     group in current -> current - group
@@ -101,6 +120,8 @@ fun togglePriority(current: Set<MuscleGroup>, group: MuscleGroup): Set<MuscleGro
 }
 
 fun toProfile(answers: Answers): UserProfile? {
+    val pains = answers.pains ?: return null
+    if (pains.any { it !in answers.painLevels }) return null
     return UserProfile(
         sex = answers.sex ?: return null,
         age = answers.age,
@@ -114,7 +135,8 @@ fun toProfile(answers: Answers): UserProfile? {
         gear = answers.gear ?: return null,
         pullupBar = if (asksForBar(answers.gear)) answers.pullupBar ?: return null else false,
         priorities = answers.priorities ?: return null,
-        pains = answers.pains ?: return null,
+        pains = pains,
+        mildPains = pains.filter { answers.painLevels[it] == PainLevel.MILD }.toSet(),
     )
 }
 
@@ -126,4 +148,5 @@ fun answersFrom(profile: UserProfile, currentWeightKg: Double? = null, today: Lo
     goal = profile.goal, targetWeightKg = profile.targetWeightKg, level = profile.level,
     days = profile.daysPerWeek, minutes = profile.minutesPerSession, gear = profile.gear,
     pullupBar = profile.pullupBar, priorities = profile.priorities, pains = profile.pains,
+    painLevels = profile.pains.associateWith { if (it in profile.mildZones) PainLevel.MILD else PainLevel.STRONG },
 )
