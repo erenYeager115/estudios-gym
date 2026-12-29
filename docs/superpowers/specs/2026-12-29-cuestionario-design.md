@@ -1,6 +1,6 @@
 # Cuestionario ampliado: diseño
 
-**Estado: PROPUESTA, pendiente de que el usuario la apruebe.** Escrito el 2026-12-29 en la rama `claude/cuestionario-5b537e`. No hay nada programado. Va en la versión siguiente a la 2.9 y **se programa encima de la 2.9 terminada** (molestias, rama `feat/molestias`).
+**Estado: APROBADO por el usuario el 2026-12-29.** Escrito ese mismo día en la rama `claude/cuestionario-5b537e`. No hay nada programado. Va en la versión siguiente a la 2.9 y **se programa encima de la 2.9 terminada** (molestias, rama `feat/molestias`).
 
 ## 1. Qué quiere el usuario
 
@@ -155,7 +155,7 @@ Quedan 30 minutos de pesas y no 20, como se habló, porque con 20 solo cabía **
 - Con «Fuerte»: «Si llevas tiempo sin hacer ejercicio o tienes un problema de corazón, consulta antes a un médico.»
 - Con fuerza y cardio al empezar: «Puedes llegar más cansado a las pesas. Para ganar fuerza suele ir mejor al terminar.» No lo impide.
 
-**Qué ejercicio.** Hoy no hay ninguno de cardio. Se añaden ocho: caminar rápido, correr, cinta andando, cinta corriendo, bici estática, elíptica, remo en máquina y comba. La app propone uno y se puede cambiar como cualquier ejercicio:
+**Qué ejercicio.** Hoy no hay ninguno de cardio. Se añaden ocho: caminar rápido, correr, cinta andando, cinta corriendo, bici estática, elíptica, remoergómetro y comba. La app propone uno y se puede cambiar como cualquier ejercicio:
 
 | | Suave | Media | Fuerte |
 |---|---|---|---|
