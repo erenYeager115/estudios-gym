@@ -87,6 +87,7 @@ private fun describe(odd: OddWeight, catalog: ExerciseCatalog): String {
     return "${catalog.name(odd.exercise.exerciseId)}: ${formatKg(odd.weightKg)}$unit$before"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutScreen(
     viewModel: WorkoutViewModel,
@@ -204,9 +205,11 @@ fun WorkoutScreen(
                 }
             }
             RestCard(viewModel)
-            Row(
+            // Con la letra grande los tres botones no caben en una línea: el último baja a la siguiente.
+            FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(onClick = { leave(state.index - 1) }, enabled = state.index > 0) { Text("Anterior") }
                 TextButton(onClick = { requestFinish() }) { Text("Terminar") }

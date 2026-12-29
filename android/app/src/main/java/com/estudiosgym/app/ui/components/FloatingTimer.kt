@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -105,7 +107,14 @@ fun FloatingTimer(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(time, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+                    // Con la letra grande el tiempo no cabe en el botón: se encoge lo justo.
+                    val style = LocalTextStyle.current.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    val widest = rememberTextMeasurer().measure(time, style, softWrap = false).size.width
+                    val available = with(density) { (BUTTON_SIZE - 8.dp).toPx() }
+                    Text(
+                        time, style = style.scaled(fitScale(widest.toFloat(), available)),
+                        maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
+                    )
                     if (paused) Text("pausa", fontSize = 10.sp, maxLines = 1)
                 }
             }
