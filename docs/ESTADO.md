@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo continuarlo
 
-Escrito el 2026-12-11 y puesto al día el 2026-12-25 (versión 2.7 cerrada, ver §4g) para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
+Escrito el 2026-12-11 y puesto al día el 2026-12-29 (versión 2.8 cerrada, ver §4h) para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
 
 ## 1. Qué se quiere (palabras del usuario, resumidas)
 
@@ -26,7 +26,7 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 | 3 | Anatomía 3D (cuerpo, fichas, animaciones), v2.2 | **Hecha a nivel técnico** (12 tareas, revisión final con opus y tanda de arreglos; versión 2.2). Falta la revisión del usuario | `feat/anatomia` (sale de `feat/progreso`) |
 | 4 | Análisis de técnica por vídeo en el móvil, v2.3 | **Hecha a nivel técnico** (13 tareas, revisión final con opus y tanda de arreglos; reglas versión 5). Falta la prueba y las decisiones del usuario | `feat/tecnica` (sale de `feat/anatomia`) |
 | 5 | **Revisión del usuario, bloque 1: entreno** (rutinas editables por id, entreno libre, cronómetro con pausa, burbuja flotante y notificación, resumen con comparación, estadísticas por semana/mes/trimestre), v2.4 | **Hecha a nivel técnico** (11 tareas en `feat/entreno2`, versión 2.4, versionCode 6, Room 4). Falta la prueba del usuario en su móvil | `feat/entreno2` (sale de `feat/tecnica`) |
-| 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | Base común hecha (v2.6, §4e y §4f). **Biblioteca, piel y animaciones hechas: v2.7 (§4g), falta la prueba del usuario.** Queda el resto de Anatomía (v2.8): diseño aprobado, plan por escribir | `feat/cuerpo` → `feat/biblioteca` |
+| 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | Base común hecha (v2.6, §4e y §4f). **Biblioteca, piel y animaciones hechas: v2.7 (§4g), falta la prueba del usuario.** **Resto de Anatomía hecho: v2.8 (§4h).** | `feat/cuerpo` → `feat/biblioteca` → `feat/anatomia2` |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
 **Ramas (a 2026-12-22):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque). Después vienen, encadenadas, `feat/entreno2` → `feat/mejoras` → `feat/cuerpo` → `feat/biblioteca`.
@@ -185,7 +185,26 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseños `specs/2026-12-22-
 
 **Lista completa de fallos y detalles por corregir: [`docs/pendientes.md`](pendientes.md)** (petición del usuario; marca allí lo que se corrija). Resumen: créditos de Anatomía con tope justo de 80 dp; espaciado de letra en «Capas» a 320 dp y 200 %; etiquetas de la barra inferior cortadas a 200 %. En horizontal, la ficha solo deja ver la primera línea de los créditos; el resto se lee desplazando la página. En el emulador (x86_64), el APK de release se cierra al analizar un vídeo de Técnica (fallo nativo de MediaPipe con las bibliotecas ARM traducidas; pasa igual en la 2.6 y la depurable no falla): **comprobar en el móvil que el análisis funciona**. La lista completa, en el historial. El posible cierre al actualizar con «Animaciones de prueba» abierta no se reprodujo en API 37; queda una ruta puente.
 
-**Cómo seguir:** la **2.8** es el resto de Anatomía (zoom localizado, origen e inserción, girar dentro de las animaciones). El diseño (`specs/2026-12-22-anatomia2-design.md`) está aprobado; falta escribir el plan y ejecutarlo. Antes de tocar nada, lee los menores del historial. Carpeta de registro `.superpowers/sdd/2026-12-22-biblioteca/`: no versionada, **no borrarla**.
+**Cómo seguir:** ver §4h. Carpeta de registro `.superpowers/sdd/2026-12-22-biblioteca/`: no versionada, **no borrarla**.
+
+## 4h. Versión 2.8 (versionCode 11), cerrada el 2026-12-29 — rama `feat/anatomia2` (sale de `feat/biblioteca`)
+
+Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseño `specs/2026-12-22-anatomia2-design.md`, plan `plans/2026-12-25-anatomia2.md`; decisiones y su coste en `docs/historial-sdd/anatomia2.md`. Carpeta de registro `.superpowers/sdd/2026-12-25-anatomia2/`: no versionada, **no borrarla**.
+
+**Qué trae sobre la 2.7:**
+- Anatomía: pellizcar acerca donde están los dedos, dos dedos mueven la vista, y botones «Acercar» y «Ver entero» para el músculo elegido.
+- Ficha del músculo: origen e inserción en dos bloques, con hueso, parte y porción; al tocar una fila el 3D va a esa zona, y al tocar la zona se marca su fila.
+- «Qué hace» a pantalla completa: girar, acercar, pausar, cámara lenta y barra de tiempo.
+- Letra grande: barra inferior, Capas, pestañas y Anatomía ya no se cortan.
+- Catálogo: zonas de molestia, músculos y avisos de silla, banco o escalón que faltaban. Las rutinas guardadas no cambian.
+
+**Comprobado:** 1330 unitarias (0 fallos, 1 saltada). Instrumentadas en el emulador arrancado en frío: 149, con 147 bien, 1 saltada (`ExtractFixturesDebugTest`) y 1 fallo, `RoutinesFlowTest`, porque en una instalación limpia salen los avisos de primera vez; atendidos, pasa (ver `pendientes.md` §7). Actualizar de la 2.7 con un perfil de 43 entrenos, una nota con estrellas y un entreno a medias: la copia exportada antes y después es igual salvo la hora. APK de release **80 948 126 B** en `.superpowers/sdd/2026-12-25-anatomia2/apk/EstudiosGym-2.8.apk` (en la carpeta principal, no versionado), misma firma que la 2.7. Revisión final con opus y tanda de arreglos hechas.
+
+**En el móvil del usuario:** instalada el 2026-12-25 encima de la 2.7, a petición suya y solo esa vez.
+
+**Pendiente del usuario:** confirmar que siguen sus datos; decir si la pantalla completa tarda en aparecer; analizar un vídeo en Técnica; los 14 textos de `pendientes.md` §5; si el botón «Animación / Anatomía» de la pantalla Anatomía se queda en fila propia; fusión y subida de las ramas (no se hace sin preguntar).
+
+**Cómo seguir:** (1) **entrenamiento adaptado a molestias**, función nueva con diseño propio que el usuario tiene que aprobar (`pendientes.md` §9); (2) ronda estética, cuando la describa; (3) animaciones y piel (`pendientes.md` §3 y §4); (4) preparar Google Play.
 
 ## 5. Entorno (Windows)
 
@@ -197,7 +216,7 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseños `specs/2026-12-22-
 
 ## 6. Cosas pendientes que conviene recordarle al usuario
 
-- Los fallos y textos por decidir de la 2.7 están en [`docs/pendientes.md`](pendientes.md).
+- Los fallos, los textos por decidir y lo siguiente que hacer están en [`docs/pendientes.md`](pendientes.md).
 - **Decidió** suavizar sentadilla y peso muerto en los rangos (multiplicadores 0,84 y 0,85 en `tools/rangos/generar.py`); hecho y guardado en `feat/progreso`.
 - Tiene que **leer los textos de anatomía** (`android/app/src/main/assets/anatomy_es.json`, escritos por Claude) antes de publicar, y **probar en su móvil** que el 3D va fluido (el emulador solo comprueba que no se cuelga).
 - Quiere **cambios estéticos** que aún no ha descrito.

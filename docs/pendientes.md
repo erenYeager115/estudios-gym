@@ -108,6 +108,7 @@ Salen de `review.md` y siguen así en el catálogo a 2026-12-25. Al cambiarlos, 
 
 ## 7. Código y pruebas (no se ve en la app)
 
+- [ ] `RoutinesFlowTest` falla la primera vez en una instalación limpia: no espera el permiso de notificaciones ni el aviso de la burbuja del cronómetro. Darles respuesta en la prueba. No es un fallo de la app.
 - [ ] La comprobación de mano vacía no salta si falta todo el material del clip.
 - [ ] La comprobación de apoyo solo detecta el cuerpo entero en el aire.
 - [ ] Sin prueba propia: brazo contra el costado, brazo contra la cabeza, ruta puente `anatomy/clips` y que «Reintentar» no monte el 3D dos veces.
