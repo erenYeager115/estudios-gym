@@ -16,11 +16,11 @@ El detalle de cada medida está en `.superpowers/sdd/2026-12-22-biblioteca/` (no
 
 ## 2. Pantallas
 
-- [ ] Con letra al 200 % se cortan los nombres de la barra inferior («Entre», «Anat»). Previsto para la 2.8.
-- [ ] Con letra al 200 % el cuerpo queda muy pequeño en la pantalla Anatomía.
-- [ ] Créditos de Anatomía en vertical: el tope de 80 dp va justo; subirlo a unos 112 dp. Previsto para la 2.8.
-- [ ] «Capas» encoge la letra pero no el espaciado: a 200 % y 320 dp podría cortarse «Superficial» (calculado, no visto). Previsto para la 2.8.
-- [ ] Sin mirar con letra al 200 %: la ficha de músculo y la ficha de ejercicio.
+- [x] Con letra al 200 % se cortan los nombres de la barra inferior («Entre», «Anat»). Previsto para la 2.8. **Corregido en la 2.8 (918b18c).**
+- [x] Con letra al 200 % el cuerpo queda muy pequeño en la pantalla Anatomía. **Corregido en la 2.8 (758ea23: la página se desplaza y el cuerpo mide 280 dp).**
+- [x] Créditos de Anatomía en vertical: el tope de 80 dp va justo; subirlo a unos 112 dp. Previsto para la 2.8. **Corregido en la 2.8 (918b18c).**
+- [x] «Capas» encoge la letra pero no el espaciado: a 200 % y 320 dp podría cortarse «Superficial» (calculado, no visto). Previsto para la 2.8. **Corregido en la 2.8 (918b18c).**
+- [ ] Sin mirar con letra al 200 %: la ficha de ejercicio. La de músculo se miró en la 2.8 y sus pestañas ya no se cortan (9a27d3b).
 - [ ] En tema oscuro, el suelo de las animaciones sale casi blanco y resalta mucho (visto en el móvil del usuario). Para la ronda estética.
 - [ ] En horizontal, de los créditos de la ficha solo se ve la primera línea; el resto se lee desplazando.
 
@@ -33,7 +33,7 @@ El detalle de cada medida está en `.superpowers/sdd/2026-12-22-biblioteca/` (no
 
 Los tres primeros puntos piden otra tanda de 3–5 horas y tocar la forma o las animaciones: forzarlos ahora rompe tres curls o estira más la piel.
 
-- [ ] **Corte recto bajo la cabeza** de dibujo y tapa gris, en «Anatomía». Lo decide el usuario.
+- [x] **Corte recto bajo la cabeza** de dibujo y tapa gris, en «Anatomía». **Decidido el 2026-12-25: se queda así.**
 
 ## 4. Animaciones
 
@@ -93,16 +93,18 @@ Los tres primeros puntos piden otra tanda de 3–5 horas y tocar la forma o las 
 
 Salen de `review.md` y siguen así en el catálogo a 2026-12-25. Al cambiarlos, mira si cambian las rutinas que propone la app.
 
-- [ ] Zonas de molestia (`stresses`) que faltan:
+**Corregidos en la 2.8 (93b621b, 7300eaf, f85f6a3).** Las rutinas ya guardadas no cambian. Dos excepciones, a propósito: `flexiones-inclinadas` no lleva SHOULDER (era el único ejercicio de pecho que quedaba con molestia de hombro) y `elevaciones-y-t` no se tocó (su dato ya era «trapecio medio e inferior»). El material se declara en un campo informativo, `support`, que no quita ejercicios de las rutinas.
+
+- [x] Zonas de molestia (`stresses`) que faltan:
   - LOWER_BACK: `sentadilla-frontal`, `hip-thrust-mancuerna`.
   - SHOULDER: `dominada-negativa`, `dominada-supinacion`, `contractora-pecho`, `flexiones-rodillas`, `flexiones-inclinadas`.
   - ELBOW: `press-cerrado`, `fondos-asistidos`, `extension-polea-cuerda`.
   - HIP: `buenos-dias`, `peso-muerto-rumano`, `peso-muerto-rumano-mancuernas`, `peso-muerto-piernas-rigidas`, `zancada-inversa`.
-- [ ] Material sin declarar: `fondos-banco`, `sentadilla-bulgara-corporal`, flexiones inclinadas y declinadas, `curl-concentrado`, curls de muñeca, `hip-thrust-mancuerna`, `remo-mancuerna-una-mano`. Por eso algunos «sin material» piden silla, banco o anclaje.
-- [ ] `remo-t`: falta ERECTORS como secundario.
-- [ ] `elevaciones-y-t`: la Y trabaja también el trapecio inferior.
-- [ ] `plancha-copenhague`: ADDUCTORS debería ser principal o compartirlo.
-- [ ] `sentadilla-pared` y `sentadilla-pared-una-pierna`: constan como CORE y son de cuádriceps.
+- [x] Material sin declarar: `fondos-banco`, `sentadilla-bulgara-corporal`, flexiones inclinadas y declinadas, `curl-concentrado`, curls de muñeca, `hip-thrust-mancuerna`, `remo-mancuerna-una-mano`. Por eso algunos «sin material» piden silla, banco o anclaje.
+- [x] `remo-t`: falta ERECTORS como secundario.
+- [x] `elevaciones-y-t`: la Y trabaja también el trapecio inferior.
+- [x] `plancha-copenhague`: ADDUCTORS debería ser principal o compartirlo.
+- [x] `sentadilla-pared` y `sentadilla-pared-una-pierna`: constan como CORE y son de cuádriceps.
 
 ## 7. Código y pruebas (no se ve en la app)
 
@@ -114,3 +116,33 @@ Salen de `review.md` y siguen así en el catálogo a 2026-12-25. Al cambiarlos, 
 - [ ] `RETOQUES` y `APOYO_BRAZO` solo se comprueban a mano (ver `tools/anatomia/README.md`).
 - [ ] `docs/clips-ejercicios.md`: «Subir a un banco» dice 5° o menos y el clip tiene 8°.
 - [ ] Quitar la ruta puente `anatomy/clips` dentro de un par de versiones.
+
+## 8. Pendiente de la 2.8 (Anatomía)
+
+Ninguno impide usarla. El detalle está en `.superpowers/sdd/2026-12-25-anatomia2/final-review.md` (no versionado); entre paréntesis, su clave allí.
+
+### Se ve en la app
+- [ ] Unos 3 segundos en blanco, sin rueda de carga, al abrir «Qué hace» a pantalla completa (M24). Medido solo en el emulador: mirarlo en un móvil.
+- [ ] A pantalla completa, en vertical, el codo o el antebrazo pueden salirse por un lado; se arregla alejando con los dedos (N3).
+- [ ] Nombres largos de músculo con puntos suspensivos en la tarjeta de Anatomía, en móviles estrechos con letra algo grande (M13), y hueco vacío a 320 dp y 200 % (M11).
+- [ ] La porción del músculo sale en el color principal y podría parecer un enlace (M16). Para la ronda estética.
+- [ ] Zonas de origen e inserción que se ven poco o pequeñas: redondo mayor (2.ª), dorsal (4.ª), romboides, tríceps (1.ª y 3.ª) e isquiotibiales (1.ª).
+- [ ] Dos zonas del dorsal quedan a 10,6 y 12,7 mm del hueso. No regenerar `anatomy_zones.json` a la ligera: con la herramienta de hoy cambiarían 62 de las 73.
+- [ ] En horizontal con poca altura hay que deslizar para ver enteros «Acercar» y «Ver entero».
+- [ ] Un músculo ancho acercado en horizontal puede perder los bordes al pasar a vertical (N2, sospecha).
+- [ ] En algunas animaciones con barra se puede acercar menos que en la 2.7 (N4).
+- [ ] Si se para a mitad, el botón sigue diciendo «Ver entero»; se resuelve con dos toques (M9).
+- [ ] Coste de buscar la mejor vista de cada zona, sin medir en un móvil modesto (M19).
+
+### Solo código y pruebas
+- [ ] `viewOf` y `ray` no filtran valores no válidos (M2); `setBounds` no limita el centro actual (M5); deriva mínima al pellizcar y mover a la vez (M10) y al mover en ángulos rasantes (M7).
+- [ ] Limpieza: comentarios (M3, M8), validación duplicada (M4), nombre `CameraView` repetido (M6), nombre de una prueba (M14), `playback` sin uso en `ClipPlayer` (M25), `HashMap` nuevo por recomposición (M22).
+- [ ] Rueda sin fin si faltara un archivo de la app; «Atrás» sale (M21).
+- [ ] Pruebas que faltan: reparto exacto de textos (M15), soltar la zona con doble toque y que vuelva el músculo (M20), ángulo conservado y zoom perdido al volver a la tarjeta (M23), matar el proceso con la pantalla completa abierta.
+
+## 9. Entrenamiento adaptado a molestias (función nueva)
+
+Decisión del usuario (2026-12-25): va **después de la 2.8, con diseño propio**. Su idea: con una molestia conviene seguir entrenando, con menos peso, sin mucha flexión de la articulación y con menos volumen total.
+
+- [ ] Diseñarlo y que lo apruebe. Propuesta de partida, con los números por revisar con estudios: preguntar cuánto molesta. «Un poco»: variantes suaves, 2 series en vez de 3, más repeticiones con menos peso y recorrido corto, solo en esa zona. «Bastante» o lesión reciente: quitar esos ejercicios, como hoy, y aconsejar un profesional.
+- [ ] Hoy, con molestia de hombro, el único ejercicio de pecho es `flexiones-inclinadas`; con molestia de muñeca y sin material no queda ninguno.
