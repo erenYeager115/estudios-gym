@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo continuarlo
 
-Escrito el 2026-12-11 y puesto al día el 2026-12-29 (versión 2.8 cerrada, ver §4h) para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
+Escrito el 2026-12-11 y puesto al día el 2026-12-29 (versión 2.9 cerrada, ver §4i) para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
 
 ## 1. Qué se quiere (palabras del usuario, resumidas)
 
@@ -27,9 +27,10 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 | 4 | Análisis de técnica por vídeo en el móvil, v2.3 | **Hecha a nivel técnico** (13 tareas, revisión final con opus y tanda de arreglos; reglas versión 5). Falta la prueba y las decisiones del usuario | `feat/tecnica` (sale de `feat/anatomia`) |
 | 5 | **Revisión del usuario, bloque 1: entreno** (rutinas editables por id, entreno libre, cronómetro con pausa, burbuja flotante y notificación, resumen con comparación, estadísticas por semana/mes/trimestre), v2.4 | **Hecha a nivel técnico** (11 tareas en `feat/entreno2`, versión 2.4, versionCode 6, Room 4). Falta la prueba del usuario en su móvil | `feat/entreno2` (sale de `feat/tecnica`) |
 | 5b | Revisión, bloques 2 y 3: **biblioteca de ejercicios** y **Anatomía** | Base común hecha (v2.6, §4e y §4f). **Biblioteca, piel y animaciones hechas: v2.7 (§4g), falta la prueba del usuario.** **Resto de Anatomía hecho: v2.8 (§4h).** | `feat/cuerpo` → `feat/biblioteca` → `feat/anatomia2` |
+| 5c | **Entrenamiento adaptado a molestias**, v2.9 | **Hecho y revisado (§4i).** Falta la prueba del usuario | `feat/molestias` (sale de `feat/anatomia2`) |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
-**Ramas (a 2026-12-22):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque). Después vienen, encadenadas, `feat/entreno2` → `feat/mejoras` → `feat/cuerpo` → `feat/biblioteca`.
+**Ramas (a 2026-12-22):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque). Después vienen, encadenadas, `feat/entreno2` → `feat/mejoras` → `feat/cuerpo` → `feat/biblioteca` → `feat/anatomia2` → `feat/molestias`.
 
 ## 3. Dónde está cada cosa
 
@@ -204,7 +205,27 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseño `specs/2026-12-22-a
 
 **Pendiente del usuario:** confirmar que siguen sus datos; decir si la pantalla completa tarda en aparecer; analizar un vídeo en Técnica; los 14 textos de `pendientes.md` §5; si el botón «Animación / Anatomía» de la pantalla Anatomía se queda en fila propia; fusión y subida de las ramas (no se hace sin preguntar).
 
-**Cómo seguir:** (1) **entrenamiento adaptado a molestias**: diseño aprobado y plan escrito el 2026-12-29 (`specs/2026-12-29-molestias-design.md`, `plans/2026-12-29-molestias.md`), rama `feat/molestias`, sin programar; (2) ronda estética, cuando la describa; (3) animaciones y piel (`pendientes.md` §3 y §4); (4) preparar Google Play.
+**Cómo seguir:** ver §4i.
+
+## 4i. Versión 2.9 (versionCode 12), cerrada el 2026-12-29 — rama `feat/molestias` (sale de `feat/anatomia2`)
+
+Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseño `specs/2026-12-29-molestias-design.md`, plan `plans/2026-12-29-molestias.md`; decisiones y su coste en `docs/historial-sdd/molestias.md`. Registro en `.superpowers/wt-biblioteca/.superpowers/sdd/2026-12-29-molestias/`: no versionado, **no borrarlo**.
+
+**Qué trae sobre la 2.8:**
+- El cuestionario pregunta cuánto molesta cada zona. «Bastante» quita lo que la carga, como antes; «Un poco» pone variantes suaves con menos series, menos peso y una indicación.
+- Solo afecta a las rutinas nuevas. Las molestias ya guardadas cuentan como «Bastante».
+- Etiqueta «Adaptado: hombro» en la propuesta, la rutina y el entreno; al completar las series, el peso solo se sube si no molesta.
+- Room sigue en 6 y la copia de seguridad en formato 5.
+
+**Comprobado:** 1381 unitarias (0 fallos, 1 saltada). Instrumentadas con el emulador arrancado en frío: 156, con 1 fallo (`ZoneRowsTest.turningThePhoneWithAChosenRowKeepsItAndTheCameraOnIt`, de Anatomía, que esta versión no toca) mientras corría a la vez la batería unitaria; a solas pasa (ver `pendientes.md` §7). Actualizar de la 2.8 con molestia de rodilla, 42 entrenos y uno a medias: la copia de antes y la de después son iguales salvo la hora y los campos nuevos vacíos (`mildPains`, `adaptedFor`), el entreno a medias sigue con su serie marcada y la rodilla sale como «Bastante». APK de release **80 964 846 B** en `.superpowers/sdd/2026-12-29-molestias/apk/EstudiosGym-2.9.apk` (carpeta principal, no versionado), misma firma y permisos que la 2.8.
+
+**Cuidado al compilar la release:** el primer APK de la 2.9 se cerraba al abrir porque le faltaba `AppDatabase_Impl`: `kspReleaseKotlin` salía «UP-TO-DATE» sin haber dejado sus archivos. Compilar con `./gradlew :app:kspReleaseKotlin --rerun assembleRelease` y **abrir siempre el APK final en el emulador**; las pruebas usan la versión debug y no lo detectan.
+
+**En el móvil del usuario:** no instalada.
+
+**Pendiente del usuario:** probarla; repasar la lista de variantes suaves (diseño §4.4); decidir lo de `pendientes.md` §9; lo que quedaba de la 2.8 (§4h); fusión y subida de las ramas (no se hace sin preguntar).
+
+**Cómo seguir:** (1) ronda estética, cuando la describa; (2) animaciones y piel (`pendientes.md` §3 y §4); (3) preparar Google Play.
 
 ## 5. Entorno (Windows)
 

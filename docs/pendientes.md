@@ -117,6 +117,8 @@ Salen de `review.md` y siguen así en el catálogo a 2026-12-25. Al cambiarlos, 
 - [ ] `RETOQUES` y `APOYO_BRAZO` solo se comprueban a mano (ver `tools/anatomia/README.md`).
 - [ ] `docs/clips-ejercicios.md`: «Subir a un banco» dice 5° o menos y el clip tiene 8°.
 - [ ] Quitar la ruta puente `anatomy/clips` dentro de un par de versiones.
+- [ ] `ZoneRowsTest.turningThePhone…` espera tiempos fijos (1,5 y 2 s) y falla si el ordenador va cargado. Esperar a que la cámara se pare.
+- [ ] La compilación release puede salir sin la base de datos generada (ver `ESTADO.md` §4i). Que la compilación falle si falta `AppDatabase_Impl`.
 
 ## 8. Pendiente de la 2.8 (Anatomía)
 
@@ -145,5 +147,19 @@ Ninguno impide usarla. El detalle está en `.superpowers/sdd/2026-12-25-anatomia
 
 Decisión del usuario (2026-12-25): va **después de la 2.8, con diseño propio**. Su idea: con una molestia conviene seguir entrenando, con menos peso, sin mucha flexión de la articulación y con menos volumen total.
 
-- [x] Diseño aprobado el 2026-12-29 (`specs/2026-12-29-molestias-design.md`) y plan escrito (`plans/2026-12-29-molestias.md`), rama `feat/molestias`. Sin programar.
-- [ ] Hoy, con molestia de hombro, el único ejercicio de pecho es `flexiones-inclinadas`; con molestia de muñeca y sin material no queda ninguno.
+- [x] Diseño aprobado el 2026-12-29 (`specs/2026-12-29-molestias-design.md`) y plan escrito (`plans/2026-12-29-molestias.md`), rama `feat/molestias`. Hecho en la 2.9 (`ESTADO.md` §4i).
+- [x] Con «un poco» de hombro ya no falta el pecho. Con «bastante» no queda ninguno de pecho, y con muñeca y sin material tampoco: la app lo avisa.
+
+### Decide el usuario
+- [ ] Peso muerto y peso muerto sumo no están marcados como carga para la rodilla.
+
+### Límites conocidos
+- [ ] Ejercicios que el catálogo no marca para la zona siguen a 3 series: curl martillo y patada de tríceps (codo), pájaros y face pull (hombro).
+- [ ] Con «un poco» de zona lumbar las variantes suaves salen poco.
+- [ ] Si se borra la rutina con el entreno a medias, se pierde la etiqueta y el trato suave (evitarlo pide tocar la base de datos).
+- [ ] Un sustituto suave que carga además otra zona molesta no se etiqueta por la segunda.
+
+### Para la ronda estética (letra al 200 %)
+- [ ] El título «Cambiar ejercicio» y la columna «hecha» se cortan; «Siguiente» queda a la izquierda al bajar de línea.
+- [ ] El cronómetro flotante puede tapar texto (se arrastra).
+- [ ] Mayúscula tras los dos puntos en «Si te molesta un poco el hombro: …» de la ficha.
