@@ -204,7 +204,7 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseño `specs/2026-12-22-a
 
 **Pendiente del usuario:** confirmar que siguen sus datos; decir si la pantalla completa tarda en aparecer; analizar un vídeo en Técnica; los 14 textos de `pendientes.md` §5; si el botón «Animación / Anatomía» de la pantalla Anatomía se queda en fila propia; fusión y subida de las ramas (no se hace sin preguntar).
 
-**Cómo seguir:** (1) **entrenamiento adaptado a molestias**, función nueva con diseño propio que el usuario tiene que aprobar (`pendientes.md` §9); (2) ronda estética, cuando la describa; (3) animaciones y piel (`pendientes.md` §3 y §4); (4) preparar Google Play.
+**Cómo seguir:** (1) **entrenamiento adaptado a molestias**: diseño aprobado y plan escrito el 2026-12-29 (`specs/2026-12-29-molestias-design.md`, `plans/2026-12-29-molestias.md`), rama `feat/molestias`, sin programar; (2) ronda estética, cuando la describa; (3) animaciones y piel (`pendientes.md` §3 y §4); (4) preparar Google Play.
 
 ## 5. Entorno (Windows)
 

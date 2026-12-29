@@ -1,6 +1,6 @@
 # Entrenamiento adaptado a molestias: diseño
 
-**Estado: PROPUESTA, pendiente de que la apruebe el usuario.** Escrito el 2026-12-29 en la rama `feat/molestias` (sale de `feat/anatomia2`, versión 2.8). No hay nada programado.
+**Estado: APROBADO por el usuario el 2026-12-29.** Escrito el 2026-12-29 en la rama `feat/molestias` (sale de `feat/anatomia2`, versión 2.8). No hay nada programado.
 
 ## 1. Qué quiere el usuario y por qué
 

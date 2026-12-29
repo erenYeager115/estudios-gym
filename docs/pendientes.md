@@ -145,5 +145,5 @@ Ninguno impide usarla. El detalle está en `.superpowers/sdd/2026-12-25-anatomia
 
 Decisión del usuario (2026-12-25): va **después de la 2.8, con diseño propio**. Su idea: con una molestia conviene seguir entrenando, con menos peso, sin mucha flexión de la articulación y con menos volumen total.
 
-- [ ] Diseñarlo y que lo apruebe. Propuesta de partida, con los números por revisar con estudios: preguntar cuánto molesta. «Un poco»: variantes suaves, 2 series en vez de 3, más repeticiones con menos peso y recorrido corto, solo en esa zona. «Bastante» o lesión reciente: quitar esos ejercicios, como hoy, y aconsejar un profesional.
+- [x] Diseño aprobado el 2026-12-29 (`specs/2026-12-29-molestias-design.md`) y plan escrito (`plans/2026-12-29-molestias.md`), rama `feat/molestias`. Sin programar.
 - [ ] Hoy, con molestia de hombro, el único ejercicio de pecho es `flexiones-inclinadas`; con molestia de muñeca y sin material no queda ninguno.
