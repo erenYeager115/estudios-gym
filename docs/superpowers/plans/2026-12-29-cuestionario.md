@@ -8,6 +8,8 @@
 
 **Tech Stack:** Kotlin, Jetpack Compose, Room, kotlinx.serialization, JUnit 4.
 
+**Estado: APROBADO por el usuario el 2026-12-29.** Sin programar: espera a que se cierre la 2.9.
+
 **Spec:** `docs/superpowers/specs/2026-12-29-cuestionario-design.md` (aprobado por el usuario el 2026-12-29). Hay que leerlo junto con este plan.
 
 ## Antes de empezar
