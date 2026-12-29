@@ -60,6 +60,7 @@ class ExerciseCatalogTest {
                 "buenos-dias", "peso-muerto-rumano", "peso-muerto-rumano-mancuernas", "peso-muerto-piernas-rigidas",
                 "zancada-inversa",
             ),
+            PainZone.KNEE to listOf("peso-muerto", "peso-muerto-sumo"),
         )
         val missing = reviewed.flatMap { (zone, ids) ->
             ids.filterNot { zone in catalog.find(it)!!.stresses }.map { "$it: $zone" }

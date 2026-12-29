@@ -52,6 +52,21 @@ class AdaptedRoutineTest {
         for (i in zones.indices) for (j in i + 1 until zones.size) check(setOf(zones[i], zones[j]))
     }
 
+    /** Decisión del usuario: con molestia de rodilla, tampoco el peso muerto desde el suelo. */
+    @Test fun kneePainLeavesOutTheDeadlifts() {
+        val deadlifts = setOf("peso-muerto", "peso-muerto-sumo")
+        fun has(p: UserProfile) = generateRoutine(p, catalog).days.any { d -> d.exercises.any { it.exerciseId in deadlifts } }
+        for (days in 2..6) for (minutes in listOf(30, 60, 90)) for (level in Level.entries) for (gear in Gear.entries)
+            for (goal in Goal.entries) {
+                val p = profile(days, minutes, level, gear, goal, setOf(KNEE))
+                for (mild in listOf(emptySet(), setOf(KNEE))) {
+                    val sore = p.copy(mildPains = mild)
+                    assertTrue("$sore", !has(sore))
+                    assertTrue("$sore", generateRoutine(sore, catalog).days.none { it.exercises.isEmpty() })
+                }
+            }
+    }
+
     @Test fun mildShoulderAndStrongWrist() = Gear.entries.forEach { gear ->
         val p = profile(gear = gear, pains = setOf(SHOULDER, WRIST), mildPains = setOf(SHOULDER))
         val routine = generateRoutine(p, catalog)
@@ -81,8 +96,18 @@ class AdaptedRoutineTest {
         routineWarnings(routine, p, catalog).filterIsInstance<RoutineWarning.Shortfall>()
 
     @Test fun aStrongPainAlsoExplainsTheShortfall() {
-        val p = profile(pains = setOf(KNEE))
-        assertTrue(shortfalls(generateRoutine(p, catalog), p).single { it.group == MuscleGroup.QUADS }.reducedByPain)
+        val explained = PainZone.entries.filter { zone ->
+            Gear.entries.any { gear ->
+                val p = profile(gear = gear, pains = setOf(zone))
+                shortfalls(generateRoutine(p, catalog), p).any { it.reducedByPain }
+            }
+        }
+        assertTrue("$explained", explained.isNotEmpty())
+    }
+
+    @Test fun aStrongKneeLeavesNoQuadsExerciseAndSaysSo() = Gear.entries.forEach { gear ->
+        val p = profile(gear = gear, pains = setOf(KNEE))
+        assertTrue("$gear", RoutineWarning.NoExercise(MuscleGroup.QUADS) in routineWarnings(generateRoutine(p, catalog), p, catalog))
     }
 
     @Test fun reducedByPainMeansFewerSetsThanWithoutPain() {
