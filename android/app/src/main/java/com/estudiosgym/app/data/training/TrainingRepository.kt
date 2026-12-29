@@ -28,10 +28,12 @@ import com.estudiosgym.app.domain.training.PainZone
 import com.estudiosgym.app.domain.training.Performance
 import com.estudiosgym.app.domain.training.PlannedSet
 import com.estudiosgym.app.domain.training.RATING_STARS
+import com.estudiosgym.app.domain.training.RepScheme
 import com.estudiosgym.app.domain.training.Routine
 import com.estudiosgym.app.domain.training.RoutineDay
 import com.estudiosgym.app.domain.training.RoutineExercise
 import com.estudiosgym.app.domain.training.WorkoutClock
+import com.estudiosgym.app.domain.training.adaptedScheme
 import com.estudiosgym.app.domain.training.appendRoutines
 import com.estudiosgym.app.domain.training.cleanNote
 import com.estudiosgym.app.domain.training.withOrphanNotes
@@ -46,6 +48,7 @@ import com.estudiosgym.app.domain.training.Suggestion
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.stampedAt
 import com.estudiosgym.app.domain.training.isRecord
+import com.estudiosgym.app.domain.training.keptZones
 import com.estudiosgym.app.domain.training.repScheme
 import com.estudiosgym.app.domain.training.suggest
 import com.estudiosgym.app.domain.training.roundedToPlates
@@ -409,19 +412,25 @@ class TrainingRepository(
     override suspend fun swapExercise(sessionExerciseId: Long, exerciseId: String) = write {
         val old = dao.exercise(sessionExerciseId) ?: return@write
         val replacement = catalog.find(exerciseId) ?: return@write
+        // Antes de tocar nada: lo adaptado se deduce de la fila tal como estaba.
+        val oldZones = adaptedZonesOf(old, routineEntries(dao.sessionRow(old.sessionId)?.routineId))
+        val zones = keptZones(oldZones, replacement)
         val sets = dao.setsOf(sessionExerciseId)
         val done = sets.count { it.doneAt != null }
         sets.filter { it.doneAt == null }.forEach { dao.deleteSet(it.id) }
 
         val sameKind = catalog.find(old.exerciseId)?.compound == replacement.compound && old.measure == replacement.measure.name
         val goal = decodeProfile(dao.profileJson())?.goal ?: Goal.MUSCLE
-        val scheme = repScheme(goal, replacement.compound, replacement.measure).withDefaultRest(settings.current.newExerciseRestSeconds)
+        val scheme = when {
+            zones.isNotEmpty() -> adaptedScheme(replacement.compound, replacement.measure)
+            // El rango suave de uno adaptado no pasa al normal que entra en su lugar.
+            sameKind && oldZones.isEmpty() -> RepScheme(old.repMin, old.repMax, old.restSeconds)
+            else -> repScheme(goal, replacement.compound, replacement.measure)
+                .withDefaultRest(settings.current.newExerciseRestSeconds)
+        }
         val entry = RoutineExercise(
-            exerciseId,
-            sets = (old.plannedSets - done).coerceAtLeast(1),
-            repMin = if (sameKind) old.repMin else scheme.repMin,
-            repMax = if (sameKind) old.repMax else scheme.repMax,
-            restSeconds = if (sameKind) old.restSeconds else scheme.restSeconds,
+            exerciseId, (old.plannedSets - done).coerceAtLeast(1), scheme.repMin, scheme.repMax, scheme.restSeconds,
+            adaptedFor = zones,
         )
         if (done == 0) {
             dao.updateExercise(
@@ -760,19 +769,32 @@ class TrainingRepository(
     )
 
     private suspend fun detail(session: SessionWithExercises, suggestions: Boolean, showSuggestion: Boolean = true): SessionDetail {
-        // La rutina del entreno en curso: de ella sale qué ejercicios van adaptados. Un entreno libre no tiene.
-        val entries = session.session.routineId?.takeIf { suggestions }
-            ?.let { decodeRoutine(dao.routineJson())?.find(it) }?.exercises.orEmpty()
+        // Solo el entreno en curso enseña lo adaptado.
+        val entries = routineEntries(session.session.routineId.takeIf { suggestions })
         return SessionDetail(
             header(session.session),
             session.exercises.sortedBy { it.exercise.position }.map { row ->
-                val e = row.exercise
-                val adaptedFor = entries
-                    .firstOrNull { it.exerciseId == e.exerciseId && it.repMin == e.repMin && it.repMax == e.repMax }
-                    ?.adaptedFor.orEmpty()
-                exercise(row, suggestions, showSuggestion, adaptedFor)
+                exercise(row, suggestions, showSuggestion, adaptedZonesOf(row.exercise, entries))
             },
         )
+    }
+
+    /** Los ejercicios de la rutina de origen; vacío en un entreno libre o si ya se borró. */
+    private suspend fun routineEntries(routineId: Long?): List<RoutineExercise> =
+        routineId?.let { decodeRoutine(dao.routineJson())?.find(it) }?.exercises.orEmpty()
+
+    /**
+     * Las zonas por las que va adaptado un ejercicio del entreno (Room no lo guarda): las de su entrada en la
+     * rutina de origen, con el mismo rango. Si no está (se cambió a mitad del entreno), cuenta como adaptado
+     * cuando lleva el rango suave y aguanta las zonas adaptadas de esa rutina que carga.
+     */
+    private fun adaptedZonesOf(row: SessionExerciseEntity, entries: List<RoutineExercise>): Set<PainZone> {
+        entries.firstOrNull { it.exerciseId == row.exerciseId && it.repMin == row.repMin && it.repMax == row.repMax }
+            ?.let { return it.adaptedFor }
+        val exercise = catalog.find(row.exerciseId) ?: return emptySet()
+        val scheme = adaptedScheme(exercise.compound, exercise.measure)
+        if (row.repMin != scheme.repMin || row.repMax != scheme.repMax) return emptySet()
+        return keptZones(entries.flatMap { it.adaptedFor }.toSet(), exercise)
     }
 
     /** [showSuggestion] false: se calcula igual (el incremento y la mejor marca hacen falta) pero no se enseña la sugerencia. */

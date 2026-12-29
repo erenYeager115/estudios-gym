@@ -32,8 +32,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -957,6 +960,53 @@ class TrainingRepositoryTest {
         assertEquals(2, exercise.sets.size)
         assertTrue(exercise.sets.first().done)
         assertEquals(emptySet<PainZone>(), exercise.adaptedFor)
+    }
+
+    @Test
+    fun swappingToAnotherGentleExerciseNeverRaisesItsWeight() = runBlocking {
+        val laterals = RoutineExercise("elevaciones-laterales", 2, 15, 20, 90, adaptedFor = shoulder)
+        val cable = laterals.copy(exerciseId = "elevaciones-laterales-polea")
+        repo.saveProfileAndAppendRoutines(
+            profile.copy(pains = shoulder, mildPains = shoulder),
+            listOf(RoutineDay("Suave 1", listOf(laterals)), RoutineDay("Suave 2", listOf(cable))),
+        )
+        val (first, second) = repo.routines.first().days.takeLast(2).map { it.id }
+        train(second, 10.0, 20)
+
+        repo.startSession(first)
+        val before = active().exercises.single()
+        repo.updateSet(before.sets[0].id, 6.0, 20, false, true)
+        repo.swapExercise(before.id, "elevaciones-laterales-polea")
+
+        val after = active().exercises.last()
+        assertEquals("elevaciones-laterales-polea", after.exerciseId)
+        assertEquals(shoulder, after.adaptedFor)
+        assertEquals(15 to 20, after.repMin to after.repMax)
+        assertEquals(10.0, after.suggestion!!.weightKg!!, 0.0)
+        assertEquals(listOf<Double?>(10.0), after.sets.map { it.weightKg })
+    }
+
+    @Test
+    fun swappingAGentleExerciseForANormalOneDropsTheGentleRange() = runBlocking {
+        repo.startSession(addGentleRoutine())
+        repo.swapExercise(active().exercises.single().id, "press-banca-mancuernas")
+        val after = active().exercises.single()
+        assertEquals(Triple(6, 10, 150), Triple(after.repMin, after.repMax, after.restSeconds))
+        assertEquals(emptySet<PainZone>(), after.adaptedFor)
+    }
+
+    @Test
+    fun deletingTheRoutineUnmarksTheWorkoutAtOnce() = runBlocking {
+        val routineId = addGentleRoutine()
+        repo.startSession(routineId)
+        val seen = Channel<SessionDetail?>(Channel.UNLIMITED)
+        val watcher = launch { repo.activeSession.collect { seen.send(it) } }
+        withTimeout(5_000) {
+            assertEquals(shoulder, seen.receive()!!.exercises.single().adaptedFor)
+            repo.editRoutine { stored -> stored.copy(days = stored.days.filter { it.id != routineId }) }
+            while (seen.receive()!!.exercises.single().adaptedFor.isNotEmpty()) Unit
+        }
+        watcher.cancel()
     }
 
     @Test
