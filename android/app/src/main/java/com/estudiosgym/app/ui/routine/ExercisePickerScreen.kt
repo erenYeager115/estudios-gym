@@ -102,7 +102,7 @@ private fun Option(exercise: Exercise, profile: UserProfile?, onPick: (Exercise)
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (gentle.isNotEmpty()) Text(
-            "Suave para " + gentle.joinToString { it.label.lowercase() },
+            "Suave para " + gentle.joinToString { it.label.lowercase() } + " si usas poco peso",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

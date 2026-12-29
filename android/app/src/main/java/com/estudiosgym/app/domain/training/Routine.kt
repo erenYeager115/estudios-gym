@@ -95,7 +95,7 @@ sealed interface RoutineWarning {
         val group: MuscleGroup,
         val planned: Double,
         val target: Int,
-        /** El grupo se queda corto en una rutina que lleva ejercicios suaves suyos. */
+        /** La rutina sin ninguna molestia pondría al grupo más series que las previstas. */
         val reducedByPain: Boolean = false,
     ) : RoutineWarning
     data class NoExercise(val group: MuscleGroup) : RoutineWarning
@@ -104,14 +104,15 @@ sealed interface RoutineWarning {
 fun routineWarnings(routine: Routine, profile: UserProfile, catalog: ExerciseCatalog): List<RoutineWarning> {
     val planned = weeklySets(routine, catalog)
     val usable = catalog.all.filter { eligible(it, profile) }
-    val gentle = routine.days.flatMap { it.exercises }.filter { it.adaptedFor.isNotEmpty() }
-        .mapNotNull { catalog.find(it.exerciseId) }
+    // Solo se genera si hay molestias y algún grupo se queda corto.
+    val painless by lazy { weeklySets(routineWithoutPains(profile, catalog), catalog) }
     return weeklyTargets(profile).mapNotNull { (group, target) ->
         val sets = planned[group] ?: 0.0
         when {
             sets == 0.0 && usable.none { contribution(it, group) == 1.0 } -> RoutineWarning.NoExercise(group)
-            sets < target - 1 ->
-                RoutineWarning.Shortfall(group, sets, target, gentle.any { contribution(it, group) == 1.0 })
+            sets < target - 1 -> RoutineWarning.Shortfall(
+                group, sets, target, profile.pains.isNotEmpty() && painless.getValue(group) > sets,
+            )
             else -> null
         }
     }

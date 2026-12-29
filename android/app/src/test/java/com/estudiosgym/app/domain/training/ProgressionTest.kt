@@ -220,6 +220,17 @@ class ProgressionTest {
         )
     }
 
+    @Test fun adaptedHalfwayNeverPushesThroughPain() {
+        assertEquals(
+            "Mismo peso que la última vez: intenta sumar repeticiones, mientras no moleste.",
+            adapted(floorPress, perf(10.0, 13, 13, min = 12, max = 15, planned = 2)).reason,
+        )
+        assertEquals(
+            "Mismo peso que la última vez: intenta aguantar un poco más, mientras no moleste.",
+            suggest(plank, plank.increment, listOf(perf(0.0, 25, 25, min = 20, max = 40, planned = 2)), 20, 40, 2, today, adapted = true).reason,
+        )
+    }
+
     @Test fun adaptedNeverSuggestsAHarderVariant() =
         assertEquals("Completaste todas las series. Sigue así mientras no moleste.",
             adapted(airSquat, perf(0.0, 15, 15, min = 12, max = 15, planned = 2)).reason)

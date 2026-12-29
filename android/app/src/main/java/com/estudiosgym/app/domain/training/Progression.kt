@@ -160,10 +160,8 @@ fun suggest(
     return Suggestion(
         weight,
         List(sets) { i -> minOf(repMax, (work.getOrNull(i) ?: work.last()).reps + extra) },
-        when {
-            extra == 0 -> "Mismo peso y $unit que la última vez."
-            timed -> "Mismo peso que la última vez: intenta aguantar un poco más."
-            else -> "Mismo peso que la última vez: intenta sumar repeticiones."
-        },
+        if (extra == 0) "Mismo peso y $unit que la última vez."
+        else "Mismo peso que la última vez: intenta " + (if (timed) "aguantar un poco más" else "sumar repeticiones") +
+            (if (adapted) ", mientras no moleste." else "."),
     )
 }

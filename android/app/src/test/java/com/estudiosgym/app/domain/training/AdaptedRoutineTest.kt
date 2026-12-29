@@ -77,6 +77,27 @@ class AdaptedRoutineTest {
         assertTrue(chest.reducedByPain)
     }
 
+    private fun shortfalls(routine: Routine, p: UserProfile) =
+        routineWarnings(routine, p, catalog).filterIsInstance<RoutineWarning.Shortfall>()
+
+    @Test fun aStrongPainAlsoExplainsTheShortfall() {
+        val p = profile(pains = setOf(KNEE))
+        assertTrue(shortfalls(generateRoutine(p, catalog), p).single { it.group == MuscleGroup.QUADS }.reducedByPain)
+    }
+
+    @Test fun reducedByPainMeansFewerSetsThanWithoutPain() {
+        for (minutes in listOf(30, 60)) for (gear in listOf(Gear.BASIC_GYM, Gear.BODYWEIGHT))
+            for (zone in PainZone.entries) for (mild in listOf(false, true)) {
+                val p = profile(3, minutes, gear = gear, pains = setOf(zone), mildPains = if (mild) setOf(zone) else emptySet())
+                val normal = weeklySets(generateRoutine(p.copy(pains = emptySet(), mildPains = emptySet()), catalog), catalog)
+                shortfalls(generateRoutine(p, catalog), p).forEach {
+                    assertEquals("$p ${it.group}", normal.getValue(it.group) > it.planned, it.reducedByPain)
+                }
+            }
+        val healthy = profile(3, 30)
+        assertTrue(shortfalls(generateRoutine(healthy, catalog), healthy).none { it.reducedByPain })
+    }
+
     @Test fun noMuscleIsLeftOutAtHomeOrInTheGym() = Gear.entries.forEach { gear -> PainZone.entries.forEach { zone ->
         fun without(p: UserProfile) = TARGET_GROUPS.filter { g -> catalog.all.none { eligible(it, p) && contribution(it, g) == 1.0 } }
         val base = profile(level = Level.BEGINNER, gear = gear)

@@ -43,13 +43,16 @@ private fun similar(a: Exercise, b: Exercise): Boolean =
  */
 fun generateRoutine(profile: UserProfile, catalog: ExerciseCatalog): Routine {
     if (profile.mildZones.isEmpty()) return buildRoutine(profile, catalog, emptyMap())
-    val normal = buildRoutine(profile.copy(pains = emptySet(), mildPains = emptySet()), catalog, emptyMap())
-        .days.flatMap { it.exercises }
+    val normal = routineWithoutPains(profile, catalog).days.flatMap { it.exercises }
     val caps = profile.mildZones.associateWith { zone ->
         normal.sumOf { if (zone in catalog.find(it.exerciseId)!!.stresses) it.sets else 0 } * 2 / 3
     }
     return buildRoutine(profile, catalog, caps)
 }
+
+/** La rutina que saldría sin ninguna molestia: de ella salen el tope por zona y el motivo de «pocas series». */
+internal fun routineWithoutPains(profile: UserProfile, catalog: ExerciseCatalog): Routine =
+    buildRoutine(profile.copy(pains = emptySet(), mildPains = emptySet()), catalog, emptyMap())
 
 /** `caps`: series semanales que admiten como mucho los ejercicios suaves de cada zona. */
 private fun buildRoutine(profile: UserProfile, catalog: ExerciseCatalog, caps: Map<PainZone, Int>): Routine {
