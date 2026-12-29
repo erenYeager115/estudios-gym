@@ -72,22 +72,23 @@ Los tres primeros puntos piden otra tanda de 3–5 horas y tocar la forma o las 
 - [ ] Elevaciones colgado: el peso del cuerpo queda hasta 38 mm por delante de la barra.
 - [ ] **Tobillo hasta 38° sin fuente que lo respalde:** buscar una referencia o corregirlo y repasar las sentadillas.
 
-## 5. Textos de los ejercicios (decide el usuario)
+## 5. Textos de los ejercicios (decidido por el usuario el 2026-12-30, hecho en la 2.9: commit «textos decididos por el usuario…»)
 
-- [ ] `fondos-banco`: consta como principiante y carga mucho el hombro. Propuesta: intermedio.
-- [ ] `remo-menton`: ¿en las rutinas o solo en la biblioteca?
-- [ ] `curl-inclinado`: elegir un ángulo entre 45 y 60°; el más prudente es 60°.
-- [ ] `curl-nordico`: sujetarse con un mueble es poco seguro; aconsejar solo compañero o anclaje.
-- [ ] `plancha-copenhague`: ¿animar el apoyo corto, que es el que se recomienda para empezar?
-- [ ] `gemelos-prensa`: los seguros cambian según la prensa.
-- [ ] `press-frances`: no explica cómo colocar la barra sin ayuda.
-- [ ] `sentadilla-pistola`: sugerir practicarla con un banco detrás.
-- [ ] `peso-muerto` y `peso-muerto-sumo`: cuándo soltar el aire con cargas altas.
-- [ ] `curl-femoral-sentado`: inclinar el torso y «pégala al respaldo» parecen contradecirse.
-- [ ] `face-pull`: hacia dónde miran los pulgares; hay dos escuelas.
-- [ ] `aperturas-polea`: altura de las poleas.
-- [ ] `hip-thrust-mancuerna`: «empuja con los talones» frente a «planta entera apoyada».
-- [ ] Ninguna ficha dice si hay que poner los cierres de la barra.
+- [x] `fondos-banco`: pasa a intermedio. Un principiante sin material y con el codo molesto se queda sin ejercicio directo de tríceps; la app lo avisa.
+- [x] `remo-menton`: solo en la biblioteca (`libraryOnly`). No sale en las rutinas nuevas ni como sustituto sugerido; se puede añadir a mano.
+- [x] Se queda como está. `curl-inclinado`: elegir un ángulo entre 45 y 60°; el más prudente es 60°.
+- [x] `curl-nordico`: solo compañero o anclaje firme; avisa de no usar un mueble.
+- [x] `plancha-copenhague`: el texto explica primero el apoyo corto y dice que la animación enseña el largo.
+- [x] Se queda como está. `gemelos-prensa`: los seguros cambian según la prensa.
+- [x] `press-frances`: explica cómo colocar y dejar la barra sin ayuda, desde los muslos.
+- [x] `sentadilla-pistola`: sugiere practicarla con un banco detrás.
+- [x] Se queda como está. `peso-muerto` y `peso-muerto-sumo`: cuándo soltar el aire con cargas altas.
+- [x] Se queda como está. `curl-femoral-sentado`: inclinar el torso y «pégala al respaldo» parecen contradecirse.
+- [x] Se queda como está. `face-pull`: hacia dónde miran los pulgares; hay dos escuelas.
+- [x] Se queda como está. `aperturas-polea`: altura de las poleas.
+- [x] Se queda como está. `hip-thrust-mancuerna`: «empuja con los talones» frente a «planta entera apoyada».
+- [x] Los ejercicios con barra y discos dicen que se pongan los cierres; los que usan soporte, junto con los topes.
+- [ ] Animar el apoyo corto de `plancha-copenhague` (hoy enseña el largo).
 
 ## 6. Datos del catálogo (`exercises.json`)
 
@@ -150,8 +151,8 @@ Decisión del usuario (2026-12-25): va **después de la 2.8, con diseño propio*
 - [x] Diseño aprobado el 2026-12-29 (`specs/2026-12-29-molestias-design.md`) y plan escrito (`plans/2026-12-29-molestias.md`), rama `feat/molestias`. Hecho en la 2.9 (`ESTADO.md` §4i).
 - [x] Con «un poco» de hombro ya no falta el pecho. Con «bastante» no queda ninguno de pecho, y con muñeca y sin material tampoco: la app lo avisa.
 
-### Decide el usuario
-- [ ] Peso muerto y peso muerto sumo no están marcados como carga para la rodilla.
+### Decidido por el usuario
+- [x] Peso muerto y peso muerto sumo cargan también la rodilla (commit «con molestia de rodilla tampoco sale el peso muerto»): con molestia de rodilla, «un poco» o «bastante», no salen en las rutinas nuevas.
 
 ### Límites conocidos
 - [ ] Ejercicios que el catálogo no marca para la zona siguen a 3 series: curl martillo y patada de tríceps (codo), pájaros y face pull (hombro).

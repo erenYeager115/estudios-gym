@@ -30,6 +30,17 @@ Lo demás lo decidió Claude por su cuenta, con lo que cuesta deshacerlo si esta
 | El entreno en curso también se actualiza al cambiar la rutina | una línea |
 | Segunda corrección tras la revisión final (deshacer un cambio), hecha por el controlador y repasada por el mismo revisor | revertir un commit |
 
+## Añadido después del cierre (2026-12-30)
+
+**Decidido por el usuario:** sin peso muerto con molestia de rodilla, y los textos de `pendientes.md` §5.
+
+| Decisión de Claude | Coste si estaba mal |
+|---|---|
+| Con «un poco» de rodilla el peso muerto también sale fuera: no tiene versión suave, como la sentadilla con barra | darle una versión suave |
+| El tope de series suaves de rodilla cuenta ahora las del peso muerto: puede subir algo en las rutinas que lo llevarían sin molestias | una condición |
+| El remo al mentón tampoco se sugiere como sustituto; sí está en el catálogo entero | una línea |
+| El remo invertido no habla de cierres: usa la barra vacía y fija | una frase |
+
 ## Fallo al cerrar
 
 El primer APK final se cerraba al abrir: le faltaba la base de datos generada, por la memoria de compilación de esa carpeta. Lo descubrió la prueba de actualizar desde la 2.8. Se regeneró y se repitió la prueba; el cuidado que hay que tener está en `docs/ESTADO.md` §4i.

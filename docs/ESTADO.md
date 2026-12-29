@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo continuarlo
 
-Escrito el 2026-12-11 y puesto al día el 2026-12-29 (versión 2.9 cerrada, ver §4i) para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
+Escrito el 2026-12-11 y puesto al día el 2026-12-30 (versión 2.9 cerrada, ver §4i) para que otro Claude (otra cuenta, otra sesión) pueda seguir sin perder nada. Si algo de aquí no coincide con `git log` o con los archivos, manda el repositorio.
 
 ## 1. Qué se quiere (palabras del usuario, resumidas)
 
@@ -30,7 +30,7 @@ La app tiene la barra inferior: **Entreno · Anatomía · Técnica · Estudios �
 | 5c | **Entrenamiento adaptado a molestias**, v2.9 | **Hecho y revisado (§4i).** Falta la prueba del usuario | `feat/molestias` (sale de `feat/anatomia2`) |
 | Final | Cambios estéticos del usuario, detalles menores aplazados, preparar Google Play (firma, política de privacidad, ficha, capturas), comprobar actualizar de 2.0 a 2.1/2.2 sin perder datos | Pendiente | — |
 
-**Ramas (a 2026-12-22):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Ninguna rama está fusionada ni subida; no lo hagas sin preguntar** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque). Después vienen, encadenadas, `feat/entreno2` → `feat/mejoras` → `feat/cuerpo` → `feat/biblioteca` → `feat/anatomia2` → `feat/molestias`.
+**Ramas (a 2026-12-22):** `feat/tecnica` = ver `git log` (sale de `feat/anatomia`). `main` = 1f87845 (igual que `origin/main`); `feat/entreno` = 71752f7; `feat/progreso` = 42838f6; `feat/anatomia` = ver `git log` (las 12 tareas guardadas). **Desde el 2026-12-30 las ramas están subidas a GitHub (repositorio público, con el historial reescrito) y sin fusionar. No subas ni fusiones nada sin preguntar, y no escribas datos personales ni números de serie en archivos versionados** (usa la habilidad `superpowers:finishing-a-development-branch` cuando toque). Después vienen, encadenadas, `feat/entreno2` → `feat/mejoras` → `feat/cuerpo` → `feat/biblioteca` → `feat/anatomia2` → `feat/molestias`.
 
 ## 3. Dónde está cada cosa
 
@@ -77,7 +77,7 @@ T12 (versión 2.2, `AnatomyNavigationTest`, APK de release 17 170 532 B, +3,0 MB
 - **Cerrado el 2026-12-20:** 851 pruebas unitarias en verde; 78 instrumentadas en verde en el emulador (suite completa); APK de release 79 202 555 B (+148 552 B sobre la 2.3, 79 054 003 B).
 - **Actualizar de la 2.3 a la 2.4 comprobado en el emulador** con el perfil de prueba (42 entrenos): las 4 rutinas (Torso A, Pierna A, Torso B, Pierna B) se convierten con sus nombres y ejercicios, el historial sigue enlazado (el resumen de un entreno antiguo sale con su rutina), el rango sigue en Platino IV, Técnica funciona, un entreno con pausa (el tiempo total supera al activo) y la burbuja (congelada en pausa), el resumen con comparación y las estadísticas por semana, mes y trimestre. Capturas en `.superpowers/sdd/2026-12-19-entreno2/t11/`.
 - **Qué debe probar el usuario en su móvil:** (1) el flujo del **permiso de superposición** (aceptar, denegar y retirarlo a mitad de un entreno: no debe cerrarse nada; queda la notificación y el botón dentro de la app); (2) las **notificaciones** (permiso, cronómetro, pausar desde ella); (3) la **coma decimal con su teclado** (en el emulador, en inglés, no se pudo teclear la coma; `parseWeight` acepta «,» y «.»); (4) actualizar desde la 2.3 conservando sus entrenos y rutinas; (5) «Cambiar mis respuestas» (guardar solo respuestas o añadir rutinas).
-- **Pendiente de la revisión:** **bloque 2, biblioteca de ejercicios** y **bloque 3, Anatomía**. Ninguna rama está fusionada ni subida.
+- **Pendiente de la revisión:** **bloque 2, biblioteca de ejercicios** y **bloque 3, Anatomía**. Ninguna rama está fusionada.
 
 ## 4d. Mejoras nocturnas — rama `feat/mejoras` (sale de `feat/entreno2`), v2.5
 
@@ -164,7 +164,7 @@ Son dos entregas. **Entrega 1 (aspecto): hecha. El usuario todavía NO ha visto 
 
 **Para seguir:** ver §4g.
 
-Nada está subido ni fusionado.
+Nada está fusionado (subidas a GitHub el 2026-12-30, ver §2).
 
 ## 4g. Versión 2.7 (versionCode 10), cerrada el 2026-12-25 — rama `feat/biblioteca`
 
@@ -182,7 +182,7 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseños `specs/2026-12-22-
 1. Probar la 2.7 en su móvil (instalada el 2026-12-25 encima de la 2.6-prueba, a petición suya y solo esa vez; una animación medida: 25–27 fotogramas por segundo, con tope de 30): calor, el análisis de un vídeo en Técnica, y que siguen sus datos.
 2. Leer los 14 textos dudosos (`.superpowers/sdd/2026-12-22-biblioteca/review.md`).
 3. Decidir si el botón «Animación / Anatomía» de la pantalla Anatomía se queda en fila propia, y qué hacer con el corte recto bajo la cabeza.
-4. Decidir la fusión y subida de las ramas (sin hacer: no se hace sin preguntar).
+4. Decidir la fusión de las ramas (sin hacer: no se hace sin preguntar).
 
 **Lista completa de fallos y detalles por corregir: [`docs/pendientes.md`](pendientes.md)** (petición del usuario; marca allí lo que se corrija). Resumen: créditos de Anatomía con tope justo de 80 dp; espaciado de letra en «Capas» a 320 dp y 200 %; etiquetas de la barra inferior cortadas a 200 %. En horizontal, la ficha solo deja ver la primera línea de los créditos; el resto se lee desplazando la página. En el emulador (x86_64), el APK de release se cierra al analizar un vídeo de Técnica (fallo nativo de MediaPipe con las bibliotecas ARM traducidas; pasa igual en la 2.6 y la depurable no falla): **comprobar en el móvil que el análisis funciona**. La lista completa, en el historial. El posible cierre al actualizar con «Animaciones de prueba» abierta no se reprodujo en API 37; queda una ruta puente.
 
@@ -203,7 +203,7 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseño `specs/2026-12-22-a
 
 **En el móvil del usuario:** instalada el 2026-12-25 encima de la 2.7, a petición suya y solo esa vez.
 
-**Pendiente del usuario:** confirmar que siguen sus datos; decir si la pantalla completa tarda en aparecer; analizar un vídeo en Técnica; los 14 textos de `pendientes.md` §5; si el botón «Animación / Anatomía» de la pantalla Anatomía se queda en fila propia; fusión y subida de las ramas (no se hace sin preguntar).
+**Pendiente del usuario:** confirmar que siguen sus datos; decir si la pantalla completa tarda en aparecer; analizar un vídeo en Técnica; si el botón «Animación / Anatomía» de la pantalla Anatomía se queda en fila propia; fusión de las ramas (no se hace sin preguntar).
 
 **Cómo seguir:** ver §4i.
 
@@ -215,15 +215,17 @@ Se trabaja en la copia `.superpowers/wt-biblioteca`. Diseño `specs/2026-12-29-m
 - El cuestionario pregunta cuánto molesta cada zona. «Bastante» quita lo que la carga, como antes; «Un poco» pone variantes suaves con menos series, menos peso y una indicación.
 - Solo afecta a las rutinas nuevas. Las molestias ya guardadas cuentan como «Bastante».
 - Etiqueta «Adaptado: hombro» en la propuesta, la rutina y el entreno; al completar las series, el peso solo se sube si no molesta.
+- Con molestia de rodilla tampoco salen el peso muerto ni el sumo.
+- Textos de los ejercicios decididos por el usuario (`pendientes.md` §5): los fondos entre bancos pasan a intermedio y el remo al mentón queda solo en la biblioteca.
 - Room sigue en 6 y la copia de seguridad en formato 5.
 
-**Comprobado:** 1381 unitarias (0 fallos, 1 saltada). Instrumentadas con el emulador arrancado en frío: 156, con 1 fallo (`ZoneRowsTest.turningThePhoneWithAChosenRowKeepsItAndTheCameraOnIt`, de Anatomía, que esta versión no toca) mientras corría a la vez la batería unitaria; a solas pasa (ver `pendientes.md` §7). Actualizar de la 2.8 con molestia de rodilla, 42 entrenos y uno a medias: la copia de antes y la de después son iguales salvo la hora y los campos nuevos vacíos (`mildPains`, `adaptedFor`), el entreno a medias sigue con su serie marcada y la rodilla sale como «Bastante». APK de release **80 964 846 B** en `.superpowers/sdd/2026-12-29-molestias/apk/EstudiosGym-2.9.apk` (carpeta principal, no versionado), misma firma y permisos que la 2.8.
+**Comprobado (2026-12-30, con todo lo anterior):** 1385 unitarias (0 fallos, 1 saltada) y 156 instrumentadas en el emulador, todas bien. En una pasada anterior, con la batería unitaria corriendo a la vez, falló `ZoneRowsTest.turningThePhoneWithAChosenRowKeepsItAndTheCameraOnIt` (ver `pendientes.md` §7). Actualizar de la 2.8 con molestia de rodilla, 42 entrenos y uno a medias: la copia de antes y la de después son iguales salvo la hora y los campos nuevos vacíos (`mildPains`, `adaptedFor`), el entreno a medias sigue con su serie marcada y las rutinas guardadas conservan el peso muerto. Con la rodilla en «Bastante», la rutina nueva sale sin él. APK de release **80 964 994 B** en `.superpowers/sdd/2026-12-29-molestias/apk/EstudiosGym-2.9.apk` (carpeta principal, no versionado), misma firma y permisos que la 2.8.
 
 **Cuidado al compilar la release:** el primer APK de la 2.9 se cerraba al abrir porque le faltaba `AppDatabase_Impl`: `kspReleaseKotlin` salía «UP-TO-DATE» sin haber dejado sus archivos. Compilar con `./gradlew :app:kspReleaseKotlin --rerun assembleRelease` y **abrir siempre el APK final en el emulador**; las pruebas usan la versión debug y no lo detectan.
 
 **En el móvil del usuario:** no instalada.
 
-**Pendiente del usuario:** probarla; repasar la lista de variantes suaves (diseño §4.4); decidir lo de `pendientes.md` §9; lo que quedaba de la 2.8 (§4h); fusión y subida de las ramas (no se hace sin preguntar).
+**Pendiente del usuario:** probarla; repasar la lista de variantes suaves (diseño §4.4); lo que quedaba de la 2.8 (§4h); fusión de las ramas (no se hace sin preguntar).
 
 **Cómo seguir:** (1) ronda estética, cuando la describa; (2) animaciones y piel (`pendientes.md` §3 y §4); (3) preparar Google Play.
 
