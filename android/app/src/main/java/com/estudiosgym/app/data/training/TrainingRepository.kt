@@ -413,8 +413,11 @@ class TrainingRepository(
         val old = dao.exercise(sessionExerciseId) ?: return@write
         val replacement = catalog.find(exerciseId) ?: return@write
         // Antes de tocar nada: lo adaptado se deduce de la fila tal como estaba.
-        val oldZones = adaptedZonesOf(old, routineEntries(dao.sessionRow(old.sessionId)?.routineId))
-        val zones = keptZones(oldZones, replacement)
+        val entries = routineEntries(dao.sessionRow(old.sessionId)?.routineId)
+        val oldZones = adaptedZonesOf(old, entries)
+        // Si la rutina ya lo trae suave (p. ej. al deshacer un cambio), vuelve tal como estaba en ella.
+        val own = entries.firstOrNull { it.exerciseId == exerciseId && it.adaptedFor.isNotEmpty() }
+        val zones = own?.adaptedFor ?: keptZones(oldZones, replacement)
         val sets = dao.setsOf(sessionExerciseId)
         val done = sets.count { it.doneAt != null }
         sets.filter { it.doneAt == null }.forEach { dao.deleteSet(it.id) }
@@ -422,6 +425,7 @@ class TrainingRepository(
         val sameKind = catalog.find(old.exerciseId)?.compound == replacement.compound && old.measure == replacement.measure.name
         val goal = decodeProfile(dao.profileJson())?.goal ?: Goal.MUSCLE
         val scheme = when {
+            own != null -> RepScheme(own.repMin, own.repMax, own.restSeconds)
             zones.isNotEmpty() -> adaptedScheme(replacement.compound, replacement.measure)
             // El rango suave de uno adaptado no pasa al normal que entra en su lugar.
             sameKind && oldZones.isEmpty() -> RepScheme(old.repMin, old.repMax, old.restSeconds)
@@ -786,7 +790,7 @@ class TrainingRepository(
     /**
      * Las zonas por las que va adaptado un ejercicio del entreno (Room no lo guarda): las de su entrada en la
      * rutina de origen, con el mismo rango. Si no está (se cambió a mitad del entreno), cuenta como adaptado
-     * cuando lleva el rango suave y aguanta las zonas adaptadas de esa rutina que carga.
+     * cuando lleva el rango suave y [keptZones] lo da por adaptado en el sitio de alguno de esa rutina.
      */
     private fun adaptedZonesOf(row: SessionExerciseEntity, entries: List<RoutineExercise>): Set<PainZone> {
         entries.firstOrNull { it.exerciseId == row.exerciseId && it.repMin == row.repMin && it.repMax == row.repMax }
@@ -794,7 +798,7 @@ class TrainingRepository(
         val exercise = catalog.find(row.exerciseId) ?: return emptySet()
         val scheme = adaptedScheme(exercise.compound, exercise.measure)
         if (row.repMin != scheme.repMin || row.repMax != scheme.repMax) return emptySet()
-        return keptZones(entries.flatMap { it.adaptedFor }.toSet(), exercise)
+        return entries.flatMap { keptZones(it.adaptedFor, exercise) }.toSet()
     }
 
     /** [showSuggestion] false: se calcula igual (el incremento y la mejor marca hacen falta) pero no se enseña la sugerencia. */

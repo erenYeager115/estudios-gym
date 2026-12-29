@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.estudiosgym.app.data.training.ExerciseCatalog
 import com.estudiosgym.app.domain.training.Exercise
+import com.estudiosgym.app.domain.training.LoadType
 import com.estudiosgym.app.domain.training.UserProfile
 import com.estudiosgym.app.domain.training.alternatives
 import com.estudiosgym.app.domain.training.alternativesAnyEquipment
@@ -102,7 +103,8 @@ private fun Option(exercise: Exercise, profile: UserProfile?, onPick: (Exercise)
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (gentle.isNotEmpty()) Text(
-            "Suave para " + gentle.joinToString { it.label.lowercase() } + " si usas poco peso",
+            "Suave para " + gentle.joinToString { it.label.lowercase() } +
+                if (exercise.load == LoadType.BODYWEIGHT) " si no fuerzas" else " si usas poco peso",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -996,6 +996,20 @@ class TrainingRepositoryTest {
     }
 
     @Test
+    fun undoingASwapBringsBackTheGentleVersion() = runBlocking {
+        // El historial normal, de antes de la molestia, no debe rellenar las series suaves.
+        repo.editRoutine { it.copy(days = it.days + RoutineDay("Normal", listOf(gentle.copy(sets = 3, repMin = 6, repMax = 10, adaptedFor = emptySet())), 9)) }
+        train(9L, 30.0, 10)
+        repo.startSession(addGentleRoutine())
+        repo.swapExercise(active().exercises.single().id, "press-banca-mancuernas")
+        repo.swapExercise(active().exercises.single().id, gentle.exerciseId)
+        val after = active().exercises.single()
+        assertEquals(shoulder, after.adaptedFor)
+        assertEquals(Triple(12, 15, 90), Triple(after.repMin, after.repMax, after.restSeconds))
+        assertEquals(listOf<Double?>(null, null), after.sets.map { it.weightKg })
+    }
+
+    @Test
     fun deletingTheRoutineUnmarksTheWorkoutAtOnce() = runBlocking {
         val routineId = addGentleRoutine()
         repo.startSession(routineId)
