@@ -15,7 +15,7 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Flexiones | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior, Recto abdominal | ninguno | Principiante | repeticiones | hombro, muñeca | Cuerpo recto, abdomen firme. Baja el pecho casi hasta el suelo. Empuja hasta extender los brazos |
 | Flexiones apoyando las rodillas | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | ninguno | Principiante | repeticiones | muñeca, hombro | Línea recta de rodillas a cabeza. Codos a unos 45 grados del torso. Baja el pecho casi hasta el suelo |
 | Flexiones arqueras | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior, Recto abdominal | ninguno | Avanzado | repeticiones | hombro, muñeca, codo | Manos muy separadas. Baja hacia un lado dejando el otro brazo estirado. Alterna lados |
-| Flexiones con las manos elevadas | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | ninguno (apoyo: silla o banco firme) | Principiante | repeticiones | muñeca | Manos en una mesa o banco estable. Cuerpo en línea recta. Acerca el pecho al borde |
+| Flexiones con las manos elevadas | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | ninguno (apoyo: silla o banco firme) | Principiante | repeticiones | muñeca, hombro | Manos en una mesa o banco estable. Cuerpo en línea recta. Acerca el pecho al borde |
 | Flexiones con los pies elevados | Pectoral superior | Tríceps braquial, Deltoides anterior | ninguno (apoyo: silla o banco firme) | Intermedio | repeticiones | hombro, muñeca | Pies sobre una silla estable. No hundas la zona lumbar. Baja con control |
 | Fondos en paralelas inclinando el torso | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | paralelas | Intermedio | repeticiones | hombro, codo | Inclina el torso hacia delante. Baja hasta que el codo forme un ángulo recto. Sube sin encoger los hombros |
 | Press banca con barra | Pectoral medio e inferior | Tríceps braquial, Deltoides anterior | barra, banco, soportes | Principiante | repeticiones | hombro, muñeca | Junta las escápulas y apoya bien los pies. Baja la barra al pecho con control. Empuja sin despegar los glúteos del banco |
@@ -58,9 +58,9 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 |---|---|---|---|---|---|---|---|
 | Contractora inversa | Deltoides posterior | Trapecio medio e inferior, Romboides | máquina | Principiante | repeticiones | — | Pecho contra el respaldo. Abre los brazos hasta la línea del cuerpo. Vuelve despacio |
 | Elevaciones frontales con mancuernas | Deltoides anterior | Pectoral superior | mancuernas | Principiante | repeticiones | hombro | Sube un brazo o los dos hasta los hombros. No balancees el torso. Baja despacio |
-| Elevaciones laterales con mancuernas | Deltoides lateral | Trapecio superior | mancuernas | Principiante | repeticiones | — | Codos algo doblados. Sube hasta la altura de los hombros. Baja sin dejarte caer |
-| Elevaciones laterales en máquina | Deltoides lateral | Trapecio superior | máquina | Principiante | repeticiones | — | Apoya los brazos en las almohadillas. Sube con los codos, no con las manos. Baja despacio |
-| Elevaciones laterales en polea | Deltoides lateral | Trapecio superior | polea | Principiante | repeticiones | — | Polea baja, cable por delante del cuerpo. Sube el brazo hacia el lado. No te inclines para ayudarte |
+| Elevaciones laterales con mancuernas | Deltoides lateral | Trapecio superior | mancuernas | Principiante | repeticiones | hombro | Codos algo doblados. Sube hasta la altura de los hombros. Baja sin dejarte caer |
+| Elevaciones laterales en máquina | Deltoides lateral | Trapecio superior | máquina | Principiante | repeticiones | hombro | Apoya los brazos en las almohadillas. Sube con los codos, no con las manos. Baja despacio |
+| Elevaciones laterales en polea | Deltoides lateral | Trapecio superior | polea | Principiante | repeticiones | hombro | Polea baja, cable por delante del cuerpo. Sube el brazo hacia el lado. No te inclines para ayudarte |
 | Face pull | Deltoides posterior, Trapecio medio e inferior | Manguito rotador, Romboides | polea | Principiante | repeticiones | — | Cuerda a la altura de la cara. Separa las manos al tirar. Codos altos |
 | Flexiones en pica | Deltoides anterior | Deltoides lateral, Tríceps braquial | ninguno | Intermedio | repeticiones | hombro, muñeca | Caderas altas formando una V invertida. Baja la cabeza hacia delante de las manos. Empuja hacia atrás y arriba |
 | Press Arnold | Deltoides anterior, Deltoides lateral | Tríceps braquial | mancuernas | Intermedio | repeticiones | hombro | Empieza con las palmas hacia ti. Gira las manos mientras subes. Deshaz el giro al bajar |
@@ -206,3 +206,28 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Curl de muñeca | Flexores del antebrazo | — | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | muñeca | Antebrazos apoyados en los muslos. Sube solo las muñecas. Baja despacio |
 | Curl de muñeca inverso | Extensores del antebrazo | — | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | muñeca, codo | Palmas hacia abajo. Sube el dorso de la mano. Peso ligero |
 | Paseo del granjero | Flexores del antebrazo | Trapecio superior, Recto abdominal | mancuernas | Principiante | segundos | muñeca, zona lumbar | Una mancuerna en cada mano. Camina erguido con pasos cortos. Hombros atrás |
+
+## Variantes suaves
+
+Ejercicios que cargan la zona pero admiten una forma más suave de hacerlos. Salen del campo `gentle` de `exercises.json` y están pensados para cuando una zona molesta «un poco».
+
+| Zona | Ejercicio | Frase |
+|---|---|---|
+| hombro | Press en el suelo con mancuernas | El suelo frena la bajada. Lleva los codos cerca del cuerpo. |
+| hombro | Press de pecho en máquina | Acorta la vuelta: que los codos no pasen por detrás del cuerpo. |
+| hombro | Flexiones con las manos elevadas | Cuanto más alto el apoyo, más suave. Baja solo hasta donde no moleste. |
+| hombro | Elevaciones laterales con mancuernas | Sube menos de la altura del hombro. |
+| hombro | Elevaciones laterales en polea | Sube menos de la altura del hombro. |
+| hombro | Elevaciones laterales en máquina | Sube menos de la altura del hombro. |
+| codo | Curl con mancuernas | No estires el codo del todo abajo. |
+| codo | Extensión de tríceps en polea con cuerda | No dobles el codo más allá del ángulo recto. |
+| muñeca | Flexiones con las manos elevadas | Agarra el borde del apoyo para doblar menos la muñeca. |
+| zona lumbar | Hip thrust con mancuerna | Sube hasta quedar recto, sin arquear la espalda. |
+| zona lumbar | Pull-through en polea | Inclínate solo mientras la espalda siga recta. |
+| cadera | Hip thrust en máquina | Baja solo hasta donde no moleste. |
+| cadera | Hip thrust con mancuerna | Baja solo hasta donde no moleste. |
+| cadera | Zancadas hacia atrás | Paso corto y baja a media altura. |
+| rodilla | Prensa de piernas | Baja más o menos la mitad, sin llegar al ángulo recto. |
+| rodilla | Sentadilla goblet | Baja a un banco o una silla alta, más o menos la mitad. |
+| rodilla | Sentadilla sin peso | Baja a una silla alta, más o menos la mitad. |
+| rodilla | Sentadilla isométrica en pared | Quédate alto, con las rodillas poco dobladas. |

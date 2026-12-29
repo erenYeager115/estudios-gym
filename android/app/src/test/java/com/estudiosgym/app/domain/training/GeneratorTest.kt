@@ -103,16 +103,17 @@ class GeneratorTest {
         assertEquals(TARGET_GROUPS.map { RoutineWarning.NoExercise(it) }, routineWarnings(routine, p, onlyKnees))
     }
 
-    /** La variante suave sigue proponiéndose: sin ella, con molestia de hombro no quedaba nada de pecho. */
+    /** Con «bastante» no queda pecho directo y la app lo dice; las variantes suaves son para «un poco». */
     @Test
-    fun shoulderPainStillGetsAChestExercise() {
-        for (gear in Gear.entries) {
-            val p = profile(gear = gear, pains = setOf(PainZone.SHOULDER))
-            val chest = generateRoutine(p, catalog).days.flatMap { it.exercises }
-                .filter { e -> catalog.find(e.exerciseId)!!.primary.any { it.group == MuscleGroup.CHEST } }
-            assertTrue("$gear", chest.isNotEmpty())
-            assertTrue("$gear", eligible(catalog.find("flexiones-inclinadas")!!, p))
-        }
+    fun strongShoulderPainLeavesNoChestAndSaysSo() = Gear.entries.forEach { gear ->
+        val p = profile(gear = gear, pains = setOf(PainZone.SHOULDER))
+        val routine = generateRoutine(p, catalog)
+        assertTrue("$gear", routine.days.flatMap { it.exercises }
+            .none { contribution(catalog.find(it.exerciseId)!!, MuscleGroup.CHEST) == 1.0 })
+        // Si otro ejercicio lo trabaja de paso, el aviso es de pocas series; si no, de que no hay ninguno.
+        assertTrue("$gear", routineWarnings(routine, p, catalog).any {
+            it == RoutineWarning.NoExercise(MuscleGroup.CHEST) || (it as? RoutineWarning.Shortfall)?.group == MuscleGroup.CHEST
+        })
     }
 
     // Calidad: que la rutina se parezca a la que pondría un entrenador.

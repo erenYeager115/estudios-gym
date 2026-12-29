@@ -52,6 +52,8 @@ class ExerciseCatalogTest {
             PainZone.LOWER_BACK to listOf("sentadilla-frontal", "hip-thrust-mancuerna"),
             PainZone.SHOULDER to listOf(
                 "dominada-negativa", "dominada-supinacion", "contractora-pecho", "flexiones-rodillas",
+                "flexiones-inclinadas", "elevaciones-laterales", "elevaciones-laterales-polea",
+                "elevaciones-laterales-maquina",
             ),
             PainZone.ELBOW to listOf("press-cerrado", "fondos-asistidos", "extension-polea-cuerda"),
             PainZone.HIP to listOf(
@@ -63,6 +65,24 @@ class ExerciseCatalogTest {
             ids.filterNot { zone in catalog.find(it)!!.stresses }.map { "$it: $zone" }
         }
         assertEquals(emptyList<String>(), missing)
+    }
+
+    @Test fun gentleListIsTheApprovedOne() {
+        val expected = mapOf(
+            PainZone.SHOULDER to setOf("press-suelo-mancuernas", "press-pecho-maquina", "flexiones-inclinadas",
+                "elevaciones-laterales", "elevaciones-laterales-polea", "elevaciones-laterales-maquina"),
+            PainZone.ELBOW to setOf("curl-mancuernas", "extension-polea-cuerda"),
+            PainZone.WRIST to setOf("flexiones-inclinadas"),
+            PainZone.LOWER_BACK to setOf("hip-thrust-mancuerna", "pull-through"),
+            PainZone.HIP to setOf("hip-thrust-maquina", "hip-thrust-mancuerna", "zancada-inversa"),
+            PainZone.KNEE to setOf("prensa", "sentadilla-goblet", "sentadilla-aire", "sentadilla-pared"),
+        )
+        assertEquals(expected, PainZone.entries.associateWith { z -> catalog.all.filter { z in it.gentle }.map { it.id }.toSet() })
+    }
+
+    @Test fun gentleZonesAreAlsoStressedAndHaveText() = catalog.all.forEach { e ->
+        assertTrue(e.id, e.stresses.containsAll(e.gentle.keys))
+        assertTrue(e.id, e.gentle.values.none(String::isBlank))
     }
 
     @Test fun reviewedMusclesAreDeclared() {
