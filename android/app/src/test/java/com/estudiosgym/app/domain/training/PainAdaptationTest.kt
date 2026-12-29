@@ -38,6 +38,24 @@ class PainAdaptationTest {
         listOf(12 to 15, 15 to 20, 20 to 40).forEach { assertFalse("$it", it in normal) }
     }
 
+    @Test fun adaptedZonesOnlyForAdaptedExercises() {
+        val shoulder = setOf(PainZone.SHOULDER)
+        val p = profile(pains = shoulder, mildPains = shoulder)
+        assertEquals(shoulder, adaptedZones(catalog.find("press-suelo-mancuernas")!!, p))
+        assertEquals(emptySet<PainZone>(), adaptedZones(catalog.find("press-banca-mancuernas")!!, p))
+    }
+
+    @Test fun labelWithOneAndThreeZones() {
+        assertEquals("Adaptado: hombro", adaptedLabel(setOf(PainZone.SHOULDER)))
+        assertEquals("Adaptado: hombro, muñeca y rodilla", adaptedLabel(setOf(PainZone.KNEE, PainZone.WRIST, PainZone.SHOULDER)))
+    }
+
+    @Test fun tipWithTwoZonesFollowsTheZoneOrder() = assertEquals(
+        "Cuanto más alto el apoyo, más suave. Baja solo hasta donde no moleste. " +
+            "Agarra el borde del apoyo para doblar menos la muñeca.",
+        adaptedTip(catalog.find("flexiones-inclinadas"), setOf(PainZone.WRIST, PainZone.SHOULDER)),
+    )
+
     @Test fun labelAndTip() {
         assertEquals("Adaptado: hombro y muñeca", adaptedLabel(setOf(PainZone.WRIST, PainZone.SHOULDER)))
         assertEquals(

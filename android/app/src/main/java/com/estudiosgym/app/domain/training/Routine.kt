@@ -91,18 +91,27 @@ fun estimateMinutes(day: RoutineDay, catalog: ExerciseCatalog): Int {
 }
 
 sealed interface RoutineWarning {
-    data class Shortfall(val group: MuscleGroup, val planned: Double, val target: Int) : RoutineWarning
+    data class Shortfall(
+        val group: MuscleGroup,
+        val planned: Double,
+        val target: Int,
+        /** El grupo se queda corto en una rutina que lleva ejercicios suaves suyos. */
+        val reducedByPain: Boolean = false,
+    ) : RoutineWarning
     data class NoExercise(val group: MuscleGroup) : RoutineWarning
 }
 
 fun routineWarnings(routine: Routine, profile: UserProfile, catalog: ExerciseCatalog): List<RoutineWarning> {
     val planned = weeklySets(routine, catalog)
     val usable = catalog.all.filter { eligible(it, profile) }
+    val gentle = routine.days.flatMap { it.exercises }.filter { it.adaptedFor.isNotEmpty() }
+        .mapNotNull { catalog.find(it.exerciseId) }
     return weeklyTargets(profile).mapNotNull { (group, target) ->
         val sets = planned[group] ?: 0.0
         when {
             sets == 0.0 && usable.none { contribution(it, group) == 1.0 } -> RoutineWarning.NoExercise(group)
-            sets < target - 1 -> RoutineWarning.Shortfall(group, sets, target)
+            sets < target - 1 ->
+                RoutineWarning.Shortfall(group, sets, target, gentle.any { contribution(it, group) == 1.0 })
             else -> null
         }
     }

@@ -2,7 +2,7 @@
 
 148 ejercicios. Tabla generada desde `android/app/src/main/assets/exercises.json` para revisarlo: si ves algo mal, dilo y se corrige en ese fichero.
 
-Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» dice si se cuentan repeticiones o segundos. «Carga» son las zonas por las que la app descarta el ejercicio si dices que te molestan.
+Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» dice si se cuentan repeticiones o segundos. «Carga» son las zonas que carga el ejercicio: si dices que una te molesta «bastante», la app lo descarta; si te molesta «un poco», solo deja los de la tabla «Variantes suaves» del final.
 
 ## Pecho (17)
 
