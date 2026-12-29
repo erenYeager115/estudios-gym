@@ -76,6 +76,20 @@ class PainTextsTest {
         )
     }
 
+    @Test fun softenedLowerBackNamesEveryZoneWithItsArticle() {
+        val zones = setOf(SHOULDER, LOWER_BACK)
+        val p = profile(pains = zones, mildPains = zones)
+        assertEquals(
+            "Hemos suavizado los ejercicios que cargan el hombro y la zona lumbar.",
+            painNotices(p, routine(setOf(LOWER_BACK), setOf(SHOULDER))).first(),
+        )
+    }
+
+    @Test fun anEmptyRoutineSaysNothingWasSoftenedOrChanged() {
+        val p = profile(pains = setOf(SHOULDER, KNEE), mildPains = setOf(SHOULDER))
+        assertEquals(listOf(MILD_ADVICE, removed("la rodilla"), DOCTOR), painNotices(p, routine()))
+    }
+
     @Test fun everyZoneHasItsArticle() {
         val p = profile(pains = setOf(KNEE, HIP, LOWER_BACK, WRIST, ELBOW, SHOULDER))
         assertEquals(

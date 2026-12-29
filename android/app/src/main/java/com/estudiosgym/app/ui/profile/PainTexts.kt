@@ -15,19 +15,31 @@ private const val DOCTOR_ADVICE =
 
 /** «el hombro», «la rodilla»… */
 internal val PainZone.withArticle: String
-    get() = if (this == PainZone.SHOULDER || this == PainZone.ELBOW) "el $label" else "la $label"
+    get() = when (this) {
+        PainZone.SHOULDER, PainZone.ELBOW -> "el $label"
+        PainZone.WRIST, PainZone.LOWER_BACK, PainZone.HIP, PainZone.KNEE -> "la $label"
+    }
 
 private fun articles(zones: List<PainZone>) = spanishList(zones.map { it.withArticle })
 
+/** «los ejercicios de hombro y rodilla»; con la zona lumbar, «de zona lumbar» suena mal y se dice de otra forma. */
+private fun softenedExercises(zones: List<PainZone>) =
+    if (PainZone.LOWER_BACK in zones) "los ejercicios que cargan ${articles(zones)}"
+    else "los ejercicios de ${spanishList(zones.map { it.label })}"
+
 /** Los avisos sobre las molestias que van encima de la rutina propuesta. */
 fun painNotices(profile: UserProfile, routine: Routine): List<String> {
-    val adapted = routine.days.flatMap { it.exercises }.flatMap { it.adaptedFor }.toSet()
+    val exercises = routine.days.flatMap { it.exercises }
+    val adapted = exercises.flatMap { it.adaptedFor }.toSet()
     val (softened, replaced) = profile.mildZones.sorted().partition { it in adapted }
     val strong = profile.strongZones.sorted()
     return buildList {
-        if (softened.isNotEmpty()) add("Hemos suavizado los ejercicios de ${spanishList(softened.map { it.label })}.")
-        // Sin ejercicios suaves de esa zona, decir que se han suavizado sería falso.
-        if (replaced.isNotEmpty()) add("Hemos cambiado los ejercicios que más cargan ${articles(replaced)} por otros.")
+        // Sin ningún ejercicio en la rutina no se ha suavizado ni cambiado nada.
+        if (exercises.isNotEmpty()) {
+            if (softened.isNotEmpty()) add("Hemos suavizado ${softenedExercises(softened)}.")
+            // Sin ejercicios suaves de esa zona, decir que se han suavizado sería falso.
+            if (replaced.isNotEmpty()) add("Hemos cambiado los ejercicios que más cargan ${articles(replaced)} por otros.")
+        }
         if (profile.mildZones.isNotEmpty()) add(MILD_ADVICE)
         if (strong.isNotEmpty()) add(
             "Hemos quitado los ejercicios que más cargan ${articles(strong)}, aunque otros también pueden notarse " +

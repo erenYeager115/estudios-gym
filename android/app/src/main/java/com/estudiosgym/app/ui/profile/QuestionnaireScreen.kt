@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -205,7 +206,7 @@ private fun Question(step: Step, answers: Answers, answer: ((Answers) -> Answers
                 val marked = answers.pains?.contains(zone) == true
                 Check(name, marked) { answer { it.togglePain(zone) } }
                 if (marked) {
-                    Column(Modifier.padding(start = 32.dp)) {
+                    Column(Modifier.padding(start = 32.dp).selectableGroup()) {
                         Choices(
                             PainLevel.entries, answers.painLevels[zone], { it.label },
                             // TalkBack tiene que decir de qué zona es cada opción.
