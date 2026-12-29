@@ -129,13 +129,14 @@ fun Routine.removePlannedSet(routineId: Long, position: Int, setIndex: Int): Rou
 
 /**
  * Ejercicios que sirven en lugar de [current]: comparten un músculo principal, el mismo patrón primero.
- * Con perfil respeta el material y las molestias; sin perfil (copia importada) vale todo el catálogo.
+ * Con perfil respeta el material y las molestias; sin perfil (copia importada) vale todo el catálogo,
+ * menos lo que solo está en la biblioteca.
  */
-fun alternatives(current: Exercise, catalog: ExerciseCatalog, profile: UserProfile?): List<Exercise> = catalog.all
-    .filter { it.id != current.id && (profile == null || eligible(it, profile)) }
-    .filter { it.primary.any(current.primary::contains) }
-    .sortedBy { it.pattern != current.pattern }
+fun alternatives(current: Exercise, catalog: ExerciseCatalog, profile: UserProfile?): List<Exercise> =
+    alternativesAnyEquipment(current, catalog)
+        .filter { if (profile == null) !it.libraryOnly else eligible(it, profile) }
 
 /** «Ver todo el catálogo de ese músculo»: sin filtros de material ni molestias. */
-fun alternativesAnyEquipment(current: Exercise, catalog: ExerciseCatalog): List<Exercise> =
-    alternatives(current, catalog, null)
+fun alternativesAnyEquipment(current: Exercise, catalog: ExerciseCatalog): List<Exercise> = catalog.all
+    .filter { it.id != current.id && it.primary.any(current.primary::contains) }
+    .sortedBy { it.pattern != current.pattern }

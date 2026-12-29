@@ -75,7 +75,9 @@ class ExerciseCatalogTest {
         Level.entries.forEach { assertFalse(eligible(row, profile(level = it))) }
         // Sigue en el catálogo, para añadirlo a mano.
         assertTrue(row in catalog.all)
-        assertTrue(row in alternativesAnyEquipment(catalog.find("elevaciones-laterales")!!, catalog))
+        val lateral = catalog.find("elevaciones-laterales")!!
+        assertTrue(row in alternativesAnyEquipment(lateral, catalog))
+        assertFalse(row in alternatives(lateral, catalog, null))
         assertEquals(listOf("remo-menton"), catalog.all.filter { it.libraryOnly }.map { it.id })
     }
 
