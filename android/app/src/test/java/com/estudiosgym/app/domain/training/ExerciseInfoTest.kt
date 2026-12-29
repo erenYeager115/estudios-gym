@@ -45,6 +45,15 @@ class ExerciseInfoTest {
         assertEquals(emptyList<String>(), missing)
     }
 
+    /** Con barra y discos, los cierres; y si va en un soporte, también los topes. El remo invertido usa la barra vacía y fija. */
+    @Test fun barbellExercisesMentionCollarsAndSafeties() {
+        val infos = infos()
+        val barbell = catalog.all.filter { Equipment.BARBELL in it.equipment && it.id != "remo-invertido" }
+        fun text(e: Exercise) = with(infos.getValue(e.id)) { (steps + tips + cautions).joinToString(" ").lowercase() }
+        assertEquals(emptyList<String>(), barbell.filterNot { "cierre" in text(it) }.map { it.id })
+        assertEquals(emptyList<String>(), barbell.filter { Equipment.RACK in it.equipment && "topes" !in text(it) }.map { it.id })
+    }
+
     @Test fun textsAndClipsFitInTheBudget() =
         assertTrue(infoFile.length() + File("src/main/assets/exercise_clips.json").length() <= 1_500_000)
 

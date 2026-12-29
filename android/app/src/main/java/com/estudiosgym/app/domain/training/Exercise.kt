@@ -50,6 +50,8 @@ data class Exercise(
     val support: Support? = null,
     /** Zonas para las que es una variante suave, con la frase que la explica. Cada una está también en [stresses]. */
     val gentle: Map<PainZone, String> = emptyMap(),
+    /** La app no lo propone, ni en las rutinas ni como sustituto; está en la biblioteca y se puede añadir a mano. */
+    val libraryOnly: Boolean = false,
 ) {
     // Se calculan una vez por ejercicio y no en cada letra que se escribe (no van en el JSON: son delegados).
     /** El nombre sin tildes ni mayúsculas, para buscar y ordenar. */

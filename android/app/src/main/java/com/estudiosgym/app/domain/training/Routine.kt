@@ -48,7 +48,8 @@ fun repScheme(goal: Goal, compound: Boolean, measure: Measure = Measure.REPS): R
 
 fun eligible(exercise: Exercise, profile: UserProfile): Boolean {
     val available = availableEquipment(profile.gear, profile.pullupBar)
-    return exercise.equipment.all { it in available } &&
+    return !exercise.libraryOnly &&
+        exercise.equipment.all { it in available } &&
         exercise.level <= profile.level &&
         painFit(exercise, profile) != PainFit.EXCLUDED
 }

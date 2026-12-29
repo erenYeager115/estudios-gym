@@ -122,7 +122,8 @@ class AdaptedRoutineTest {
         fun without(p: UserProfile) = TARGET_GROUPS.filter { g -> catalog.all.none { eligible(it, p) && contribution(it, g) == 1.0 } }
         val base = profile(level = Level.BEGINNER, gear = gear)
         val lost = without(base.copy(pains = setOf(zone), mildPains = setOf(zone))) - without(base).toSet()
-        val expected = if (gear == Gear.BODYWEIGHT && zone == PainZone.WRIST) listOf(MuscleGroup.TRICEPS) else emptyList()
+        // Sin material, a un principiante solo le quedan las flexiones cerradas: cargan la muñeca y el codo.
+        val expected = if (gear == Gear.BODYWEIGHT && zone in setOf(WRIST, ELBOW)) listOf(MuscleGroup.TRICEPS) else emptyList()
         assertEquals("$gear $zone", expected, lost)
     } }
 }

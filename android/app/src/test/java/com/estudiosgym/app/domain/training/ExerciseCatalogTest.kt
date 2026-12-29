@@ -68,6 +68,17 @@ class ExerciseCatalogTest {
         assertEquals(emptyList<String>(), missing)
     }
 
+    /** Decisiones del usuario: los fondos entre bancos no son de principiante y el remo al mentón no se propone. */
+    @Test fun benchDipsAreIntermediateAndUprightRowIsNeverProposed() {
+        assertEquals(Level.INTERMEDIATE, catalog.find("fondos-banco")!!.level)
+        val row = catalog.find("remo-menton")!!
+        Level.entries.forEach { assertFalse(eligible(row, profile(level = it))) }
+        // Sigue en el catálogo, para añadirlo a mano.
+        assertTrue(row in catalog.all)
+        assertTrue(row in alternativesAnyEquipment(catalog.find("elevaciones-laterales")!!, catalog))
+        assertEquals(listOf("remo-menton"), catalog.all.filter { it.libraryOnly }.map { it.id })
+    }
+
     @Test fun gentleListIsTheApprovedOne() {
         val expected = mapOf(
             PainZone.SHOULDER to setOf("press-suelo-mancuernas", "press-pecho-maquina", "flexiones-inclinadas",

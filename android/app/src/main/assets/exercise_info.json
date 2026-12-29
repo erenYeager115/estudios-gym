@@ -19,7 +19,7 @@
       "Doblar las muñecas hacia atrás: apoya la barra en la base de la palma, justo sobre el antebrazo."
     ],
     "cautions": [
-      "La barra puede atraparte: usa los topes de seguridad justo por debajo de la altura de tu pecho o pide a alguien que te vigile, y termina la serie con repeticiones de sobra.",
+      "La barra puede atraparte: pon los cierres, usa los topes de seguridad justo por debajo de la altura de tu pecho o pide a alguien que te vigile, y termina la serie con repeticiones de sobra.",
       "Si notas pinchazos en la parte delantera del hombro, cierra un poco los codos y baja solo hasta donde vayas cómodo.",
       "Agarra la barra con el pulgar rodeándola y la muñeca recta; sin el pulgar puede resbalar."
     ]
@@ -43,7 +43,7 @@
       "Arquear mucho la espalda para convertirlo en un press plano: baja el peso y mantén el torso apoyado."
     ],
     "cautions": [
-      "Coloca los topes de seguridad o entrena con alguien al lado: si no puedes subir la barra, se quedará cerca del cuello.",
+      "Pon los cierres y coloca los topes de seguridad o entrena con alguien al lado: si no puedes subir la barra, se quedará cerca del cuello.",
       "El hombro trabaja muy flexionado; si te molesta abajo, acorta un poco la bajada o prueba con mancuernas.",
       "Mantén la muñeca recta sobre el antebrazo, sin dejar que la barra la venza hacia atrás."
     ]
@@ -391,7 +391,8 @@
     "tips": [
       "Aprieta el abdomen antes de cada repetición, como si fueran a darte un toque en la barriga.",
       "Cuanto más inclinado estés, más recorrido tienes y más trabaja la zona lumbar para sostenerte.",
-      "Usa discos ligeros al principio, hasta que mantengas la postura en toda la serie."
+      "Usa discos ligeros al principio, hasta que mantengas la postura en toda la serie.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Impulsarse con el cuerpo: si el torso sube en cada tirón, quita peso.",
@@ -412,7 +413,8 @@
     ],
     "tips": [
       "Los discos pequeños dejan más recorrido que los grandes antes de tocar el cuerpo.",
-      "Si el agarre es estrecho y con palmas enfrentadas, mantén los codos cerca del torso."
+      "Si el agarre es estrecho y con palmas enfrentadas, mantén los codos cerca del torso.",
+      "Pon el cierre en el lado cargado de la barra para que los discos no se salgan."
     ],
     "mistakes": [
       "Incorporarse a medida que pesa: marca una inclinación y no la pierdas.",
@@ -717,7 +719,8 @@
     "tips": [
       "Si los discos son pequeños, eleva la barra sobre apoyos para que quede a la altura habitual.",
       "Un calzado plano y firme da mejor apoyo que una zapatilla blanda.",
-      "Trata cada repetición como si fuera la primera: colócate antes de volver a tirar."
+      "Trata cada repetición como si fuera la primera: colócate antes de volver a tirar.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Tirar de golpe con los brazos doblados: estíralos y tensa la barra antes de levantarla.",
@@ -806,7 +809,8 @@
     ],
     "tips": [
       "Coge la barra desde un soporte a la altura de los muslos para no levantarla del suelo cada vez.",
-      "Mantén la barbilla recogida y la mirada al frente."
+      "Mantén la barbilla recogida y la mirada al frente.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Girar los hombros en círculos: sube y baja en línea recta.",
@@ -902,7 +906,7 @@
     "cautions": [
       "Si el hombro te molesta arriba, prueba con un agarre algo más abierto o con mancuernas.",
       "Arquear la espalda bajo la barra carga la zona lumbar: si no consigues evitarlo, el peso es excesivo.",
-      "Hazlo delante de un soporte con topes un poco por debajo del punto más bajo de la barra y deja la barra antes de perder el control."
+      "Pon los cierres y hazlo delante de un soporte con topes un poco por debajo del punto más bajo de la barra y deja la barra antes de perder el control."
     ]
   },
   "press-hombro-mancuernas-sentado": {
@@ -1214,7 +1218,8 @@
     ],
     "tips": [
       "El nombre engaña: no hace falta llevar la barra hasta el mentón.",
-      "Un agarre abierto suele ser más cómodo que uno estrecho."
+      "Un agarre abierto suele ser más cómodo que uno estrecho.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Subir los codos por encima de los hombros: corta el recorrido antes.",
@@ -1236,7 +1241,8 @@
     ],
     "tips": [
       "Una barra curva (EZ) suele ser más cómoda para las manos que la recta.",
-      "Si te apoyas en una pared, notarás enseguida si te balanceas."
+      "Si te apoyas en una pared, notarás enseguida si te balanceas.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Balancear el torso para subir: quita peso hasta que solo se muevan los antebrazos.",
@@ -1365,7 +1371,8 @@
     ],
     "tips": [
       "Una barra EZ deja las manos algo giradas y suele resultar más cómoda.",
-      "Para antes de que el antebrazo pase la vertical: ahí el bíceps ya casi no trabaja."
+      "Para antes de que el antebrazo pase la vertical: ahí el bíceps ya casi no trabaja.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Elegir el mismo peso que de pie: empieza con bastante menos.",
@@ -1530,14 +1537,17 @@
   "press-frances": {
     "summary": "Es una extensión de tríceps tumbado, bajando la barra hacia la frente. Aísla el tríceps, que se estira al bajar y aprieta al subir. Necesita control, porque el peso pasa cerca de la cara.",
     "steps": [
-      "Túmbate en el banco plano con los pies en el suelo. Coge la barra con las palmas hacia los pies y las manos algo más cerradas que los hombros.",
-      "Colócala sobre los hombros, con los brazos verticales y estirados.",
+      "Siéntate en el extremo del banco con un peso moderado y la barra sobre los muslos. Cógela con las palmas hacia abajo y las manos algo más cerradas que los hombros.",
+      "Túmbate con la barra pegada al cuerpo hasta dejarla sobre el pecho, con los pies en el suelo.",
+      "Empújala hasta tener los brazos estirados y verticales, con la barra sobre los hombros.",
       "Coge aire y baja la barra hacia la frente doblando solo los codos. Los brazos siguen verticales.",
-      "Para justo antes de la frente y extiende los codos sin abrirlos, soltando el aire, hasta la posición inicial."
+      "Para justo antes de la frente y extiende los codos sin abrirlos, soltando el aire, hasta la posición inicial.",
+      "Al acabar, baja la barra al pecho y siéntate con ella pegada al cuerpo."
     ],
     "tips": [
       "La barra EZ suele ser más cómoda que la recta.",
-      "Si prefieres bajarla un poco por detrás de la cabeza, inclina los brazos algo hacia atrás y mantenlos así."
+      "Si prefieres bajarla un poco por detrás de la cabeza, inclina los brazos algo hacia atrás y mantenlos así.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Abrir los codos: imagina que sujetas un balón entre ellos.",
@@ -1547,7 +1557,7 @@
     "cautions": [
       "Es exigente para el codo: usa peso moderado y deja el ejercicio si te duele al estirar.",
       "Rodea la barra con los pulgares y mantén la muñeca recta para que no se te vaya hacia la cara.",
-      "Pide que alguien te vigile o te acerque la barra, y acaba la serie con repeticiones de sobra."
+      "Si te cuesta llevar la barra de los muslos al pecho, baja el peso o pide que alguien te la acerque. Acaba la serie con repeticiones de sobra."
     ]
   },
   "press-cerrado": {
@@ -1571,7 +1581,7 @@
     "cautions": [
       "Un agarre demasiado estrecho tuerce la muñeca; si te molesta, abre un poco las manos. Si te molesta el codo, usa menos peso.",
       "Si el hombro se resiente abajo, para unos centímetros antes del pecho.",
-      "Usa topes de seguridad o alguien que te vigile, como en cualquier press con barra."
+      "Pon los cierres y usa topes de seguridad o alguien que te vigile, como en cualquier press con barra."
     ]
   },
   "maquina-triceps": {
@@ -1730,7 +1740,7 @@
       "Redondear la espalda abajo: para un poco antes."
     ],
     "cautions": [
-      "Entrena dentro de una jaula con los topes algo por debajo de tu punto más bajo, y acaba la serie con repeticiones de sobra.",
+      "Pon los cierres y entrena dentro de una jaula con los topes algo por debajo de tu punto más bajo, y acaba la serie con repeticiones de sobra.",
       "Si la rodilla molesta o la cadera pellizca abajo, baja menos y prueba otra anchura o giro de los pies antes de añadir peso.",
       "La zona lumbar sostiene la carga: no sigas si ya no mantienes el torso firme."
     ]
@@ -1757,7 +1767,7 @@
     "cautions": [
       "Si la muñeca duele con este agarre, no la fuerces: usa los brazos cruzados o las correas.",
       "La rodilla trabaja muy doblada; añade profundidad y peso poco a poco.",
-      "Pon topes de seguridad. Si pierdes la postura, la barra debe poder caer sobre ellos por delante. Si te molesta la zona lumbar, baja menos y usa menos peso."
+      "Pon los cierres y los topes de seguridad. Si pierdes la postura, la barra debe poder caer sobre ellos por delante. Si te molesta la zona lumbar, baja menos y usa menos peso."
     ]
   },
   "sentadilla-goblet": {
@@ -2041,7 +2051,7 @@
       "Completa las repeticiones y cambia de pierna."
     ],
     "tips": [
-      "Para aprenderla, siéntate en un banco con una pierna y ve usando apoyos más bajos.",
+      "Practícala con un banco detrás: siéntate en él con una pierna y levántate, y ve usando apoyos más bajos. Si pierdes el equilibrio, te sientas.",
       "Un talón ligeramente elevado ayuda si el tobillo no da más de sí."
     ],
     "mistakes": [
@@ -2132,7 +2142,8 @@
     ],
     "tips": [
       "Imagina que cierras la puerta de un coche con los glúteos.",
-      "Coge la barra de un soporte a media altura, si puedes, para empezar ya de pie."
+      "Coge la barra de un soporte a media altura, si puedes, para empezar ya de pie.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Doblar las rodillas para bajar más: es la cadera la que se mueve, hacia atrás.",
@@ -2175,7 +2186,8 @@
     ],
     "tips": [
       "La diferencia con el rumano está en las rodillas: aquí casi no se doblan.",
-      "No necesitas subirte a un escalón: el recorrido lo marca tu flexibilidad."
+      "No necesitas subirte a un escalón: el recorrido lo marca tu flexibilidad.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Buscar el suelo a toda costa: acaba donde la espalda siga neutra.",
@@ -2207,7 +2219,7 @@
     ],
     "cautions": [
       "La palanca sobre la zona lumbar es larga: sube el peso muy poco a poco y para si pierdes la espalda neutra. Si te molesta la cadera, baja menos.",
-      "Hazlo dentro de una jaula con los topes algo por debajo de donde queda la barra al inclinarte."
+      "Pon los cierres y hazlo dentro de una jaula con los topes algo por debajo de donde queda la barra al inclinarte."
     ]
   },
   "curl-femoral-tumbado": {
@@ -2321,7 +2333,7 @@
   "curl-nordico": {
     "summary": "Consiste en bajar el cuerpo recto desde las rodillas, frenando con la parte trasera del muslo. Los glúteos ayudan a mantener la cadera estirada. Es muy exigente: casi todo el trabajo está en la bajada.",
     "steps": [
-      "Arrodíllate sobre algo blando, con los tobillos bien sujetos por un compañero o bajo un mueble muy pesado.",
+      "Arrodíllate sobre algo blando, con los tobillos bien sujetos por un compañero o en un anclaje firme.",
       "Pon el cuerpo recto de rodillas a cabeza, con glúteos y abdomen firmes y las manos delante del pecho.",
       "Baja el cuerpo en bloque lo más despacio posible, respirando sin bloquear el aire.",
       "Cuando ya no puedas frenar, apoya las manos en el suelo y amortigua la llegada.",
@@ -2338,7 +2350,7 @@
     ],
     "cautions": [
       "Protege la rodilla con una superficie blanda y para si notas dolor en ella, no solo esfuerzo en el muslo.",
-      "Comprueba la sujeción de los tobillos antes de bajar: si cede, caerás hacia delante.",
+      "Comprueba la sujeción de los tobillos antes de bajar: si cede, caerás hacia delante. No uses un mueble: puede moverse o volcar.",
       "Suele dejar muchas agujetas; no lo pongas la víspera de correr o jugar un partido."
     ]
   },
@@ -2353,7 +2365,8 @@
     "tips": [
       "Usa discos grandes para que la barra pase por encima de las piernas al colocarte.",
       "Acerca o aleja los pies hasta notar el glúteo más que el muslo.",
-      "Empuja con toda la planta y sin levantar los talones."
+      "Empuja con toda la planta y sin levantar los talones.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Arquear la zona lumbar arriba: baja las costillas y para en línea recta.",
@@ -2422,7 +2435,8 @@
     ],
     "tips": [
       "Empieza con una apertura moderada y ábrela según tu comodidad.",
-      "Tensa la barra antes de levantarla; el arranque aquí es lento y es normal."
+      "Tensa la barra antes de levantarla; el arranque aquí es lento y es normal.",
+      "Pon los cierres a los dos lados de la barra para que los discos no se muevan."
     ],
     "mistakes": [
       "Cerrar las rodillas al tirar: mantenlas en la dirección de los pies.",
@@ -2756,7 +2770,7 @@
     ],
     "cautions": [
       "La barra comprime la espalda: aprieta el abdomen y no arquees la zona lumbar al subir.",
-      "Usa una jaula con topes: con los talones en alto es fácil perder el equilibrio."
+      "Pon los cierres y usa una jaula con topes: con los talones en alto es fácil perder el equilibrio."
     ]
   },
   "gemelos-sentado-mancuerna": {
@@ -3130,13 +3144,13 @@
     "summary": "Es una plancha lateral en la que la pierna de arriba se apoya en un banco. Trabaja los oblicuos, con mucha ayuda de los aductores de esa pierna y del recto abdominal. Se aguanta por tiempo y es notablemente más dura que la lateral.",
     "steps": [
       "Túmbate de lado junto a un banco o una silla estable. Apoya el antebrazo en el suelo, bajo el hombro.",
-      "Pon la pierna de arriba sobre el banco, apoyada por la cara interna entre la rodilla y el pie. La de abajo queda debajo.",
+      "Pon la pierna de arriba sobre el banco, apoyada por la cara interna del muslo, junto a la rodilla: es el apoyo corto, el más fácil. La de abajo queda debajo.",
       "Sube la cadera hasta tener el cuerpo recto, apretando la pierna de arriba contra el banco.",
       "Aguanta el tiempo marcado, respirando con calma. Deja la pierna de abajo en el aire, por debajo del banco.",
       "Baja despacio y aguanta el mismo tiempo por el otro lado."
     ],
     "tips": [
-      "Empieza con el apoyo junto a la rodilla, no cerca del tobillo: la palanca es más corta.",
+      "Cuando domines el apoyo corto, pasa al largo, entre la rodilla y el pie, que es el que enseña la animación: cuesta bastante más.",
       "Con pocos segundos bien hechos es suficiente al principio."
     ],
     "mistakes": [

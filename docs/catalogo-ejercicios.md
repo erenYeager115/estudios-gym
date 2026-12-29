@@ -2,7 +2,7 @@
 
 148 ejercicios. Tabla generada desde `android/app/src/main/assets/exercises.json` para revisarlo: si ves algo mal, dilo y se corrige en ese fichero.
 
-Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» dice si se cuentan repeticiones o segundos. «Carga» son las zonas que carga el ejercicio: si dices que una te molesta «bastante», la app lo descarta; si te molesta «un poco», solo deja los de la tabla «Variantes suaves» del final.
+Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» dice si se cuentan repeticiones o segundos. «Carga» son las zonas que carga el ejercicio: si dices que una te molesta «bastante», la app lo descarta; si te molesta «un poco», solo deja los de la tabla «Variantes suaves» del final. «Solo biblioteca»: la app no lo propone, pero se puede añadir a mano.
 
 ## Pecho (17)
 
@@ -71,7 +71,7 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Pájaros apoyado en banco inclinado | Deltoides posterior | Trapecio medio e inferior, Romboides | mancuernas, banco | Principiante | repeticiones | — | Pecho sobre el banco. Abre los brazos con los codos algo doblados. Baja con control |
 | Pájaros con mancuernas | Deltoides posterior | Trapecio medio e inferior, Romboides | mancuernas | Principiante | repeticiones | zona lumbar | Torso inclinado y espalda neutra. Abre los brazos hacia los lados. No uses impulso |
 | Pájaros en polea | Deltoides posterior | Trapecio medio e inferior, Romboides | polea | Principiante | repeticiones | — | Cruza los cables. Abre los brazos casi estirados. Mantén los hombros bajos |
-| Remo al mentón | Deltoides lateral | Trapecio superior, Bíceps braquial | barra | Intermedio | repeticiones | hombro, muñeca | Agarre algo ancho. Sube los codos hasta la altura de los hombros. No subas más si molesta |
+| Remo al mentón (solo biblioteca) | Deltoides lateral | Trapecio superior, Bíceps braquial | barra | Intermedio | repeticiones | hombro, muñeca | Agarre algo ancho. Sube los codos hasta la altura de los hombros. No subas más si molesta |
 | Rotación externa en polea | Manguito rotador | Deltoides posterior | polea | Principiante | repeticiones | — | Codo pegado al costado en ángulo recto. Gira el antebrazo hacia fuera. Peso ligero y control |
 
 ## Bíceps (9)
@@ -101,7 +101,7 @@ Cada ejercicio aparece en el grupo de su primer músculo principal. «Medida» d
 | Flexiones diamante | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | ninguno | Intermedio | repeticiones | muñeca, codo | Manos juntas formando un rombo. Codos hacia atrás. Cuerpo recto |
 | Fondos asistidos en máquina | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | máquina | Principiante | repeticiones | hombro, codo | El peso que pongas es la ayuda. Torso vertical. Baja hasta el ángulo recto |
 | Fondos en paralelas | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | paralelas | Intermedio | repeticiones | hombro, codo | Torso vertical. Codos hacia atrás. Sube hasta extender |
-| Fondos entre bancos o sillas | Tríceps braquial | Deltoides anterior | ninguno (apoyo: silla o banco firme) | Principiante | repeticiones | hombro, muñeca | Manos en el borde de una silla estable. Baja con la espalda cerca del asiento. No bajes más si molesta el hombro |
+| Fondos entre bancos o sillas | Tríceps braquial | Deltoides anterior | ninguno (apoyo: silla o banco firme) | Intermedio | repeticiones | hombro, muñeca | Manos en el borde de una silla estable. Baja con la espalda cerca del asiento. No bajes más si molesta el hombro |
 | Patada de tríceps | Tríceps braquial | Deltoides posterior | mancuernas (apoyo: silla o banco firme) | Principiante | repeticiones | — | Torso inclinado y codo alto. Estira el brazo hacia atrás. Vuelve despacio |
 | Press banca con agarre cerrado | Tríceps braquial | Pectoral medio e inferior, Deltoides anterior | barra, banco, soportes | Intermedio | repeticiones | muñeca, hombro, codo | Manos al ancho de los hombros. Codos cerca del torso. Baja al esternón |
 | Press francés | Tríceps braquial | — | barra, banco | Intermedio | repeticiones | codo, muñeca | Tumbado, brazos verticales. Baja la barra hacia la frente doblando solo los codos. Extiende sin abrirlos |
