@@ -7,7 +7,7 @@ App Android de gimnasio (Kotlin, Jetpack Compose, Room) que empezó como «Estud
 ## Reglas que no se discuten
 
 - **Hay un móvil real conectado al ordenador con datos del usuario.** Nunca ejecutes `adb`, `connectedDebugAndroidTest` ni nada que toque un dispositivo sin `ANDROID_SERIAL=emulator-5554` (o `adb -s emulator-5554`). Las pruebas instrumentadas desinstalan la app y borrarían esos datos. El emulador (AVD `Medium_Phone_API_37.0`) ya suele estar en marcha; no lo reinicies sin necesidad.
-- **No hagas `git push` ni fusiones ramas sin preguntar.** Las ramas `feat/entreno`, `feat/progreso` y `feat/anatomia` no están fusionadas ni subidas.
+- **No hagas `git push` ni fusiones ramas sin preguntar.** Todas las ramas de trabajo están subidas a GitHub (desde el 2026-12-29), pero ninguna está fusionada en `main`. El repositorio es **público**: antes de cada subida, comprueba que no lleve datos privados.
 - **Gratis y sin costes de funcionamiento:** nada de servidores, servicios de pago, análisis ni red nueva. Los datos del usuario no salen del móvil (salvo la copia de seguridad de Android y la exportación que él pida).
 - **No gastes créditos ni actives uso de pago.** El modelo `fable` pide créditos: usa `sonnet` para implementar y revisar y `opus` para la revisión final.
 - **Descargas:** pide permiso al usuario antes de descargar nada (nombre, origen y tamaño). Los permisos anteriores fueron solo para esos archivos y esa sesión.
